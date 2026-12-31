@@ -197,7 +197,7 @@ async def test_the_ledger_is_told_what_a_job_ended_with_only_once_it_will_not_be
     run = ledger.open_run(Family.SCAN)
     assert run is not None and run.jobs_failed == 3
     assert sorted(run.ended_with.values()) == [1, 1]
-    assert any(words.startswith("A file it needed wasn't there.") for words in run.ended_with)
+    assert any(words.startswith("Sift couldn't find a file it needed.") for words in run.ended_with)
     # The file by id, once however often it was tried, and the walk that was about no one file.
     assert list(run.failures.files) == [clip.id] and run.failures.others.total() == 1
 
@@ -237,8 +237,10 @@ async def test_a_done_jobs_note_reaches_the_report_and_a_failed_ones_does_not(
     said = report_text(record).splitlines()
     assert [line for line in said if "ended with" in line.lower() or "failed:" in line] == [
         f"Ended with: {unread}",
-        "Why 1 failed: A file it needed wasn't there. It may have been moved or deleted, or its"
-        " drive isn't connected.",
+        (
+            "Why 1 failed: Sift couldn't find a file it needed. Someone may have moved "
+            "or deleted it, or its drive isn't connected."
+        ),
     ], "a failed attempt's note, retried or not, is never said"
 
 

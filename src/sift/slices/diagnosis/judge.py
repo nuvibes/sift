@@ -9,12 +9,9 @@ from sift.slices.diagnosis.evidence import SCREEN_BAR_MS, Request, joined, waite
 from sift.slices.diagnosis.findings import EXPLAINED_ENOUGH, Facts, Finding, took
 from sift.slices.diagnosis.verdict import REQUESTS_SHOWN, RULES, STATEMENTS_SHOWN
 
-NOT_EXPLAINED = "Most of the wait isn't explained by what was recorded."
-SETTLE_BROWSER = "Record again from the browser where it was slow, and repeat the slow thing."
-SETTLE_AGAIN = (
-    "Record again and repeat the slow thing while recording, in case the slow thing happened "
-    "before you pressed Start."
-)
+NOT_EXPLAINED = "Sift couldn't find the cause of most of the delay."
+SETTLE_BROWSER = "Record again in the browser where it was slow, and do the same thing again."
+SETTLE_AGAIN = "Record again, and make sure you do what was slow after you click Start."
 
 
 def nothing_slow(requests: list[Request]) -> Finding:
@@ -24,14 +21,14 @@ def nothing_slow(requests: list[Request]) -> Finding:
     figure = (
         f"The slowest answer took {took(timed[0].total_ms)}."
         if timed
-        else "No screen asked Sift for anything while recording."
+        else "You didn't open or change anything while recording."
     )
     return Finding(
         name="nothing_slow",
         claimed_ms=0.0,
-        headline="Nothing was slower than Sift's own limits.",
+        headline="Everything was within Sift's normal speed.",
         figure=figure,
-        context=f"Sift counts an answer within {quickest_bar} as fast enough.",
+        context=f"Sift considers a response within {quickest_bar} normal.",
     )
 
 
@@ -39,12 +36,13 @@ def _notes(document: dict[str, Any]) -> list[str]:
     notes = []
     if document.get("browser") is None:
         notes.append(
-            "This browser's side wasn't recorded, so the network and the page weren't judged."
+            "Sift didn't get data from this browser, so it can't tell whether the network or"
+            " the page was slow."
         )
     if document.get("ended_by_itself"):
-        notes.append("The recording ended by itself after 5 minutes.")
+        notes.append("The recording stopped automatically after 5 minutes.")
     if (document.get("server") or {}).get("dropped"):
-        notes.append("Some lines were left out to keep the recording small.")
+        notes.append("Sift left out some lines to keep the recording small.")
     return notes
 
 

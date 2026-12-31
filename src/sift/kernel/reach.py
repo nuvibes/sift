@@ -13,7 +13,7 @@ from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database
 from sift.kernel.wire import Wire
 
-VAULT_LOCKED = "This item is in Hidden. Unlock Hidden to include it."
+VAULT_LOCKED = "This item is hidden. Unlock Hidden to include it."
 """Why an item was left out, when the reason is the viewer's own locked vault.
 
 One sentence, here, because seven routes and one screen have to say the same thing about the same
@@ -24,7 +24,7 @@ Singular. `VAULT_LOCKED_MANY` is the same sentence about more than one; see `Bul
 for why both are sent rather than the screen inflecting one.
 """
 
-VAULT_LOCKED_MANY = "These items are in Hidden. Unlock Hidden to include them."
+VAULT_LOCKED_MANY = "These items are hidden. Unlock Hidden to include them."
 """The same refusal, about more than one item."""
 
 OUT_OF_REACH = "Sift couldn't find the file."
@@ -49,7 +49,8 @@ OUT_OF_REACH_MANY = "Sift couldn't find the files."
 """The same refusal, about more than one file."""
 
 KEPT_LOCAL_LEFT_OUT = (
-    "This file is kept local, so nothing about the file leaves the computer running Sift."
+    "Lookups are off for this file, so Sift doesn't send anything about it to"
+    " stash-boxes or other online services."
 )
 """Why a file was left out of a question to a stash-box: somebody said "Do not enrich".
 
@@ -66,7 +67,8 @@ send somebody to a row that changes nothing.
 """
 
 KEPT_LOCAL_LEFT_OUT_MANY = (
-    "These files are kept local, so nothing about the files leaves the computer running Sift."
+    "Lookups are off for these files, so Sift doesn't send anything about them to"
+    " stash-boxes or other online services."
 )
 """The same reason, about more than one file."""
 

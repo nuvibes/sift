@@ -20,7 +20,7 @@ function pile(over: Record<string, unknown>) {
 		name: 'folders',
 		title: 'Folders to review',
 		decision: 'Say whether a folder is the person its name suggests.',
-		purpose: 'Folders whose names look like a person or a Site, for you to confirm.',
+		purpose: 'Folders whose names Sift thinks could be a Person or a Site.',
 		icon: 'folder',
 		count: 2,
 		verb: 'folders to name',
@@ -70,12 +70,12 @@ const BOARD = {
 		pile({
 			name: 'filenames',
 			title: 'Enriched from filenames',
-			purpose: 'Files Sift added to a username because of their names.',
+			purpose: 'Files Sift assigned to a username based on the filename.',
 			icon: 'description',
 			count: 9,
 			band: 'log',
-			verb: 'files enriched from names',
-			verb_one: 'file enriched from its name'
+			verb: 'files assigned by filename',
+			verb_one: 'file assigned by filename'
 		})
 	]
 };
@@ -122,7 +122,7 @@ test('every card is one size and one shape, with one button saying Review', asyn
 		await expect(card.getByRole('link')).toHaveCount(0);
 	}
 	await expect(cards(page).first().locator('.purpose')).toHaveText(
-		'Folders whose names look like a person or a Site, for you to confirm.'
+		'Folders whose names Sift thinks could be a Person or a Site.'
 	);
 	await expect(page.getByText('Is Elina Sorrel the person in this folder?')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Yes, file them' })).toHaveCount(0);

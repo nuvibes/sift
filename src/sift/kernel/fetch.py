@@ -89,27 +89,25 @@ async def outbound_session(*, resolver: Any = None, **options: Any) -> aiohttp.C
     return aiohttp.ClientSession(connector=connector, **options)
 
 
-#: Why a transfer failed, after "The <what> couldn't be downloaded: ". The job's plain words
+#: Why a transfer failed, after "Sift couldn't download the <what>. ". The job's plain words
 #: (`kernel.jobs.failure_words`) recognise each of these.
-ANSWERED = "{host} answered {status}. Try again later."
-REFUSED = (
-    "the connection to {host} was refused. A firewall, a proxy or the network may be blocking it."
-)
+ANSWERED = "{host} returned an error ({status}). Try again later."
+REFUSED = "{host} refused the connection. A firewall, proxy or your network may be blocking it."
 NOT_FOUND = (
-    "{host} couldn't be found. Check the internet connection, and whether the network blocks"
-    " {host}."
+    "Sift couldn't find {host}. Check your internet connection and whether your"
+    " network blocks {host}."
 )
-NO_ANSWER = "{host} didn't answer in time. Check the internet connection, then try again."
-UNTRUSTED = "a secure connection to {host} couldn't be made{because}"
+NO_ANSWER = "{host} didn't respond. Check your internet connection, then try again."
+UNTRUSTED = "Sift couldn't connect to {host} securely{because}"
 #: What the certificate check said, by OpenSSL's verify code; a code not here says no more.
 SAYS_NO_MORE = "."
-UNKNOWN_ISSUER = ", because its certificate was issued by an authority Sift doesn't trust."
+UNKNOWN_ISSUER = ", because Sift doesn't trust its security certificate."
 OUT_OF_DATE = (
-    ", because its certificate isn't valid at the date and time on the computer running Sift. "
-    "Check the clock on the computer running Sift."
+    ", because its security certificate isn't valid for the date and time on the"
+    " computer running Sift. Check the computer's clock."
 )
-WRONG_NAME = ", because its certificate is for a different name."
-WITHDRAWN = ", because its certificate has been withdrawn."
+WRONG_NAME = ", because its security certificate is for a different address."
+WITHDRAWN = ", because its security certificate was revoked."
 _CHECKS = {
     2: UNKNOWN_ISSUER,
     18: UNKNOWN_ISSUER,
@@ -121,18 +119,15 @@ _CHECKS = {
     23: WITHDRAWN,
     62: WRONG_NAME,
 }
-PROXY = (
-    "the proxy didn't let the connection through. Check the proxy settings on the computer "
-    "running Sift."
-)
+PROXY = "The proxy blocked the connection. Check the proxy settings on the computer running Sift."
 UNREACHED = (
-    "Sift couldn't connect to {host}. Check the internet connection, and whether a firewall blocks"
-    " {host}."
+    "Sift couldn't connect to {host}. Check your internet connection and whether a"
+    " firewall blocks {host}."
 )
-DROPPED = "the connection to {host} dropped. Check the internet connection, then try again."
-KEPT = " What was downloaded is kept, so starting again downloads only the rest."
+DROPPED = "Sift lost its connection to {host}. Check your internet connection, then try again."
+KEPT = " When you start again, the download continues from where it stopped."
 #: After a redirect: where the address asked for sent the download.
-SENT_ON = " {asked} sent the download on to {host}."
+SENT_ON = " {asked} redirected the download to {host}."
 
 
 async def fetch_resumable(
@@ -227,7 +222,7 @@ def _why(exc: BaseException, host: str) -> str:
 async def _failed(what: str, why: str, partial: Path) -> str:
     """The whole sentence, saying what was downloaded is kept only when something was."""
     kept = KEPT if await asyncio.to_thread(size_of, partial) else ""
-    return f"The {what} couldn't be downloaded: {why}{kept}"
+    return f"Sift couldn't download the {what}. {why}{kept}"
 
 
 async def _stream(

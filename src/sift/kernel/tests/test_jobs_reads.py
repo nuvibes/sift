@@ -1466,7 +1466,7 @@ async def test_a_walk_put_back_with_words_is_not_a_folder_about_to_be_counted(
     held = await _walk(job_queue, {"root_id": "r-1"}, units=1, to_read=None)
     async with job_queue._db.write() as connection:
         await connection.execute(
-            "UPDATE jobs SET error = 'Waiting for the library folder to answer.' WHERE id = ?",
+            "UPDATE jobs SET error = 'Waiting to reconnect to the library folder.' WHERE id = ?",
             (held,),
         )
 
@@ -1674,7 +1674,7 @@ async def test_the_rows_put_off_are_read_with_their_words_and_their_folder(
     await job_queue.enqueue("scan", {"root_id": "R2"}, require_handler=False)
     claimed = await job_queue.claim(WORKER)
     assert claimed is not None and claimed.id == walked
-    said = "Waiting for the library folder to answer. Nothing was changed."
+    said = "Waiting to reconnect to the library folder. Nothing was changed."
     assert await job_queue.hold(walked, WORKER, said, retry_in=600)
     later = int(job_queue._now()) + 3600
     await job_queue.enqueue("backup_run", {}, require_handler=False, run_after=later)

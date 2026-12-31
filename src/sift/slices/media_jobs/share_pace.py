@@ -13,11 +13,11 @@ from sift.kernel import lanes
 from sift.kernel.content.library import LibraryStore
 
 #: What sets the pace of the passes reading now, by the library folders on the share.
-PACED_BY_SHARE = "Reading is limited by the network share that holds {folders}."
+PACED_BY_SHARE = "The network share with {folders} is limiting the speed of this task."
 #: Said instead while a storage holding library folders has stopped answering (`lanes.stuck`).
 NOT_ANSWERING = (
-    "The drive or network share that holds {folders} stopped answering. Work that reads files"
-    " there waits until the drive or share answers again."
+    "Sift can't connect to the drive or network share with {folders}. Tasks that use"
+    " its files wait until it's back."
 )
 #: How many of a share's folders its sentence names before the rest are counted.
 NAMED_FOLDERS = 2

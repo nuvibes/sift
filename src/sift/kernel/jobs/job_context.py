@@ -254,7 +254,7 @@ class JobContext:
         paused."""
         if self.stopping() == STOP_TO_HAND_BACK:
             raise JobCanceled(f"job {self.job.id} is handed back: Sift is stopping")
-        raise JobPaused("Paused with the rest still to do")
+        raise JobPaused("Paused")
 
     async def enqueue_child(
         self, job_type: str, payload: Mapping[str, Any] | None = None, **options: Any

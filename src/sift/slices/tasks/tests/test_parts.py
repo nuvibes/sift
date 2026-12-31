@@ -35,11 +35,11 @@ def test_a_press_naming_nothing_is_the_whole_task() -> None:
 
 def test_the_parts_a_task_declares_are_the_only_ones_a_press_may_name() -> None:
     assert narrowed(_GENERATE, ["previews", "previews"], None, []) == Selection(parts=("previews",))
-    with pytest.raises(NotAPart, match="no part called faces"):
+    with pytest.raises(NotAPart, match="This task doesn't have a part called"):
         narrowed(_GENERATE, ["faces"], None, [])
     with pytest.raises(NotAPart, match="at least one part"):
         narrowed(_GENERATE, [], None, [])
-    with pytest.raises(NotAPart, match="can't be run in parts"):
+    with pytest.raises(NotAPart, match=r"You can't run parts of this task\."):
         narrowed(_SCAN, ["thumbnails"], None, [])
 
 
@@ -47,11 +47,11 @@ def test_folders_are_checked_against_the_library_as_it_is_now() -> None:
     assert narrowed(_SCAN, None, ["root-a"], ["root-a", "root-b"]) == Selection(
         locations=("root-a",)
     )
-    with pytest.raises(NotAPart, match="no longer in your library"):
+    with pytest.raises(NotAPart, match=r"One of those folders isn't in your library anymore."):
         narrowed(_SCAN, None, ["root-gone"], ["root-a"])
     with pytest.raises(NotAPart, match="at least one folder"):
         narrowed(_SCAN, None, [], ["root-a"])
-    with pytest.raises(NotAPart, match="some folders only"):
+    with pytest.raises(NotAPart, match=r"You can't run this task for specific folders\."):
         narrowed(_GENERATE, None, ["root-a"], ["root-a"])
 
 
@@ -103,8 +103,7 @@ def test_a_report_with_nothing_to_do_says_so_and_why_a_part_cannot_run() -> None
         "Nothing was changed."
     )
     assert Plan(files=0).report("Generate") == (
-        "Generate has nothing to do. Every file already has what the task creates. "
-        "Nothing was changed."
+        "Generate has nothing to do. Every file is already up to date. Nothing was changed."
     )
 
 

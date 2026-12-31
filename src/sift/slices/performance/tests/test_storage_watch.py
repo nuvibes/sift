@@ -133,7 +133,7 @@ def test_a_drive_is_busy_only_while_something_besides_the_measurement_reads_it()
     disk.now += 2
     disk.moved += 400_000_000 + 30_000_000
     quiet.took(400_000_000)
-    assert quiet(), "another program's 15 MB/s beside it is not"
+    assert quiet(), "another app's 15 MB/s beside it is not"
 
     disk.now += 0.01
     disk.moved += 300_000
@@ -198,7 +198,7 @@ def test_with_sift_s_readers_paused_they_never_make_a_storage_busy() -> None:
 
     disk.moved += 50_000_000
     disk.now += 5
-    assert quiet(), "another program's 10 MB/s still shows"
+    assert quiet(), "another app's 10 MB/s still shows"
 
 
 def test_a_storage_read_by_something_else_gives_up_after_its_bound_and_not_before() -> None:

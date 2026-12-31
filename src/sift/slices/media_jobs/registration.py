@@ -103,7 +103,7 @@ _THE_REST: tuple[tuple[str, Any, str, Family], ...] = (
     (THUMBNAIL, thumbnail, "Generating thumbnail", Family.GENERATE),
     (LOOP_THUMBNAIL, loop_thumbnail, "Generating a still for a loop", Family.GENERATE),
     (SPRITE, sprite, "Generating scrubber strips", Family.GENERATE),
-    (REMUX, remux, "Repackaging a video so it skips smoothly", Family.GENERATE),
+    (REMUX, remux, "Creating a copy of a video that plays smoothly when you skip", Family.GENERATE),
     (
         FINGERPRINT_FOR_STASH_BOXES,
         fingerprint_stash_box,
@@ -112,7 +112,7 @@ _THE_REST: tuple[tuple[str, Any, str, Family], ...] = (
     ),
     (REBUILD_THUMBNAILS, rebuild_thumbnails, "Rebuilding thumbnails", Family.GENERATE),
     (REIDENTIFY, reidentify, "Re-identifying files", Family.OTHER),
-    (READ_UNREAD, read_unread, "Reading files that were never read", Family.SCAN),
+    (READ_UNREAD, read_unread, "Processing files Sift hasn't read yet", Family.SCAN),
     (KEEP_PROBES, keep_probes, "Saving file details", Family.OTHER),
     (RECLASSIFY, reclassify, "Reclassifying files", Family.OTHER),
 )
@@ -232,7 +232,7 @@ def _register_upkeep() -> None:
     register_handler(
         UNPLAYED_COPIES,
         drop_unplayed_copies,
-        name="Deleting copies nobody plays",
+        name="Deleting unplayed copies",
         # Upkeep nobody watches: shown on Tasks and History, not Activity.
         unlisted=True,
     )

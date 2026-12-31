@@ -90,8 +90,8 @@ def to_recycle_bin(
     """Move `folder` to the Recycle Bin. Blocking. Raises `NoRecycleBin`. Never run by a test."""
     if sys.platform != "win32":
         raise NoRecycleBin(
-            f"This device has no Recycle Bin that Sift can use, so nothing was deleted. "
-            f"The library's folder is {folder}, so delete it yourself if you're sure."
+            "Sift can't use the Recycle Bin on this device, so it didn't delete anything. If"
+            f" you're sure, delete the library's folder yourself: {folder}"
         )
     target = real_path(folder)
     drive = target.anchor
@@ -99,20 +99,21 @@ def to_recycle_bin(
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     if kernel32.GetDriveTypeW(ctypes.c_wchar_p(drive)) != _DRIVE_FIXED:
         raise NoRecycleBin(
-            "That library is on a drive without a Recycle Bin (a network share or a removable "
-            "drive), where Windows would delete it permanently. Nothing was deleted."
+            "That library is on a network share or removable drive without a Recycle Bin, so"
+            " deleting it would be permanent. Sift didn't delete anything."
         )
     shfileop, bininfo = _structures()
     info = bininfo()
     info.cbSize = ctypes.sizeof(bininfo)
     if shell32.SHQueryRecycleBinW(ctypes.c_wchar_p(drive), ctypes.byref(info)) != 0:
         raise NoRecycleBin(
-            "Windows has no Recycle Bin on that library's drive, so nothing was deleted."
+            "Windows doesn't have a Recycle Bin on that library's drive, so Sift didn't"
+            " delete anything."
         )
     if too_deep_for_the_bin(target):
         raise NoRecycleBin(
-            "That library holds a file whose path is too long for the Recycle Bin, so nothing was "
-            "deleted."
+            "Sift didn't delete that library. It contains a file path that's too long for the"
+            " Windows Recycle Bin."
         )
     operation = shfileop()
     operation.wFunc = _FO_DELETE
@@ -124,10 +125,10 @@ def to_recycle_bin(
     failed = shell32.SHFileOperationW(ctypes.byref(operation))
     if failed or operation.fAnyOperationsAborted:
         raise NoRecycleBin(
-            "Windows didn't move the library to the Recycle Bin. Nothing was deleted."
+            "Windows couldn't move the library to the Recycle Bin. Sift didn't delete anything."
         )
     if os.path.exists(system_path(target)):
         raise NoRecycleBin(
-            "Windows moved only part of the library to the Recycle Bin. Restore that part from "
-            "the Recycle Bin, then try again."
+            "Windows only moved part of the library to the Recycle Bin. Restore that part,"
+            " then try again."
         )

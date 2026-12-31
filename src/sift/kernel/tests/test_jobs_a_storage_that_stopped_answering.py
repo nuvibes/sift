@@ -74,7 +74,7 @@ async def test_a_job_whose_read_stopped_answering_is_held_and_runs_once_it_answe
         assert row.attempts == 0, "the attempt is handed back"
         kind = kind_of(row.error)
         assert kind is not None and kind.name == "read-stopped-answering"
-        assert in_plain_words(row.error).startswith("Waiting for the library folder to answer.")
+        assert in_plain_words(row.error).startswith("Waiting to reconnect to the library folder.")
         assert NAS.key in lanes.full_storages()
         assert tries == [1]
 

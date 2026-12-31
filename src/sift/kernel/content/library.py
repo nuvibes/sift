@@ -180,9 +180,9 @@ def check_name(name: str) -> str:
     """A root's name, as it will be shown. Not a path, and never used as one."""
     cleaned = name.strip()
     if not cleaned:
-        raise LibraryError("Give this folder a name so you can tell it apart from the others.")
+        raise LibraryError("Enter a name for this folder.")
     if len(cleaned) > MAX_NAME_LENGTH:
-        raise LibraryError(f"That name is too long. Keep it under {MAX_NAME_LENGTH} characters.")
+        raise LibraryError(f"That name is too long. Use {MAX_NAME_LENGTH} characters or fewer.")
     if "\x00" in cleaned or "\n" in cleaned:
         raise LibraryError("A name can't contain line breaks.")
     return cleaned
@@ -192,8 +192,8 @@ def resolve_directory(candidate: Path) -> Path:
     """The real directory a path names, symlinks resolved once, or a refusal; blocking."""
     if not candidate.is_absolute():
         raise NotAFolder(
-            f"'{candidate}' isn't a full path. Enter the whole path to the folder, starting with "
-            "its drive or share."
+            f"'{candidate}' isn't a full path. Enter the full path, starting with its drive or"
+            " network share."
         )
     try:
         resolved = real_path(candidate, strict=True)
@@ -202,7 +202,7 @@ def resolve_directory(candidate: Path) -> Path:
 
     if not os.path.isdir(system_path(resolved)):
         raise NotAFolder(
-            f"'{candidate}' is a file, not a folder. Choose the folder that holds the file."
+            f"'{candidate}' is a file, not a folder. Choose the folder that contains it."
         )
     try:
         readable = _may_list(resolved)
@@ -217,8 +217,7 @@ def _unanswered(candidate: Path, exc: OSError) -> NotAFolder:
     """The refusal for a folder the disk would not answer for: kept from Sift, or not there."""
     if isinstance(exc, PermissionError):
         return NotAFolder(
-            f"Sift isn't allowed to read the folder '{candidate}'. Check who owns the folder and "
-            "that Sift may read it."
+            f"Sift doesn't have permission to open '{candidate}'. Check the folder's permissions."
         )
     return NotAFolder(f"Sift can't find the folder '{candidate}' ({exc.strerror}).")
 
@@ -250,15 +249,15 @@ def _check_apart(candidate: Path, owned: Path) -> None:
         return
     if overlaps(candidate, resolved):
         raise ReservedPath(
-            "Sift keeps its own files in that folder, so it can't also be a library folder. "
-            "Pick a folder that holds only your media."
+            "Sift stores its own data in that folder. Choose a folder that only contains your"
+            " media."
         )
 
 
 #: Said where the folder that did not answer is one Sift keeps its own files in.
 OWN_FOLDER_SILENT = (
-    "One of Sift's own folders isn't answering right now, so nothing was changed. Check that the "
-    "folder's drive is connected, then try again."
+    "Sift can't connect to one of its own folders. Check that its drive is connected,"
+    " then try again."
 )
 
 
@@ -269,7 +268,9 @@ async def ask_folder[T](folder: Path, question: Callable[[], T], *, silent: str 
     from sift.kernel.storage_waits import NOT_ANSWERING
 
     if "\x00" in str(folder):  # no storage can be asked about it
-        raise NotAFolder("Sift can't find that folder. Its path holds a character no folder has.")
+        raise NotAFolder(
+            "Sift can't find that folder. Its path contains a character Windows doesn't allow."
+        )
     try:
         return await lanes.ask(folder / "any", question)
     except lanes.StoppedAnswering as stopped:
@@ -300,28 +301,24 @@ def check_folder_writable(
     if mount_is_readonly(candidate):
         _refuse_absent(writability(candidate))
         raise NotWritable(
-            "This folder is read-only, so neither Sift nor any other program can change anything "
-            "in it. You can change that on the disk or where the folder is shared, not in Sift."
+            "This folder is read-only. To change files in it, change its permissions in"
+            " Windows or on your NAS."
         )
     if not is_writable(candidate, making=making):
         _refuse_absent(writability(candidate))
         raise NotAllowed(
-            f"Sift isn't allowed to write in this folder, so {so}. Check who owns the folder "
-            "and that Sift may write to it."
+            f"Sift doesn't have permission to change files in this folder, so {so}. Check the"
+            " folder's permissions."
         )
 
 
 def _refuse_absent(found: Writability) -> None:
     """Refuse a folder that is not there, or behind a drive that did not answer, as such."""
     if found == "missing":
-        raise FolderMissing(
-            "This folder is no longer where Sift last saw it. If the folder was moved, the next "
-            "scan finds its new location."
-        )
+        raise FolderMissing("Sift can't find this folder. If you moved it, scan its new location.")
     if found == "silent":
         raise FolderSilent(
-            "The drive this folder is on isn't answering, so Sift can't change anything in it "
-            "now. Check that it's connected, then try again."
+            "Sift can't connect to this folder's drive. Check that it's connected, then try again."
         )
 
 
@@ -536,12 +533,13 @@ class LibraryStore:
         for existing in await self.grants():
             here = Path(existing.abs_path)
             if here == resolved:
-                raise LibraryError("Sift can already open that folder.")
+                raise LibraryError("Sift already has access to that folder.")
             if overlaps(here, resolved):
                 raise RootOverlap(
-                    f"Sift can already open '{existing.abs_path}', and one of these two folders "
-                    "is inside the other. Remove that folder from Sift first to choose this one "
-                    "instead."
+                    f"Sift already has access to '{existing.abs_path}', and one of these folders is"
+                    f" inside the other. Remove '{existing.abs_path}' from Sift first, then add "
+                    "this"
+                    " one."
                 )
 
         rows = await self._write_shared(_INSERT_GRANT, (new_id(), str(resolved), self._now()))
@@ -594,8 +592,8 @@ class LibraryStore:
         """Every folder something uses, each with the sentence a refused give-back says."""
         uses = [
             (
-                f"'{root.name}' is a library folder inside that folder, so Sift still needs it. "
-                "Remove the library folder first, then try again.",
+                f"'{root.name}' is a library folder inside that folder. Remove '{root.name}'"
+                " first, then try again.",
                 Path(root.abs_path),
             )
             for root in await self.roots()
@@ -619,15 +617,12 @@ class LibraryStore:
             for row in await connection.execute_fetchall(_ROOTS):
                 there = Path(str(row["abs_path"]))
                 if resolved == there:
-                    raise RootOverlap(
-                        f"That folder is already in Sift as '{row['name']}', so there's nothing "
-                        "to add."
-                    )
+                    raise RootOverlap(f"That folder is already in your library as '{row['name']}'.")
                 if overlaps(resolved, there):
                     raise RootOverlap(
-                        f"Sift is already watching that folder as part of '{row['name']}'. "
-                        "Library folders can't sit inside one another, so add a folder that's "
-                        f"outside '{row['name']}', or remove '{row['name']}' first."
+                        f"That folder is part of '{row['name']}', which is already in your library. "
+                        "Choose"
+                        f" a folder outside '{row['name']}', or remove '{row['name']}' first."
                     )
 
             rows = list(
@@ -697,13 +692,14 @@ class LibraryStore:
                 there = Path(str(row["abs_path"]))
                 if resolved == there:
                     raise RootOverlap(
-                        f"That folder is already in Sift as '{row['name']}'. Pick another folder."
+                        f"That folder is already in your library as '{row['name']}'. Choose another"
+                        " folder."
                     )
                 if overlaps(resolved, there):
                     raise RootOverlap(
-                        f"Sift is already watching that folder as part of '{row['name']}'. "
-                        "Library folders can't sit inside one another, so pick a folder that's "
-                        f"outside '{row['name']}'."
+                        f"That folder is part of '{row['name']}', which is already in your library. "
+                        "Choose"
+                        f" a folder outside '{row['name']}'."
                     )
 
             rows = list(

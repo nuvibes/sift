@@ -372,8 +372,8 @@ class TheaterService:
             if int(held[0]["held"]) >= MAX_ARRANGEMENTS:
                 raise TooMany(
                     # Read on screen as it is, in the panel's word.
-                    f"You already have {MAX_ARRANGEMENTS} Saved Layouts. "
-                    "Delete one to save another."
+                    f"You can have up to {MAX_ARRANGEMENTS} Saved Layouts. Delete one to save "
+                    "another."
                 )
             await connection.execute(
                 _INSERT_ARRANGEMENT,

@@ -67,7 +67,7 @@ const page = {
 			id: 'alongside',
 			title: 'Alongside',
 			floor_reached: false,
-			statements: [said("There's too little in this period to show figures yet.")],
+			statements: [said("There isn't enough activity in this period to show yet.")],
 			figures: [],
 			chart: null,
 			lists: [],
@@ -328,7 +328,7 @@ test('a figure says what it counts on a hover, and Alongside under its floor say
 	).toBeVisible();
 	await expect(browser).toHaveURL(/\/insights\?period=week/);
 	await expect(browser.locator('li.tile[data-slot="alongside"]')).toContainText(
-		"There's too little in this period to show figures yet."
+		"There isn't enough activity in this period to show yet."
 	);
 });
 

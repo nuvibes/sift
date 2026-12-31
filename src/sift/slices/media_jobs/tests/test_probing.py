@@ -202,7 +202,7 @@ async def test_probe_refuses_a_file_that_does_not_decode(
     taken = await take_in(content_store, library_root, video, settings)
     video.write_bytes(video.read_bytes()[: len(video.read_bytes()) // 3])
 
-    with pytest.raises(jobs.Unusable, match="wouldn't open"):
+    with pytest.raises(jobs.Unusable, match=r"Sift couldn't open the file\."):
         await jobs.probe(
             await context_for("probe", {"asset_id": taken.asset.id}),
             settings=settings,
@@ -243,7 +243,7 @@ async def test_a_file_that_will_not_decode_is_failed_once_and_written_on_the_fil
     verdict = await content_store.verdict_of(taken.asset.id, VerdictProduct.PROBE)
     assert verdict is not None
     assert verdict.code == "not_decodable" and verdict.transient is False
-    assert "wouldn't open" in verdict.reason
+    assert "Sift couldn't open the file." in verdict.reason
     assert await content_store.unread_count() == 0, "read and refused is not unread"
 
 
@@ -702,7 +702,7 @@ async def test_an_unreachable_copy_is_worth_retrying_and_a_missing_asset_is_not(
     unplugged = video.parent.with_name(video.parent.name + "-unplugged")
     video.parent.rename(unplugged)
 
-    with pytest.raises(jobs.NoReadableCopy, match="may not be connected"):
+    with pytest.raises(jobs.NoReadableCopy, match="drive or network share is connected"):
         await jobs.probe(
             await context_for("probe", {"asset_id": ingested_video.asset.id}),
             settings=settings,
@@ -872,7 +872,7 @@ async def test_a_file_removed_while_it_was_being_probed_says_so(
 
     monkeypatch.setattr(content_store, "record_probe", vanished)
 
-    with pytest.raises(jobs.MissingAsset, match="no longer in your library"):
+    with pytest.raises(jobs.MissingAsset, match=r"The file isn't in your library anymore\."):
         await jobs.probe(context, settings=settings, hardware=hardware)
 
 

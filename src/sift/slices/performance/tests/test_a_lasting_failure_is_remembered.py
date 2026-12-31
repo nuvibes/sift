@@ -466,6 +466,6 @@ async def test_a_library_from_before_keeps_both_kinds_of_failure(
 
 def test_the_sentence_says_what_a_storage_needs() -> None:
     assert SAID == (
-        "Sift couldn't measure the storage your new folder is on: measuring a drive or share takes at least 2 "
-        "files of 17 MB or more."
+        "Sift couldn't measure your new folder's drive: measuring a drive or share "
+        "takes at least 2 files of 17 MB or more."
     )

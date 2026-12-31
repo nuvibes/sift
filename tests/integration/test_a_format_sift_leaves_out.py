@@ -184,7 +184,7 @@ def test_an_upload_goes_to_quarantine_and_adds_nothing(
     # Sift would not take the file; nothing broke, so the run is done and says why.
     assert (ended["state"], ended["error"]) == ("done", None)
     assert ended["note"] == (
-        "Sift didn't import the file. This version of Sift doesn't process the CineForm format."
+        "Sift didn't import the file. This version of Sift doesn't support the CineForm format."
     )
     (moved,) = client.get("/api/library/quarantine").json()["moved"]
     assert (moved["original_name"], moved["reason"], moved["detected"], moved["origin"]) == (
@@ -216,5 +216,5 @@ def test_a_file_already_in_the_library_gives_up_once_and_stays(
     assert _skipped(client) == {}
     failed = _jobs(client, type="probe", state="failed")
     assert sorted(str(one["error"]) for one in failed) == sorted(
-        f"This version of Sift doesn't process the {said} format." for _, said in SAMPLES.values()
+        f"This version of Sift doesn't support the {said} format." for _, said in SAMPLES.values()
     )

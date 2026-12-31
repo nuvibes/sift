@@ -53,7 +53,7 @@ RECEIPTS: Final = "benchmark"
 # --- the words: the job's note on Activity and every admin window's toasts read them from here ----
 
 #: What a whole run does.
-WHOLE: Final = "Benchmarking the computer running Sift so Sift can make the best use of it."
+WHOLE: Final = "Benchmarking the computer running Sift to find the fastest settings."
 
 #: Until a run here: a full run never past `budget.WHOLE_SECONDS`.
 RUNNING: Final = f"{WHOLE} The benchmark takes up to 10 minutes."
@@ -63,15 +63,15 @@ FIRST_PART: Final = "first_part"
 
 #: A first folder's run: the full benchmark, before any of its files is imported.
 FIRST: Final = (
-    "Benchmarking the computer running Sift and the storage your new folder is on, so Sift imports its files "
-    "on the best settings for it."
+    "Benchmarking the computer running Sift and your new folder's drive to find the"
+    " fastest settings."
 )
 MEASURING_FIRST: Final = f"{FIRST} The benchmark takes up to 10 minutes."
 
 #: Said when a person skips that wait: the folder is imported on the usual settings.
 SKIPPED: Final = (
-    "Sift skipped the benchmark and is importing your folder with the usual settings. You can "
-    "run the benchmark from Settings > Performance."
+    "Sift skipped the benchmark and is importing your folder with the default"
+    " settings. You can run the benchmark in Settings > Performance."
 )
 
 #: The payload key of that full run, which Sift asks for when nothing waits.
@@ -83,13 +83,13 @@ AWAY_SECONDS: Final = 600.0
 #: How often Sift looks for that moment, and for a reason to stop the run it started.
 LOOK_SECONDS: Final = 5.0
 
-FOLDER_ADDED: Final = "Sift stopped the full benchmark to import the files in your new folder."
-ASKED_FOR: Final = "Sift stopped the full benchmark so the task you asked for can run."
-IN_USE: Final = "Sift stopped the full benchmark because the computer running Sift is in use."
-PLAYING: Final = "Sift stopped the full benchmark because a video is playing in Sift."
+FOLDER_ADDED: Final = "Sift stopped the benchmark to import your new folder."
+ASKED_FOR: Final = "Sift stopped the benchmark to run the task you started."
+IN_USE: Final = "Sift stopped the benchmark because someone is using the computer running Sift."
+PLAYING: Final = "Sift stopped the benchmark because a video is playing."
 AGAIN: Final = (
-    "The benchmark runs again by itself once Sift has nothing else to do and nobody's using the "
-    "computer running Sift."
+    "The benchmark runs again automatically when Sift doesn't have other tasks and"
+    " nobody is using the computer running Sift."
 )
 
 #: The payload key of a run of only the storage its folder (`root_id`) is on, and its kind.
@@ -103,17 +103,15 @@ PRESSED: Final = "pressed"
 DRAIN_SECONDS: Final = 20.0
 
 #: While it waits or runs, of the folder whose add queued it: none of it is read until it settles.
-HELD: Final = "Your folder is added, and its files appear once the computer running Sift has been benchmarked."
+HELD: Final = "Sift added your folder. Its files appear after the benchmark finishes."
 
 #: Finished, and every value it would choose was already chosen.
-AGREED: Final = (
-    "The benchmark finished, and Sift already uses the numbers that suit the computer running Sift."
-)
+AGREED: Final = "The benchmark is done, and Sift is using the new settings."
 
 #: Finished with nothing moved, and a number a person set that isn't the measured one.
 KEPT_YOURS: Final = (
-    "The benchmark finished, and Sift kept the numbers you set yourself. See what it measured in "
-    "Settings > Performance."
+    "The benchmark is done. Sift kept the numbers you set yourself. See the results"
+    " in Settings > Performance."
 )
 
 #: The payload key of a run of one storage named by its `storage_id`, not by a folder
@@ -122,13 +120,13 @@ ON: Final = "on"
 
 #: What a run of the storage a new folder is on does, and how long it takes: the drain's wait, the
 #: walk, and readings that give up after `selftest.GIVE_UP_SECONDS` of anything else reading it.
-ONE_STORAGE: Final = (
-    "Measuring the storage your new folder is on to find the fastest way to read it."
-)
-MEASURING_STORAGE: Final = f"{ONE_STORAGE} Measuring takes about a minute."
+ONE_STORAGE: Final = "Measuring the speed of your new folder's drive."
+MEASURING_STORAGE: Final = f"{ONE_STORAGE} This takes about a minute."
 
 #: A run of one storage that found no library folder on it any more.
-GONE: Final = "No library folder is on that storage any more, so there was nothing to measure."
+GONE: Final = (
+    "You don't have a library folder on that drive anymore, so there was nothing to measure."
+)
 
 #: The short run after a press that downloads models: the passes it measures.
 TUNE: Final = "tune"
@@ -137,17 +135,16 @@ TUNED_NEW: Final = "Sift measured the new models on the GPU."
 
 #: Finished where the readings could not tell what suits this device: nothing is moved.
 UNSURE: Final = (
-    "Sift couldn't tell for sure what suits the computer running Sift, so it kept the "
-    "numbers it was using. Sift measures again by itself when the computer is quiet."
+    "The benchmark's results weren't clear, so Sift kept its current settings. It"
+    " runs again automatically when the computer isn't busy."
 )
 
 #: Finished on a device measured before it was claimed, by a pressed run.
-ALREADY: Final = "The computer running Sift was benchmarked already, so there was nothing to run."
+ALREADY: Final = "Sift already benchmarked the computer running Sift."
 
 #: Said as a run starts while other programs are busy: most of its readings may be thrown away.
 MAY_NOT_COUNT: Final = (
-    "Other programs are using the computer running Sift, so the benchmark may not get enough "
-    "usable readings."
+    "Other apps are using the computer running Sift, so the benchmark may not be accurate."
 )
 
 #: Why a run found nothing to go on: no level finished in time.
@@ -161,8 +158,8 @@ STOPPED: Final = "it was stopped"
 
 #: The end of a pressed run with too few usable readings, on a device with an earlier result.
 STOOD: Final = (
-    "The benchmark didn't get enough usable readings, so Sift kept the earlier result. "
-    "See that result in Settings > Performance."
+    "The benchmark's results weren't accurate enough, so Sift kept the previous ones."
+    " See them in Settings > Performance."
 )
 
 
@@ -177,7 +174,7 @@ def running_said(*, last: float | None) -> str:
     """The note while a run waits and runs, with how long the last whole run here took."""
     if last is None:
         return RUNNING
-    return f"{WHOLE} The last benchmark here took {length_said(last)}."
+    return f"{WHOLE} The last benchmark took {length_said(last)}."
 
 
 def _begun_said(said: str) -> str:
@@ -189,7 +186,7 @@ def storage_said(*, last: float | None) -> str:
     """The note while a run of one storage waits and runs, with how long the last one took."""
     if last is None:
         return MEASURING_STORAGE
-    return f"{ONE_STORAGE} The last measurement here took {length_said(last)}."
+    return f"{ONE_STORAGE} The last measurement took {length_said(last)}."
 
 
 def moved_sentence(changes: Sequence[Changed]) -> str:
@@ -229,8 +226,7 @@ def _listed(parts: Sequence[str]) -> str:
 def failed_sentence(why: str) -> str:
     """The end of a run that could not finish, with why, and where it can be run by hand."""
     return (
-        f"Sift couldn't run the benchmark because {why}. You can run the benchmark from Settings "
-        "> Performance."
+        f"Sift couldn't run the benchmark because {why}. You can run it in Settings > Performance."
     )
 
 
@@ -535,7 +531,7 @@ class Drain:
     waited: float = 0.0
 
     def holding(self) -> str:
-        return f"Sift paused {tasks_said(self.paused)} until the benchmark is done."
+        return f"Paused {tasks_said(self.paused)} until the benchmark is done."
 
     def said(self) -> list[str]:
         """The sentences for the screen and the job's note."""

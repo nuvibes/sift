@@ -32,16 +32,18 @@ class Facts:
 #: Every word a template may use; any other stays as typed, so a typo shows in the preview.
 TOKENS: dict[str, str] = {
     "site": "The Site the file came from, for example YouTube.",
-    "creator": "The username that posted the file. Empty on Sites that don't say who posted it.",
-    "name": "The file's own name, which is often the title the Site gave it.",
-    "date": "The date the file was downloaded, as 2026-08-13.",
-    "time": "The time the file was downloaded, as 14-05.",
-    "id": "The post's own ID on the Site, for example 7401234567890123456. Empty where the Site "
-    "gives none.",
-    "n": "The file's number in its post, as 1, 2, 3. Empty when the post holds only one file.",
-    "title": "The post's title or caption, where the Site has one.",
+    "creator": "The username that posted the file. This is empty if the Site doesn't show it.",
+    "name": "The file's original name, which is often its title on the Site.",
+    "date": "The date you downloaded the file, such as 2026-08-13.",
+    "time": "The time you downloaded the file, such as 14-05.",
+    "id": "The post's ID on the Site, such as 7401234567890123456. This is empty if the"
+    " Site doesn't have one.",
+    "n": "The file's number in a post with several files, such as 1, 2, 3. This is empty"
+    " if the post only has one file.",
+    "title": "The post's title or caption, if it has one.",
     "posted": (
-        "The date the file was posted, as 2026-08-13. Empty when the Site doesn't give a date."
+        "The date someone posted the file, such as 2026-08-13. This is empty if the Site"
+        " doesn't show it."
     ),
 }
 

@@ -29,18 +29,18 @@ When a new version is available, you can read its release notes and install it h
 
 ### Check for new versions automatically
 
-Hear about a new version within a few hours, or check only when you press Check now.
+Get a notification when a new version is available. If you turn this off, use Check now instead.
 
 - **Path**: [Settings > Updates and Info > Check for new versions automatically](/settings/updates#updates.check_for_new_versions)
 - **Default**: On a schedule
-- **Choices**: On a schedule, Only when you press Run now
+- **Choices**: On a schedule, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="updates.dismissed_version"></a>
 
 ### Hidden update notice
 
-Clear the version whose notice you hid to bring the notice back.
+Show the notification for the version you dismissed again.
 
 - **Path**: [Settings > Updates and Info > Hidden update notice](/settings/updates#updates.dismissed_version)
 - **Default**: empty

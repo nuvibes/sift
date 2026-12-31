@@ -293,9 +293,7 @@ async def test_the_same_folder_twice_is_refused(library_store: LibraryStore, lib
 
     with pytest.raises(RootOverlap) as refused:
         await library_store.create_root(name="Videos again", abs_path=library)
-    assert str(refused.value) == (
-        "That folder is already in Sift as 'Videos', so there's nothing to add."
-    )
+    assert str(refused.value) == ("That folder is already in your library as 'Videos'.")
 
 
 async def test_a_library_folder_moved_onto_another_is_told_which_one_is_there(
@@ -308,12 +306,18 @@ async def test_a_library_folder_moved_onto_another_is_told_which_one_is_there(
 
     with pytest.raises(RootOverlap) as refused:
         await library_store.repoint_root(photos.id, library)
-    assert str(refused.value) == "That folder is already in Sift as 'Videos'. Pick another folder."
+    assert (
+        str(refused.value)
+        == "That folder is already in your library as 'Videos'. Choose another folder."
+    )
 
     with pytest.raises(RootOverlap) as both:
         await library_store.relocate_roots({photos.id: (library, RootKind.LOCAL)})
     assert "'Videos'" in str(both.value) and "'Photos'" in str(both.value)
-    assert "would be the same folder" in str(both.value)
+    assert (
+        "' would have the same location. Deselect one of them, or choose another location."
+        in str(both.value)
+    )
     assert [root.abs_path for root in await library_store.roots()] == [
         str(library.resolve()),
         str(other.resolve()),
@@ -337,8 +341,8 @@ async def test_a_library_folder_is_not_moved_inside_or_around_another(
     with pytest.raises(RootOverlap) as refused:
         await library_store.repoint_root(photos.id, wanted)
 
-    assert "Sift is already watching that folder as part of 'Videos'." in str(refused.value)
-    assert "pick a folder that's outside 'Videos'" in str(refused.value)
+    assert "', which is already in your library. Choose a folder outside '" in str(refused.value)
+    assert "', which is already in your library. Choose a folder outside '" in str(refused.value)
     still = await library_store.get_root(photos.id)
     assert still is not None and still.abs_path == str(other.resolve())
 
@@ -1020,7 +1024,7 @@ def test_a_folder_sift_may_not_read_is_refused_with_what_to_check(
     folder.mkdir()
     monkeypatch.setattr(os, "access", lambda _path, _mode: False)
 
-    with pytest.raises(NotAFolder, match="isn't allowed to read"):
+    with pytest.raises(NotAFolder, match="Sift doesn't have permission to open '"):
         library_module.resolve_directory(folder)
 
 
@@ -1037,7 +1041,7 @@ def test_a_folder_the_system_will_not_open_is_refused_though_its_bits_allow_it(
     monkeypatch.setattr(os, "access", lambda _path, _mode: True)
     monkeypatch.setattr(os, "scandir", kept)
 
-    with pytest.raises(NotAFolder, match="isn't allowed to read"):
+    with pytest.raises(NotAFolder, match="Sift doesn't have permission to open '"):
         library_module.resolve_directory(folder)
 
 
@@ -1066,7 +1070,9 @@ def test_a_folder_sift_cannot_write_in_is_refused_a_write(
     folder.mkdir()
     monkeypatch.setattr(library_module, "is_writable", lambda _path, **_options: False)
 
-    with pytest.raises(NotWritable, match="isn't allowed to write"):
+    with pytest.raises(
+        NotWritable, match="Sift doesn't have permission to change files in this folder, so"
+    ):
         library_module.check_folder_writable(folder)
 
 
@@ -1089,14 +1095,23 @@ def test_a_folder_on_a_read_only_DISK_is_refused_before_the_permission_is_even_a
     monkeypatch.setattr(library_module, "mount_is_readonly", lambda _path: True)
     monkeypatch.setattr(library_module, "is_writable", lambda _path, **_options: True)
 
-    with pytest.raises(NotWritable, match="neither Sift nor any other program"):
+    with pytest.raises(
+        NotWritable,
+        match=(
+            r"This folder is read-only. To change files in it, change its permissions "
+            r"in Windows or on your NAS."
+        ),
+    ):
         library_module.check_folder_writable(folder)
 
 
 def test_a_folder_that_is_gone_is_refused_as_gone_and_not_as_read_only(tmp_path: Path) -> None:
     """Still a refusal, and of the same kind every caller already catches; only the sentence
     changes, so nobody is sent to look for a read-only disk that is not there."""
-    with pytest.raises(library_module.FolderMissing, match="no longer where Sift last saw it"):
+    with pytest.raises(
+        library_module.FolderMissing,
+        match=r"Sift can't find this folder. If you moved it, scan its new location.",
+    ):
         library_module.check_folder_writable(tmp_path / "never-made")
     with pytest.raises(NotWritable):
         library_module.check_folder_writable(tmp_path / "never-made")
@@ -1107,7 +1122,13 @@ def test_a_folder_on_a_drive_that_does_not_answer_is_refused_as_not_answering(
 ) -> None:
     monkeypatch.setattr(library_module, "mount_is_readonly", lambda _path: True)
     monkeypatch.setattr(library_module, "writability", lambda _path: "silent")
-    with pytest.raises(library_module.FolderSilent, match="isn't answering"):
+    with pytest.raises(
+        library_module.FolderSilent,
+        match=(
+            r"Sift can't connect to this folder's drive. Check that it's connected, "
+            r"then try again."
+        ),
+    ):
         library_module.check_folder_writable(tmp_path)
 
 

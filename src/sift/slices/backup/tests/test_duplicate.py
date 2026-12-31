@@ -168,7 +168,7 @@ async def test_a_duplicate_carries_the_records_starts_signed_out_and_does_no_wor
     assert supervisor.asked == []
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
     assert ran.progress[-1] == 1.0
-    assert ran.notes == ["Copy is ready to open from the list whenever you want."]
+    assert ran.notes == ["Copy is ready. You can open it from the list."]
     listed = await service.listed()
     assert [one["name"] for one in listed] == [listed[0]["name"], "Copy"]
 
@@ -258,9 +258,7 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
     databases.clear()
     with pytest.raises(JobFailedPermanently) as refused:
         await _duplicate(service, "Copy", pictures=False)
-    assert str(refused.value).startswith(
-        "There isn't enough free space for the copy, which needs about "
-    )
+    assert str(refused.value).startswith("The copy needs about ")
     # The job's own measure of the database, which the press grew by writing the job down.
     (database,) = databases
     assert size_said(database + folders_told + grown + ROOM_TO_SPARE) in str(refused.value)
@@ -348,9 +346,11 @@ async def test_a_duplicate_is_refused_while_other_library_work_runs(
     service: LibrariesService, backup: BackupService, queue: JobQueue
 ) -> None:
     async with backup.exclusively(RESTORING):
-        with pytest.raises(Busy, match="being restored"):
+        with pytest.raises(Busy, match=r"Sift is restoring a backup. Try again when it's done."):
             await service.ask_to_duplicate("Copy", pictures=True, actor=MAKER, queue=queue)
-        with pytest.raises(JobFailedPermanently, match="being restored"):
+        with pytest.raises(
+            JobFailedPermanently, match=r"Sift is restoring a backup. Try again when it's done."
+        ):
             await _duplicate(service, "Copy", pictures=True)
     assert not (service.folder / "Copy").exists()
 
@@ -360,7 +360,9 @@ async def test_a_second_duplicate_waits_for_the_first(
 ) -> None:
     register_library_handlers(service)
     await service.ask_to_duplicate("One", pictures=False, actor=MAKER, queue=queue)
-    with pytest.raises(Busy, match="already being duplicated"):
+    with pytest.raises(
+        Busy, match=r"Sift is already duplicating this library. Try again when it's done."
+    ):
         await service.ask_to_duplicate("Two", pictures=False, actor=MAKER, queue=queue)
     queued = await queue.list(job_type=LIBRARY_DUPLICATE, state=JobState.QUEUED, limit=5)
     assert queued.total == 1
@@ -383,9 +385,21 @@ async def test_a_drive_without_room_is_refused(
     await service.duplicate_plan()
     await service._sizes.settled()
     monkeypatch.setattr(libraries, "_free_bytes", lambda _place: 0)
-    with pytest.raises(NoRoom, match="isn't enough free space"):
+    with pytest.raises(
+        NoRoom,
+        match=(
+            r"of free space on the drive your libraries are on. Free up disk space, or "
+            r"don't include generated pictures."
+        ),
+    ):
         await service.ask_to_duplicate("Copy", pictures=False, actor=MAKER, queue=queue)
-    with pytest.raises(JobFailedPermanently, match="isn't enough free space"):
+    with pytest.raises(
+        JobFailedPermanently,
+        match=(
+            r"of free space on the drive your libraries are on. Free up disk space, or "
+            r"don't include generated pictures."
+        ),
+    ):
         await _duplicate(service, "Copy", pictures=False)
     assert not (service.folder / "Copy").exists()
 

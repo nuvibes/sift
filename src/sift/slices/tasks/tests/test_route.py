@@ -131,7 +131,7 @@ def test_a_fresh_install_has_nothing_waiting_and_says_so(client: TestClient) -> 
     sign_in(client, "admin")
     backup = task(client, "backup")
     assert backup["on"] is False
-    assert backup["cadence"] == "Only when you press Run now"
+    assert backup["cadence"] == "Only when you click Run now"
     assert backup["next_run"] is None
     assert backup["last"] is None
     # What a waiting count counts, said on the row: a backup is a run, Identify faces files.
@@ -306,7 +306,10 @@ def test_a_task_says_its_parts_and_a_press_on_a_part_it_lacks_is_refused(
         "watermarks",
     ]
     refused = client.post(f"{TASKS}/identify/run", json={"parts": ["thumbnails"]})
-    assert refused.status_code == 400 and "no part called" in refused.json()["detail"]
+    assert (
+        refused.status_code == 400
+        and "This task doesn't have a part called" in refused.json()["detail"]
+    )
     assert client.post(f"{TASKS}/backup/run", json={"locations": ["x"]}).status_code == 400
 
 

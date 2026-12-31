@@ -388,9 +388,9 @@ class SettingsService:
             if viewer is None and setting.scope is not Scope.APP:
                 raise ScopeForbidden(f"{key!r} is a personal setting, and only its user sets it")
             if viewer is not None and setting.scope is Scope.APP and not viewer.is_admin:
-                raise ScopeForbidden(f"Only an admin can change {key!r}.")
+                raise ScopeForbidden(f"Only admins can change {key!r}.")
             if viewer is not None and setting.admins_only and not viewer.is_admin:
-                raise ScopeForbidden(f"Only an admin can change {key!r}.")
+                raise ScopeForbidden(f"Only admins can change {key!r}.")
             normalized = setting.validate(value)
             # Only on the way in, and on a thread: in `_decode` it would rewrite a stored choice.
             refused = (

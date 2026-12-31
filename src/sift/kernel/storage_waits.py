@@ -26,8 +26,7 @@ log = get_logger(__name__)
 
 #: What a request that asked a storage and was not answered is refused with.
 NOT_ANSWERING = (
-    "The library folder isn't answering right now, so nothing was changed. Check that the "
-    "folder's drive is connected, then try again."
+    "Sift can't connect to the library folder. Check that the drive is connected, then try again."
 )
 
 #: How much is read past the cache at a time: each read opens the file again.

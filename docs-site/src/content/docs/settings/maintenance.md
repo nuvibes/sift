@@ -60,7 +60,7 @@ Deletes quarantined files that are older than the number of days you set.
 
 - **Path**: [Settings > Maintenance > Delete quarantined files](/settings/maintenance#maintenance.quarantine)
 - **Default**: During quiet hours
-- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Choices**: On a schedule, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="dedup.level"></a>

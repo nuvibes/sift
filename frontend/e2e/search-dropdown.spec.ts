@@ -39,7 +39,7 @@ test('the recent Clear control is not styled as a result row', async ({ page }) 
 			body: JSON.stringify({
 				token: null,
 				filters: [
-					{ field: 'tags', label: 'Tags', hint: 'Anything you have tagged', example: 'tags:beach' }
+					{ field: 'tags', label: 'Tags', hint: 'A Tag on the file', example: 'tags:beach' }
 				],
 				matches: [],
 				recent: [{ kind: 'query', subject: 'tags:beach', label: 'tags:beach' }],
@@ -129,7 +129,7 @@ test('an exclusion built from the dropdown keeps its minus', async ({ page }) =>
 								{
 									field: 'tags',
 									label: 'Tags',
-									hint: 'Anything you have tagged',
+									hint: 'A Tag on the file',
 									example: 'tags:beach'
 								}
 							]

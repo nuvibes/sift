@@ -52,7 +52,7 @@ class TestCleanName:
 
     def test_an_apostrophe_is_allowed(self) -> None:
         # Deliberate and load-bearing: refusing this would refuse people their own names.
-        assert clean_name("O'Brien", what="a person's name") == "O'Brien"
+        assert clean_name("O'Brien", what="a Person's name") == "O'Brien"
 
     def test_blank_is_refused(self) -> None:
         with pytest.raises(ValueError, match="cannot be blank"):
@@ -67,8 +67,8 @@ class TestCleanName:
             clean_name("\x00\x01\x02", what="a tag's name")
 
     def test_the_subject_is_named_in_the_message(self) -> None:
-        with pytest.raises(ValueError, match="a person's name cannot be blank"):
-            clean_name("", what="a person's name")
+        with pytest.raises(ValueError, match="a Person's name cannot be blank"):
+            clean_name("", what="a Person's name")
 
 
 class TestCleanStoredText:

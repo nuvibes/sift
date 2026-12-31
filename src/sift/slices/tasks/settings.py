@@ -42,7 +42,7 @@ def register() -> None:
         section=SECTION,
         label="Quiet hours start",
         validator=_clock_time,
-        help="Choose when work set to run during quiet hours starts.",
+        help="Choose when quiet hours start.",
     )
     register_setting(
         key=UNTIL_KEY,
@@ -51,10 +51,10 @@ def register() -> None:
         section=SECTION,
         label="Quiet hours end",
         validator=_clock_time,
-        help="Choose when work set to run during quiet hours pauses.",
+        help="Choose when quiet hours end.",
         disclosure=(
-            "An end earlier than the start runs past midnight, which is the usual case. Quiet "
-            "hours use the time zone of the computer running Sift, which may differ from yours."
+            "If the end is earlier than the start, quiet hours continue past midnight. They"
+            " use the time zone of the computer running Sift."
         ),
     )
     register_setting(
@@ -64,12 +64,12 @@ def register() -> None:
         section=SECTION,
         label="Keep the PC running Sift awake",
         disclosure=(
-            "The computer is kept awake only while work set to run during quiet hours is "
-            "waiting or running. The screen can still turn off, and closing the lid or choosing "
-            "Sleep still puts the computer to sleep."
+            "This only applies while a task is running or waiting during quiet hours. The"
+            " screen can still turn off, and the computer still sleeps if you close its lid"
+            " or choose Sleep."
         ),
         help=(
-            "Keep the computer running Sift from sleeping on its timer while quiet-hours work runs."
+            "Stop the computer running Sift from going to sleep while tasks run during quiet hours."
         ),
     )
     # Removed rather than read through the quiet hours: every stored value was carried across, and
@@ -78,5 +78,5 @@ def register() -> None:
         remove_setting(
             old,
             label=label,
-            why="face recognition's two hours are the install's quiet hours now",
+            why="facial recognition's two hours are the install's quiet hours now",
         )

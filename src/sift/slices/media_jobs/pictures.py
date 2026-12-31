@@ -65,7 +65,7 @@ PICTURES: tuple[Picture, ...] = (
     Picture(
         "thumbnails",
         "Thumbnails",
-        "The picture you see for each file when you browse.",
+        "The picture that shows for each file.",
         THUMBNAIL,
         DerivativeKind.THUMB,
         VerdictProduct.THUMBNAILS,
@@ -73,7 +73,7 @@ PICTURES: tuple[Picture, ...] = (
     Picture(
         "previews",
         "Hover previews",
-        "The clip that plays when you point at a video.",
+        "The preview that plays when you point at a video.",
         PREVIEW,
         DerivativeKind.PREVIEW,
         VerdictProduct.PREVIEWS,
@@ -81,7 +81,7 @@ PICTURES: tuple[Picture, ...] = (
     Picture(
         "sprites",
         "Scrubber strips",
-        "The strip of frames under the player's scrubber.",
+        "The preview frames above the player's progress bar.",
         SPRITE,
         DerivativeKind.SPRITE,
         VerdictProduct.SPRITES,

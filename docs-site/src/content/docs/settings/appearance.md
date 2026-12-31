@@ -33,9 +33,9 @@ Choose how Sift looks, including its colors, fonts and sidebar. To open these se
 
 ### Background
 
-Choose the color behind everything in Sift.
+Choose Sift's background color.
 
-Obsidian is true black. Midnight is near-black, and the one Sift starts with. Graphite and Chrome are the same neutral gray, one darker and one a little lighter.
+Obsidian is pure black. Midnight is almost black, and it's the default. Graphite and Chrome are neutral grays, and Chrome is lighter.
 
 - **Path**: [Settings > Appearance > Background](/settings/appearance#appearance.theme_base)
 - **Default**: Midnight
@@ -46,9 +46,9 @@ Obsidian is true black. Midnight is near-black, and the one Sift starts with. Gr
 
 ### Accent color
 
-Choose the color that marks what's selected, focused or playing.
+Choose the color for anything that's selected, focused or playing.
 
-The six named colors have the same brightness, so none is harder to see. Custom starts from a color you choose and is adjusted to stay just as legible.
+All six colors have the same brightness, so they're equally easy to see. Sift adjusts custom colors so they're easy to see too.
 
 - **Path**: [Settings > Appearance > Accent color](/settings/appearance#appearance.theme_accent)
 - **Default**: Blue
@@ -59,9 +59,9 @@ The six named colors have the same brightness, so none is harder to see. Custom 
 
 ### Custom accent color
 
-Type the color a custom accent starts from, as # and six digits.
+Enter a custom accent color as a hex code, such as #6366F1.
 
-Used only while Accent color is Custom.
+This only applies when Accent color is Custom.
 
 - **Path**: [Settings > Appearance > Custom accent color](/settings/appearance#appearance.theme_accent_hex)
 - **Default**: #2563eb
@@ -71,9 +71,9 @@ Used only while Accent color is Custom.
 
 ### Saved accent colors
 
-Save up to ten colors under the six named accents.
+Save up to ten custom colors.
 
-Press a saved color to use it as your custom accent.
+Click a saved color to use it.
 
 - **Path**: [Settings > Appearance > Saved accent colors](/settings/appearance#appearance.theme_accent_swatches)
 - **Default**: empty
@@ -83,9 +83,9 @@ Press a saved color to use it as your custom accent.
 
 ### Main font
 
-Choose the typeface for headings and numbers.
+Choose the font for headings and numbers.
 
-The sizes never change, only the shapes of the letters.
+This doesn't change the text size.
 
 - **Path**: [Settings > Appearance > Main font](/settings/appearance#appearance.theme_face_display)
 - **Default**: Archivo
@@ -96,9 +96,9 @@ The sizes never change, only the shapes of the letters.
 
 ### Secondary font
 
-Choose the typeface for everything you read, such as rows, help and the words on a button.
+Choose the font for all other text.
 
-Each of the six pairings sets both fonts, and you can change either one by itself.
+Font pairings set both fonts, and you can still change each one separately.
 
 - **Path**: [Settings > Appearance > Secondary font](/settings/appearance#appearance.theme_face_body)
 - **Default**: Instrument Sans
@@ -109,7 +109,7 @@ Each of the six pairings sets both fonts, and you can change either one by itsel
 
 ### Clock
 
-Choose how Sift writes a time of day, such as when a file was added or a task last ran.
+Choose how Sift shows the time.
 
 - **Path**: [Settings > Appearance > Clock](/settings/appearance#appearance.clock)
 - **Default**: 12-hour
@@ -260,9 +260,9 @@ If you turn this off, Sift only shows the main details. This doesn't delete anyt
 
 ### Units
 
-Choose how heights are shown.
+Choose the units for height.
 
-Sift stores every height in centimeters, so switching changes only how heights are shown.
+This only changes how Sift shows heights.
 
 - **Path**: [Settings > Appearance > Units](/settings/appearance#appearance.units)
 - **Default**: Feet and inches

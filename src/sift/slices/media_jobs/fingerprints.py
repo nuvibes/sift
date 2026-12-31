@@ -653,7 +653,7 @@ async def _left_for_the_next_pass(store: ContentStore, asset_id: str, exc: Excep
         asset_id,
         VerdictProduct.FINGERPRINTS,
         code="timed_out" if out_of_time else "unreadable",
-        reason="This file couldn't be read just now.",
+        reason="Sift couldn't open this file right now.",
         transient=True,
     )
 

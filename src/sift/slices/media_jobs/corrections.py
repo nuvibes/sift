@@ -165,7 +165,7 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
             asset_id,
             VerdictProduct.IDENTITY,
             code="no_copy",
-            reason="No copy of this file could be read.",
+            reason="Sift couldn't open any copy of this file.",
             transient=True,
         )
         return None
@@ -193,7 +193,7 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
             asset_id,
             VerdictProduct.IDENTITY,
             code="unreadable",
-            reason="This file couldn't be read just now.",
+            reason="Sift couldn't open this file right now.",
             transient=True,
         )
         return None

@@ -53,7 +53,7 @@ def test_each_list_stops_at_its_bound() -> None:
     assert len(server["samples"]) == 2
     assert server["dropped"] > 0
     assert (
-        "Some lines were left out to keep the recording small." in judge(scene.document())["notes"]
+        "Sift left out some lines to keep the recording small." in judge(scene.document())["notes"]
     )
 
 
@@ -143,7 +143,7 @@ def test_the_sample_reads_only_what_the_watches_hold(monkeypatch: pytest.MonkeyP
 def test_a_recording_that_ended_by_itself_says_so() -> None:
     document = Scene().document()
     document["ended_by_itself"] = True
-    assert "The recording ended by itself after 5 minutes." in judge(document)["notes"]
+    assert "The recording stopped automatically after 5 minutes." in judge(document)["notes"]
 
 
 def test_kept_skips_what_it_cannot_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

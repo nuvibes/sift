@@ -518,8 +518,7 @@ def _cannot_take_the_place_out() -> HTTPException:
     """The refusal of a file whose location cannot be taken out: it does not leave with it."""
     return HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "Sift couldn't remove the GPS location from this file, so the file can't be copied "
-        "out of Sift.",
+        "Sift couldn't remove this file's GPS location, so you can't save it to your device.",
     )
 
 

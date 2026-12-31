@@ -19,7 +19,7 @@ register_schedule(
     ScheduledTask(
         id="selections-prune",
         title="Delete old selections",
-        explain="Deletes the lists Sift keeps of files you selected, a day after you select them.",
+        explain="Deletes Sift's temporary lists of files you selected after one day.",
         job_type=SELECTIONS_PRUNE,
         when_default=WHEN_QUIET,
         every=lambda _values: PRUNE_EVERY_SECONDS,

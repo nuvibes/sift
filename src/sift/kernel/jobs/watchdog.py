@@ -12,7 +12,7 @@ from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
 
-_STOPPED_RESPONDING = "This task stopped responding, so Sift ended it."
+_STOPPED_RESPONDING = "This task stopped responding, so Sift canceled it."
 
 
 async def sweep(

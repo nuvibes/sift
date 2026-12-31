@@ -42,10 +42,10 @@ A watermark shows where a file came from, not who is in it. Sift doesn't include
 
 Choose whether to use the GPU or the CPU. The GPU is up to 20% faster.
 
-Automatic uses the GPU once GPU support is downloaded, but never a GPU built into the CPU. If the GPU fails or runs out of memory, Sift continues on the CPU and tells you. You can download GPU support in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. GPU support is kept next to your libraries, so an update doesn't remove it, and needs only a current driver.
+Automatic uses the GPU after you download GPU support, but not a GPU built into the CPU. If the GPU fails or runs out of memory, Sift uses the CPU and tells you. You can download GPU support in [Settings > Performance](/settings/performance). It's about 1.3 GB for NVIDIA or 25 MB for AMD, needs an up-to-date driver, and stays installed when Sift updates.
 
 - **Path**: [Settings > Watermarks > Run watermark recognition on](/settings/watermarks#watermarks.device)
 - **Default**: Automatic
 - **Choices**: Automatic, CPU, NVIDIA GPU, AMD GPU
-- **Automatic**: a GPU if Sift can use one, otherwise the CPU
+- **Automatic**: Uses the GPU if Sift supports it, and the CPU if it doesn't
 - **Who can change it**: admins, for everyone who uses your library

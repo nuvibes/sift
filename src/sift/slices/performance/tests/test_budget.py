@@ -212,12 +212,10 @@ async def test_a_storage_with_no_time_left_keeps_its_last_number(
 
 def test_what_was_cut_short_is_said_in_plain_words() -> None:
     assert cut_said([PREVIEWS]) == (
-        "To finish in time, the benchmark stopped previews on the GPU early. The results "
-        "there come from fewer rounds, so Automatic keeps the numbers it used before."
+        "The benchmark ran out of time for previews on the GPU, so Automatic keeps "
+        "its previous numbers."
     )
-    assert "the decoder, the installed models and everything run together early" in cut_said(
-        [DECODER, MODELS, TOGETHER]
-    )
+    assert ", so Automatic keeps its previous numbers." in cut_said([DECODER, MODELS, TOGETHER])
 
 
 def test_the_run_s_end_is_fixed_at_its_start_and_every_stage_ends_before_it() -> None:

@@ -164,7 +164,7 @@ def test_a_file_nobody_has_read_is_answered_as_unread_and_the_read_is_queued(
     plan = _plan(client, asset_id, NO_MATROSKA)
 
     assert plan["route"] == "unread"
-    assert "hasn't read" in str(plan["reason"])
+    assert "hasn't processed" in str(plan["reason"])
     assert plan["qualities"] == []
     assert _reads_queued_for(client, asset_id) == 1
 
@@ -245,7 +245,10 @@ def test_a_file_the_read_gave_up_on_says_why_and_is_not_read_again(
     plan = _plan(client, asset_id, NO_MATROSKA)
 
     assert plan["route"] == "unread"
-    assert plan["reason"] == "The file wouldn't open. Details: this file could not be read as video"
+    assert (
+        plan["reason"]
+        == "Sift couldn't open the file. Details: this file could not be read as video"
+    )
     assert _reads_queued_for(client, asset_id) == 0
 
 
@@ -256,7 +259,7 @@ def test_a_format_sift_leaves_out_is_said_in_a_box_the_browser_opens_too(
     handed over as it is and played as a black picture. The player says the verdict instead."""
     sign_in(client)
     asset_id = _unread_row(client, library, mime="video/x-matroska")
-    said = "This version of Sift doesn't process the Dirac format."
+    said = "This version of Sift doesn't support the Dirac format."
     write(
         db_path(client),
         [
@@ -279,7 +282,7 @@ def test_a_reason_already_said_whole_is_not_said_again_as_its_details(
 ) -> None:
     sign_in(client)
     asset_id = _unread_row(client, library, mime="video/x-matroska")
-    said = "This version of Sift doesn't process the CineForm format."
+    said = "This version of Sift doesn't support the CineForm format."
     write(
         db_path(client),
         [

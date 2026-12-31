@@ -1161,10 +1161,10 @@ async def test_a_runs_report_says_what_its_failed_jobs_ended_with(ledger: Ledger
     said = report_text(run).splitlines()
 
     assert said[said.index("Tasks: 0 done, 4 failed") + 1 :][:2] == [
-        "Why 2 failed: A file it needed wasn't there. It may have been moved or deleted, or its"
-        " drive isn't connected.",
-        "Why 1 failed: A folder stopped answering partway through the scan. Scan it again once"
-        " it's back.",
+        "Why 2 failed: Sift couldn't find a file it needed. Someone may have moved "
+        "or deleted it, or its drive isn't connected.",
+        "Why 1 failed: Sift lost its connection to a folder during the scan. Scan "
+        "the folder again when it's back.",
     ]
 
 

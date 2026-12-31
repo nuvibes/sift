@@ -574,7 +574,7 @@ for (const section of SECTIONS) {
  * as found, since the install is shared. */
 const BEHIND_A_SWITCH = [
 	{ section: 'semantic', switchLabel: /Search by what a picture looks like/i },
-	{ section: 'faces', switchLabel: /Recognize faces in your library/i }
+	{ section: 'faces', switchLabel: /Use facial recognition/i }
 ];
 
 for (const { section, switchLabel } of BEHIND_A_SWITCH) {
@@ -644,7 +644,7 @@ test('nor the list the search box drops down while somebody is typing', async ({
 			body: JSON.stringify({
 				token: null,
 				filters: [
-					{ field: 'tags', label: 'Tags', hint: 'Anything you have tagged', example: 'tags:beach' }
+					{ field: 'tags', label: 'Tags', hint: 'A Tag on the file', example: 'tags:beach' }
 				],
 				matches: [],
 				recent: [],

@@ -271,7 +271,7 @@ async def test_the_scheduler_places_moves_and_takes_back_a_timed_task(
     values.stored["tasks.tidy.when"] = WHEN_PRESS
     assert await clock.reschedule("tidy") is None
     assert (await queue.list(job_type="tidy_up", state=JobState.QUEUED)).total == 0, (
-        "Only when you press Run now leaves nothing waiting"
+        "Only when you click Run now leaves nothing waiting"
     )
 
     values.stored["tasks.tidy.when"] = WHEN_QUIET

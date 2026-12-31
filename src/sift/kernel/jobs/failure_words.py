@@ -43,157 +43,168 @@ def _kind(name: str, pattern: str, words: str) -> FailureKind:
 KINDS: tuple[FailureKind, ...] = (
     _kind(
         "restarted",
-        r"sift was restarted while",
-        "Sift was restarted while it was running, so it stopped partway.",
+        r"sift was restarted while|sift restarted before",
+        "Sift restarted before this task finished.",
     ),
     _kind(
         "retired",
-        r"no longer exists in this version",
-        "This kind of work no longer exists in this version of Sift.",
+        r"no longer exists in this version|doesn't have this task anymore",
+        "This version of Sift doesn't have this task anymore.",
     ),
     _kind(
         "stopped-answering",
-        r"stopped answering partway through",
-        "A folder stopped answering partway through the scan. Scan it again once it's back.",
+        r"stopped answering partway through|lost its connection to .+ during the scan",
+        "Sift lost its connection to a folder during the scan. Scan the folder again when"
+        " it's back.",
     ),
     # As a scan failed over it before a removed folder ended one quietly.
     _kind(
         "folder-removed",
         r"was removed before its (?:scan|catch-up) ran|is not in library root",
-        "The folder was removed from the library before Sift scanned the folder.",
+        "You removed the folder from your library before Sift scanned it.",
     ),
     # A read given up on (`lanes.StoppedAnswering`), ahead of the walk's own wait below.
     _kind(
         "read-stopped-answering",
-        r"stopped answering during a read",
-        "Waiting for the library folder to answer. Nothing was marked missing or unreadable, and "
-        "it carries on once it's back.",
+        r"stopped answering during a read|reconnect to the library folder\. the task continues",
+        "Waiting to reconnect to the library folder. The task continues automatically"
+        " when it's back.",
     ),
     _kind(
         "library-unreachable",
-        r"waiting for the library folder to answer",
-        "Waiting for the library folder to answer. Nothing was changed, and the scan carries on once "
-        "it's back.",
+        r"waiting for the library folder to answer|waiting to reconnect to the library folder",
+        "Waiting to reconnect to the library folder. The scan continues automatically"
+        " when it's back.",
     ),
     # The same, as a failed row written before the walk waited for its folder says it.
     _kind(
         "library-unreachable-failed",
         r"the library folder did\snot answer",
-        "The library folder didn't answer, so nothing was changed. Scan it again once it's back.",
+        "Sift couldn't connect to the library folder. Scan it again when it's back.",
     ),
     # A download's failures, in the words `kernel.fetch` and the model store write. Ahead of the
     # tools' words, because the HTTP client's own text follows each sentence.
     _kind(
         "server-refused",
-        r"couldn't be downloaded: \S+ answered \d+",
-        "The download was refused at its source. Try again later.",
+        (
+            r"couldn't be downloaded: \S+ answered \d+|couldn't download the .+?\. \S+ "
+            r"returned an error"
+        ),
+        "The Site refused the download. Try again later.",
     ),
     _kind(
         "connection-refused",
-        r"the connection to \S+ was refused",
-        "The connection was refused. A firewall, a proxy or the network may be blocking it.",
+        r"the connection to \S+ was refused|\S+ refused the connection\. a firewall",
+        "The connection was refused. A firewall, proxy or your network may be blocking it.",
     ),
     _kind(
         "name-not-found",
-        r"couldn't be downloaded: \S+ couldn't be found",
-        "The download's address couldn't be found. Check the internet connection, and whether the "
-        "network blocks it.",
+        (
+            r"couldn't be downloaded: \S+ couldn't be found|sift couldn't find \S+\. "
+            r"check your internet"
+        ),
+        "Sift couldn't find the download's address. Check your internet connection and"
+        " whether your network blocks it.",
     ),
     _kind(
         "no-answer",
-        r"couldn't be downloaded: \S+ didn't answer in time",
-        "The download didn't answer in time. Check the internet connection, then run it again.",
+        (
+            r"couldn't be downloaded: \S+ didn't answer in time|\S+ didn't respond\. "
+            r"check your internet"
+        ),
+        "The download didn't respond. Check your internet connection, then try again.",
     ),
     _kind(
         "untrusted-date",
-        r"a secure connection to \S+ couldn't be made, because its certificate isn't valid at",
-        "A secure connection couldn't be made, because the certificate isn't valid at the date "
-        "and time on the computer running Sift. Check its clock.",
+        r"a secure connection to \S+ couldn't be made, because its certificate isn't valid at"
+        r"|couldn't connect to \S+ securely, because its security certificate isn't valid for",
+        "Sift couldn't connect securely, because the date and time on the computer"
+        " running Sift is wrong. Check the computer's clock.",
     ),
     _kind(
         "untrusted",
-        r"a secure connection to \S+ couldn't be made",
-        "A secure connection for the download couldn't be made. The Failed list shows why.",
+        r"a secure connection to \S+ couldn't be made|sift couldn't connect to \S+ securely",
+        "Sift couldn't connect securely to download this. See the Failed list for the reason.",
     ),
     _kind(
         "proxy",
-        r"the proxy didn't let the connection through",
-        "The proxy didn't let the connection through. Check the system's proxy settings.",
+        r"the proxy didn't let the connection through|the proxy blocked the connection",
+        "The proxy blocked the connection. Check your proxy settings.",
     ),
     _kind(
         "unreached",
-        r"sift couldn't connect to",
-        "Sift couldn't connect for the download. Check the internet connection, and whether a "
-        "firewall blocks it.",
+        r"sift couldn't connect to \S+\. check (?:the|your) internet",
+        "Sift couldn't connect to download this. Check your internet connection and"
+        " whether a firewall blocks it.",
     ),
     _kind(
         "dropped",
-        r"the connection to \S+ dropped",
-        "The connection dropped partway. Check the internet connection, then run it again.",
+        r"the connection to \S+ dropped|lost its connection to \S+\. check your internet",
+        "The connection was lost. Check your internet connection, then try again.",
     ),
     _kind(
         "waiting-for-space",
-        r"waiting for space\b",
-        "It's waiting for space, because the disk is full. Free some space and it continues.",
+        r"waiting for space\b|continues when you free up disk space",
+        "The disk is full. This task continues when you free up disk space.",
     ),
     _kind(
         "database-busy",
         r"database is locked|database is busy",
-        "Sift's database was busy with other work for too long. Run it again.",
+        "Sift's database was busy for too long. Try again.",
     ),
     _kind(
         "took-too-long",
-        r"took too long and was stopped",
-        "A tool took too long and was stopped. The drive or share the file is on may have "
-        "stopped answering.",
+        r"took too long and was stopped|took too long, so sift stopped it",
+        "This took too long, so Sift stopped it. The file's drive or network share may"
+        " not be responding.",
     ),
     _kind(
         "disk-full",
         r"no space left on device|not enough space on the disk|\[errno 28\]|\[winerror 112\]"
         r"|database or disk is full",
-        "The disk ran out of room. Free some space, then run it again.",
+        "The disk is full. Free up disk space, then try again.",
     ),
     _kind(
         "missing",
         r"filenotfounderror|no such file|cannot find the (?:file|path)|noreadablecopy"
-        r"|known copies of this file"
+        r"|known copies of this file|any of the \d+ copies of this file"
         r"|\[winerror [23]\]|\[errno 2\]",
-        "A file it needed wasn't there. It may have been moved or deleted, or its drive isn't "
-        "connected.",
+        "Sift couldn't find a file it needed. Someone may have moved or deleted it, or"
+        " its drive isn't connected.",
     ),
     _kind(
         "refused-write",
         r"permissionerror|access is denied|permission denied|read-only file system"
         r"|\[winerror 5\]|\[errno 13\]",
-        "Sift wasn't allowed to write a file. The folder may be read-only, or another program "
-        "may be holding the file.",
+        "Sift couldn't save a file. The folder may be read-only, or another app may be"
+        " using the file.",
     ),
     _kind(
         "never-started",
         r"it couldn't start(?::|,? because) a file it needs",
-        "A tool Sift runs couldn't start, because a file it needs was in use or missing. Run it "
-        "again, and if it keeps happening, another program may be holding Sift's files.",
+        "Sift couldn't start one of its tools, because a file was missing or in use. Try"
+        " again. If it keeps happening, another app may be using Sift's files.",
     ),
     _kind(
         "arrived-damaged",
-        r"came in damaged",
-        "The download came in damaged, so it was removed. Run it again to download it afresh.",
+        r"came in damaged|download was damaged, so sift",
+        "The download was damaged, so Sift deleted it. Try again.",
     ),
     _kind(
         "format-not-processed",
         rf"(?:codec \((?:{'|'.join(DENIED)})\)|\] format) not on whitelist",
-        "This version of Sift doesn't process the file's format.",
+        "This version of Sift doesn't support the file's format.",
     ),
     _kind(
         "unreadable",
         r"could(?: not|n't) be decoded|image data not found|invalid data found when processing input"
         r"|invalid nal unit|moov atom not found|error while decoding|invalid sbit",
-        "A file couldn't be read. It may be damaged or only partly downloaded.",
+        "Sift couldn't open a file. It may be incomplete or damaged.",
     ),
 )
 
 #: What every other failure says: that the tool stopped, and where its own words are.
-OTHERWISE = "The tool it ran stopped with an error of its own, which the Failed list shows."
+OTHERWISE = "One of Sift's tools stopped with an error. See the Failed list for details."
 
 
 def kind_of(error: str) -> FailureKind | None:
@@ -272,30 +283,24 @@ VERDICT_WORDS: dict[str, str] = {
     "empty": "An empty file.",
     "unreadable": "Sift couldn't read the file.",
     "signature_not_allowed": "The file isn't a picture or a video.",
-    "extension_contradicts_signature": "The name and the contents disagree.",
-    "does_not_end_where_it_should": "The file ends early, so it may be only partly downloaded.",
-    "not_decodable": "The file wouldn't open.",
-    "format_not_processed": "This version of Sift doesn't process the file's format.",
-    "animated_webp_unreadable": "Sift couldn't read the GIF.",
-    "no_video_stream": "The file has no video in it.",
-    "pixels_exceeded": "The picture is too large to open safely.",
+    "extension_contradicts_signature": "The file's extension doesn't match its contents.",
+    "does_not_end_where_it_should": "The file is incomplete.",
+    "not_decodable": "Sift couldn't open the file.",
+    "format_not_processed": "This version of Sift doesn't support the file's format.",
+    "animated_webp_unreadable": "Sift couldn't open the GIF.",
+    "no_video_stream": "The file doesn't contain any video.",
+    "pixels_exceeded": "The picture is too large to open.",
     # Not on the refusal list: a stalled share is never a refusal of the file, so the scan does not
     # remember one (see `ingress.TRANSIENT_REASONS`). Said here because a pass can still record it.
     "timed_out": (
-        "Reading the file took too long. Its drive may be slow to answer, or the computer running "
-        "Sift may be busy."
+        "Opening the file took too long. Its drive may be slow, or the computer running"
+        " Sift may be busy."
     ),
-    "not_described": "Sift couldn't describe the file with the new Smart Search models.",
-    "no_frame": (
-        "Sift couldn't decode any frame of the file. The file may be damaged or only partly "
-        "downloaded."
-    ),
-    "no_frame_decoded": (
-        "Sift couldn't decode any moment of the file. The file may be damaged or only partly "
-        "downloaded."
-    ),
-    "no_copy": "No copy of this file could be read.",
-    "no_picture": "The file has no picture Sift can read.",
+    "not_described": "Sift couldn't process the file with the new Smart Search models.",
+    "no_frame": ("Sift couldn't open the file. It may be incomplete or damaged."),
+    "no_frame_decoded": ("Sift couldn't open the file. It may be incomplete or damaged."),
+    "no_copy": "Sift couldn't open any copy of this file.",
+    "no_picture": "The file doesn't contain a picture Sift can open.",
 }
 
 
@@ -304,7 +309,7 @@ def format_refused(name: str | None) -> str:
     would know rather than a tool's own word."""
     if name not in DENIED.values():
         return VERDICT_WORDS["format_not_processed"]
-    return f"This version of Sift doesn't process the {name} format."
+    return f"This version of Sift doesn't support the {name} format."
 
 
 #: Every sentence `format_refused` writes with a name in it.

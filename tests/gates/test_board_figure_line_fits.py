@@ -70,7 +70,7 @@ def test_every_cards_words_fit_beside_its_count() -> None:
             surveyed.append(words)
             if len(words) > FIGURE_WORDS:
                 long.append(f"{path.relative_to(ROOT)}:{line}: {words!r}")
-    assert "files enriched from names" in surveyed, "the survey stopped reading the cards"
+    assert "files assigned by filename" in surveyed, "the survey stopped reading the cards"
     assert long == []
 
 

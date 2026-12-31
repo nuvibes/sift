@@ -87,14 +87,14 @@ class RepairRun:
         from sift.kernel.db_repair import room_needed
 
         if self._state == "running":
-            raise RepairRefused("A repair is already running.")
+            raise RepairRefused("Sift is already repairing this library.")
         if not self._database.damage.writing_stopped:
-            raise RepairRefused("Nothing is damaged, so there's nothing to repair.")
+            raise RepairRefused("This library isn't damaged, so there's nothing to repair.")
         needed = room_needed(self._database.path)
         if self._free_bytes() < needed:
             raise RepairRefused(
-                f"The repair needs {size_said(needed)} free on the disk the library is on, and "
-                "the disk has less than that. Free some space and press Repair again."
+                f"The repair needs {size_said(needed)} of free disk space. Free up disk space,"
+                " then click Repair again."
             )
         self._size = needed // 2
         security_event("library.repair_started", by=by)

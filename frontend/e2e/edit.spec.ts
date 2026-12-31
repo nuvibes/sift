@@ -365,7 +365,8 @@ test('a photograph stored in two places asks which copy, and sends the one chose
 				? aVerdict()
 				: aVerdict({
 						allowed: false,
-						reason: 'This file is in more than one folder. Choose which copy to rename or move.',
+						reason:
+							'You have this file in more than one folder. Choose which copy to rename or move.',
 						output_filename: null
 					})
 	});
@@ -375,7 +376,7 @@ test('a photograph stored in two places asks which copy, and sends the one chose
 			contentType: 'application/json',
 			body: JSON.stringify({
 				can_organize: false,
-				reason: 'This file is in more than one folder. Choose which copy to rename or move.',
+				reason: 'You have this file in more than one folder. Choose which copy to rename or move.',
 				undo_move_id: null,
 				copies: [
 					{ location_id: 'l1', path: '/media/Photos/holiday.jpg' },
@@ -449,13 +450,13 @@ test('a refusal is shown and the button cannot be pressed', async ({ page }) => 
 		verdict: () =>
 			aVerdict({
 				allowed: false,
-				reason: 'The end you chose is past the end of the video.',
+				reason: 'The end you chose is after the end of the video.',
 				output_filename: null
 			})
 	});
 	await openTheEditor(page, 'Trim');
 
-	await expect(page.getByText('The end you chose is past the end of the video.')).toBeVisible();
+	await expect(page.getByText('The end you chose is after the end of the video.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save a copy' })).toBeDisabled();
 });
 

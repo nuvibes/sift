@@ -112,7 +112,10 @@ def test_a_machine_that_already_has_a_runtime_is_offered_nothing(
 
     refused = admin.post("/api/performance/accelerator")
     assert refused.status_code == 409
-    assert "won't replace GPU support you installed yourself" in refused.json()["detail"]
+    assert (
+        "The computer running Sift already has GPU support that you installed "
+        "yourself, so there's nothing to download."
+    ) in refused.json()["detail"]
 
 
 def test_no_screen_of_the_card_waits_for_a_runtime_that_does_not_answer(
@@ -145,8 +148,7 @@ def test_no_screen_of_the_card_waits_for_a_runtime_that_does_not_answer(
             refused = answers["POST", route]
             assert refused.status_code == 409
             assert refused.json()["detail"] == (
-                "Sift is still checking whether the models run on the GPU or the CPU. "
-                "Try again in a moment."
+                "Sift is checking whether the models can use the GPU. Try again in a moment."
             )
         assert answers["GET", models].json()["gpu"] is None
     finally:
@@ -177,7 +179,7 @@ def test_a_disk_without_the_room_is_refused_the_download_and_told_the_figure(
     answer = _as(client, "admin").post("/api/performance/accelerator")
 
     assert answer.status_code == 409
-    assert "GB free" in answer.json()["detail"]
+    assert "GB of free space on the drive with Sift's data, which has" in answer.json()["detail"]
     assert f"{accel.PEAK_BYTES / 1_000_000_000:.1f} GB" in answer.json()["detail"]
     assert _as(client, "admin").get("/api/performance/accelerator").json()["peak_bytes"] == (
         accel.PEAK_BYTES
@@ -192,7 +194,10 @@ def test_a_machine_with_no_card_is_refused_the_download(client: TestClient) -> N
     answer = _as(client, "admin").post("/api/performance/accelerator")
 
     assert answer.status_code == 409
-    assert "can't see a GPU" in answer.json()["detail"]
+    assert (
+        "Sift can't find a supported GPU. GPU support needs a dedicated NVIDIA or "
+        "AMD GPU with a working driver."
+    ) in answer.json()["detail"]
 
 
 def test_a_download_hands_back_the_job_doing_it(
@@ -235,7 +240,7 @@ def test_testing_the_card_says_what_is_wrong_rather_than_only_that_it_failed(
     body = _as(client, "admin").post("/api/performance/accelerator/test").json()
 
     assert body["works"] is False
-    assert "isn't downloaded" in body["problem"]
+    assert "You haven't downloaded GPU support yet." in body["problem"]
 
 
 def test_removing_it_when_there_is_nothing_to_remove_is_not_an_error(client: TestClient) -> None:
@@ -316,7 +321,7 @@ def test_a_backend_nobody_is_watching_refuses_and_says_so(client: TestClient) ->
     answer = _as(client, "admin").post("/api/performance/restart")
 
     assert answer.status_code == 409
-    assert "nothing would start it again" in answer.text
+    assert "Sift can't restart itself here. Close Sift and open it again." in answer.text
 
 
 def test_a_guest_cannot_restart_the_library(client: TestClient) -> None:

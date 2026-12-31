@@ -47,7 +47,7 @@ const REAL_MP4 = readFileSync(
 
 const TRANSCODE: Plan = {
 	route: 'transcode',
-	reason: "Your browser can't play HEVC, so Sift is converting the file as you watch.",
+	reason: "Your browser doesn't support HEVC, so Sift is transcoding the file while you watch.",
 	url: '/api/assets/p1/hls/index.m3u8',
 	scale_height: null,
 	projected_realtime: 3.2,
@@ -183,8 +183,8 @@ test('a file that would stall says so instead of spinning, and offers to try any
 		streamable: false,
 		projected_realtime: 0.6,
 		reason:
-			"Your browser can't play AV1, and the computer running Sift is too slow to convert " +
-			'the video without pauses. You can play the video anyway.'
+			"Your browser doesn't support AV1, and the computer running Sift is too slow to transcode " +
+			'the video without pauses. You can still play it.'
 	});
 
 	await page.goto('/browse');
@@ -206,15 +206,15 @@ test('the player says when a file is being converted', async ({ page }) => {
 		...TRANSCODE,
 		scale_height: 1080,
 		reason:
-			"Your browser can't play HEVC. The computer running Sift is too slow to convert the " +
-			'video at full size, so Sift is reducing it to 1080p.'
+			"Your browser doesn't support HEVC. The computer running Sift is too slow to transcode at " +
+			'full resolution, so Sift is using 1080p. You can change this limit in Settings > Playback.'
 	});
 
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
 
 	await page.getByRole('button', { name: 'Why Sift is transcoding this file' }).hover();
-	await expect(page.getByText('Sift is reducing it to 1080p')).toBeVisible();
+	await expect(page.getByText('Sift is using 1080p')).toBeVisible();
 });
 
 test('a real browser tells a bare mp4 apart from one with a codec (the direct-play premise)', async ({

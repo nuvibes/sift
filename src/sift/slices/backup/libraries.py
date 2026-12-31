@@ -114,14 +114,13 @@ _RESERVED = frozenset(
 
 #: What a library from a newer Sift is told, at every door: the same sentence the desktop app says.
 NEWER_REFUSAL = (
-    "That library was last opened by a newer version of Sift than this one. Update Sift, "
-    "then open it again. Nothing has been changed."
+    "That library is from a newer version of Sift. Update Sift, then open the library again."
 )
 
 
 _NO_SUPERVISOR = (
-    "This copy of Sift was started by hand, so it can't restart itself on another library. Open "
-    "the library the way this copy was started."
+    "Sift can't restart itself with another library because you started it manually."
+    " Open the library the same way you started Sift."
 )
 
 
@@ -186,8 +185,8 @@ _CANCEL_UNFINISHED = (
     "UPDATE jobs SET state = 'canceled', note = ?, updated_at = ? "
     "WHERE state IN ('queued', 'running', 'blocked', 'paused')"
 )
-DUPLICATED_NOTE = "Canceled in the copy when this library was duplicated."
-COPIED_NOTE = "Canceled when this library was created from a copy of another library."
+DUPLICATED_NOTE = "Canceled in the copy when you duplicated this library."
+COPIED_NOTE = "Canceled when you created this library from a copy of another one."
 
 
 def sign_everyone_out(database: Path) -> None:
@@ -321,13 +320,11 @@ def check_name(name: str) -> str:
     """The name as a folder name, or BadName. Trimmed; nothing else is changed."""
     trimmed = name.strip()
     if not trimmed or len(trimmed) > MAX_NAME:
-        raise BadName(f"Give the library a name of 1 to {MAX_NAME} characters.")
+        raise BadName(f"Enter a name with 1 to {MAX_NAME} characters.")
     if not _NAME.match(trimmed) or trimmed.endswith("."):
-        raise BadName(
-            "Use letters, numbers and spaces for the name, starting with a letter or a number."
-        )
+        raise BadName("Use letters, numbers and spaces, and start with a letter or number.")
     if trimmed.split(".")[0].strip().lower() in _RESERVED:
-        raise BadName("That name is reserved by Windows. Choose another.")
+        raise BadName("Windows reserves that name. Choose another one.")
     return trimmed
 
 
@@ -556,9 +553,7 @@ class LibrariesService:
         known = await asyncio.to_thread(self._known)
         chosen = next((one for one in known if one.id == library), None)
         if chosen is None:
-            raise UnknownLibrary(
-                "That library is no longer on the list. Reload the page to see the current list."
-            )
+            raise UnknownLibrary("That library isn't on the list anymore. Reload the page.")
         if chosen is known[0]:
             return False
         self._require_supervisor()
@@ -567,33 +562,33 @@ class LibrariesService:
         report = await asyncio.to_thread(inspect_database, database)
         if report.verdict == VERDICT_EMPTY:
             raise NotALibrary(
-                "Sift can't find that library any more. If the library is on another drive or a "
-                "share, check that the drive or share is connected."
+                "Sift can't find that library. If it's on another drive or a network share, check"
+                " that it's connected."
             )
         if report.verdict == VERDICT_NEWER:
             raise NotALibrary(NEWER_REFUSAL)
         if report.verdict not in (VERDICT_CURRENT, VERDICT_OLDER):
             raise NotALibrary(
                 report.detail
-                or "There's no library in that folder that this copy of Sift can read."
+                or "That folder doesn't contain a library this version of Sift can open."
             )
         if not await asyncio.to_thread(is_writable, chosen.data_dir):
             raise NotALibrary(
-                "Sift can't write to that library's folder, so Sift can't open the library."
+                "Sift doesn't have permission to change files in that library's folder, so it"
+                " can't open the library."
             )
         if report.verdict == VERDICT_OLDER:
             if not upgrade:
                 raise NeedsUpgrade(
-                    "That library was last opened by an older Sift. Opening the library here "
-                    "upgrades it in one direction, and Sift saves a backup copy first."
+                    "That library is from an older version of Sift. Opening it here upgrades it"
+                    " permanently. Sift saves a backup first."
                 )
             # A backup copy that could not be made is a refusal: the screen promises a way back.
             try:
                 copy = await asyncio.to_thread(copy_database_aside, database)
             except (OSError, DatabaseError) as failed:
                 raise NotALibrary(
-                    "Sift couldn't save a backup copy of that library, so the library wasn't "
-                    "opened."
+                    "Sift didn't open that library, because it couldn't save a backup first."
                 ) from failed
             log.info("libraries.backed_up", copy=str(copy))
 
@@ -756,10 +751,7 @@ class LibrariesService:
         for state in (JobState.QUEUED, JobState.RUNNING):
             waiting = await queue.list(job_type=LIBRARY_DUPLICATE, state=state, limit=1)
             if waiting.total:
-                raise Busy(
-                    "This library is already being duplicated. Try again when the copy has "
-                    "finished."
-                )
+                raise Busy("Sift is already duplicating this library. Try again when it's done.")
         known = self._sizes.total(await asyncio.to_thread(self._sized, pictures=pictures))
         if known is not None:
             need = known + await asyncio.to_thread(_database_bytes, self._db.path)
@@ -824,7 +816,7 @@ class LibrariesService:
             await asyncio.to_thread(shutil.rmtree, system_path(root), True)
             raise
         await context.set_progress(1.0)
-        await context.set_note(f"{root.name} is ready to open from the list whenever you want.")
+        await context.set_note(f"{root.name} is ready. You can open it from the list.")
         log.info("libraries.duplicated", pictures=pictures, files=len(files), size_bytes=done)
 
     async def choose_opening(self, library: str | None) -> None:
@@ -835,10 +827,7 @@ class LibrariesService:
             known = await asyncio.to_thread(self._known)
             found = next((one for one in known if one.id == library), None)
             if found is None:
-                raise UnknownLibrary(
-                    "That library is no longer on the list. Reload the page to see the "
-                    "current list."
-                )
+                raise UnknownLibrary("That library isn't on the list anymore. Reload the page.")
             chosen = {"data_dir": str(found.data_dir), "cache_dir": str(found.cache_dir)}
 
         def write() -> None:
@@ -856,21 +845,19 @@ class LibrariesService:
             known = await asyncio.to_thread(self._known)
             chosen = next((one for one in known if one.id == library), None)
             if chosen is None:
-                raise UnknownLibrary(
-                    "That library is no longer on the list. Reload the page to see the "
-                    "current list."
-                )
+                raise UnknownLibrary("That library isn't on the list anymore. Reload the page.")
             if chosen is known[0]:
                 raise NotDeletable(
-                    "Sift can't delete the library it has open. Open another library first."
+                    "You can't delete the library that's open. Open another library first."
                 )
             if not chosen.in_folder:
                 raise NotDeletable(
-                    "That library is outside Sift's libraries folder, so Sift won't delete it. "
-                    "Remove the library from the list instead."
+                    "Sift can't delete a library outside its own libraries folder. Remove it "
+                    "from the"
+                    " list instead."
                 )
             if typed.strip() != chosen.name:
-                raise NotDeletable(f"Type {chosen.name} exactly to delete it.")
+                raise NotDeletable(f"To delete the library, enter {chosen.name} exactly.")
             root = chosen.data_dir.parent
             try:
                 await asyncio.to_thread(recycle, root)
@@ -886,13 +873,11 @@ class LibrariesService:
         known = await asyncio.to_thread(self._known)
         chosen = next((one for one in known if one.id == library), None)
         if chosen is None:
-            raise UnknownLibrary(
-                "That library is no longer on the list. Reload the page to see the current list."
-            )
+            raise UnknownLibrary("That library isn't on the list anymore. Reload the page.")
         if chosen is known[0] or chosen.in_folder:
             raise NotDeletable(
-                "You can only remove a library from the list if it's outside Sift's "
-                "libraries folder and isn't open."
+                "You can only remove a library from the list if it isn't open and is outside"
+                " Sift's libraries folder."
             )
 
         def write() -> None:
@@ -935,16 +920,16 @@ class LibrariesService:
             raise BadPlace("Choose a folder outside every library's own folders.")
         if await self._backup.in_a_library_folder(await asyncio.to_thread(real_path, folder)):
             raise BadPlace(
-                "That folder is part of your library, and Sift never keeps its own files there. "
-                "Choose a folder outside your libraries."
+                "That folder is part of your library. Choose a folder outside your libraries for"
+                " Sift's data."
             )
         if not await asyncio.to_thread(is_writable, folder, making="folder"):
             raise BadPlace(NOT_WRITABLE)
         if any(library.name.lower() == chosen.lower() for library in known):
-            raise NameTaken("There's already a library by that name. Choose another.")
+            raise NameTaken("You already have a library with that name. Choose another one.")
         root = folder / chosen
         if await asyncio.to_thread(os.path.exists, system_path(root)):
-            raise NameTaken("There's already a folder by that name. Choose another.")
+            raise NameTaken("A folder with that name already exists. Choose another one.")
         return root
 
     def _keep_elsewhere(self, root: Path, data_dir: Path, cache_dir: Path) -> None:
@@ -957,10 +942,10 @@ class LibrariesService:
         chosen = check_name(name)
         folder = self.folder
         if any(member.name.lower() == chosen.lower() for member in await self._listing(folder)):
-            raise NameTaken("There's already a library by that name. Choose another.")
+            raise NameTaken("You already have a library with that name. Choose another one.")
         root = folder / chosen
         if await asyncio.to_thread(os.path.exists, system_path(root)):
-            raise NameTaken("There's already a folder by that name. Choose another.")
+            raise NameTaken("A folder with that name already exists. Choose another one.")
         return root
 
     @staticmethod
@@ -1031,9 +1016,9 @@ class LibrariesService:
 def _no_room(need: int) -> str:
     """The refusal for a drive without room, with the size in the unit somebody reads."""
     return (
-        "There isn't enough free space for the copy, which needs about "
-        f"{size_said(need + ROOM_TO_SPARE)} on the drive your libraries are on. Free some space, "
-        "or leave out the pictures Sift generated."
+        f"The copy needs about {size_said(need + ROOM_TO_SPARE)} of free space on the"
+        " drive your libraries are on. Free up disk space, or don't include generated"
+        " pictures."
     )
 
 

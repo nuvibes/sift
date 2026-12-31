@@ -26,7 +26,7 @@ TroubleReason = Literal["proxy_unreachable", "proxy_sign_in", "proxy_refused"]
 #: What a proxy's failure says, by reason: the cause, then what to check.
 PROXY_TROUBLE: dict[TroubleReason, tuple[str, str]] = {
     "proxy_unreachable": (
-        "the proxy the computer running Sift is set to use didn't answer",
+        "the computer running Sift uses a proxy that didn't respond",
         "Check the proxy settings on the computer running Sift.",
     ),
     "proxy_sign_in": (

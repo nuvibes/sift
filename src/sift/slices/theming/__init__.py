@@ -112,10 +112,10 @@ register_setting(
     section="Appearance",
     label="Background",
     disclosure=(
-        "Obsidian is true black. Midnight is near-black, and the one Sift starts with. Graphite "
-        "and Chrome are the same neutral gray, one darker and one a little lighter."
+        "Obsidian is pure black. Midnight is almost black, and it's the default. Graphite"
+        " and Chrome are neutral grays, and Chrome is lighter."
     ),
-    help="Choose the color behind everything in Sift.",
+    help="Choose Sift's background color.",
     # Not asked at first run: nothing lasting is lost by never being asked.
 )
 
@@ -129,10 +129,10 @@ register_setting(
     section="Appearance",
     label="Accent color",
     disclosure=(
-        "The six named colors have the same brightness, so none is harder to see. Custom starts "
-        "from a color you choose and is adjusted to stay just as legible."
+        "All six colors have the same brightness, so they're equally easy to see. Sift"
+        " adjusts custom colors so they're easy to see too."
     ),
-    help="Choose the color that marks what's selected, focused or playing.",
+    help="Choose the color for anything that's selected, focused or playing.",
 )
 
 register_setting(
@@ -144,8 +144,8 @@ register_setting(
     validator=_colour,
     section="Appearance",
     label="Custom accent color",
-    help="Type the color a custom accent starts from, as # and six digits.",
-    disclosure="Used only while Accent color is Custom.",
+    help="Enter a custom accent color as a hex code, such as #6366F1.",
+    disclosure="This only applies when Accent color is Custom.",
 )
 
 register_setting(
@@ -157,8 +157,8 @@ register_setting(
     validator=_swatches,
     section="Appearance",
     label="Saved accent colors",
-    help="Save up to ten colors under the six named accents.",
-    disclosure="Press a saved color to use it as your custom accent.",
+    help="Save up to ten custom colors.",
+    disclosure="Click a saved color to use it.",
 )
 
 register_setting(
@@ -170,8 +170,8 @@ register_setting(
     choice_labels=DISPLAY_FACE_LABELS,
     section="Appearance",
     label="Main font",
-    help="Choose the typeface for headings and numbers.",
-    disclosure="The sizes never change, only the shapes of the letters.",
+    help="Choose the font for headings and numbers.",
+    disclosure="This doesn't change the text size.",
 )
 
 register_setting(
@@ -183,8 +183,8 @@ register_setting(
     choice_labels=BODY_FACE_LABELS,
     section="Appearance",
     label="Secondary font",
-    help="Choose the typeface for everything you read, such as rows, help and the words on a button.",
-    disclosure="Each of the six pairings sets both fonts, and you can change either one by itself.",
+    help="Choose the font for all other text.",
+    disclosure="Font pairings set both fonts, and you can still change each one separately.",
 )
 
 register_setting(
@@ -197,7 +197,7 @@ register_setting(
     section="Appearance",
     # "Clock" under the pane's "Time" heading, so the row does not repeat the heading's word.
     label="Clock",
-    help="Choose how Sift writes a time of day, such as when a file was added or a task last ran.",
+    help="Choose how Sift shows the time.",
 )
 
 __all__ = [

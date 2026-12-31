@@ -48,7 +48,7 @@ OTHER_ROUTE = "other"
 RecordingId = Annotated[str, InPath(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")]
 Admin = Annotated[Viewer, Depends(require_admin)]
 
-_NOT_FOUND = "That recording is no longer kept."
+_NOT_FOUND = "That recording was deleted."
 
 
 def _leaves(routes: list[BaseRoute]) -> Iterator[str]:
@@ -157,7 +157,7 @@ async def start(request: Request, _admin: Admin) -> RecordingStarted:
         )
     except AlreadyRecording:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "A recording is already running. Stop it first."
+            status.HTTP_409_CONFLICT, "A recording is already in progress. Stop it first."
         ) from None
     return RecordingStarted(
         id=running.id,

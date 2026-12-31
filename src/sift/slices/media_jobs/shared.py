@@ -185,8 +185,8 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
         # reads as zero, or whose only frames are unreadable, leaves no frame to save.
         if not await asyncio.to_thread(os.path.exists, system_path(staging)):
             raise Unusable(
-                "Sift couldn't decode a frame at that moment of the file. The file may be cut "
-                "short, or may not be the kind of media its name says."
+                "Sift couldn't open that part of the file. The file may be incomplete, or its"
+                " extension may be wrong."
             )
         await asyncio.to_thread(shutil.move, system_path(staging), system_path(destination))
     except (OSError, FFmpegError) as error:
@@ -202,8 +202,9 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
 ROOM_FLOOR = 1_000_000_000
 
 _NO_ROOM = (
-    "Waiting for space, because the disk Sift keeps its pictures on has less than "
-    f"{size_said(ROOM_FLOOR)} free. Free some space and the task continues."
+    "The disk Sift uses for thumbnails and previews has less than "
+    f"{size_said(ROOM_FLOOR)} of free space. This task continues when you free up disk"
+    " space."
 )
 
 

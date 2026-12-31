@@ -129,7 +129,7 @@ def test_the_listener_sections_are_refused(section: str, body: str) -> None:
     `[UDPProxyTunnel]` on `0.0.0.0:53` would forward LAN traffic out of the tunnel's account."""
     carrying = f"{WHOLE}\n{section}\n{body}"
 
-    with pytest.raises(TunnelConfigInvalid, match="does more than connect"):
+    with pytest.raises(TunnelConfigInvalid, match="doesn't support the"):
         _check_no_listeners(carrying.lower(), carrying)
 
 

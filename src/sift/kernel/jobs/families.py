@@ -32,7 +32,7 @@ FAMILY_LABELS: dict[Family, str] = {
     Family.GENERATE: "Generate",
     Family.FINGERPRINT: "Fingerprint",
     Family.IDENTIFY: "Identify",
-    Family.SEMANTIC: "Describe files for Smart Search",
+    Family.SEMANTIC: "Process files for Smart Search",
     Family.OTHER: "Other",
 }
 

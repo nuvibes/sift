@@ -119,7 +119,7 @@ class _DryRuns:
         for root in roots:
             planned = await plan_scan(self._store, service, root, first=NAMED * 5)
             if not planned.answered:
-                refusals.append(f"{root.name} didn't answer, so nothing in it was planned.")
+                refusals.append(f"{root.name} didn't respond, so Sift didn't plan anything in it.")
                 continue
             moved += 0 if planned.folders is None else len(planned.folders.moves.pairs)
             new += planned.new
@@ -271,7 +271,7 @@ class _DryRuns:
             names=await self.files_named(viewer, asking) if count else (),
             nameable=count,
             doing=f"would ask {_listed(boxes)} about {_counted(count, 'file', 'files')}",
-            idle="has nothing to do. Every file has already been asked about.",
+            idle="has nothing to do. Sift already looked up every file.",
         )
 
     async def song_names(self, _only: tasks.Selection, viewer: Viewer) -> tasks.Plan:
@@ -294,10 +294,10 @@ class _DryRuns:
             names=await self.files_named(viewer, planned.first) if planned.files else (),
             nameable=planned.files,
             doing=(
-                f"would ask AcoustID about {_counted(planned.files, 'file', 'files')}, sending "
-                "each one's music fingerprint and length"
+                f"would look up {_counted(planned.files, 'file', 'files')} on AcoustID, using each"
+                " file's music fingerprint and length"
             ),
-            idle="has nothing to do. Every file with a music fingerprint has a song or an answer.",
+            idle="has nothing to do. Sift already looked up every file with a music fingerprint.",
         )
 
     async def automatic_backup(self, _only: tasks.Selection, _viewer: Viewer) -> tasks.Plan:

@@ -98,7 +98,7 @@ def test_start_stop_joins_the_browsers_request_to_its_server_line(client: TestCl
     # Stopped from a browser that did not press Start: the server's half alone, said so.
     again_id = client.post("/api/diagnosis/start").json()["id"]
     alone = client.post(f"/api/diagnosis/{again_id}/stop", json={"browser": None}).json()
-    assert any("browser's side wasn't recorded" in note for note in alone["notes"])
+    assert any("didn't get data from this browser" in note for note in alone["notes"])
 
 
 @pytest.mark.parametrize(

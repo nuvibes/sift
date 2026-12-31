@@ -41,10 +41,10 @@ MAX_NOTES_CHARS = 20_000
 MAX_PAGE_CHARS = 2048
 
 #: What the task's row says when the feed was not read.
-UNREAD = "Sift couldn't read the list of Sift releases"
+UNREAD = "Sift couldn't check for updates"
 
 #: What it says where Sift was started with no address to read one from: outside the desktop app.
-NO_LIST = "Sift has no list of releases to check, so it can't tell you about a newer version"
+NO_LIST = "Sift can't check for updates because it doesn't have a list of releases"
 
 DISMISSED_KEY = "updates.dismissed_version"
 ENABLED_KEY = "updates.check_for_new_versions"

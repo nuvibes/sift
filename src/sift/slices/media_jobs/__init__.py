@@ -67,10 +67,10 @@ router.include_router(piles)
 register_schedule(
     ScheduledTask(
         id="unplayed-copies",
-        title="Delete copies nobody plays",
+        title="Delete unplayed copies",
         explain=(
-            "Free disk space by deleting the playback copies of videos that nobody has played "
-            f"for {UNPLAYED_COPY_DAYS} days."
+            f"Deletes playback copies of videos you haven't played for {UNPLAYED_COPY_DAYS}"
+            " days to free up disk space."
         ),
         job_type=UNPLAYED_COPIES,
         when_default=WHEN_QUIET,

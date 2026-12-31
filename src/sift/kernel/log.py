@@ -491,10 +491,10 @@ def user_safe_message(error: Exception) -> str:
     if isinstance(error, PermissionError):
         return "You don't have access to that."
     if isinstance(error, FileNotFoundError):
-        return "That's no longer available."
+        return "That isn't available anymore."
     if isinstance(error, TimeoutError):
         return "That took too long. Try again."
-    return "Something went wrong. If it keeps happening, ask the person running this Sift."
+    return "Something went wrong. If it keeps happening, contact the admin."
 
 
 # --- Timing ------------------------------------------------------------------------------

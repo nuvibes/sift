@@ -32,9 +32,9 @@ To choose what guests can do, use [Settings > User Management](/settings/users#u
 
 ### Keep your history
 
-Record what you watch, open and search for, so Insights can show how you use your library.
+Record what you watch, open and search for, so Insights can show how you use Sift.
 
-Your history stays on the computer running Sift, and only you can see it. Turn off Keep your history to pause it. Nothing new is recorded until you turn Keep your history on again.
+Only you can see your history, and it never leaves the computer running Sift. Turning this off doesn't delete the history you already have.
 
 - **Path**: [Settings > Privacy and Security > Keep your history](/settings/privacy#history.keep)
 - **Default**: On
@@ -44,9 +44,9 @@ Your history stays on the computer running Sift, and only you can see it. Turn o
 
 ### Public address
 
-Enter the web address for reaching Sift from outside your network, or leave it empty to allow only your network.
+Set the web address you use to open Sift from outside your network. Leave this empty to only allow your own network.
 
-For example sift.example.com. The address must use HTTPS, through a tunnel or a proxy you set up. From outside, an admin needs a sign-in code, and nobody can change settings that affect the computer running Sift.
+For example, sift.example.com. It needs to use HTTPS through a tunnel or proxy you set up. From outside your network, admins need a sign-in code, and nobody can change settings for the computer running Sift.
 
 - **Path**: [Settings > Privacy and Security > Public address](/settings/privacy#network.public_address)
 - **Default**: empty
@@ -56,9 +56,9 @@ For example sift.example.com. The address must use HTTPS, through a tunnel or a 
 
 ### Hide your profile folder in paths
 
-Blur the name of your Windows profile folder wherever a file's full location is shown.
+Blur the name of your Windows profile folder in file paths.
 
-Your Windows sign-in name is often that folder's name. Sift removes the name before a path reaches your browser. Only paths inside your profile folder on the computer running Sift change, since no other path holds the name. A file on another drive or on a network share, such as a NAS, is shown with its path as it is.
+This folder often has the same name you use to sign in to Windows. Sift only blurs it in paths inside your profile folder on the computer running Sift, not on other drives or network shares.
 
 - **Path**: [Settings > Privacy and Security > Hide your profile folder in paths](/settings/privacy#paths.hide_account_name)
 - **Default**: Off
@@ -183,5 +183,5 @@ Deletes searches older than the limit in [Settings > Privacy and Security](/sett
 
 - **Path**: [Settings > Privacy and Security > Delete old search history](/settings/privacy#search.keep_records_days)
 - **Default**: During quiet hours
-- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Choices**: On a schedule, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library

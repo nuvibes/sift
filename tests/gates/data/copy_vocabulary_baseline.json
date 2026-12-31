@@ -1,47 +1,4 @@
 {
 	"_note": "Server copy, counted per check per file against tests/gates/data/vocabulary.json. Each number may only FALL. Record a fall with: python -m tests.gates.test_copy_vocabulary --record",
-	"wrong_words": {},
-	"plainer_words": {
-		"src/sift/kernel/content/library.py": 3,
-		"src/sift/kernel/destination.py": 1,
-		"src/sift/kernel/fetch.py": 1,
-		"src/sift/kernel/front_door.py": 1,
-		"src/sift/kernel/jobs/failure_words.py": 8,
-		"src/sift/kernel/lanes.py": 1,
-		"src/sift/kernel/library_write.py": 2,
-		"src/sift/kernel/ml/accel.py": 2,
-		"src/sift/kernel/ml/child.py": 3,
-		"src/sift/kernel/ml/runtime.py": 1,
-		"src/sift/kernel/ml/steps.py": 1,
-		"src/sift/kernel/public_net.py": 1,
-		"src/sift/kernel/records.py": 4,
-		"src/sift/kernel/storage_waits.py": 1,
-		"src/sift/kernel/subprocess.py": 2,
-		"src/sift/kernel/system_proxy.py": 1,
-		"src/sift/kernel/tidy.py": 1,
-		"src/sift/slices/backup/__init__.py": 1,
-		"src/sift/slices/backup/libraries.py": 1,
-		"src/sift/slices/backup/service.py": 3,
-		"src/sift/slices/desktop/router.py": 1,
-		"src/sift/slices/diagnosis/findings.py": 3,
-		"src/sift/slices/diagnosis/verdict.py": 2,
-		"src/sift/slices/media_jobs/share_pace.py": 1,
-		"src/sift/slices/performance/benchmark.py": 2,
-		"src/sift/slices/performance/settings.py": 4,
-		"src/sift/slices/player/__init__.py": 4,
-		"src/sift/slices/settings_hub/service.py": 2,
-		"src/sift/slices/tasks/settings.py": 1,
-		"src/sift/slices/theater/__init__.py": 1,
-		"src/sift/wiring/dry_runs.py": 1,
-		"src/sift/wiring/readiness.py": 1,
-		"src/sift/wiring/tasks.py": 2
-	},
-	"capital_names": {
-		"src/sift/kernel/records.py": 3,
-		"src/sift/kernel/tidy.py": 2,
-		"src/sift/slices/insights/recaps_voice_lines.py": 7,
-		"src/sift/wiring/dry_runs.py": 1,
-		"src/sift/wiring/products.py": 1,
-		"src/sift/wiring/tasks.py": 2
-	}
+	"wrong_words": {}
 }

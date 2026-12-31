@@ -74,12 +74,12 @@ def register() -> None:
         section="Performance",
         label="Suggest downloading the models",
         help=(
-            "Show a suggestion on Browse to download the models that faces, Smart Search and "
-            "watermarks need."
+            "Show a reminder on Browse to download the models for facial recognition, Smart"
+            " Search and watermarks."
         ),
         disclosure=(
-            "Pressing Not now on the suggestion stops Sift from showing it. You can still download the "
-            "models here, under Models."
+            "Clicking Not now also turns this off. You can still download the models here,"
+            " under Models."
         ),
     )
     # Retired into `tasks.faces.when`; the key stays as the name the import gate reads.
@@ -95,12 +95,12 @@ def _register_counts() -> None:
         label="Tasks at the same time",
         automatic_label="Automatic",
         disclosure=(
-            "Automatic is the number the benchmark measured, or an estimate from your CPU until the "
-            "benchmark has run. A change takes effect within seconds, with no restart."
+            "Automatic uses the benchmark's result, or an estimate based on your CPU until"
+            " you run the benchmark. Changes apply within seconds."
         ),
         help=(
-            "Run more background tasks together to finish sooner, or fewer to keep the computer "
-            "running Sift quick."
+            "Choose how many background tasks run at the same time. More tasks finish sooner,"
+            " but can slow down the computer running Sift."
         ),
         minimum=AUTOMATIC,
         maximum=MAX_MANUAL_WORKERS,
@@ -113,10 +113,10 @@ def _register_counts() -> None:
         label="Previews at the same time",
         automatic_label="Automatic",
         disclosure=(
-            "Previews use the most CPU. Automatic is the number the benchmark measured, or half the "
-            "tasks above until the benchmark has run."
+            "Previews use the most CPU. Automatic uses the benchmark's result, or half the"
+            " number of tasks until you run the benchmark."
         ),
-        help="Limit how many hover previews and scrubber strips are generated at the same time.",
+        help="Choose how many hover previews and scrubber strips Sift generates at the same time.",
         minimum=AUTOMATIC,
         maximum=MAX_MANUAL_WORKERS,
     )
@@ -129,11 +129,13 @@ def _register_counts() -> None:
         automatic_label="Automatic",
         # A limit, never topped up with an idle share (`kernel.budget`).
         disclosure=(
-            "Automatic lets scans share the tasks above, and use all of them when nothing else "
-            "is running. A number is a limit, and Sift never runs more scans at the same time "
-            "than that number."
+            "Automatic lets scans use any tasks that aren't busy. If you choose a number,"
+            " Sift never runs more scans than that at the same time."
         ),
-        help="Limit scans when they keep a slow disk or a network share too busy to browse.",
+        help=(
+            "Choose how many folders Sift scans at the same time. Lower this if scanning"
+            " makes a drive or network share slow to browse."
+        ),
         minimum=AUTOMATIC,
         maximum=MAX_MANUAL_WORKERS,
     )
@@ -145,12 +147,12 @@ def _register_counts() -> None:
         label="Files read per share",
         automatic_label="Automatic",
         disclosure=(
-            "A share slows down when too many files are read together. Automatic reads each "
-            "share at the number the benchmark measured for it, and two from a share not "
-            "measured yet. A number here is used for every share instead. A "
-            "local drive is never limited."
+            "Reading too many files at the same time slows down a network share. Automatic"
+            " uses the benchmark's result for each one, or two files until you run the"
+            " benchmark. If you choose a number, it applies to every network share. It"
+            " doesn't affect local drives."
         ),
-        help="Limit how many files Sift opens at the same time from each network share.",
+        help="Choose how many files Sift can read at the same time from each network share.",
         minimum=AUTOMATIC,
         maximum=MAX_READS_AT_ONCE,
     )
@@ -165,11 +167,10 @@ def _register_import_work() -> None:
         section="Importing",
         label="Generate fingerprints",
         disclosure=(
-            "When off, new files aren't fingerprinted, so they can't be matched on the "
-            "stash-boxes or found as duplicates. To catch up, turn on Generate fingerprints and press "
-            "Run now on Generate."
+            "If you turn this off, Sift can't find duplicates or stash-box matches for new"
+            " files. To process them later, turn this on again and use Run now on Generate."
         ),
-        help="Generate the fingerprint that finds duplicates and matches a file on the stash-boxes.",
+        help="Create fingerprints, which Sift uses to find duplicates and stash-box matches.",
     )
     remove_setting(
         GENERATE_THUMBNAILS_KEY,
@@ -183,10 +184,10 @@ def _register_import_work() -> None:
         section="Importing",
         label="Generate hover previews",
         disclosure=(
-            "Hover previews use the most CPU, so turning them off saves the most on a busy scan. "
-            "Videos still play in full when you open them."
+            "Hover previews use the most CPU, so turning them off speeds up scans the most."
+            " This doesn't affect normal playback."
         ),
-        help="Generate the short clip that plays when you hover over a video.",
+        help="Generate the preview that plays when you point at a video.",
     )
     register_setting(
         key=PREVIEW_SHAPE_KEY,
@@ -197,11 +198,10 @@ def _register_import_work() -> None:
         choices=[shape.key for shape in PREVIEW_SHAPES],
         choice_labels=tuple(shape.label for shape in PREVIEW_SHAPES),
         disclosure=(
-            "A long video is sampled across its whole length, and a short one plays from the "
-            "beginning. Both cut to a new moment every 1.5 seconds. Changing this generates every "
-            "preview again in the background."
+            "Previews show moments from the whole video, and change every 1.5 seconds. If you"
+            " change this, Sift generates every preview again in the background."
         ),
-        help="Choose how long a hover preview plays.",
+        help="Choose the length of hover previews.",
     )
     register_setting(
         key=GENERATE_SPRITES_KEY,
@@ -209,8 +209,10 @@ def _register_import_work() -> None:
         default=True,
         section="Importing",
         label="Generate scrubber strips",
-        disclosure="When off, the scrubber still works but can't show where you are dragging to.",
-        help="Generate the row of frames you see while dragging along a video.",
+        disclosure=(
+            "If you turn this off, you can still skip through videos, but without preview frames."
+        ),
+        help="Generate the preview frames that show when you drag along a video's progress bar.",
     )
     register_setting(
         key=REPAIR_PLAYBACK_KEY,
@@ -219,14 +221,12 @@ def _register_import_work() -> None:
         section="Importing",
         label="Repair videos that stutter when skipping",
         disclosure=(
-            "Some files store their sound far from their picture, which makes skipping around "
-            "stutter. The first time you play one, Sift creates a corrected copy and plays that, "
-            "and your own file is never changed. "
-            "Each copy is a whole second file, so a copy nobody plays for 7 days is deleted. "
-            "Turning this off stops new copies and keeps the ones already created, which you can "
-            "delete in Settings > Maintenance."
+            "Some video files are slow to skip through because of how they store sound. Sift"
+            " creates an optimized copy the first time you play one, and never changes the"
+            " original. Sift deletes copies you haven't played for 7 days. Turning this off"
+            " keeps existing copies, which you can delete in Settings > Maintenance."
         ),
-        help="Play a corrected copy of a video whose sound and picture are stored far apart.",
+        help="Create an optimized copy of videos that stutter when you skip through them.",
     )
 
 
@@ -238,14 +238,13 @@ def _register_step_back() -> None:
         section="Performance",
         label="Use less system resources while you're working",
         disclosure=(
-            "Sift is then in eco mode, so the computer running Sift stays quick. Sift checks every few seconds. "
-            "After a minute with no keyboard, mouse, video or use of Sift from any device, "
-            "it goes back to its usual number of tasks. Reading the keyboard and mouse works "
-            "only on Windows."
+            "This turns on eco mode while you're using the keyboard or mouse, watching a"
+            " video or using Sift on any device. Sift goes back to normal after a minute"
+            " without activity. Detecting the keyboard and mouse only works on Windows."
         ),
         help=(
-            "Give background tasks less of the computer running Sift while you type, watch or use "
-            "Sift from any device."
+            "Slow down background tasks while you're using the computer running Sift, or"
+            " using Sift on any device."
         ),
     )
     register_setting(
@@ -255,14 +254,12 @@ def _register_step_back() -> None:
         section="Performance",
         label="Use less system resources while other programs are busy",
         disclosure=(
-            "Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU "
-            "are with other programs, not counting its own work. Once other programs have been "
-            "quiet for a minute, Sift goes back to its usual number of tasks. Reading what "
-            "other programs use works only on Windows."
+            "This turns on eco mode while other apps are using a lot of the CPU or GPU. Sift"
+            " goes back to normal after a minute. This only works on Windows."
         ),
         help=(
-            "Give background tasks only a share of the computer running Sift while other programs "
-            "keep it busy."
+            "Slow down background tasks while other apps are using a lot of the computer"
+            " running Sift."
         ),
     )
     register_setting(
@@ -275,13 +272,12 @@ def _register_step_back() -> None:
         unit="%",
         label="System resource usage in eco mode",
         disclosure=(
-            "Sift is in eco mode while you're working or using Sift, a video is playing or "
-            "other programs are busy. The two settings above choose which. Every kind of task "
-            "shares this amount, and a task's own share, such as the one for recognizing faces, "
-            "is a share of it. Eco mode limits how much of the CPU your background tasks use, "
-            "not how much of the GPU."
+            "Sift uses eco mode while you're working, using Sift or watching a video, or"
+            " while other apps are busy. You can choose which with the two settings above."
+            " All of your tasks share this limit, including facial recognition. Eco mode"
+            " limits how much of the CPU your background tasks use, not how much of the GPU."
         ),
-        help="Choose how much of the computer running Sift background tasks use in eco mode.",
+        help="Choose how much of the computer running Sift background tasks can use in eco mode.",
     )
 
 

@@ -914,8 +914,8 @@ async def test_a_run_that_could_not_measure_says_why_and_sets_nothing(
     said = benchmark.failed_sentence("the video encoder couldn't be run")
     assert str(raised.value) == said
     assert said == (
-        "Sift couldn't run the benchmark because the video encoder couldn't be run. "
-        "You can run the benchmark from Settings > Performance."
+        "Sift couldn't run the benchmark because the video encoder couldn't be "
+        "run. You can run it in Settings > Performance."
     )
     assert first.run is not None and (first.run.state, first.run.said) == ("failed", said)
     assert await _receipts(temp_db) == []
@@ -1359,7 +1359,7 @@ async def test_a_run_pauses_the_waiting_work_it_holds_back_and_its_end_starts_it
 
     assert drained.paused == 1 and await state(waiting) is JobState.PAUSED
     assert drained.said() == ["Sift paused 1 task while it measured and started it again after."]
-    assert drained.holding() == "Sift paused 1 task until the benchmark is done."
+    assert drained.holding() == "Paused 1 task until the benchmark is done."
     assert tasks_said(2779) == "2,779 tasks"
     assert await state(later) is JobState.QUEUED
     await undrain(job_queue, drained)
@@ -1369,8 +1369,8 @@ async def test_a_run_pauses_the_waiting_work_it_holds_back_and_its_end_starts_it
 
 def test_the_note_says_how_long_the_last_run_of_its_kind_took_here() -> None:
     assert benchmark.running_said(last=724.0) == (
-        "Benchmarking the computer running Sift so Sift can make the best use of it. "
-        "The last benchmark here took about 12 minutes."
+        "Benchmarking the computer running Sift to find the fastest settings. The "
+        "last benchmark took about 12 minutes."
     )
     assert benchmark.running_said(last=1.2).endswith("took under a minute.")
     assert benchmark.running_said(last=None) == benchmark.RUNNING

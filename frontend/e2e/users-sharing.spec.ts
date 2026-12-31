@@ -385,7 +385,7 @@ test('a guest is shown no Add menu, and Playback is theirs to set', async ({ pag
 
 		await guestPage.goto('/settings/playback');
 		await expect(guestPage.getByText('Remember where you left off')).toBeVisible();
-		await expect(guestPage.getByText('Largest size for converted videos')).toHaveCount(0);
+		await expect(guestPage.getByText('Maximum resolution for transcoded videos')).toHaveCount(0);
 	} finally {
 		await theirs.close();
 	}
@@ -410,7 +410,7 @@ test('a mark on an entity wall opens the sharing panel it says it will', async (
 
 	// Narrowed to this person: the wall is paged and ordered by use.
 	await page.goto('/people');
-	await page.getByRole('searchbox', { name: 'Search people' }).fill(name);
+	await page.getByRole('searchbox', { name: 'Search People' }).fill(name);
 	const card = page.locator('.card').filter({ hasText: name }).first();
 	const mark = card.getByRole('button', { name: /Open sharing/ });
 	await expect(mark, 'the wall draws no mark for a person who has just been shared').toHaveCount(1);

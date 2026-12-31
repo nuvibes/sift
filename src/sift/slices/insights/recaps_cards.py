@@ -311,7 +311,7 @@ def _closing(figures: Figures, recipe: Recipe, period: Period, today: date) -> S
 
 #: What each figure of the summary that names a thing counts.
 _TOP_DEFINES = {
-    "person": "The person whose files you viewed longest.",
+    "person": "The Person whose files you viewed longest.",
     "site": "The Site whose files you viewed longest.",
 }
 
@@ -323,7 +323,7 @@ def _summary(figures: Figures, recipe: Recipe, said_on: statements.Period) -> tu
         Cell("Viewed", source("viewed_ms"), "ms"),
         Cell("Files imported", source("files_added"), "count"),
     ]
-    for kind, label in (("person", "Top person"), ("site", "Top Site")):
+    for kind, label in (("person", "Top Person"), ("site", "Top Site")):
         one = _named(recipe, kind)
         if one is not None:
             thing = said(statements.named(Named(kind, one.id, one.name)))

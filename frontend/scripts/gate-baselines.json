@@ -70,8 +70,6 @@
 		"retired": 0
 	},
 	"vocabulary": {
-		"plainer_words": {},
-		"capital_names": {},
 		"row_errors": {},
 		"row_warnings": {}
 	},
@@ -163,7 +161,7 @@
 			"frontend/scripts/lib/time-format.js": 33.3,
 			"frontend/scripts/lib/toast-words.js": 25.1,
 			"frontend/scripts/lib/tree.js": 48.1,
-			"frontend/scripts/lib/vocabulary.js": 57.1,
+			"frontend/scripts/lib/vocabulary.js": 57,
 			"frontend/scripts/prepare_fonts.js": 34.5
 		},
 		"comment_lines": {

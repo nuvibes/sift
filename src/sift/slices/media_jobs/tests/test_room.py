@@ -25,7 +25,9 @@ async def test_a_full_disk_holds_the_picture_before_the_tool_runs(
     monkeypatch.setattr(ffmpeg, "run", run)
     monkeypatch.setattr(shared, "_free_bytes", lambda _folder: shared.ROOM_FLOOR - 1)
 
-    with pytest.raises(WaitingForSpace, match="Waiting for space") as raised:
+    with pytest.raises(
+        WaitingForSpace, match=r"of free space. This task continues when you free up disk space."
+    ) as raised:
         await shared._render(["ffmpeg", "out.jpg"], tmp_path / "cache" / "out.jpg")
 
     assert ran == []

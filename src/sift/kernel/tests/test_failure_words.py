@@ -110,7 +110,7 @@ async def test_a_download_that_failed_is_said_by_its_kind(
     ],
 )
 def test_the_clients_words_after_a_download_sentence_never_change_its_kind(words: str) -> None:
-    sentence = "The detector model couldn't be downloaded: the connection to files.test dropped."
+    sentence = "Sift couldn't download the detector model. the connection to files.test dropped."
     assert (kind_of(f"WeightError: {sentence} {words}") or KINDS[0]).name == "dropped"
 
 
@@ -152,7 +152,7 @@ async def test_a_library_folder_that_did_not_answer_is_said_as_one_whatever_the_
     with pytest.raises(RootUnreachable) as raised:
         await jobs._walk_for_scan(cast(Any, None), "root", tmp_path, tmp_path, None)
     said = str(raised.value)
-    assert said.startswith("Waiting for the library folder to answer") and why in said
+    assert said.startswith("Waiting to reconnect to the library folder") and why in said
     assert raised.value.retry_in == walking.ROOT_WAIT, "held, not failed: it asks again"
 
 
@@ -164,7 +164,7 @@ def test_an_error_no_kind_knows_says_the_tool_failed_and_where_its_words_are() -
 @pytest.mark.parametrize(
     "sentence",
     [
-        "The connection was lost.",
+        "The Swap lost its connection.",
         "That folder isn't inside one you gave Sift.",
         "  The Stash copy has gone. Read the database again.\n",
     ],
@@ -188,7 +188,7 @@ def test_how_a_failure_is_stored_tells_a_handler_s_sentence_from_an_exception() 
     from sift.kernel.jobs import JobFailedPermanently
     from sift.kernel.jobs.job_line import stored
 
-    said = "The codes didn't match, so nothing was sent."
+    said = "The codes didn't match, so Sift didn't send anything."
     assert in_plain_words(stored(JobFailedPermanently(said))) == said
     assert in_plain_words(stored(RuntimeError("the handler broke"))) == OTHERWISE
 
@@ -260,7 +260,7 @@ def test_a_left_out_file_is_said_by_its_code_and_never_by_the_tools_text() -> No
     stored = (
         "this file could not be decoded (ffmpeg.exe failed: [h264 @ 01ab] Invalid NAL unit size)"
     )
-    assert why_left_out("not_decodable", stored) == "The file wouldn't open."
+    assert why_left_out("not_decodable", stored) == "Sift couldn't open the file."
     # A code nobody has worded yet is said by the stored reason's kind, never by the reason.
     assert why_left_out("a_new_code", stored) == in_plain_words(stored)
     assert "ffmpeg" not in why_left_out("a_new_code", stored)
@@ -299,16 +299,19 @@ def test_a_rows_one_line_is_the_kinds_words_or_the_tools_last_line() -> None:
 
 
 def test_a_library_folder_waited_on_and_one_that_failed_before_are_each_said_truly() -> None:
-    waiting = kind_of("RootUnreachable: Waiting for the library folder to answer (gone). Nothing")
+    waiting = kind_of("RootUnreachable: Waiting to reconnect to the library folder (gone). Nothing")
     failed = kind_of("the library folder did not answer (gone)")
     assert waiting is not None and waiting.name == "library-unreachable"
-    assert "carries on" in waiting.words
+    assert (
+        "Waiting to reconnect to the library folder. The scan continues automatically when it's back."
+        in waiting.words
+    )
     assert failed is not None and failed.name == "library-unreachable-failed"
 
 
 def test_a_refused_format_is_named_wherever_its_name_is_known() -> None:
     code = "format_not_processed"
-    named = "This version of Sift doesn't process the CineForm format."
+    named = "This version of Sift doesn't support the CineForm format."
     assert why_left_out(code, "rejected", "CineForm") == named
     assert why_left_out(code, "[cfhd @ 01] Codec (cfhd) not on whitelist") == named
     # What an import gave up with, and what a verdict keeps, are said as they were written.

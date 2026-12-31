@@ -62,7 +62,7 @@ def rules(list_name: str) -> tuple[Rule, ...]:
 
 #: The ratcheted word lists, by the name each check is recorded under. A list starts here and leaves
 #: for `HELD_AT_ZERO` once its rewrite is done.
-RATCHETED: tuple[str, ...] = ("plainer_words", "capital_names")
+RATCHETED: tuple[str, ...] = ()
 
 #: The word lists held at ZERO: one occurrence anywhere fails, and a ratchet would let `--record`
 #: write a regression down as the new number. `paths` is read over the documents too
@@ -72,6 +72,8 @@ RATCHETED: tuple[str, ...] = ("plainer_words", "capital_names")
 HELD_AT_ZERO = (
     "spelling",
     "typography",
+    "plainer_words",
+    "capital_names",
     "paths",
     "retired_words",
     "insider_phrases",

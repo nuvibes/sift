@@ -77,7 +77,7 @@ def _person_named() -> None:
         editable=True,
         suggests="people",
         entry="another name",
-        help="Other names this person goes by. Searching for any of them finds this person.",
+        help="Other names this Person uses. Searching for an alias also finds this Person.",
     )
     # `notes` in the database, "Details" on every screen.
     register_field(
@@ -96,7 +96,7 @@ def _person_named() -> None:
         kind=Kind.LINKS,
         editable=True,
         entry="https://\u2026",
-        help="Where to find them.",
+        help="Links to this Person online.",
     )
     # Where they post, apart from where they are written about; attached on its own page, not
     # typed here, though an import does fill it.
@@ -107,7 +107,10 @@ def _person_named() -> None:
         kind=Kind.ACCOUNTS,
         editable=False,
         imported=True,
-        help="Where they post, one per Site. Everything filed under a username counts under them.",
+        help=(
+            "This Person's usernames on each Site. Files from a username also count as files"
+            " of this Person."
+        ),
     )
 
 
@@ -135,8 +138,8 @@ def _person_tagged() -> None:
         imported=False,
         faceted=True,
         help=(
-            "Sift ticks this for you when a stash-box that lists creators as people knows this "
-            "person. You can also tick it yourself."
+            "Sift selects this for you when a stash-box lists a PMV creator as a person. You"
+            " can also select it yourself."
         ),
     )
 
@@ -156,7 +159,7 @@ def _person_described() -> None:
         label="Nationality",
         kind=Kind.COUNTRY,
         editable=True,
-        help="Sift stores it as the two-letter country code.",
+        help="Sift stores this as a two-letter country code.",
         faceted=True,
     )
     register_field(
@@ -174,7 +177,7 @@ def _person_described() -> None:
         label="Age",
         kind=Kind.COUNT,
         # On the record, as its input, the birthdate, is.
-        help="Sift works this out from the birthdate each time, so it's never out of date.",
+        help="Sift calculates this from the birthdate.",
         # Faceted in five-year bands; the birthdate itself would be the wall again.
         faceted=True,
     )
@@ -184,7 +187,7 @@ def _person_described() -> None:
         label="Measurements",
         kind=Kind.TEXT,
         editable=True,
-        help="Bust, waist and hips on one line, for example 34B-27-37.",
+        help="Bust, waist and hips, for example 34B-27-37.",
     )
     register_field(
         key="disambiguation",
@@ -193,7 +196,7 @@ def _person_described() -> None:
         kind=Kind.TEXT,
         shown=Shown.EVERY,
         editable=True,
-        help="What tells them apart from another person of the same name.",
+        help="Something that distinguishes this Person from others with the same name.",
     )
     register_field(
         key="gender",
@@ -270,7 +273,7 @@ def _person_looks() -> None:
         shown=Shown.EVERY,
         editable=True,
         entry="a tattoo",
-        help="One per line, in your own words.",
+        help="One per line.",
     )
     register_field(
         key="piercings",
@@ -280,7 +283,7 @@ def _person_looks() -> None:
         shown=Shown.EVERY,
         editable=True,
         entry="a piercing",
-        help="One per line, in your own words.",
+        help="One per line.",
     )
 
 
@@ -301,7 +304,7 @@ def _site() -> None:
         kind=Kind.LINKS,
         editable=True,
         entry="https://\u2026",
-        help="Where the Site is on the web.",
+        help="The Site's web address.",
     )
     register_field(
         key="details",
@@ -331,7 +334,7 @@ def _site() -> None:
         entry="another name",
         # Completed from existing sites, so a duplicate shows while it is typed.
         suggests="sites",
-        help="Other names the Site goes by. Searching for any of them finds this Site.",
+        help="Other names for this Site. Searching for an alias also finds this Site.",
     )
     # A reference to another site, created when the typed name names none, so it can group.
     register_field(
@@ -345,7 +348,7 @@ def _site() -> None:
         suggests="sites",
         # Drawn as a way into that site; its id arrives as `parent_id`.
         links_to="site",
-        help="The network or Site this one belongs to.",
+        help="The network or larger Site this one belongs to.",
         faceted=True,
     )
 
@@ -370,7 +373,7 @@ def _tag() -> None:
         editable=True,
         suggests="tags",
         entry="another word",
-        help="Other words for the same thing. Searching for any of them finds this tag.",
+        help="Other names for this Tag. Searching for an alias also finds this Tag.",
     )
     # The tag this one is filed under, like a site's "Part of"; one parent, never imported.
     register_field(
@@ -383,7 +386,10 @@ def _tag() -> None:
         imported=False,
         suggests="tags",
         links_to="tag",
-        help="The broader tag this one is filed under. Filtering by that tag finds this one too.",
+        help=(
+            "The broader Tag this one belongs to. Filtering by the broader Tag also finds"
+            " files with this one."
+        ),
         faceted=True,
     )
     # ONE word: a stash-box carries a single category for a tag.
@@ -403,7 +409,7 @@ def _tag() -> None:
         admins_only=True,
         shown=Shown.MORE,
         editable=True,
-        help="What this tag means, so it's used the same way every time.",
+        help="What this Tag means, so everyone uses it the same way.",
     )
 
 
@@ -431,7 +437,7 @@ def _photo_set() -> None:
         subject=Subject.PHOTO_SET,
         label="Downloaded from",
         kind=Kind.LINKS,
-        help="The page Sift downloaded it from. Blank when Sift found it in a folder.",
+        help="The page Sift downloaded this from. This is empty if the files came from a folder.",
     )
 
 
@@ -485,7 +491,7 @@ def _asset_written() -> None:
         label="Title",
         kind=Kind.TEXT,
         editable=True,
-        help="A name for the file that isn't its filename.",
+        help="The file's title, which can be different from its filename.",
     )
     register_field(
         key="download_url",
@@ -495,7 +501,9 @@ def _asset_written() -> None:
         editable=True,
         # Not imported: where Sift fetched this copy from, not a fact about the release.
         imported=False,
-        help="Where Sift downloaded this from. Blank when Sift didn't download it.",
+        help=(
+            "The page Sift downloaded this from. This is empty if you didn't download it with Sift."
+        ),
     )
     register_field(
         key="release_date",
@@ -503,7 +511,7 @@ def _asset_written() -> None:
         label="Released",
         kind=Kind.DATE,
         editable=True,
-        help="When this was released, which isn't when Sift imported it.",
+        help="The date this was released, not the date you imported it.",
         # Faceted as the year.
         faceted=True,
     )
@@ -514,7 +522,7 @@ def _asset_written() -> None:
         kind=Kind.PARAGRAPH,
         admins_only=True,
         editable=True,
-        help="What this is about, in the words of whoever released it.",
+        help="A description from whoever released this.",
     )
     # Where a stash-box says this can be found, apart from where Sift fetched the copy.
     register_field(
@@ -524,7 +532,7 @@ def _asset_written() -> None:
         kind=Kind.LINKS,
         editable=True,
         entry="https://\u2026",
-        help="Where to find this release.",
+        help="Links to this release online.",
     )
     register_field(
         key="production_date",
@@ -533,7 +541,7 @@ def _asset_written() -> None:
         kind=Kind.DATE,
         shown=Shown.EVERY,
         editable=True,
-        help="When it was filmed, which is usually before it was released.",
+        help="The date this was filmed, which is usually before its release date.",
         # Not faceted: blank on nearly every row, so it would filter nothing.
         faceted=False,
     )
@@ -545,7 +553,7 @@ def _asset_written() -> None:
         kind=Kind.TEXT,
         shown=Shown.EVERY,
         editable=True,
-        help="The reference the Site that released it uses for it.",
+        help="The code or ID the Site uses for this release.",
     )
 
 
@@ -557,7 +565,7 @@ def _asset_named() -> None:
         label="Music",
         kind=Kind.TEXT,
         editable=True,
-        help="The track this is set to, as the Site it came from wrote it.",
+        help="The Song in this file, as listed on its Site.",
     )
     # The one field whose save touches the disk, through the rename route and its refusals.
     register_field(
@@ -567,7 +575,7 @@ def _asset_named() -> None:
         kind=Kind.FILENAME,
         editable=True,
         imported=False,
-        help="What it's called on disk. Changing this renames the file.",
+        help="The filename on disk. Changing this renames the file.",
     )
 
 
@@ -643,11 +651,11 @@ def _asset_drawn_above() -> None:
     register_field(
         key="people",
         subject=Subject.ASSET,
-        label="Who is in this file",
+        label="The People in this file",
         kind=Kind.NAMES,
         shown=Shown.ELSEWHERE,
         imported=True,
-        help="Who a stash-box says appears in this file.",
+        help="The People a stash-box lists in this file.",
     )
     register_field(
         key="tags",
@@ -656,7 +664,7 @@ def _asset_drawn_above() -> None:
         kind=Kind.NAMES,
         shown=Shown.ELSEWHERE,
         imported=True,
-        help="What a stash-box says this file is.",
+        help="The title a stash-box lists for this file.",
     )
     register_field(
         key="site",
@@ -665,7 +673,7 @@ def _asset_drawn_above() -> None:
         kind=Kind.TEXT,
         shown=Shown.ELSEWHERE,
         imported=True,
-        help="The Site a stash-box says released this.",
+        help="The Site a stash-box lists for this file.",
     )
     register_field(
         key="accounts",
@@ -674,7 +682,7 @@ def _asset_drawn_above() -> None:
         kind=Kind.ACCOUNTS,
         shown=Shown.ELSEWHERE,
         imported=True,
-        help="Who a stash-box says posted this, as a username on a Site.",
+        help="The username a stash-box lists for this file.",
     )
     # Who made this, so the plan, which walks this registry, carries it to the writer.
     register_field(
@@ -684,7 +692,7 @@ def _asset_drawn_above() -> None:
         kind=Kind.TEXT,
         shown=Shown.ELSEWHERE,
         imported=True,
-        help="Who a stash-box says made this, where the box files its creators as people.",
+        help="The creator a stash-box lists for this file, if it lists creators as people.",
     )
 
 
@@ -707,7 +715,7 @@ def _account() -> None:
         label="Shown as",
         kind=Kind.TEXT,
         editable=True,
-        help="The name the Site shows beside the username, when it isn't the username itself.",
+        help="The display name on the Site, if it's different from the username.",
     )
     register_field(
         key="links",
@@ -716,19 +724,19 @@ def _account() -> None:
         kind=Kind.LINKS,
         editable=True,
         entry="https://\u2026",
-        help="This username's own page on the Site it is on.",
+        help="The link to this username's page on the Site.",
     )
     # The number the site knows this username by, so files named only by it can be filed.
     register_field(
         key="number",
         subject=Subject.USERNAME,
-        label="Number on the Site",
+        label="User ID on the Site",
         kind=Kind.TEXT,
         shown=Shown.MORE,
         editable=True,
         help=(
-            "The Site's own permanent number for this username. It survives a rename, and files "
-            "named with it are filed here."
+            "The permanent ID the Site gives this username. It stays the same if the username"
+            " changes, so Sift uses it to match files."
         ),
     )
 
@@ -743,7 +751,7 @@ def _sources() -> None:
             kind=Kind.SOURCES,
             # Behind the switch: provenance rather than a fact about the thing.
             shown=Shown.EVERY,
-            help="Where the rest of this came from, and when it was last asked.",
+            help="Where these details came from, and when Sift last looked them up.",
         )
 
 

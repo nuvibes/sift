@@ -27,7 +27,7 @@ WAITING_FOR_QUIET_HOURS = "Waiting for quiet hours."
 
 PAUSED_FOR_THE_BENCHMARK = "Paused while Sift runs the benchmark."
 
-PAUSED_FOR_THE_CHECK = "Paused while Sift checks the database."
+PAUSED_FOR_THE_CHECK = "Paused while Sift checks its database."
 
 #: A pass with work waiting and none of it running while every worker is on the passes named.
 WAITING_FOR_PASSES = "Waiting for {tasks}."
@@ -38,7 +38,7 @@ WAITING_FOR_FOLDER = "Waiting for the library folder."
 WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders."
 
 #: The same with the folders named: those Sift still has, as `_joined` writes them.
-WAITING_FOR_NAMED = "Waiting for {folders} to answer."
+WAITING_FOR_NAMED = "Waiting to connect to {folders}."
 
 #: Work whose moment is still ahead, with no words of its own (`schedules.LaterFor`).
 LATER_WORDS = {
@@ -48,7 +48,7 @@ LATER_WORDS = {
 }
 
 #: Work nobody pressed that waits for space on the disk Sift works on (`kernel/jobs/room.py`).
-NO_ROOM = f"Blocked: less than {size_said(ROOM_FLOOR_BYTES)} free on the disk Sift works on."
+NO_ROOM = f"Blocked. The disk Sift uses has less than {size_said(ROOM_FLOOR_BYTES)} of free space."
 
 #: Each thing that holds a pass, in the words its row says.
 HELD_WORDS = {

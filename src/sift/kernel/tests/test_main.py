@@ -769,11 +769,11 @@ async def test_asking_for_work_that_is_switched_off_is_a_409_with_its_sentence(
     handler = client.app.exception_handlers[JobSwitchedOff]  # type: ignore[attr-defined]
     answer = await handler(
         None,
-        JobSwitchedOff("Reading watermarks is turned off. Turn it on in Settings > Watermarks."),
+        JobSwitchedOff("Watermark recognition is off. Turn it on in Settings > Watermarks."),
     )
     assert answer.status_code == 409
     assert json.loads(answer.body) == {
-        "detail": "Reading watermarks is turned off. Turn it on in Settings > Watermarks."
+        "detail": "Watermark recognition is off. Turn it on in Settings > Watermarks."
     }
 
 
@@ -925,8 +925,10 @@ def test_the_look_for_a_quiet_moment_runs_with_the_server_and_is_told_to_stop(
         (
             OperationalError("database disk image is malformed"),
             503,
-            "Sift couldn't read this because this library's database is damaged. The library needs "
-            "to be repaired before Sift can read it again.",
+            (
+                "Sift couldn't load this because the library's database is damaged. Repair "
+                "the library, then try again."
+            ),
         ),
         (OperationalError("no such column: b"), 500, "Something went wrong in Sift."),
     ],

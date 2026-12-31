@@ -152,7 +152,10 @@ def test_the_folder_help_asks_for_nothing_the_folder_does_not_need() -> None:
     person to add it somewhere first."""
     declared = get_registered(FOLDER_KEY)
     assert declared is not None
-    assert "on another drive" in declared.help
+    assert (
+        "Choose where Sift saves backups. Use a different drive from your library, "
+        "so you can still restore it if that drive fails."
+    ) in declared.help
     assert "Folders" not in declared.help
 
 

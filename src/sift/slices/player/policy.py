@@ -315,12 +315,12 @@ REPAIRED_MIME = "video/mp4"
 #: What to say about each kind of copy; the repaired one says the outcome, not the cause.
 _COPY_REASON: dict[Copy, str] = {
     Copy.REPACKAGED: (
-        "Your browser can't open this type of file, so Sift is playing a repackaged copy. The "
-        "picture and sound are the originals, unchanged."
+        "Your browser doesn't support this file type, so Sift is playing a transmuxed"
+        " copy. The quality is the same as the original."
     ),
     Copy.REPAIRED: (
-        "This is a repackaged copy that skips smoothly, with the same picture and sound. The "
-        "original file doesn't change."
+        "This is an optimized copy that plays smoothly when you skip. The quality is the"
+        " same. The original file doesn't change."
     ),
 }
 
@@ -332,8 +332,8 @@ def _copy_reason(copy: Copy, stored_container: str | None) -> str:
     container = stored_container.lower()
     named = CONTAINER_NAMES.get(container, container.upper())
     return (
-        f"Your browser can't open this type of file ({named}), so Sift is playing a repackaged "
-        "copy. The picture and sound are the originals, unchanged."
+        f"Your browser doesn't support this file type ({named}), so Sift is playing a"
+        " transmuxed copy. The quality is the same as the original."
     )
 
 
@@ -475,15 +475,15 @@ def _refusal(
     label = vcodec.upper() or "this video"
     if not video_ok:
         if ten_bit:
-            return f"Your browser can't play this file's 10-bit {label} video", ""
-        return f"Your browser can't play {label}", ""
+            return f"Your browser doesn't support this file's 10-bit {label} video", ""
+        return f"Your browser doesn't support {label}", ""
     if not audio_ok:
-        return f"Your browser can't play this file's sound ({acodec.upper()})", ""
+        return f"Your browser doesn't support this file's audio ({acodec.upper()})", ""
     # Only the box is wrong, which a copy cures; said so the reader knows the next viewing is free.
     named = CONTAINER_NAMES.get(container, container.upper() or "unknown type")
     return (
-        f"Your browser can't play this type of file ({named})",
-        " Sift is creating a repackaged copy, and will play the file from the copy once it's ready.",
+        f"Your browser doesn't support this file type ({named})",
+        " Sift is creating a transmuxed copy, and plays it when it's ready.",
     )
 
 
@@ -504,7 +504,7 @@ def _requested_plan(
     )
     return Plan(
         route=Route.TRANSCODE,
-        reason=f"Showing this video at {wanted}p because you chose that size.",
+        reason=f"Playing at {wanted}p because you chose that quality.",
         scale_height=scale,
         projected_realtime=ratio,
         streamable=ratio is None or ratio >= tuning.MIN_REALTIME_RATIO,
@@ -523,11 +523,11 @@ def _unread_plan(asset: Asset, client: ClientCapabilities) -> Plan:
     if container and container in client.containers:
         return Plan(
             route=Route.DIRECT,
-            reason="Sift hasn't read this file yet, so it plays as it is.",
+            reason="Sift hasn't processed this file yet, so it's playing the original.",
         )
     return Plan(
         route=Route.UNREAD,
-        reason="Sift hasn't read this file yet. The file plays once Sift has read it.",
+        reason="Sift hasn't processed this file yet. You can play it when Sift is done.",
         streamable=True,
     )
 
@@ -552,16 +552,16 @@ def _transcode_plan(
         encoder_rate=encoder_rate,
     )
     # The sentence names what was refused (`_refusal`); the codec is the default.
-    cannot, then = refused or (f"Your browser can't play {vcodec.upper() or 'this video'}", "")
+    cannot, then = refused or (f"Your browser doesn't support {vcodec.upper() or 'this video'}", "")
     # The HDR line belongs to the one path that re-encodes.
     after = then + (
-        " Sift is adjusting its HDR colors for an ordinary screen." if asset.is_hdr else ""
+        " Sift is converting its HDR colors for a standard screen." if asset.is_hdr else ""
     )
 
     if native is None or native >= tuning.MIN_REALTIME_RATIO:
         return Plan(
             route=Route.TRANSCODE,
-            reason=f"{cannot}, so Sift is converting the file as you watch.{after}",
+            reason=f"{cannot}, so Sift is transcoding the file while you watch.{after}",
             projected_realtime=native,
         )
 
@@ -581,9 +581,10 @@ def _transcode_plan(
             return Plan(
                 route=Route.TRANSCODE,
                 reason=(
-                    f"{cannot}. The computer running Sift is too slow to convert the video at "
-                    f"full size, so Sift is reducing it to {max_height}p. You can raise the limit "
-                    f"in Settings > Playback.{after}"
+                    f"{cannot}. The computer running Sift is too slow to transcode at full "
+                    "resolution,"
+                    f" so Sift is using {max_height}p. You can change this limit in Settings >"
+                    f" Playback.{after}"
                 ),
                 scale_height=reduced,
                 projected_realtime=scaled,
@@ -594,8 +595,8 @@ def _transcode_plan(
     return Plan(
         route=Route.TRANSCODE,
         reason=(
-            f"{cannot}, and the computer running Sift is too slow to convert the video without "
-            f"pauses. You can play the video anyway.{after}"
+            f"{cannot}, and the computer running Sift is too slow to transcode the video"
+            f" without pauses. You can still play it.{after}"
         ),
         scale_height=reduced,
         projected_realtime=native,

@@ -133,7 +133,7 @@ def test_a_pass_waiting_for_a_folder_names_it_and_hands_over_the_way_to_it(
         state="queued",
         job_type="scan",
         payload={"root_id": ROOT_ID},
-        error="Waiting for the library folder to answer.",
+        error="Waiting to reconnect to the library folder.",
     )
     # Beside a task that could run now: a run is counted from its oldest task that is due.
     seed(client, "01HX0000000000000000000064", state="blocked", job_type="thumbnail")
@@ -146,7 +146,7 @@ def test_a_pass_waiting_for_a_folder_names_it_and_hands_over_the_way_to_it(
     )
 
     later = client.get("/api/jobs").json()["families"]["scan"]["record"]["later"]
-    assert later["said"] == "Waiting for Films to answer."
+    assert later["said"] == "Waiting to connect to Films."
     assert later["folders"] == [{"id": FOLDER_ID, "name": "Films"}]
 
 

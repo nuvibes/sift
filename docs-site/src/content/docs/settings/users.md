@@ -27,9 +27,9 @@ Guests can't see anything until you share it with them. Use **Share** on a file,
 
 ### Guests can save files
 
-Let guests save a copy of what you share with them.
+Let guests save copies of the files you share with them.
 
-Guests can always watch what you share with them. Turning this off isn't a lock, because a file a guest plays is sent to them whole. Share only what you're comfortable with a guest keeping.
+Turning this off doesn't fully prevent it, because Sift sends the whole file to a guest who plays it. Only share files you're comfortable with a guest keeping.
 
 - **Path**: [Settings > User Management > Guests can save files](/settings/users#guests.can_save_to_device)
 - **Default**: Off
@@ -39,9 +39,9 @@ Guests can always watch what you share with them. Turning this off isn't a lock,
 
 ### Guests can change their own sign-in
 
-Let a guest change their username and password, and turn on sign-in codes.
+Let guests change their username and password, and turn on sign-in codes.
 
-Leave this off if several people share one guest, so none can lock out the rest.
+Keep this off if several people share one guest account, so one of them can't lock out the rest.
 
 - **Path**: [Settings > User Management > Guests can change their own sign-in](/settings/users#guests.can_change_sign_in)
 - **Default**: Off

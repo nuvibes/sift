@@ -428,7 +428,10 @@ def test_a_new_install_is_suggested_all_three_with_sizes_and_the_licence(client:
     assert [one["key"] for one in body["pieces"]] == ["faces", "semantic", "watermarks"]
     faces = body["pieces"][0]
     assert round(faces["download_bytes"] / 1_000_000) == 416
-    assert "non-commercial research only" in faces["note"]
+    assert (
+        "The license for the Accurate models only allows non-commercial research. "
+        "You can choose Permissive, which allows any use, in Settings > Faces."
+    ) in faces["note"]
     assert all(one["runs_on"] == "CPU" and not one["installed"] for one in body["pieces"])
     assert body["gpu"] is None and body["job_id"] is None
 
@@ -487,7 +490,7 @@ def test_a_drive_without_room_is_refused_before_anything_comes_down(
     monkeypatch.setattr(shutil, "disk_usage", lambda _p: SimpleNamespace(free=1_000))
     answer = _as(client, "admin").post("/api/performance/models")
     assert answer.status_code == 409
-    assert "Free some room" in answer.json()["detail"]
+    assert "GB of free space on the drive with Sift's data, which has" in answer.json()["detail"]
 
 
 @pytest.mark.integration
@@ -508,7 +511,11 @@ def test_an_amd_card_is_offered_its_own_small_runtime_and_refused_while_unchecke
     refused = admin.post("/api/performance/accelerator")
     assert (
         refused.status_code == 409
-        and "doesn't have GPU support for your GPU yet" in refused.json()["detail"]
+        and (
+            "This version of Sift doesn't support your GPU yet. Faces, Smart Search "
+            "and Watermarks use the CPU."
+        )
+        in refused.json()["detail"]
     )
     offer = admin.get("/api/performance/models").json()
     assert offer["gpu"] == {

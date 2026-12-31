@@ -48,7 +48,7 @@ DRY_RUN_TITLE = "Dry run"
 
 
 #: What a folder's answer to a retired "as files arrive" key leaves out: a task run by hand.
-_BY_HAND = "Running the task by hand still covers every folder."
+_BY_HAND = "This doesn't affect tasks you start yourself, which include every folder."
 
 
 def retire_the_switches_into_whens() -> None:
@@ -70,8 +70,8 @@ def retire_the_switches_into_whens() -> None:
         why="Generate's When",
         folder_label="Generate as files are imported",
         folder_help=(
-            "Generate thumbnails, previews and fingerprints for each file as it's imported from "
-            f"this folder. {_BY_HAND}"
+            "Generate thumbnails, previews and fingerprints for files in this folder as you"
+            f" import them. {_BY_HAND}"
         ),
     )
     retire_into_whens(
@@ -80,8 +80,8 @@ def retire_the_switches_into_whens() -> None:
         why="the Identify group's master, over the three tasks it held",
         folder_label="Identify as files are imported",
         folder_help=(
-            "Find faces, describe files for Smart Search and read watermarks as each file is "
-            f"imported from this folder. {_BY_HAND}"
+            "Run facial recognition, Smart Search and watermark recognition on files in this"
+            f" folder as you import them. {_BY_HAND}"
         ),
     )
     retire_into_whens(
@@ -95,14 +95,14 @@ def retire_the_switches_into_whens() -> None:
         semantic.DESCRIBE_ON_IMPORT_KEY,
         ("smart-search",),
         why="Smart Search's When",
-        folder_label="Describe files for Smart Search as they're imported",
+        folder_label="Process files for Smart Search as they're imported",
         folder_help=_BY_HAND,
     )
     retire_into_whens(
         watermarks.READ_ON_IMPORT_KEY,
         ("watermarks",),
         why="the watermarks' When",
-        folder_label="Read watermarks as files are imported",
+        folder_label="Recognize watermarks as files are imported",
         folder_help=_BY_HAND,
     )
     # Generate's arrival answer gates the music fingerprint too (`wiring.imports`, the gate map), so
@@ -113,8 +113,8 @@ def retire_the_switches_into_whens() -> None:
         why="the music fingerprints' When",
         folder_label="Fingerprint music as files are imported",
         folder_help=(
-            "Read each file's sound once as it's imported, so Sift can name its song, when "
-            "Generate runs for this folder."
+            "Create a music fingerprint for each file in this folder when Generate runs, so"
+            " Sift can identify its Song."
         ),
     )
     retire_into_whens(dedup.SCAN_KEY, ("duplicates",), why="the duplicate sweep's When")
@@ -215,7 +215,7 @@ def _governs(queue: JobQueue, hub: settings_hub.SettingsService) -> dict[str, tu
     queue.switchboard.declare(
         Switch(
             key=when_key(music.LOOKUP_TASK),
-            refusal="Naming songs with AcoustID runs only when you run it, so nothing was sent.",
+            refusal="Name Songs with AcoustID only runs when you start it.",
             on=partial(starts_on_its_own, hub, music.LOOKUP_TASK),
         ),
         music.MUSIC_LOOKUP,

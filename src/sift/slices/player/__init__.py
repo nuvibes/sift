@@ -40,9 +40,9 @@ register_setting(
     choices=[PLAY_ONCE, LOOP_ONE, LOOP_ALL],
     choice_labels=("Stop", "Repeat one", "Repeat all"),
     choice_notes={
-        PLAY_ONCE: "Stays on the last frame",
+        PLAY_ONCE: "Stops on the last frame",
         LOOP_ONE: "Plays the same video again",
-        LOOP_ALL: "Plays the next file in the grid",
+        LOOP_ALL: "Plays the next file on the page",
     },
 )
 
@@ -54,8 +54,8 @@ register_setting(
     default=100,
     section="Playback",
     label="Starting volume",
-    help="Set how loud a video starts.",
-    disclosure="Changing the volume while you watch saves it here.",
+    help="Choose the default volume for videos.",
+    disclosure="This also changes when you adjust the volume while watching.",
     minimum=0,
     maximum=100,
     unit="%",
@@ -70,7 +70,7 @@ register_setting(
     section="Playback",
     label="Start muted",
     help="Start videos with the sound off.",
-    disclosure="Sift keeps your choice when you mute or unmute while watching.",
+    disclosure="This also changes when you mute or unmute while watching.",
 )
 
 # Whether to remember a place at all: off stores nothing, which a large minimum would not.
@@ -89,8 +89,11 @@ register_setting(
     scope="user",
     default=60,
     section="Playback",
-    label="Only remember videos longer than",
-    help="Start shorter videos from the beginning, along with any video you watched to the end.",
+    label="Only resume videos longer than",
+    help=(
+        "Resume a video where you stopped instead of starting over only for videos longer"
+        " than the selected amount of time."
+    ),
     # Zero lets a clip shorter than the smallest choice resume at all.
     choices=(0, 30, 60, 180, 300, 600, 1800),
     choice_labels=(
@@ -112,7 +115,7 @@ register_setting(
     default=True,
     section="Playback",
     label="Include photos in Repeat all",
-    help="Show each photo for two seconds during Repeat all, then move on.",
+    help="Show each photo for two seconds during Repeat all, then continue to the next file.",
     disclosure="A GIF plays once.",
 )
 
@@ -128,17 +131,17 @@ register_setting(
     default=SCREENSHOT_COPY,
     section="Playback",
     label="When you take a screenshot",
-    help="Choose what happens to a screenshot you take.",
+    help="Choose what happens when you take a screenshot.",
     disclosure=(
-        "If you open Sift at an http address, your browser can't copy pictures, so Sift "
-        "downloads the screenshot instead."
+        "If you're using Sift in a browser using plain http, your browser can't copy"
+        " pictures, so Sift downloads the screenshot instead."
     ),
     choices=(SCREENSHOT_COPY, SCREENSHOT_SAVE),
     choice_labels=("Copy to the clipboard", "Save to a folder"),
     # Saving adds a file to the library, an admin's act; anybody else's is copied instead.
     choice_notes={
-        SCREENSHOT_COPY: "Ready to paste anywhere",
-        SCREENSHOT_SAVE: "Added to your library in the folder you choose, if you're an admin",
+        SCREENSHOT_COPY: "Paste it into any app",
+        SCREENSHOT_SAVE: "Saves it to your library in the folder you choose. Only for admins",
     },
 )
 
@@ -153,7 +156,7 @@ register_setting(
     default="",
     section="Playback",
     label="Save screenshots to",
-    help="Choose a folder in your library, or leave the default to use your download folder.",
+    help="Choose where Sift saves screenshots. The default is your download folder.",
 )
 
 register_setting(
@@ -161,11 +164,12 @@ register_setting(
     scope="app",
     default=1080,
     section="Playback",
-    label="Largest size for converted videos",
+    label="Maximum resolution for transcoded videos",
     help=(
-        "Choose the size to convert to when the computer running Sift can't keep up at full size."
+        "Choose the default resolution to transcode video to when playback becomes choppy"
+        " on the computer running Sift."
     ),
-    disclosure="Sift uses this size only when your browser can't play a video.",
+    disclosure="Sift only transcodes videos that your browser can't play.",
     choices=(360, 480, 720, 1080, 1440, 2160),
     choice_labels=("360p", "480p", "720p", "1080p", "1440p", "4K"),
 )
@@ -179,11 +183,11 @@ register_setting(
     maximum=512,
     unit="GB",
     section="Playback",
-    label="Space for converted copies",
-    help="Set how much space converted copies of your videos may take.",
+    label="Maximum space for transcoded videos",
+    help="Set how much space transcoded copies of your videos can take.",
     disclosure=(
-        "Sift converts a video only when your browser can't play the original, and keeps the "
-        "converted copy so Sift doesn't convert the same video twice."
+        "Sift only transcodes videos that your browser can't play, and keeps the copy so"
+        " it doesn't have to transcode the same video again."
     ),
 )
 

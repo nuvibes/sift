@@ -937,7 +937,7 @@ async def test_a_pair_crossing_nought_moves_the_partner_totals_of_both_its_sides
     await temp_db.execute(_CUT_A_MARK, (second, world.solo))
     await _nothing_differs(temp_db)
     before = await temp_db.fetch_all(_PARTNERS, (admin, "person", world.person, "loop"))
-    assert before, "the person's file carries two marks, so the person has loop partners"
+    assert before, "the person's file carries two marks, so the Person has loop partners"
     whole, shown = int(before[0]["permitted"]), int(before[0]["shown"])
     assert whole >= 2 and shown >= 2
     mark_side = await temp_db.fetch_all(_PARTNERS, (admin, "loop", first, "person"))

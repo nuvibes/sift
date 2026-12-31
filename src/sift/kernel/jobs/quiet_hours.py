@@ -20,7 +20,7 @@ WHENS: tuple[str, ...] = (WHEN_WORK, WHEN_QUIET, WHEN_PRESS)
 WHEN_LABELS: tuple[str, ...] = (
     "As files are imported",
     "During quiet hours",
-    "Only when you press Run now",
+    "Only when you click Run now",
 )
 ON_A_SCHEDULE = "On a schedule"
 

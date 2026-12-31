@@ -667,5 +667,5 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
     assert runner.card is not None, "the previews too"
     assert [one.name for one in runner.models] == list(MODEL_STAGES), "and every model"
     # Models deaf to their deadline (these never look at it) are ended at their part's end.
-    cut = [note for note in runner.notes if note.startswith("To finish in time")]
+    cut = [note for note in runner.notes if note.startswith("The benchmark ran out of time")]
     assert cut and runner.unsure, "what was cut short is said, and only suggested"

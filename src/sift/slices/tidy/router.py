@@ -182,7 +182,7 @@ async def run(
     if is_stale(await current(resources, chosen)):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "That count is too old to delete from. Press Count now, then try again.",
+            "The count is out of date. Click Count now, then try again.",
         )
     job = job_of(name)
     removed = 0

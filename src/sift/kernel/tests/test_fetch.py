@@ -217,8 +217,8 @@ async def test_a_status_that_is_not_a_download_is_refused_in_a_sentence(tmp_path
         )
 
     assert str(refused.value) == (
-        "The graphics-card runtime couldn't be downloaded: example.invalid answered 404. Try again"
-        " later."
+        "Sift couldn't download the graphics-card runtime. example.invalid "
+        "returned an error (404). Try again later."
     )
 
 
@@ -406,7 +406,7 @@ async def test_a_connection_that_fails_is_a_sentence_that_says_what_to_check(
             session_factory=lambda: Unreached(error),
         )
 
-    said = f"The detector model couldn't be downloaded: {_said(why)}"
+    said = f"Sift couldn't download the detector model. {_said(why)}"
     assert failed.value.sentence == said, "and nothing claims that anything arrived"
     # The client's own words follow the sentence, where whoever chases the fault reads them.
     assert str(failed.value) == f"{said} {type(error).__name__}: {error}"
@@ -456,7 +456,7 @@ async def test_a_connection_that_drops_partway_keeps_what_arrived_and_says_so(
 async def test_an_address_with_no_host_is_named_whole(tmp_path: Path) -> None:
     error = aiohttp.ServerDisconnectedError()
 
-    with pytest.raises(fetch.FetchFailed, match="the connection to models dropped"):
+    with pytest.raises(fetch.FetchFailed, match="Sift couldn't download the"):
         await fetch.fetch_resumable(
             "models", tmp_path / "file.part", session_factory=lambda: Unreached(error)
         )
@@ -666,9 +666,9 @@ async def test_a_redirect_to_a_host_that_fails_names_that_host_and_the_one_asked
         await file_runner.cleanup()
 
     assert failed.value.sentence == (
-        "The detector model couldn't be downloaded: a secure connection to localhost couldn't be"
-        " made, because its certificate was issued by an authority Sift doesn't trust. 127.0.0.1"
-        " sent the download on to localhost."
+        "Sift couldn't download the detector model. Sift couldn't connect to "
+        "localhost securely, because Sift doesn't trust its security certificate. "
+        "127.0.0.1 redirected the download to localhost."
     )
     assert "CERTIFICATE_VERIFY_FAILED" in failed.value.words
 
@@ -684,7 +684,7 @@ async def test_a_refused_answer_names_the_host_the_redirect_led_to(tmp_path: Pat
         )
 
     assert failed.value.sentence.endswith(
-        f"files.example.test answered 503. Try again later. {_HOST} sent the download on to"
+        f"returned an error (503). Try again later. {_HOST} redirected the download to"
         " files.example.test."
     )
 

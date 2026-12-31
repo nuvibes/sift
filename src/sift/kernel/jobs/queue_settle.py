@@ -362,15 +362,15 @@ RETURNING id, parent_id, type, state
 
 # Handing work back on an orderly shutdown without charging an attempt; a crash still charges one.
 _HANDED_BACK = (
-    "A restart interrupted this task, so Sift queued it again. The interruption doesn't count as a "
-    "try."
+    "Sift restarted during this task, so it added the task to the queue again. This"
+    " doesn't count as a retry."
 )
 #: Written on every running row the moment an orderly stop begins: whatever cuts the stop short
 #: after that (a grace that runs out, a watchdog) was not the job's own crash, and the next boot
 #: hands the attempt back by this note.
 _STOPPING = (
-    "Sift was stopping while this ran. If the task didn't finish, Sift queues it again without "
-    "counting a try."
+    "Sift closed during this task. If it didn't finish, Sift adds it to the queue"
+    " again without counting a retry."
 )
 #: How every wording of that note begins: a row an earlier version marked is handed back too.
 _STOPPING_BEGINS = "Sift was stopping while this ran%"

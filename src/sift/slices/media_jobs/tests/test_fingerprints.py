@@ -1132,7 +1132,7 @@ async def test_a_file_whose_frames_will_not_decode_is_still_probed_and_told_abou
 
     monkeypatch.setattr(fingerprints, "_grey_frames", refuse)
 
-    with pytest.raises(JobFailedPermanently, match="wouldn't open"):
+    with pytest.raises(JobFailedPermanently, match=r"Sift couldn't open the file\."):
         await probe_and_fingerprint(
             await context_for("probe", {"asset_id": ingested_video.asset.id}),
             settings=settings,
@@ -1166,7 +1166,7 @@ async def test_the_stash_box_grid_refusing_the_bytes_lands_the_same_way(
 
     monkeypatch.setattr(fingerprints, "moments_to_files", refuse)
 
-    with pytest.raises(JobFailedPermanently, match="wouldn't open"):
+    with pytest.raises(JobFailedPermanently, match=r"Sift couldn't open the file\."):
         await probe_and_fingerprint(
             await context_for("probe", {"asset_id": ingested_video.asset.id}),
             settings=settings,
@@ -1231,7 +1231,7 @@ async def test_a_file_that_cannot_be_fingerprinted_is_not_offered_to_the_pass_ag
 
     monkeypatch.setattr(fingerprints, "_grey_frames", refuse)
 
-    with pytest.raises(JobFailedPermanently, match="wouldn't open"):
+    with pytest.raises(JobFailedPermanently, match=r"Sift couldn't open the file\."):
         await probe_and_fingerprint(
             await context_for("probe", {"asset_id": ingested_video.asset.id}),
             settings=settings,
@@ -1338,7 +1338,7 @@ async def test_a_refused_fingerprint_keeps_the_numbers_the_file_already_had(
         for child in await probing.queue.children(probing.job.id)
         if child.type == jobs.FINGERPRINT_FILE
     ]
-    with pytest.raises(JobFailedPermanently, match="wouldn't open"):
+    with pytest.raises(JobFailedPermanently, match=r"Sift couldn't open the file\."):
         await jobs.fingerprint_arrival(
             await context_for(jobs.FINGERPRINT_FILE, handed.payload), settings=settings
         )

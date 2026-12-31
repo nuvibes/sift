@@ -32,11 +32,11 @@ Resume a video where you stopped instead of starting over.
 
 <a id="playback.resume_minimum_seconds"></a>
 
-### Only remember videos longer than
+### Only resume videos longer than
 
-Start shorter videos from the beginning, along with any video you watched to the end.
+Resume a video where you stopped instead of starting over only for videos longer than the selected amount of time.
 
-- **Path**: [Settings > Playback > Only remember videos longer than](/settings/playback#playback.resume_minimum_seconds)
+- **Path**: [Settings > Playback > Only resume videos longer than](/settings/playback#playback.resume_minimum_seconds)
 - **Default**: 1 minute
 - **Choices**: Every video, 30 seconds, 1 minute, 3 minutes, 5 minutes, 10 minutes, 30 minutes
 - **Who can change it**: each User, for themselves
@@ -45,7 +45,7 @@ Start shorter videos from the beginning, along with any video you watched to the
 
 ### Include photos in Repeat all
 
-Show each photo for two seconds during Repeat all, then move on.
+Show each photo for two seconds during Repeat all, then continue to the next file.
 
 A GIF plays once.
 
@@ -57,22 +57,22 @@ A GIF plays once.
 
 ### When you take a screenshot
 
-Choose what happens to a screenshot you take.
+Choose what happens when you take a screenshot.
 
-If you open Sift at an http address, your browser can't copy pictures, so Sift downloads the screenshot instead.
+If you're using Sift in a browser using plain http, your browser can't copy pictures, so Sift downloads the screenshot instead.
 
 - **Path**: [Settings > Playback > When you take a screenshot](/settings/playback#playback.screenshot)
 - **Default**: Copy to the clipboard
 - **Choices**: Copy to the clipboard, Save to a folder
-- **Copy to the clipboard**: Ready to paste anywhere
-- **Save to a folder**: Added to your library in the folder you choose, if you're an admin
+- **Copy to the clipboard**: Paste it into any app
+- **Save to a folder**: Saves it to your library in the folder you choose. Only for admins
 - **Who can change it**: each User, for themselves
 
 <a id="playback.screenshot_folder"></a>
 
 ### Save screenshots to
 
-Choose a folder in your library, or leave the default to use your download folder.
+Choose where Sift saves screenshots. The default is your download folder.
 
 - **Path**: [Settings > Playback > Save screenshots to](/settings/playback#playback.screenshot_folder)
 - **Default**: empty
@@ -80,26 +80,26 @@ Choose a folder in your library, or leave the default to use your download folde
 
 <a id="playback.max_transcode_height"></a>
 
-### Largest size for converted videos
+### Maximum resolution for transcoded videos
 
-Choose the size to convert to when the computer running Sift can't keep up at full size.
+Choose the default resolution to transcode video to when playback becomes choppy on the computer running Sift.
 
-Sift uses this size only when your browser can't play a video.
+Sift only transcodes videos that your browser can't play.
 
-- **Path**: [Settings > Playback > Largest size for converted videos](/settings/playback#playback.max_transcode_height)
+- **Path**: [Settings > Playback > Maximum resolution for transcoded videos](/settings/playback#playback.max_transcode_height)
 - **Default**: 1080p
 - **Choices**: 360p, 480p, 720p, 1080p, 1440p, 4K
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="playback.cache_max_gb"></a>
 
-### Space for converted copies
+### Maximum space for transcoded videos
 
-Set how much space converted copies of your videos may take.
+Set how much space transcoded copies of your videos can take.
 
-Sift converts a video only when your browser can't play the original, and keeps the converted copy so Sift doesn't convert the same video twice.
+Sift only transcodes videos that your browser can't play, and keeps the copy so it doesn't have to transcode the same video again.
 
-- **Path**: [Settings > Playback > Space for converted copies](/settings/playback#playback.cache_max_gb)
+- **Path**: [Settings > Playback > Maximum space for transcoded videos](/settings/playback#playback.cache_max_gb)
 - **Default**: 5 GB
 - **Range**: 1 to 512 GB
 - **Who can change it**: admins, for everyone who uses your library
@@ -108,9 +108,9 @@ Sift converts a video only when your browser can't play the original, and keeps 
 
 ### Default layout when Theater opens
 
-Choose the layout Theater opens with.
+Choose the default layout for Theater.
 
-You can switch to another layout while Theater is open.
+You can change the layout at any time in Theater.
 
 - **Path**: [Settings > Playback > Default layout when Theater opens](/settings/playback#theater.layout)
 - **Default**: Grid 1x3
@@ -121,7 +121,7 @@ You can switch to another layout while Theater is open.
 
 ### Start playing when Theater opens
 
-Start every cell as soon as you open Theater.
+Automatically start playing every cell as soon as you open Theater.
 
 - **Path**: [Settings > Playback > Start playing when Theater opens](/settings/playback#theater.autoplay)
 - **Default**: Off
@@ -131,9 +131,9 @@ Start every cell as soon as you open Theater.
 
 ### Play the next file after
 
-Choose how long a cell shows one file before it plays the next, finished or not.
+Choose how long a cell shows a file before it moves on to the next, regardless of whether it finished.
 
-Leave the box empty to play each file to the end.
+Leave this empty to play each file to the end.
 
 - **Path**: [Settings > Playback > Play the next file after](/settings/playback#theater.timer_seconds)
 - **Default**: No timer
@@ -144,9 +144,9 @@ Leave the box empty to play each file to the end.
 
 ### Pick up where you left off
 
-Bring back the layout and what each cell was playing when you return to Theater or reload.
+Restore your layout and what each cell was playing when you go back to Theater or reload the page.
 
-Sift forgets the wall when you close the window.
+Closing the window clears it.
 
 - **Path**: [Settings > Playback > Pick up where you left off](/settings/playback#theater.resume)
 - **Default**: Off

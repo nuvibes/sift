@@ -57,23 +57,23 @@ def narrowed(
     if parts is not None:
         known = {one.key for one in declared.subtasks}
         if not known:
-            raise NotAPart("This task can't be run in parts.")
+            raise NotAPart("You can't run parts of this task.")
         chosen_parts = tuple(dict.fromkeys(parts))
         if not chosen_parts:
             raise NotAPart("Choose at least one part to run.")
         unknown = [one for one in chosen_parts if one not in known]
         if unknown:
-            raise NotAPart(f"This task has no part called {unknown[0]}.")
+            raise NotAPart(f"This task doesn't have a part called {unknown[0]}.")
     chosen_folders: tuple[str, ...] | None = None
     if locations is not None:
         if not declared.locations:
-            raise NotAPart("This task can't be run for some folders only.")
+            raise NotAPart("You can't run this task for specific folders.")
         chosen_folders = tuple(dict.fromkeys(locations))
         if not chosen_folders:
-            raise NotAPart("Choose at least one folder to run the task for.")
+            raise NotAPart("Choose at least one folder.")
         gone = [one for one in chosen_folders if one not in set(folders)]
         if gone:
-            raise NotAPart("One of those folders is no longer in your library.")
+            raise NotAPart("One of those folders isn't in your library anymore.")
     return Selection(parts=chosen_parts, locations=chosen_folders)
 
 
@@ -87,7 +87,7 @@ class PlanLine:
 
 FIRST_FILES = "First files"
 
-NOTHING_TO_MAKE = "has nothing to do. Every file already has what the task creates."
+NOTHING_TO_MAKE = "has nothing to do. Every file is already up to date."
 
 #: Names are shortened in the middle, keeping start and extension, to fit the job's note.
 NAME_CHARS = 96

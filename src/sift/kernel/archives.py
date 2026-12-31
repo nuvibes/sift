@@ -87,12 +87,12 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
         with zipfile.ZipFile(system_path(archive)) as opened:
             entries = opened.infolist()
     except (zipfile.BadZipFile, OSError) as broken:
-        raise ArchiveRefused("this file isn't a readable archive") from broken
+        raise ArchiveRefused("this .zip file is damaged or isn't a .zip file") from broken
 
     if len(entries) > MAX_MEMBERS:
         raise ArchiveRefused(
-            f"this archive lists {len(entries)} files, which is more than Sift can import "
-            "from one archive"
+            f"this .zip file has {len(entries)} files, which is more than Sift can import from"
+            " one .zip file"
         )
 
     packed = 0
@@ -100,7 +100,7 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
     found: list[Member] = []
     for entry in entries:
         if entry.flag_bits & 0x1:
-            raise ArchiveRefused("this archive is password-protected, so Sift can't read it")
+            raise ArchiveRefused("this .zip file needs a password, so Sift can't open it")
         if entry.file_size > MAX_MEMBER_BYTES:
             raise ArchiveRefused(
                 f"{entry.filename}, inside this archive, is too big for Sift to import"
@@ -108,7 +108,7 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
         packed += entry.compress_size
         unpacked += entry.file_size
         if unpacked > MAX_TOTAL_BYTES:
-            raise ArchiveRefused("this archive unpacks to more than Sift can import")
+            raise ArchiveRefused("this .zip file is too large for Sift to extract")
         if entry.is_dir():
             continue
         name = _safe_name(entry.filename, archive)
@@ -118,7 +118,7 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
     # Whole-archive, so a readme does not refuse it; `packed` is nought for empty files.
     if packed > 0 and unpacked / packed > MAX_RATIO:
         raise ArchiveRefused(
-            "this archive unpacks to far more than its size, so Sift won't open it"
+            "this .zip file is much larger once extracted than it should be, so Sift didn't open it"
         )
 
     return found
@@ -195,12 +195,10 @@ def extract_member(
                     moved()
                     written += len(chunk)
                     if written > MAX_MEMBER_BYTES:
-                        raise ArchiveRefused(
-                            "that file inside the archive is bigger than it claimed"
-                        )
+                        raise ArchiveRefused("this file is larger than the .zip file says it is")
                     out.write(chunk)
         if written != declared:
-            raise ArchiveRefused("that file inside the archive isn't the size the archive claimed")
+            raise ArchiveRefused("this file isn't the size the .zip file says it is")
         # The cache's own part file into its place.
         # nosemgrep: sift-no-file-removal-outside-delete-trash
         os.replace(system_path(part), system_path(target))
@@ -208,7 +206,7 @@ def extract_member(
         # Only the half-written file this call created, never anything indexed.
         with suppress(FileNotFoundError):
             os.unlink(system_path(part))  # nosemgrep: sift-no-file-removal-outside-delete-trash
-        raise ArchiveRefused("that file couldn't be read out of the archive") from broken
+        raise ArchiveRefused("Sift couldn't extract this file from the .zip file") from broken
     except ArchiveRefused:
         with suppress(FileNotFoundError):
             os.unlink(system_path(part))  # nosemgrep: sift-no-file-removal-outside-delete-trash

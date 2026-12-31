@@ -131,7 +131,7 @@ def test_an_account_may_not_keep_more_walls_than_the_cap(client: TestClient) -> 
     full = client.post(ARRANGEMENTS, json=wall(name="One more"))
     assert full.status_code == 409
     assert full.json()["detail"] == (
-        f"You already have {MAX_ARRANGEMENTS} Saved Layouts. Delete one to save another."
+        f"You can have up to {MAX_ARRANGEMENTS} Saved Layouts. Delete one to save another."
     )
 
     held = client.get(ARRANGEMENTS).json()["items"]

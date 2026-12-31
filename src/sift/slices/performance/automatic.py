@@ -23,9 +23,9 @@ log = get_logger(__name__)
 
 #: Under the History line, whose Undo puts each number back as one set by hand.
 SETTLED_DETAIL: Final = (
-    "These numbers came from the benchmark. Automatic uses the newest number the benchmark "
-    "measured, so running the benchmark again now updates each one. Undo puts the earlier numbers "
-    "back, unless a setting was changed since."
+    "The numbers came from the benchmark. Automatic always uses the most recent"
+    " benchmark, so running the benchmark again updates the numbers. Undo restores the previous"
+    " numbers, except for settings you changed since."
 )
 
 #: The last change made to one setting, whoever made it.

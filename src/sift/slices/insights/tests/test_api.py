@@ -963,7 +963,7 @@ async def test_alongside_says_two_measures_rose_together_with_its_sample(
     theater = block(body, "theater")
     defines = {one["label"]: said(one["defines"]) for one in theater["figures"]}
     assert defines["Theater views"] == text_of(definitions.definition("Theater views") or ())
-    assert defines["In Theater"].startswith("Each hour a Theater wall played counts once")
+    assert defines["In Theater"].startswith("The time you spent in Theater.")
 
     week = (
         await client.get(

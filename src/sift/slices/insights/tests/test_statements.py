@@ -196,7 +196,7 @@ PINNED = [
     (SAID[9][1], "312 videos, 1,240 pictures and 96 GIFs, across 212 views."),
     (
         SAID[11][1],
-        f"Your most-viewed person this month was {SOMEBODY}: 6 hours, 38 videos and 140 pictures.",
+        f"Your most-viewed Person this month was {SOMEBODY}: 6 hours, 38 videos and 140 pictures.",
     ),
     (SAID[12][1], "You spent 5 hours in Theater, mostly on your Saved Layout 'Nine up'."),
     (SAID[14][1], "14 files you came back to three times or more."),
@@ -241,9 +241,9 @@ PINNED = [
     (SAID[32][1], "3 files were deleted."),
     (SAID[33][1], "Sift worked on tasks for 14 hours this month."),
     (SAID[34][1], "Sift found 1,204 faces and fingerprinted 3,000 files."),
-    (SAID[35][1], "Some of September is hidden. Unlock Hidden to include what you hid."),
-    (SAID[36][1], "There's too little in this period to show figures yet."),
-    (SAID[39][1], "Sift is still counting some earlier days."),
+    (SAID[35][1], "Some of September is hidden. Unlock Hidden to include the hidden files."),
+    (SAID[36][1], "There isn't enough activity in this period to show yet."),
+    (SAID[39][1], "Sift is still calculating some earlier days."),
     (SAID[40][1], "You spent no time in Theater this month."),
     (SAID[41][1], "Sift spent no time on tasks in July."),
     (SAID[42][1], "That's 1 hour more than your daily average."),
@@ -258,8 +258,8 @@ PINNED = [
     (SAID[51][1], "On Saturday."),
     (SAID[52][1], "Most of the imported files came from Quillhouse: 40 files."),
     (SAID[53][1], "Your most-viewed Site in August was Quillhouse: 5 hours."),
-    (SAID[54][1], "Your most-viewed tag in August was runway: 2 hours."),
-    (SAID[55][1], "The people you viewed most in August."),
+    (SAID[54][1], "Your most-viewed Tag in August was runway: 2 hours."),
+    (SAID[55][1], "The People you viewed most in August."),
     (SAID[56][1], "Your most-viewed hour began at 10:00 PM: 40 minutes."),
     (
         SAID[57][1],
@@ -304,7 +304,7 @@ PINNED += [
     ),
     (said_as("downloads"), "Sift finished 40 downloads for you in August."),
     (said_as("Theater showed"), "Theater showed you 1,240 files in August."),
-    (said_as("a definition"), "Files you opened outside Theater, each counted once."),
+    (said_as("a definition"), "The number of different files you opened outside Theater."),
     (
         said_as("together, weeks"),
         "Over 9 weeks, the weeks you viewed Theater most were the weeks you added the most"
@@ -366,7 +366,7 @@ def test_every_builder_is_in_the_table() -> None:
 def test_the_floors_are_the_plans() -> None:
     """Rule 2: 10 sittings, 5 decisions, a share of no fewer than 10 things."""
     assert (st.SITTINGS_FLOOR, st.DECISIONS_FLOOR, st.SHARE_FLOOR) == (10, 5, 10)
-    assert st.NOT_ENOUGH == "There's too little in this period to show figures yet."
+    assert st.NOT_ENOUGH == "There isn't enough activity in this period to show yet."
 
 
 @pytest.mark.parametrize(

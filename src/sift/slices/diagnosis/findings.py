@@ -117,7 +117,7 @@ def network(facts: Facts) -> Finding | None:
     return Finding(
         name="network",
         claimed_ms=outside,
-        headline="The connection between this device and Sift was slow, not Sift itself.",
+        headline="The connection between this device and Sift was slow.",
         figure=f"{took(outside)} on the way, against {took(inside)} for Sift to answer "
         f"{counted(len(hit), 'request', 'requests')}.",
         context=connection_measured(facts) or "Sift answered quickly.",
@@ -136,7 +136,7 @@ def slow_statement(facts: Facts) -> Finding | None:
     return Finding(
         name="slow_statement",
         claimed_ms=sum(by_name.values()),
-        headline="Sift answered slowly because a database statement was slow.",
+        headline="Sift was slow because of a database query.",
         figure=f"{worst} ran for up to {took(total.get('worst_ms', 0.0))}, against its usual "
         f"{took(total.get('budget_ms', 0.0))}.",
         context=(
@@ -182,12 +182,12 @@ def writer_held(facts: Facts) -> Finding | None:
     return Finding(
         name="writer_held",
         claimed_ms=waited_ms,
-        headline="Your changes waited while background work held the database.",
+        headline="Your changes had to wait for a background task to finish using the database.",
         figure=(
             f"{job_name(task)} held the database for {took(held[task])} while "
             f"{counted(hit, 'request', 'requests')} waited to write."
         ),
-        context=f"Sift counts a wait of over {took(WRITE_HELD_BUDGET_MS)} to write as too long.",
+        context=f"Sift considers a wait of more than {took(WRITE_HELD_BUDGET_MS)} too long.",
         link={"section": "tasks"},
     )
 
@@ -220,7 +220,7 @@ def loop_behind(facts: Facts) -> Finding | None:
     return Finding(
         name="loop_behind",
         claimed_ms=claimed,
-        headline="Sift was behind on its work at the same time.",
+        headline="Sift was falling behind at the same time.",
         figure=(
             f"Sift fell behind {counted(len(spans), 'time', 'times')}, by up to {took(longest)}."
         ),
@@ -264,7 +264,7 @@ def background_whole_device(facts: Facts) -> Finding | None:
     return Finding(
         name="background_whole_device",
         claimed_ms=claimed,
-        headline="Background work was using the whole computer running Sift at the same time.",
+        headline="Background tasks were using all of the computer running Sift at the same time.",
         figure=f"Sift used up to {round(most)}% of the CPU, with "
         f"{counted(int(workers), 'task', 'tasks')} running together.",
         context="Turbo mode was on, so Sift didn't use eco mode."
@@ -298,14 +298,14 @@ def others_busy(facts: Facts) -> Finding | None:
     return Finding(
         name="others_busy",
         claimed_ms=claimed,
-        headline="Other programs were busy on the computer running Sift at the same time.",
+        headline="Other apps were using a lot of the computer running Sift at the same time.",
         figure=(
-            f"Other programs used up to {round(processor)}% of the CPU and {round(graphics)}% of the "
-            f"GPU, with {round(memory)}% of memory free."
+            f"Other apps used up to {round(processor)}% of the CPU and {round(graphics)}% of"
+            f" the GPU, with {round(memory)}% of memory free."
         ),
         context=(
-            "To slow Sift's tasks at those times, turn on Use less system resources while other "
-            "programs are busy."
+            "To slow down Sift's tasks when this happens, turn on Use less system resources"
+            " while other programs are busy."
         ),
         link={"section": PERFORMANCE, "setting": "performance.step_back_while_busy"},
         at_the_same_time=True,
@@ -333,8 +333,8 @@ def memory_low(facts: Facts) -> Finding | None:
         headline="The computer running Sift was almost out of memory at the same time.",
         figure=f"As little as {round(_memory_free(fullest))}% of memory was free{sift}.",
         context=(
-            "Sift's tasks and other programs share that memory. Run fewer of Sift's tasks at the "
-            "same time, or close programs you don't need."
+            "Sift's tasks and your other apps share this memory. Run fewer tasks at the same"
+            " time, or close apps you don't need."
         ),
         link={"section": PERFORMANCE, "setting": "performance.step_back_while_busy"},
         at_the_same_time=True,

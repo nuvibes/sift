@@ -44,4 +44,4 @@ def register_handlers(rehearse: Rehearse) -> None:
         await context.set_note(report.note())
         log.info("tasks.dry_run", task=task_id)
 
-    register_handler(TASK_DRY_RUN, handle, name="Working out what a task would do")
+    register_handler(TASK_DRY_RUN, handle, name="Checking what a task would do")

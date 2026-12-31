@@ -104,9 +104,9 @@ DEFAULT_DEVICE = AUTO
 #: The release whose update made Automatic the default, for its line on History.
 DEFAULT_DEVICE_SINCE = "0.2.5"
 #: Each device setting's help line, shared so the three features say it alike.
-DEVICE_HELP = "Choose whether to use the GPU, which is faster, or the CPU."
+DEVICE_HELP = "Choose whether to use the GPU or the CPU. The GPU is faster."
 #: The second line under Automatic in the menu; the others say what they are.
-DEVICE_NOTES: dict[str, str] = {AUTO: "A GPU if Sift can use one, otherwise the CPU"}
+DEVICE_NOTES: dict[str, str] = {AUTO: "Uses the GPU if Sift supports it, and the CPU if it doesn't"}
 
 #: Checked against each other at import, so no menu item fails only when picked.
 if set(_DEVICES) - set(_OFFERED):  # pragma: no cover - a declaration error, caught at import
@@ -124,11 +124,11 @@ _ANONYMOUS = "This feature"
 _WHERE_TO_TURN_IT_ON = "in Settings > Performance"
 
 DEVICE_DISCLOSURE = (
-    "Automatic uses the GPU once GPU support is downloaded, but never a GPU built into the CPU. "
-    "If the GPU fails or runs out of memory, Sift continues on the CPU and tells you. You can "
-    f"download GPU support {_WHERE_TO_TURN_IT_ON}, about 1.3 GB for NVIDIA or 25 MB for AMD. GPU "
-    "support is kept next to your libraries, so an update doesn't remove it, and needs only a "
-    "current driver."
+    "Automatic uses the GPU after you download GPU support, but not a GPU built into"
+    " the CPU. If the GPU fails or runs out of memory, Sift uses the CPU and tells"
+    f" you. You can download GPU support {_WHERE_TO_TURN_IT_ON}. It's about 1.3 GB for"
+    " NVIDIA or 25 MB for AMD, needs an up-to-date driver, and stays installed when"
+    " Sift updates."
 )
 
 
@@ -185,8 +185,8 @@ def why_unusable(device: str, available: Sequence[str], *, feature: str = _ANONY
     if provider in available:
         return None
     return (
-        f"{feature} can't use {description} until you download GPU support "
-        f"{_WHERE_TO_TURN_IT_ON}. Until then, choose Automatic or CPU."
+        f"You need to download GPU support {_WHERE_TO_TURN_IT_ON} before {feature} can use "
+        f"{description}. Until then, choose Automatic or CPU."
     )
 
 
@@ -209,9 +209,8 @@ def resolve_provider(
 
     if not present(device, hardware):
         raise DeviceUnavailable(
-            f"{feature} was set to use {description}, and Sift can't see one. If the computer "
-            "running Sift has one, install its driver and check that it works, or set the "
-            "device back to CPU."
+            f"{feature} is set to use {description}, but Sift can't find it. Check its driver,"
+            " or change the device to CPU."
         )
     refusal = why_unusable(device, available, feature=feature)
     if refusal is not None:
@@ -429,16 +428,16 @@ class Runner:
             if self._device == "cpu":
                 raise
             raise DeviceUnavailable(
-                f"{_DEVICES[self._device][1]} couldn't open a model ({error}). Set the device "
-                "to CPU, or check the GPU's driver."
+                f"{_DEVICES[self._device][1]} couldn't open a model ({error}). Change the device"
+                " to CPU, or check the GPU's driver."
             ) from error
         # Read back, never assumed: the first backend must be the one asked for.
         opened = tuple(session.get_providers())
         if not opened or opened[0] != providers[0]:
             raise DeviceUnavailable(
-                f"{_DEVICES.get(self._device, ('', self._device))[1]} was asked for and the model "
-                f"opened on {opened[0] if opened else 'nothing'} instead. Set the device to CPU, "
-                "or check the GPU's driver."
+                f"You chose {_DEVICES.get(self._device, ('', self._device))[1]}, but the model"
+                f" opened on {opened[0] if opened else 'nothing'}. Change the device to CPU, or"
+                " check the GPU's driver."
             )
         if self._device == "amd":
             batch_declared_wrongly(weight, session)
@@ -470,8 +469,8 @@ class Runner:
                     f"The GPU ran out of memory for {len(blob)} rows together ({error})."
                 ) from error
             self._broken = (
-                f"{_DEVICES.get(self._device, ('', self._device))[1]} stopped answering "
-                f"({error}). Nothing runs on the GPU until you restart Sift."
+                f"{_DEVICES.get(self._device, ('', self._device))[1]} stopped responding ({error}"
+                "). Sift doesn't use the GPU again until you restart Sift."
             )
             log.error(
                 "ml.device.lost", device=self._device, feature=self._feature, detail=str(error)

@@ -68,9 +68,8 @@ def _refuse_without_room(members: Sequence[zipfile.ZipInfo], into: Path) -> None
     need = sum(member.file_size for member in members)
     if free_bytes(into) < need + ROOM_TO_SPARE:
         raise NoRoomToUnpack(
-            f"There isn't enough free space to unpack that backup, which needs about "
-            f"{size_said(need + ROOM_TO_SPARE)}, and nothing has been changed. Free some space, "
-            "then try again."
+            f"Restoring this backup needs about {size_said(need + ROOM_TO_SPARE)} of free"
+            " space. Free up disk space, then try again. Nothing was changed."
         )
 
 

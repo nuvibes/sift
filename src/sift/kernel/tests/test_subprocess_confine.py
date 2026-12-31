@@ -371,7 +371,7 @@ async def test_a_launcher_is_refused_in_words_and_logged_once(
     with pytest.raises(sp.ToolIsALauncher):
         await sp.refuse_launchers(stub)
 
-    assert "launcher that starts another program" in str(refused.value)
+    assert "launcher that starts another app" in str(refused.value)
     assert "SIFT_FFMPEG_PATH" in str(refused.value)
     assert len(proven) == 1, "a launcher was tried again"
     assert said == [

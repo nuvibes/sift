@@ -107,7 +107,7 @@ async def test_the_year_draws_its_own_cards(world: World) -> None:
     race = of(recap, "race")
     assert race is not None and race.chart is not None
     assert words(race.statement) == (
-        "Elina Sorrel was the person you viewed most in 2 of 3 months in 2025."
+        "Elina Sorrel was the Person you viewed most in 2 of 3 months in 2025."
     )
     assert [bar.label for bar in race.chart.bars] == ["Jan", "Jun", "Dec"]
     assert [row.value for row in race.rows] == [8 * HOUR, 8 * HOUR]
@@ -120,7 +120,7 @@ async def test_the_year_draws_its_own_cards(world: World) -> None:
     assert [(one.label, words(one.caption)) for one in closing.figures] == [
         ("Viewed", ""),
         ("Files imported", ""),
-        ("Top person", "Elina Sorrel"),
+        ("Top Person", "Elina Sorrel"),
         ("Top Site", "Another Studio"),
         ("Busiest day", "Thursday, June 5, 2025"),
         ("Views", ""),

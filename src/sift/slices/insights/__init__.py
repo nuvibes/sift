@@ -43,23 +43,22 @@ register_setting(
     default=True,
     section="Privacy and Security",
     label="Keep your history",
-    help=(
-        "Record what you watch, open and search for, so Insights can show how you use your library."
-    ),
+    help=("Record what you watch, open and search for, so Insights can show how you use Sift."),
     disclosure=(
-        "Your history stays on the computer running Sift, and only you can see it. Turn off Keep "
-        "your history to pause it. Nothing new is recorded until you turn Keep your history on "
-        "again."
+        "Only you can see your history, and it never leaves the computer running Sift."
+        " Turning this off doesn't delete the history you already have."
     ),
 )
 
 # Whether Sift creates a recap of each closed day, week, month and year. Read by the quiet helper
 # (`recaps.kinds_on`) before it creates one; turning one off keeps the recaps already created.
 _RECAP_HELP = {
-    recaps.PeriodKind.DAY: "Get a recap of each day with ten or more views, the next morning.",
-    recaps.PeriodKind.WEEK: "Get a recap of each week with ten or more views, on the Monday after.",
-    recaps.PeriodKind.MONTH: "Get a recap of each month with ten or more views, on the first day of the next month.",
-    recaps.PeriodKind.YEAR: "Get a recap of each year with ten or more views, on the first day of the next year.",
+    recaps.PeriodKind.DAY: "Create a recap the next morning for each day with ten or more views.",
+    recaps.PeriodKind.WEEK: "Create a recap every Monday for each week with ten or more views.",
+    recaps.PeriodKind.MONTH: (
+        "Create a recap on the first of the month for each month with ten or more views."
+    ),
+    recaps.PeriodKind.YEAR: "Create a recap after each year with ten or more views.",
 }
 for _kind in recaps.PeriodKind:
     register_setting(
@@ -69,7 +68,7 @@ for _kind in recaps.PeriodKind:
         section="Insights",
         label=f"Create a recap of each {_kind.value}",
         help=_RECAP_HELP[_kind],
-        disclosure="Recaps already created stay until you clear your history.",
+        disclosure="Turning one off doesn't delete the recaps you already have.",
     )
 
 __all__ = [

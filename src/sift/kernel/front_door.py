@@ -418,16 +418,17 @@ class FrontDoor:
 FRONT_DOOR: Part[FrontDoor] = Part("front_door")
 
 
-NOT_OPEN = "This address isn't in use."
-HOME_ONLY = "You can only do this from the same network as the computer running Sift."
+NOT_OPEN = "There's nothing at this address."
+HOME_ONLY = "You can only do this on the same network as the computer running Sift."
 TOO_FAST = "Too many requests. Try again in a moment."
 WRONG_NAME = (
-    "Sift doesn't answer to this address. Open Sift by the name or IP address of the computer "
-    "running Sift, then set the address in Settings > Privacy and Security."
+    "Sift doesn't recognize this address. Open Sift using the name or IP address of"
+    " the computer running Sift, then add this address in Settings > Privacy and"
+    " Security > Public address."
 )
 
 
-OTHER_SITE = "Sift doesn't take changes sent from another website."
+OTHER_SITE = "Sift blocked this change because it came from another website."
 
 #: The desktop app's own screen, served under its own scheme.
 SHELL_ORIGIN = "sift-shell://app"

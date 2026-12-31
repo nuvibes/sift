@@ -321,7 +321,9 @@ def test_a_folder_windows_permissions_refuse_is_not_writable(refused_folder: Pat
     assert paths.writability(refused_folder) == "not_allowed", token_facts()
     assert is_writable(refused_folder) is False
     assert is_writable(refused_folder, making="folder") is True
-    with pytest.raises(NotWritable, match="isn't allowed to write in this folder"):
+    with pytest.raises(
+        NotWritable, match="Sift doesn't have permission to change files in this folder, so"
+    ):
         check_folder_writable(refused_folder)
     check_folder_writable(refused_folder, making="folder")
 
@@ -362,7 +364,7 @@ def test_a_folder_the_disk_will_not_even_name_is_refused_as_kept_not_as_gone(
         raise PermissionError(13, "Access is denied")
 
     monkeypatch.setattr(os.path, "realpath", refuse)
-    with pytest.raises(NotAFolder, match="isn't allowed to read"):
+    with pytest.raises(NotAFolder, match="Sift doesn't have permission to open '"):
         resolve_directory(tmp_path)
 
 
@@ -376,7 +378,7 @@ def test_a_folder_windows_permissions_keep_from_being_read_is_refused(tmp_path: 
         if not listing_is_refused(folder):
             pytest.skip(READS_PAST_A_DENY)
         assert os.access(folder, os.R_OK)
-        with pytest.raises(NotAFolder, match="isn't allowed to read"):
+        with pytest.raises(NotAFolder, match="Sift doesn't have permission to open '"):
             resolve_directory(folder)
     finally:
         permission(folder, "/remove:d", EVERYONE)
@@ -475,7 +477,7 @@ def test_a_folder_windows_opens_for_writing_is_writable_and_let_go(
         pytest.param(5, "not_allowed", False, id="access denied"),
         pytest.param(19, "not_allowed", False, id="write protected"),
         pytest.param(65, "not_allowed", False, id="refused by the share"),
-        pytest.param(32, "writable", False, id="held by another program"),
+        pytest.param(32, "writable", False, id="held by another app"),
         pytest.param(1, "not_allowed", True, id="anything else"),
     ],
 )

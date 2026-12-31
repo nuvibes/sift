@@ -31,7 +31,7 @@ BY_HAND = "Saved by hand."
 ON_SCHEDULE = "On schedule."
 
 #: What one that waits for that work says.
-AFTER_THAT = "Waiting for other work on this library to finish."
+AFTER_THAT = "Waiting for another task on this library to finish."
 
 #: How long a backup that comes due during a restore, duplicate or switch waits.
 BUSY_RETRY_SECONDS = 10 * 60

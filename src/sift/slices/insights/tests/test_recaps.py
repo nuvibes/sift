@@ -207,7 +207,7 @@ async def test_unlocked_the_hidden_person_and_the_whole_month(world: World) -> N
     )
     assert (
         card(opened, "top_person")
-        == "Your most-viewed person in September was Elina Sorrel: 6 hours."
+        == "Your most-viewed Person in September was Elina Sorrel: 6 hours."
     )
     (top,) = [one for one in opened.cards if one.kind == "top_person"]
     assert top.hidden_things == [HER]
@@ -271,7 +271,8 @@ async def test_locked_placeholder_keeps_a_locked_tile_and_one_line(world: World)
         "You viewed 35 hours in September: 23 of videos, 9 of pictures, 3 of GIFs."
     )
     assert (
-        opened.hidden_line == "Some of September is hidden. Unlock Hidden to include what you hid."
+        opened.hidden_line
+        == "Some of September is hidden. Unlock Hidden to include the hidden files."
     )
     assert "Elina" not in json.dumps(opened.model_dump(mode="json"))
 
@@ -619,7 +620,7 @@ async def test_a_person_gone_is_passed_over_for_the_next(world: World) -> None:
     await world.run("DELETE FROM people WHERE id = ?", (HER,))
     opened = await open_as(world, await made(world), reader(world, unlocked=True))
     assert card(opened, "top_person") == (
-        "Your most-viewed person in September was Cassia Lynn: 4 hours."
+        "Your most-viewed Person in September was Cassia Lynn: 4 hours."
     )
 
 
@@ -643,7 +644,8 @@ async def test_locked_below_the_floor_the_recap_is_gone_or_all_tiles(world: Worl
     assert all(one.statement == [] for one in tiles.cards if one.hidden)
     assert "o" not in {one.kind for one in tiles.cards}
     assert (
-        tiles.hidden_line == "Some of September is hidden. Unlock Hidden to include what you hid."
+        tiles.hidden_line
+        == "Some of September is hidden. Unlock Hidden to include the hidden files."
     )
 
 
@@ -735,7 +737,7 @@ async def test_a_day_is_recapped_the_next_day_against_the_usual_day(world: World
     assert card(found, "when") == "Your most-viewed hour began at 10:00 PM: 3 hours."
     compared = next(one for one in found.cards if one.kind == "compared")
     assert compared.figure is not None and compared.figure.value == 3 * HOUR
-    assert words(compared.figure.defines).startswith("Time you spent viewing files")
+    assert words(compared.figure.defines).startswith("The time you spent viewing files.")
     period = recaps.period_from_key("day:2026-09-22")
     assert period is not None and period.key == "day:2026-09-22"
     assert recaps.period_from_key("day:2026-02-30") is None
@@ -894,7 +896,9 @@ async def test_the_new_cards_say_what_the_new_figures_hold(world: World) -> None
     by_kind = {one.kind: one for one in recap.cards}
     # The file's own views, not every file's.
     shown = by_kind["top_file"].figure
-    assert shown is not None and words(shown.defines).startswith("Times you viewed the file")
+    assert shown is not None and words(shown.defines).startswith(
+        "The number of times you viewed the file outside Theater."
+    )
     assert by_kind["top_file"].cover == f"/api/assets/{harbour}/thumb"
     first_last = by_kind["first_last"]
     assert [(one.value, one.unit) for one in first_last.rows] == [

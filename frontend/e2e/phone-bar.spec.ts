@@ -189,7 +189,7 @@ for (const phone of PHONES) {
 			await door.click();
 			const field = page.getByRole('dialog', { name: 'Search' }).getByRole('combobox');
 			const rows = page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option');
-			await expect(rows.filter({ hasText: 'Someone in the file' })).toBeVisible();
+			await expect(rows.filter({ hasText: 'A Person in the file' })).toBeVisible();
 			await expect(rows.filter({ hasText: 'people:' })).toHaveCount(0);
 			/* Once the overlay has arrived: mid-way it is drawn a little under its size. */
 			await expect
@@ -205,7 +205,7 @@ for (const phone of PHONES) {
 			await door.click();
 			await expect(field).toHaveValue('zq');
 			await field.fill('');
-			await rows.filter({ hasText: 'Someone in the file' }).click();
+			await rows.filter({ hasText: 'A Person in the file' }).click();
 			await expect(page.locator('.search .pending')).toContainText('people:');
 		});
 

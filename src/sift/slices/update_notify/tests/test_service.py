@@ -163,7 +163,7 @@ async def test_with_no_network_the_check_answers_and_says_nothing_is_known(
     route still answers."""
     service, _ = build(settings, Feed(None))
 
-    assert await service.check() == "Sift couldn't read the list of Sift releases."
+    assert await service.check() == "Sift couldn't check for updates."
     report = await service.report()
 
     assert report.update_available is False

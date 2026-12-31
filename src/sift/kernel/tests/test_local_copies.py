@@ -168,7 +168,7 @@ def test_a_member_missing_from_an_archive_opened_once_is_refused(tmp_path: Path)
     cache = tmp_path / "cache"
     opened = OpenArchive(archive)
 
-    with pytest.raises(ArchiveRefused, match="couldn't be read out"):
+    with pytest.raises(ArchiveRefused, match=r"Sift couldn't extract this file from the .zip file"):
         extract_member(
             archive, "gone.jpg", cache / "1" / "gone.jpg", cache_dir=cache, opened=opened
         )

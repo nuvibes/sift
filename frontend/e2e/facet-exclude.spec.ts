@@ -135,11 +135,11 @@ test('the panel stops at the most filters a search holds, and says so above its 
 	await page.goto(`/browse?tags=${held(33)}`);
 	const wall = page
 		.locator('.empty[role="status"]')
-		.filter({ hasText: 'This search has more than 32 filters' });
+		.filter({ hasText: 'You can use up to 32 filters at the same time.' });
 	await expect(wall).toBeVisible();
 	await wall.getByRole('button', { name: 'Clear all' }).click();
 	await expect(page).not.toHaveURL(/tags=/);
-	await expect(page.getByText('This search has more than 32 filters')).toHaveCount(0);
+	await expect(page.getByText('You can use up to 32 filters at the same time.')).toHaveCount(0);
 });
 
 test('the tick that fills the search leaves its row under the pointer', async ({ page }) => {

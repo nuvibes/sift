@@ -50,9 +50,10 @@ class LibraryWriteRefused(Exception):
 #: Why the system refused a change to a file or a folder, by the kind of failure it is. Its own
 #: words are for the log: they name the wrong thing as often as the right one.
 _REFUSED_BECAUSE = {
-    "missing": " because the file or the folder couldn't be found",
+    "missing": " because Sift couldn't find the file or folder",
     "refused-write": (
-        " because Sift isn't allowed to change the folder, or another program is using the file"
+        " because Sift doesn't have permission to change the folder, or another app is"
+        " using the file"
     ),
     "disk-full": " because the disk is full",
 }
@@ -66,7 +67,7 @@ def because(failure: OSError) -> str:
     code = getattr(failure, "winerror", None)
     log.info("library.change_refused", error=type(failure).__name__, errno=number, winerror=code)
     if refused_for_length(failure):
-        return " because its full path is too long for Windows to open"
+        return " because its full path is too long for Windows"
     kind = kind_of(f"{type(failure).__name__}: [errno {number}] [winerror {code}]")
     return "" if kind is None else _REFUSED_BECAUSE.get(kind.name, "")
 
@@ -125,7 +126,7 @@ async def require_root(library: LibraryStore, root_id: str) -> Root:
     """The root a file belongs to, refused as a sentence when it has left the library."""
     root = await library.get_root(root_id)
     if root is None:
-        raise LibraryWriteRefused("The folder this file was in is no longer part of your library.")
+        raise LibraryWriteRefused("The folder this file was in isn't in your library anymore.")
     return root
 
 
@@ -165,9 +166,7 @@ async def _refused_if_silent[T](asked: Awaitable[T]) -> T:
         raise LibraryWriteRefused(NOT_ANSWERING) from stopped
 
 
-FOLDER_TOO_LONG = (
-    "That folder's full path would be too long for Windows to open, so choose a shorter name."
-)
+FOLDER_TOO_LONG = "That folder's full path is too long for Windows. Choose a shorter name."
 
 
 #: How many files of one folder are asked about in one go to its disk.
@@ -217,8 +216,8 @@ async def create_directory(directory: Path, name: str) -> Path:
     # `mkdir` alone is race-safe; this check only gives a better sentence than the system's.
     if await _is_there(made):
         raise LibraryWriteRefused(
-            f'A file or folder named "{wanted}" is already in that folder, so choose a different '
-            "name."
+            f'A file or folder named "{wanted}" already exists in that folder. Choose a'
+            " different name."
         )
     try:
         await _refused_if_silent(
@@ -311,16 +310,16 @@ async def move_directory(
     if source == destination:
         return
     if source in destination.parents:
-        raise LibraryWriteRefused("You can't move a folder inside itself.")
+        raise LibraryWriteRefused("You can't move a folder into itself.")
     if await _is_there(destination):
         raise LibraryWriteRefused(
-            f'A file or folder named "{destination.name}" is already in that folder, so rename '
-            "one of the two or choose another folder."
+            f'A file or folder named "{destination.name}" already exists in that folder.'
+            " Rename one of them or choose another folder."
         )
     try:
         await _rename_once_free(source, destination, let_go)
     except OSError as failure:
         raise LibraryWriteRefused(
-            f"Sift couldn't move that folder{because(failure)}. Check that nothing in it is open "
-            "in another program, and try again."
+            f"Sift couldn't move that folder {because(failure)}. Close any apps using its"
+            " files, then try again."
         ) from failure

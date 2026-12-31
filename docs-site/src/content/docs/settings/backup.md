@@ -31,9 +31,9 @@ Backups include your Sift library, but not your media files, so back those up se
 
 ### How often
 
-Choose how many days apart the backups are.
+Choose how many days there are between automatic backups.
 
-Your media files aren't copied.
+Backups don't include your media files.
 
 - **Path**: [Settings > Backup and restore > How often](/settings/backup#backup.every_days)
 - **Default**: 1 days
@@ -44,7 +44,7 @@ Your media files aren't copied.
 
 ### Time of day
 
-Choose what time backups start, in the time zone of the computer running Sift.
+Choose when automatic backups start. This uses the time zone of the computer running Sift.
 
 - **Path**: [Settings > Backup and restore > Time of day](/settings/backup#backup.at)
 - **Default**: 03:00
@@ -54,20 +54,20 @@ Choose what time backups start, in the time zone of the computer running Sift.
 
 ### Automatic backup
 
-Saves a copy of your library you can restore, and keeps some from each day, week and month.
+Backs up your library so you can restore it later.
 
 - **Path**: [Settings > Backup and restore > Automatic backup](/settings/backup#tasks.backup.when)
-- **Default**: Only when you press Run now
-- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Default**: Only when you click Run now
+- **Choices**: On a schedule, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="backup.keep_daily"></a>
 
 ### Daily backups kept
 
-Keep the newest automatic backup of each of this many days, counting only days with one.
+Choose how many daily backups to keep. Days without a backup don't count.
 
-Backups you save yourself and other libraries' backups are never deleted. Older ones are deleted after the next automatic backup.
+Sift never deletes backups you saved yourself or backups of other libraries. It deletes older automatic backups after the next one.
 
 - **Path**: [Settings > Backup and restore > Daily backups kept](/settings/backup#backup.keep_daily)
 - **Default**: 7
@@ -78,9 +78,9 @@ Backups you save yourself and other libraries' backups are never deleted. Older 
 
 ### Weekly backups kept
 
-Keep the newest automatic backup of each of this many weeks, Monday to Sunday.
+Choose how many weekly backups to keep.
 
-Backups you save yourself and other libraries' backups are never deleted. Older ones are deleted after the next automatic backup.
+Sift never deletes backups you saved yourself or backups of other libraries. It deletes older automatic backups after the next one.
 
 - **Path**: [Settings > Backup and restore > Weekly backups kept](/settings/backup#backup.keep_weekly)
 - **Default**: 4
@@ -91,9 +91,9 @@ Backups you save yourself and other libraries' backups are never deleted. Older 
 
 ### Monthly backups kept
 
-Keep the newest automatic backup of each of this many months.
+Choose how many monthly backups to keep.
 
-Backups you save yourself and other libraries' backups are never deleted. Older ones are deleted after the next automatic backup.
+Sift never deletes backups you saved yourself or backups of other libraries. It deletes older automatic backups after the next one.
 
 - **Path**: [Settings > Backup and restore > Monthly backups kept](/settings/backup#backup.keep_monthly)
 - **Default**: 6
@@ -104,9 +104,9 @@ Backups you save yourself and other libraries' backups are never deleted. Older 
 
 ### Newest backups always kept
 
-Keep this many of the newest automatic backups, whatever day they were saved.
+Always keep this many of your most recent automatic backups.
 
-Backups you save yourself and other libraries' backups are never deleted. Older ones are deleted after the next automatic backup.
+Sift never deletes backups you saved yourself or backups of other libraries. It deletes older automatic backups after the next one.
 
 - **Path**: [Settings > Backup and restore > Newest backups always kept](/settings/backup#backup.keep)
 - **Default**: 1
@@ -117,9 +117,9 @@ Backups you save yourself and other libraries' backups are never deleted. Older 
 
 ### Backup folder
 
-Choose a folder on another drive, so your backups survive if the drive with your library fails.
+Choose where Sift saves backups. Use a different drive from your library, so you can still restore it if that drive fails.
 
-With no folder chosen, backups are kept in the same folder as Sift's own data. The folder you choose must be outside your library folders.
+If you don't choose a folder, Sift saves backups in the same location as its own data. You can't choose a folder inside your library.
 
 - **Path**: [Settings > Backup and restore > Backup folder](/settings/backup#backup.folder)
 - **Default**: empty
@@ -129,9 +129,9 @@ With no folder chosen, backups are kept in the same folder as Sift's own data. T
 
 ### Include detected face pictures
 
-Add the picture of every face Sift has detected, which makes each backup larger.
+Include a picture of every face Sift found. This makes backups larger.
 
-The faces you confirmed are always included. Identify now finds these faces again from your media, so they aren't needed to get your library back.
+Backups always include the faces you confirmed. You don't need the rest to restore your library, because Sift can find them again.
 
 - **Path**: [Settings > Backup and restore > Include detected face pictures](/settings/backup#backup.include_detected_faces)
 - **Default**: Off

@@ -67,7 +67,7 @@ async function withTaggerQueue(page: Page): Promise<void> {
 				board.queues.push({
 					...board.queues[0],
 					name: 'tagger',
-					title: 'Files a stash-box recognized',
+					title: 'Files recognized by a stash-box',
 					count: WAITING
 				});
 			}

@@ -78,8 +78,7 @@ class Source:
 
 #: What a task says of a picture its archive will not give up.
 UNREAD_ARCHIVE = (
-    "Sift couldn't read the picture out of the archive the picture is in. The archive may be "
-    "damaged or only partly downloaded."
+    "Sift couldn't open the .zip file this picture is in. It may be incomplete or damaged."
 )
 
 _AWAY = "away"
@@ -117,15 +116,19 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
         raise InNoFolder
     if lost[_AWAY]:
         raise CopiesAway(
-            f"None of the {len(locations)} known copies of this file could be opened. The drive "
-            "or network share the file is on may not be connected, so the task waits for the "
-            "drive or share."
+            f"Sift couldn't open {_copies(len(locations))}. This task"
+            " waits until its drive or network share is connected."
         )
     raise CopiesGone(
-        f"None of the {len(locations)} known copies of this file is where it was. The file may "
-        "have been moved or deleted, and scanning its folder brings the library up to date.",
+        f"Sift couldn't find {_copies(len(locations))}. It may"
+        " have been moved or deleted. Scan the file's folder to update your library.",
         gone=lost[_GONE],
     )
+
+
+def _copies(count: int) -> str:
+    """The file's one copy, or every copy of it, after "Sift couldn't open"."""
+    return "this file" if count == 1 else f"any of the {count} copies of this file"
 
 
 async def _answered(store: ContentStore, location: Location) -> Path | str | None:
@@ -170,9 +173,8 @@ async def _opened(store: ContentStore, location: Location, container: Path) -> P
     except ArchiveRefused as refused:
         if is_disk_full(refused):
             raise WaitingForSpace(
-                "Waiting for space. The disk Sift keeps its cache on is full, so a picture "
-                "inside an archive couldn't be read out. Free some space and the task "
-                "continues."
+                "The disk Sift uses for its cache is full. This task continues when you free up"
+                " disk space."
             ) from refused
         if isinstance(refused.__cause__, OSError):
             log.warning("media.archive_unread", location_id=location.id, reason=str(refused))

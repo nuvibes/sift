@@ -177,12 +177,12 @@ class WeightStore:
         """Prove an installed file is the expected model before every load; a truncated one lies."""
         path = self.path_of(weight)
         if not path.is_file():
-            raise WeightError(f"the {weight.role} model hasn't been installed yet")
+            raise WeightError(f"the {weight.role} model hasn't been downloaded yet")
         actual = digest_of(path)
         if actual != weight.digest:
             raise WeightError(
-                f"the {weight.role} model on disk isn't the one Sift expects. Delete "
-                f"{path.name} and download it again."
+                f"the {weight.role} model on your disk isn't the correct one. Delete {path.name}"
+                " and download it again."
             )
 
     async def install_from_file(self, weight: Weight, source: Path) -> None:
@@ -217,7 +217,9 @@ class WeightStore:
             )
         except FetchFailed as exc:
             # The client's own words follow the sentence, for whoever chases the fault.
-            said = f"{exc.sentence} Or copy the file to the computer running Sift yourself."
+            said = (
+                f"{exc.sentence} You can also copy the file to the computer running Sift yourself."
+            )
             kind = refused_for_good() if isinstance(exc, Untrusted) else WeightError
             raise kind(f"{said} {exc.words}" if exc.words else said) from exc
         if not finished:
@@ -230,8 +232,7 @@ class WeightStore:
             # A wrong partial would fail the same check for ever if resumed.
             await asyncio.to_thread(partial.unlink, True)
             raise WeightError(
-                f"The {weight.role} model came in damaged, so it was removed. Starting again "
-                "downloads it afresh."
+                f"The {weight.role} model's download was damaged, so Sift deleted it. Try again."
             ) from exc
         await asyncio.to_thread(partial.unlink, True)
         log.info(
@@ -248,7 +249,7 @@ class WeightStore:
             except (zipfile.BadZipFile, zlib.error):
                 staged.unlink(missing_ok=True)
                 raise WeightError(
-                    f"that archive is damaged, so it isn't the {weight.role} model Sift expects."
+                    f"that .zip file is damaged, so Sift can't use it as the {weight.role} model."
                 ) from None
         else:
             shutil.copyfile(source, staged)
@@ -256,10 +257,7 @@ class WeightStore:
         actual = digest_of(staged)
         if actual != weight.digest:
             staged.unlink(missing_ok=True)
-            raise WeightError(
-                f"that file isn't the {weight.role} model Sift expects. It may be the wrong "
-                "model, or it may have been damaged in transit."
-            )
+            raise WeightError(f"that file isn't the correct {weight.role} model, or it's damaged.")
         staged.replace(destination)
 
 
@@ -271,8 +269,8 @@ def _extract(archive: Path, weight: Weight, destination: Path) -> None:
             info = bundle.getinfo(member_name)
         except KeyError:
             raise WeightError(
-                f"that archive doesn't contain {weight.archive_member}, so it isn't the "
-                f"{weight.role} model Sift expects."
+                f"that .zip file doesn't contain {weight.archive_member}, so it isn't the correct "
+                f"{weight.role} model."
             ) from None
         with bundle.open(info) as member, destination.open("wb") as out:
             shutil.copyfileobj(member, out, _CHUNK)

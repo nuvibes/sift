@@ -117,4 +117,4 @@ def test_a_library_below_a_baseline_is_named_and_one_at_it_is_not() -> None:
     refused = too_old_to_bring_forward({**at_the_baseline, "faces": faces.baseline - 1})
     assert refused is not None
     assert f"Sift {STEPS_LAST_SHIPPED_IN}" in refused, "the refusal names the release to use"
-    assert "Nothing has been changed" in refused
+    assert "Nothing was changed" in refused

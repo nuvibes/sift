@@ -235,6 +235,9 @@ async def test_a_move_windows_refuses_deletes_nothing(
     unmarked = elsewhere / "sift-backup-20230101-030000-0.1.150.zip"
     unmarked.write_bytes(b"old")
 
-    with pytest.raises(NotThere, match="Nothing was deleted"):
+    with pytest.raises(
+        NotThere,
+        match=r"Windows couldn't move that backup to the Recycle Bin. Sift didn't delete anything.",
+    ):
         await backup.delete_unmarked(unmarked.name, actors.admin)
     assert unmarked.is_file()

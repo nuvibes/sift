@@ -114,7 +114,10 @@ async def test_a_press_on_a_list_that_has_changed_deletes_nothing(
     mine = await backup.library_mark()
     (folder / filename_for(fake_clock.now(), library=mine)).write_bytes(b"new")
 
-    with pytest.raises(Busy, match="changed since the list was shown"):
+    with pytest.raises(
+        Busy,
+        match=r"The list of backups changed, so Sift didn't delete anything\. Check the list again\.",
+    ):
         await backup.prune(actors.admin, ONE_DAY_ONLY, shown)
     assert all(entry.is_file() for entry in automatic)
 
@@ -171,7 +174,9 @@ async def test_a_backup_folder_that_has_gone_keeps_and_deletes_nothing(
     shown = await backup.keeping(ONE_DAY_ONLY)
 
     assert (shown.folder, shown.readable, shown.kept, shown.going) == ("", False, (), ())
-    with pytest.raises(NotThere, match="nothing was deleted"):
+    with pytest.raises(
+        NotThere, match=r"Sift couldn't open the backup folder, so it didn't delete anything\."
+    ):
         await backup.prune(actors.admin, ONE_DAY_ONLY, [])
     assert await preferences.get_app(DAILY_KEY) == 7, "the figures were saved on a refusal"
 

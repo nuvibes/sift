@@ -189,7 +189,7 @@ class ScheduledTask:
         if when == WHEN_MIXED:
             return "Mixed"
         if when == WHEN_PRESS:
-            return "Only when you press Run now"
+            return "Only when you click Run now"
         if self.every is None:
             return WHEN_LABELS[1] if when == WHEN_QUIET else WHEN_LABELS[0]
         seconds = self.interval(values)

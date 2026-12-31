@@ -22,9 +22,7 @@ test('Smart Search is a pane of its own, and says the models are not included', 
 	const unsupported = await page.locator('.unavailable').count();
 	if (unsupported === 0) {
 		// The switch has one home, this pane.
-		await expect(
-			page.getByRole('switch', { name: /Search by describing what you want/i })
-		).toBeVisible();
+		await expect(page.getByRole('switch', { name: /Use Smart Search/i })).toBeVisible();
 	}
 });
 

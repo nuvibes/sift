@@ -672,7 +672,7 @@ def test_a_storage_with_no_number_yet_is_named_with_why(client: TestClient) -> N
 
     runner._storages = now_on
     runner.unmeasured["E:\\"] = (
-        "Sift measures this storage by itself once nothing else is reading from it"
+        "Sift measures this drive automatically when nothing else is using it"
     )
 
     body = _as_admin(client).get("/api/performance/self-test").json()

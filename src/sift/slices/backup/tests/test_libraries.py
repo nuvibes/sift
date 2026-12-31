@@ -310,7 +310,9 @@ async def test_a_place_that_already_holds_a_folder_by_that_name_is_refused_and_l
     (place / "Work").mkdir(parents=True)
     (place / "Work" / "notes.txt").write_text("somebody's own", encoding="utf-8")
 
-    with pytest.raises(NameTaken, match="already a folder by that name"):
+    with pytest.raises(
+        NameTaken, match=r"A folder with that name already exists. Choose another one."
+    ):
         await service.create("Work", MAKER, place=str(place))
 
     assert [one.name for one in (place / "Work").iterdir()] == ["notes.txt"]
@@ -366,7 +368,13 @@ async def test_a_newer_library_is_refused_and_nothing_is_written(
 ) -> None:
     database = a_library(prepared_db, service.folder / "Later" / "data")
     shift_a_component(database, +1)
-    with pytest.raises(NotALibrary, match="Update Sift, then open it again"):
+    with pytest.raises(
+        NotALibrary,
+        match=(
+            r"That library is from a newer version of Sift. Update Sift, then open the "
+            r"library again."
+        ),
+    ):
         await service.open(library_id(database.parent), upgrade=True)
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
     assert supervisor.asked == []
@@ -649,7 +657,13 @@ async def test_a_library_whose_database_has_gone_is_refused_as_not_there(
     """A drive or a share that is not connected: the folder is listed, its database is not there."""
     (service.folder / "Unplugged" / "data").mkdir(parents=True)
 
-    with pytest.raises(NotALibrary, match="can't find that library any more"):
+    with pytest.raises(
+        NotALibrary,
+        match=(
+            r"Sift can't find that library. If it's on another drive or a network "
+            r"share, check that it's connected."
+        ),
+    ):
         await service.open(library_id(service.folder / "Unplugged" / "data"))
     assert supervisor.asked == []
 
@@ -663,7 +677,9 @@ async def test_a_folder_holding_a_file_that_is_no_database_is_refused(
     data_dir.mkdir(parents=True)
     (data_dir / DATABASE_FILENAME).write_bytes(b"this is not a database, it is a letter" * 100)
 
-    with pytest.raises(NotALibrary, match="no library in that folder"):
+    with pytest.raises(
+        NotALibrary, match=r"That folder doesn't contain a library this version of Sift can open."
+    ):
         await service.open(library_id(data_dir))
     assert supervisor.asked == []
 
@@ -716,7 +732,10 @@ async def test_an_older_library_whose_backup_copy_cannot_be_made_is_not_opened(
 
     monkeypatch.setattr(libraries, "copy_database_aside", no_room)
 
-    with pytest.raises(NotALibrary, match="couldn't save a backup copy"):
+    with pytest.raises(
+        NotALibrary,
+        match=r"Sift didn't open that library, because it couldn't save a backup first.",
+    ):
         await service.open(library_id(database.parent), upgrade=True)
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
     assert supervisor.asked == []
@@ -779,7 +798,13 @@ async def test_an_imported_database_from_a_newer_sift_is_refused_and_leaves_no_f
     source = a_library(prepared_db, tmp_path / "given")
     shift_a_component(source, +1)
 
-    with pytest.raises(NotALibrary, match="Update Sift, then open it again"):
+    with pytest.raises(
+        NotALibrary,
+        match=(
+            r"That library is from a newer version of Sift. Update Sift, then open the "
+            r"library again."
+        ),
+    ):
         await service.import_file(source, "Later")
     assert not (service.folder / "Later").exists()
 
@@ -811,7 +836,9 @@ async def test_a_name_that_answers_to_a_folder_the_listing_does_not_show_is_refu
 
     monkeypatch.setattr(LibrariesService, "_listing", staticmethod(shows_nothing))
 
-    with pytest.raises(NameTaken, match="already a folder"):
+    with pytest.raises(
+        NameTaken, match=r"A folder with that name already exists. Choose another one."
+    ):
         await service.create("Work", MAKER)
 
 
@@ -1024,9 +1051,14 @@ async def test_the_open_library_and_one_kept_elsewhere_are_never_deleted(
     )
     recycle = Bin()
 
-    with pytest.raises(NotDeletable, match="has open"):
+    with pytest.raises(
+        NotDeletable, match=r"You can't delete the library that's open. Open another library first."
+    ):
         await service.delete(listed[0]["id"], listed[0]["name"], recycle=recycle)
-    with pytest.raises(NotDeletable, match="Remove the library from the list"):
+    with pytest.raises(
+        NotDeletable,
+        match=r"Sift can't delete a library outside its own libraries folder\. Remove it from the list instead\.",
+    ):
         await service.delete(library_id(away), "away", recycle=recycle)
     assert recycle.took == []
 
@@ -1155,11 +1187,17 @@ async def test_an_id_on_no_list_is_refused_by_each_door_and_changes_nothing(
     gone = "0123456789abcdef0123"
     recycle = Bin()
 
-    with pytest.raises(UnknownLibrary, match="no longer on the list"):
+    with pytest.raises(
+        UnknownLibrary, match=r"That library isn't on the list anymore. Reload the page."
+    ):
         await service.choose_opening(gone)
-    with pytest.raises(UnknownLibrary, match="no longer on the list"):
+    with pytest.raises(
+        UnknownLibrary, match=r"That library isn't on the list anymore. Reload the page."
+    ):
         await service.delete(gone, "Holiday", recycle=recycle)
-    with pytest.raises(UnknownLibrary, match="no longer on the list"):
+    with pytest.raises(
+        UnknownLibrary, match=r"That library isn't on the list anymore. Reload the page."
+    ):
         await service.forget(gone)
 
     assert recycle.took == []

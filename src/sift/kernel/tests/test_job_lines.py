@@ -226,7 +226,7 @@ async def test_people_sites_and_tags_are_named_to_who_may_see_them_and_counted_t
     admin = await _read(temp_db, access, actors.admin, payload)
     assert text_of(admin.note) == "Sift couldn't look up the Site Northlight."
     (group,) = admin.which
-    assert group.words == "2 people"
+    assert group.words == "2 People"
     assert {one.text for one in group.things} == {"Neve Arbor", "Ines Dray"}
     guest = await _read(temp_db, access, actors.guest, payload)
     assert text_of(guest.note) == "Sift couldn't look up 1 Site."
@@ -243,7 +243,7 @@ async def test_a_tag_is_named_to_who_may_see_it_and_counted_to_the_rest(
     )
     payload = kept(note=["Sift couldn't look up ", Kept("tag", tag, "1 tag"), "."])
     admin = await _read(temp_db, access, actors.admin, payload)
-    assert text_of(admin.note) == "Sift couldn't look up the tag harbor."
+    assert text_of(admin.note) == "Sift couldn't look up the Tag harbor."
     assert [(one.kind, one.id) for one in admin.note if one.id] == [("tag", tag)]
     guest = await _read(temp_db, access, actors.guest, payload)
     assert text_of(guest.note) == "Sift couldn't look up 1 tag."

@@ -117,8 +117,7 @@ def _folder_validator(value: Any) -> str:
     # `is_absolute` also accepts a UNC path, which is what a folder on another machine looks like.
     if not Path(folder).is_absolute():
         raise SettingError(
-            "That isn't a full path to a folder. Enter the whole path, starting with its drive "
-            "or share."
+            "That isn't a full path. Enter the full path, starting with its drive or network share."
         )
     if ".." in folder.replace("\\", "/").split("/"):
         raise SettingError("A folder name can't contain ...")
@@ -149,8 +148,8 @@ register_setting(
     unit="days",
     section="Scheduled tasks",
     label="How often",
-    help="Choose how many days apart the backups are.",
-    disclosure="Your media files aren't copied.",
+    help="Choose how many days there are between automatic backups.",
+    disclosure="Backups don't include your media files.",
 )
 
 register_setting(
@@ -160,7 +159,9 @@ register_setting(
     validator=_clock_time,
     section="Scheduled tasks",
     label="Time of day",
-    help="Choose what time backups start, in the time zone of the computer running Sift.",
+    help=(
+        "Choose when automatic backups start. This uses the time zone of the computer running Sift."
+    ),
 )
 
 
@@ -208,8 +209,7 @@ register_schedule(
         id=TASK_ID,
         title="Automatic backup",
         pressed_title="Backup",
-        explain="Saves a copy of your library you can restore, and keeps some from each day, week "
-        "and month.",
+        explain="Backs up your library so you can restore it later.",
         setting_keys=(EVERY_DAYS_KEY, AT_KEY),
         drawn_under={EVERY_DAYS_KEY: (WHEN_WORK, WHEN_QUIET), AT_KEY: (WHEN_WORK,)},
         job_type=BACKUP_RUN,
@@ -225,8 +225,8 @@ register_schedule(
 # by hand carries `SAVED_MARK`, and another library's carries another mark. Each figure keeps the
 # newest backup of a period (`retention`); a period with no backup uses up none of them.
 _NEVER_YOURS = (
-    "Backups you save yourself and other libraries' backups are never deleted. Older ones are "
-    "deleted after the next automatic backup."
+    "Sift never deletes backups you saved yourself or backups of other libraries. It"
+    " deletes older automatic backups after the next one."
 )
 
 register_setting(
@@ -237,7 +237,7 @@ register_setting(
     maximum=MAX_KEEP_DAYS,
     section="Backup",
     label="Daily backups kept",
-    help="Keep the newest automatic backup of each of this many days, counting only days with one.",
+    help="Choose how many daily backups to keep. Days without a backup don't count.",
     disclosure=_NEVER_YOURS,
 )
 
@@ -250,7 +250,7 @@ register_setting(
     section="Backup",
     label="Weekly backups kept",
     automatic_label="None",
-    help="Keep the newest automatic backup of each of this many weeks, Monday to Sunday.",
+    help="Choose how many weekly backups to keep.",
     disclosure=_NEVER_YOURS,
 )
 
@@ -263,7 +263,7 @@ register_setting(
     section="Backup",
     label="Monthly backups kept",
     automatic_label="None",
-    help="Keep the newest automatic backup of each of this many months.",
+    help="Choose how many monthly backups to keep.",
     disclosure=_NEVER_YOURS,
 )
 
@@ -278,7 +278,7 @@ register_setting(
     maximum=MAX_KEEP,
     section="Backup",
     label="Newest backups always kept",
-    help="Keep this many of the newest automatic backups, whatever day they were saved.",
+    help="Always keep this many of your most recent automatic backups.",
     disclosure=_NEVER_YOURS,
 )
 
@@ -314,10 +314,10 @@ register_setting(
     names_a_folder=True,
     section="Backup",
     label="Backup folder",
-    help="Choose a folder on another drive, so your backups survive if the drive with your "
-    "library fails.",
-    disclosure="With no folder chosen, backups are kept in the same folder as Sift's own data. The "
-    "folder you choose must be outside your library folders.",
+    help="Choose where Sift saves backups. Use a different drive from your library, so you"
+    " can still restore it if that drive fails.",
+    disclosure="If you don't choose a folder, Sift saves backups in the same location as its own"
+    " data. You can't choose a folder inside your library.",
 )
 
 register_setting(
@@ -326,10 +326,10 @@ register_setting(
     default=False,
     section="Backup",
     label="Include detected face pictures",
-    help="Add the picture of every face Sift has detected, which makes each backup larger.",
+    help="Include a picture of every face Sift found. This makes backups larger.",
     disclosure=(
-        "The faces you confirmed are always included. Identify now finds these faces again from your media, so they aren't needed to get "
-        "your library back."
+        "Backups always include the faces you confirmed. You don't need the rest to"
+        " restore your library, because Sift can find them again."
     ),
 )
 

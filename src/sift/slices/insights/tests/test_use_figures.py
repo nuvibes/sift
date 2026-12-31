@@ -283,7 +283,7 @@ async def test_one_day_and_an_empty_period(world: World) -> None:
         use_blocks(_period("week", date(2025, 6, 2), date(2025, 6, 8)), Book.of([], locked=True))
     )
     assert set(empty.values()) == {
-        ("", "", "", "There's too little in this period to show figures yet.")
+        ("", "", "", "There isn't enough activity in this period to show yet.")
     }
 
 

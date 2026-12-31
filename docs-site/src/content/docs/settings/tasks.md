@@ -64,11 +64,11 @@ The most recent lines are at the top.
 
 ### Automatic backup
 
-Saves a copy of your library you can restore, and keeps some from each day, week and month.
+Backs up your library so you can restore it later.
 
 - **Path**: [Settings > Tasks and Activity > Automatic backup](/settings/tasks#tasks.backup.when)
-- **When to run**: Only when you press Run now
-- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **When to run**: Only when you click Run now
+- **Choices**: On a schedule, During quiet hours, Only when you click Run now
 - **Its settings**: How often, Time of day
 - **More in**: [Settings > Backup and restore](/settings/backup)
 - **Who can change it**: admins, for everyone who uses your library
@@ -81,7 +81,7 @@ Generates thumbnails, hover previews and scrubber strips for new files.
 
 - **Path**: [Settings > Tasks and Activity > Generate](/settings/tasks#tasks.generate.when)
 - **When to run**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="tasks.identify.when"></a>
@@ -101,7 +101,7 @@ Finds new, changed and deleted files in your library folders.
 
 - **Path**: [Settings > Tasks and Activity > Scan](/settings/tasks#tasks.scan.when)
 - **When to run**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="tasks.smart-search.when"></a>
@@ -112,7 +112,7 @@ Processes new files so you can find them with Smart Search. To stop the new mode
 
 - **Path**: [Settings > Tasks and Activity > Process files for Smart Search](/settings/tasks#tasks.smart-search.when)
 - **When to run**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **More in**: [Settings > Smart Search](/settings/semantic)
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -124,7 +124,7 @@ Uses facial recognition to find faces in new files and match them to your People
 
 - **Path**: [Settings > Tasks and Activity > Identify faces](/settings/tasks#tasks.faces.when)
 - **When to run**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **More in**: [Settings > Faces](/settings/faces)
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -136,7 +136,7 @@ Uses watermark recognition to find out which Site new files came from.
 
 - **Path**: [Settings > Tasks and Activity > Recognize watermarks](/settings/tasks#tasks.watermarks.when)
 - **When to run**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **More in**: [Settings > Watermarks](/settings/watermarks)
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -148,7 +148,7 @@ Compares your files' fingerprints to find exact and near duplicates.
 
 - **Path**: [Settings > Tasks and Activity > Find duplicate files](/settings/tasks#tasks.duplicates.when)
 - **When to run**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="tasks.music.when"></a>
@@ -158,8 +158,8 @@ Compares your files' fingerprints to find exact and near duplicates.
 Uses music recognition to match files with the same Song.
 
 - **Path**: [Settings > Tasks and Activity > Generate music fingerprints](/settings/tasks#tasks.music.when)
-- **When to run**: Only when you press Run now
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **When to run**: Only when you click Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **More in**: [Settings > Music](/settings/music)
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -170,8 +170,8 @@ Uses music recognition to match files with the same Song.
 Uses AcoustID to name the Song in each file. Sift only sends the file's music fingerprint and length.
 
 - **Path**: [Settings > Tasks and Activity > Name Songs with AcoustID](/settings/tasks#tasks.music-lookup.when)
-- **When to run**: Only when you press Run now
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **When to run**: Only when you click Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **More in**: [Settings > Music](/settings/music)
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -182,8 +182,8 @@ Uses AcoustID to name the Song in each file. Sift only sends the file's music fi
 Looks up new files on your stash-boxes after Sift creates their fingerprints.
 
 - **Path**: [Settings > Tasks and Activity > Look up new files on stash-boxes](/settings/tasks#tasks.enrichment.when)
-- **When to run**: Only when you press Run now
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **When to run**: Only when you click Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **More in**: [Settings > Stash-boxes](/settings/stash-boxes)
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -195,7 +195,7 @@ Suggests a Person for folders Sift thinks are named after someone.
 
 - **Path**: [Settings > Tasks and Activity > Suggest People from your folders](/settings/tasks#tasks.suggestions.when)
 - **When to run**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 ## Settings
@@ -214,22 +214,22 @@ Record every step of each download in the log. Turn this on to troubleshoot down
 
 ### Log detail
 
-Choose Detailed when you're tracking down a problem, and Normal the rest of the time.
+Choose how much Sift records in the log. Use Detailed when you're troubleshooting a problem.
 
 - **Path**: [Settings > Tasks and Activity > Log detail](/settings/tasks#logs.detail)
 - **Default**: Normal
 - **Choices**: Normal, Detailed
 - **Normal**: Records what happened
-- **Detailed**: Also records every line Normal leaves out, which fills the log faster
+- **Detailed**: Includes more technical details and fills the log faster
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="logs.hide_personal"></a>
 
 ### Hide personal details in the log
 
-Hide the names in file paths, usernames and email addresses, so the log is safer to share.
+Hide the names in file paths, usernames and email addresses, so you can share the log more safely.
 
-Passwords, cookies and keys are always hidden. Lines already in the log don't change.
+Sift always hides passwords, cookies and keys. This doesn't change lines that are already in the log.
 
 - **Path**: [Settings > Tasks and Activity > Hide personal details in the log](/settings/tasks#logs.hide_personal)
 - **Default**: Off
@@ -239,9 +239,9 @@ Passwords, cookies and keys are always hidden. Lines already in the log don't ch
 
 ### Maximum log size
 
-Set the most disk space the log may use.
+Set the maximum disk space the log can use.
 
-Sift deletes the oldest entries as the log fills, counting the current file and the older ones kept in the same folder. How many days the log covers depends on how busy your library is, and Detailed fills the log faster.
+Sift deletes the oldest lines when the log is full. How many days the log covers depends on how busy your library is.
 
 - **Path**: [Settings > Tasks and Activity > Maximum log size](/settings/tasks#logs.keep_mb)
 - **Default**: 1024 MB
@@ -252,20 +252,20 @@ Sift deletes the oldest entries as the log fills, counting the current file and 
 
 ### Delete old selections
 
-Deletes the lists Sift keeps of files you selected, a day after you select them.
+Deletes Sift's temporary lists of files you selected after one day.
 
 - **Path**: [Settings > Tasks and Activity > Delete old selections](/settings/tasks#tasks.quiet-hours)
 - **Default**: During quiet hours
-- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Choices**: On a schedule, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="performance.generate_fingerprints"></a>
 
 ### Generate fingerprints
 
-Generate the fingerprint that finds duplicates and matches a file on the stash-boxes.
+Create fingerprints, which Sift uses to find duplicates and stash-box matches.
 
-When off, new files aren't fingerprinted, so they can't be matched on the stash-boxes or found as duplicates. To catch up, turn on Generate fingerprints and press Run now on Generate.
+If you turn this off, Sift can't find duplicates or stash-box matches for new files. To process them later, turn this on again and use Run now on Generate.
 
 - **Path**: [Settings > Tasks and Activity > Generate fingerprints](/settings/tasks#performance.generate_fingerprints)
 - **Default**: On
@@ -275,9 +275,9 @@ When off, new files aren't fingerprinted, so they can't be matched on the stash-
 
 ### Generate hover previews
 
-Generate the short clip that plays when you hover over a video.
+Generate the preview that plays when you point at a video.
 
-Hover previews use the most CPU, so turning them off saves the most on a busy scan. Videos still play in full when you open them.
+Hover previews use the most CPU, so turning them off speeds up scans the most. This doesn't affect normal playback.
 
 - **Path**: [Settings > Tasks and Activity > Generate hover previews](/settings/tasks#performance.generate_previews)
 - **Default**: On
@@ -287,9 +287,9 @@ Hover previews use the most CPU, so turning them off saves the most on a busy sc
 
 ### Hover preview length
 
-Choose how long a hover preview plays.
+Choose the length of hover previews.
 
-A long video is sampled across its whole length, and a short one plays from the beginning. Both cut to a new moment every 1.5 seconds. Changing this generates every preview again in the background.
+Previews show moments from the whole video, and change every 1.5 seconds. If you change this, Sift generates every preview again in the background.
 
 - **Path**: [Settings > Tasks and Activity > Hover preview length](/settings/tasks#performance.preview_shape)
 - **Default**: 12 seconds
@@ -300,9 +300,9 @@ A long video is sampled across its whole length, and a short one plays from the 
 
 ### Generate scrubber strips
 
-Generate the row of frames you see while dragging along a video.
+Generate the preview frames that show when you drag along a video's progress bar.
 
-When off, the scrubber still works but can't show where you are dragging to.
+If you turn this off, you can still skip through videos, but without preview frames.
 
 - **Path**: [Settings > Tasks and Activity > Generate scrubber strips](/settings/tasks#performance.generate_sprites)
 - **Default**: On
@@ -312,9 +312,9 @@ When off, the scrubber still works but can't show where you are dragging to.
 
 ### Repair videos that stutter when skipping
 
-Play a corrected copy of a video whose sound and picture are stored far apart.
+Create an optimized copy of videos that stutter when you skip through them.
 
-Some files store their sound far from their picture, which makes skipping around stutter. The first time you play one, Sift creates a corrected copy and plays that, and your own file is never changed. Each copy is a whole second file, so a copy nobody plays for 7 days is deleted. Turning this off stops new copies and keeps the ones already created, which you can delete in [Settings > Maintenance](/settings/maintenance).
+Some video files are slow to skip through because of how they store sound. Sift creates an optimized copy the first time you play one, and never changes the original. Sift deletes copies you haven't played for 7 days. Turning this off keeps existing copies, which you can delete in [Settings > Maintenance](/settings/maintenance).
 
 - **Path**: [Settings > Tasks and Activity > Repair videos that stutter when skipping](/settings/tasks#performance.repair_playback)
 - **Default**: On
@@ -332,20 +332,20 @@ Create a Photo Set from .zip files with 10 or more photos.
 
 <a id="performance.repair_playback"></a>
 
-### Delete copies nobody plays
+### Delete unplayed copies
 
-Free disk space by deleting the playback copies of videos that nobody has played for 7 days.
+Deletes playback copies of videos you haven't played for 7 days to free up disk space.
 
-- **Path**: [Settings > Tasks and Activity > Delete copies nobody plays](/settings/tasks#performance.repair_playback)
+- **Path**: [Settings > Tasks and Activity > Delete unplayed copies](/settings/tasks#performance.repair_playback)
 - **Default**: During quiet hours
-- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Choices**: On a schedule, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="tasks.quiet_from"></a>
 
 ### Quiet hours start
 
-Choose when work set to run during quiet hours starts.
+Choose when quiet hours start.
 
 - **Path**: [Settings > Tasks and Activity > Quiet hours start](/settings/tasks#tasks.quiet_from)
 - **Default**: 23:00
@@ -355,9 +355,9 @@ Choose when work set to run during quiet hours starts.
 
 ### Quiet hours end
 
-Choose when work set to run during quiet hours pauses.
+Choose when quiet hours end.
 
-An end earlier than the start runs past midnight, which is the usual case. Quiet hours use the time zone of the computer running Sift, which may differ from yours.
+If the end is earlier than the start, quiet hours continue past midnight. They use the time zone of the computer running Sift.
 
 - **Path**: [Settings > Tasks and Activity > Quiet hours end](/settings/tasks#tasks.quiet_until)
 - **Default**: 07:00
@@ -367,9 +367,9 @@ An end earlier than the start runs past midnight, which is the usual case. Quiet
 
 ### Keep the PC running Sift awake
 
-Keep the computer running Sift from sleeping on its timer while quiet-hours work runs.
+Stop the computer running Sift from going to sleep while tasks run during quiet hours.
 
-The computer is kept awake only while work set to run during quiet hours is waiting or running. The screen can still turn off, and closing the lid or choosing Sleep still puts the computer to sleep.
+This only applies while a task is running or waiting during quiet hours. The screen can still turn off, and the computer still sleeps if you close its lid or choose Sleep.
 
 - **Path**: [Settings > Tasks and Activity > Keep the PC running Sift awake](/settings/tasks#tasks.keep_awake)
 - **Default**: On
@@ -407,5 +407,5 @@ Deletes messages 30 days after you read them, and unread ones after 180 days.
 
 - **Path**: [Settings > Tasks and Activity > Delete old messages](/settings/tasks#tasks.quiet-hours)
 - **Default**: During quiet hours
-- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Choices**: On a schedule, During quiet hours, Only when you click Run now
 - **Who can change it**: admins, for everyone who uses your library

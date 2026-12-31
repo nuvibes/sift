@@ -614,11 +614,11 @@ Choose what happens when a stash-box has this detail for a file.
 
 <a id="enrich.asset.people"></a>
 
-### Who is in this file
+### The People in this file
 
 Choose what happens when a stash-box has this detail for a file.
 
-- **Path**: [Settings > Stash-boxes > Who is in this file](/settings/stash-boxes#enrich.asset.people)
+- **Path**: [Settings > Stash-boxes > The People in this file](/settings/stash-boxes#enrich.asset.people)
 - **Default**: Fill in missing details
 - **Choices**: Leave alone, Fill in missing details, Replace existing details
 - **Leave alone**: Doesn't save anything from the stash-box

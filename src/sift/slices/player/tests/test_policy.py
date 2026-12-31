@@ -80,7 +80,7 @@ def test_a_file_the_element_refused_is_converted_and_the_sentence_says_why() -> 
     )
     assert plan.route is policy.Route.TRANSCODE
     assert plan.reason.startswith(policy.FALLBACK_REFUSAL)
-    assert plan.reason.endswith("so Sift is converting the file as you watch.")
+    assert plan.reason.endswith("so Sift is transcoding the file while you watch.")
 
 
 def test_a_fallback_leaves_a_picture_and_an_unread_file_alone() -> None:
@@ -159,8 +159,8 @@ def test_a_container_the_browser_refuses_is_named_rather_than_a_codec_it_plays()
     )
 
     assert plan.route is policy.Route.TRANSCODE
-    assert plan.reason.startswith("Your browser can't play this type of file (Matroska)")
-    assert "repackaged copy" in plan.reason
+    assert plan.reason.startswith("Your browser doesn't support this file type (Matroska)")
+    assert "Sift is creating a transmuxed copy" in plan.reason
     assert "VP9" not in plan.reason
 
 
@@ -173,8 +173,8 @@ def test_a_codec_the_browser_lacks_is_named_even_in_a_container_it_refuses() -> 
         cpu_count=4,
     )
 
-    assert plan.reason.startswith("Your browser can't play VP9")
-    assert "type of file" not in plan.reason
+    assert plan.reason.startswith("Your browser doesn't support VP9")
+    assert "file type" not in plan.reason
 
 
 def test_sound_the_browser_lacks_is_named_rather_than_the_picture() -> None:
@@ -182,7 +182,7 @@ def test_sound_the_browser_lacks_is_named_rather_than_the_picture() -> None:
         asset(acodec="ac3"), capabilities("h264", "aac", "mp4"), max_height=1080, cpu_count=4
     )
 
-    assert plan.reason.startswith("Your browser can't play this file's sound (AC3)")
+    assert plan.reason.startswith("Your browser doesn't support this file's audio (AC3)")
     assert "H264" not in plan.reason
 
 
@@ -372,7 +372,10 @@ def test_a_file_that_would_stall_is_reported_rather_than_offered() -> None:
     assert plan.streamable is False
     assert plan.projected_realtime is not None
     assert plan.projected_realtime < tuning.MIN_REALTIME_RATIO
-    assert "play the video anyway" in plan.reason
+    assert (
+        ", and the computer running Sift is too slow to transcode the video without pauses. You can still play it."
+        in plan.reason
+    )
 
 
 def test_a_file_that_cannot_be_measured_is_allowed_through() -> None:
@@ -412,7 +415,10 @@ def test_a_file_sift_has_not_read_is_not_offered_a_plan() -> None:
     )
 
     assert plan.route is policy.Route.UNREAD
-    assert "hasn't read" in plan.reason and "browser" not in plan.reason
+    assert (
+        "Sift hasn't processed this file yet. You can play it when Sift is done." in plan.reason
+        and "browser" not in plan.reason
+    )
     assert plan.scale_height is None and plan.projected_realtime is None
 
 
@@ -426,7 +432,7 @@ def test_an_unread_file_in_a_box_the_browser_opens_is_sent_as_it_is() -> None:
     )
 
     assert plan.route is policy.Route.DIRECT
-    assert "hasn't read" in plan.reason
+    assert "Sift hasn't processed this file yet, so it's playing the original." in plan.reason
 
 
 def test_an_unread_picture_is_still_a_picture() -> None:
@@ -796,7 +802,7 @@ def test_a_file_served_from_a_copy_says_so_rather_than_passing_as_ordinary() -> 
     )
 
     assert plan.route is policy.Route.REMUX
-    assert "repackaged" in plan.reason.lower()
+    assert "transmuxed copy" in plan.reason
 
 
 def test_a_repackaged_copy_names_the_container_the_file_is_stored_in() -> None:
@@ -812,8 +818,8 @@ def test_a_repackaged_copy_names_the_container_the_file_is_stored_in() -> None:
     )
 
     assert plan.route is policy.Route.REMUX
-    assert plan.reason.startswith("Your browser can't open this type of file (Matroska), so")
-    assert "repackaged copy" in plan.reason
+    assert plan.reason.startswith("Your browser doesn't support this file type (Matroska), so Sift")
+    assert "is playing a transmuxed copy" in plan.reason
     # The interleave's copy names no container.
     repaired = policy.decide(
         policy.as_served(asset(container="mp4", vcodec="hevc", acodec="aac"), repaired=True),
@@ -845,10 +851,10 @@ def test_a_copy_written_for_the_INTERLEAVE_does_not_blame_the_container() -> Non
     )
 
     assert plan.route is policy.Route.REMUX
-    assert "type of file" not in plan.reason
+    assert "file type" not in plan.reason
     # What the copy is, and that the file on disk is untouched (worded beside `_COPY_REASON`).
-    assert "repackaged copy" in plan.reason
-    assert "the same picture and sound" in plan.reason
+    assert "This is an optimized copy" in plan.reason
+    assert "The quality is the same" in plan.reason
     assert "original file doesn't change" in plan.reason
 
 

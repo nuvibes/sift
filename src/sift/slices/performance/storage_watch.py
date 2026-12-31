@@ -52,25 +52,27 @@ log = get_logger(__name__)
 RETRY_SECONDS: Final = (120.0, 900.0, 3600.0)
 
 #: A run of one storage that measured it and had nothing to change, as on a local disk.
-STORAGE_KEPT: Final = "Sift measured the storage your new folder is on and changed no settings."
+STORAGE_KEPT: Final = (
+    "Sift measured your new folder's drive. It didn't need to change any settings."
+)
 
 #: A run of one storage that could not measure it; after it, why. What comes next is on the task's
 #: row and on Settings > Performance, so the toast stays one sentence.
-NOT_MEASURED: Final = "Sift couldn't measure the storage your new folder is on:"
+NOT_MEASURED: Final = "Sift couldn't measure your new folder's drive:"
 #: Said after it where a folder waited: its files are read now, on the usual settings.
-READ_NOW: Final = "Your folder's files are read now with the usual settings."
+READ_NOW: Final = "Sift uses the default settings for this folder."
 
 
 #: Why a storage has no number yet, after "Not measured" on Settings > Performance, and in the
 #: sentence a run of it alone ends with.
-WAITING: Final = "Sift measures this storage by itself once nothing else is reading from it"
-READ_BY_OTHERS: Final = "something else was reading from this storage while Sift measured"
-TRIES_AGAIN: Final = "Sift tries again by itself once nothing else is reading from this storage"
-RUN_IT: Final = "Run the benchmark to measure this storage"
+WAITING: Final = "Sift measures this drive automatically when nothing else is using it"
+READ_BY_OTHERS: Final = "something else was using this drive"
+TRIES_AGAIN: Final = "Sift tries again automatically when nothing else is using this drive"
+RUN_IT: Final = "Run the benchmark to measure this drive"
 #: After a reason that stands until a folder is added there (`StorageCurve.lasting`).
 NOT_AGAIN: Final = (
-    "Your files there are read with the usual settings, and Sift tries again when you add a folder "
-    "there or run the benchmark"
+    "Sift uses the default settings for these files, and tries again when you add a"
+    " folder there or run the benchmark"
 )
 
 

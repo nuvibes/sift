@@ -33,7 +33,7 @@ async def marks_cannot_run(marks: watermarks.WatermarkService) -> str | None:
     ready, problem = await marks.ready()
     if ready:
         return None
-    return problem or "Reading watermarks is turned off. Turn it on in Settings > Watermarks."
+    return problem or "Watermark recognition is off. Turn it on in Settings > Watermarks."
 
 
 async def recognition_can_run(service: faces.FaceService) -> Readiness:

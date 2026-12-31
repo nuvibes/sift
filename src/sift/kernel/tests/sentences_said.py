@@ -86,7 +86,7 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: a move undone", None, say.undone(say.moved("You", FILE, "clips/holiday.mp4"))),
     ("file: a decision undone", None, say.undone(say.said("You named ", PERSON, " in ", FILE))),
     # A song name Sift shared, put back by its Undo: said as a song name, not as a decision.
-    ("file: a song name undone", None, say.undone(say.said("Sift named the song Blue on ", FILE))),
+    ("file: a song name undone", None, say.undone(say.said("Sift named the Song Blue on ", FILE))),
     ("file: named from a folder", "Sift", say.named_sentence("Sift", "folder", (PERSON,), FILE)),
     ("file: named by a box", A_BOX, say.named_sentence(A_BOX, "stash_box", (PERSON,), FILE)),
     ("file: named by nobody recorded", None, say.named_sentence(None, None, (PERSON,), FILE)),
@@ -181,7 +181,7 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: AcoustID did not know", "Sift", say.acoustid_answered(FILE, "nothing")),
     ("file: AcoustID gave no answer", "Sift", say.acoustid_answered(FILE, "failed")),
     ("file: AcoustID refused", "Sift", say.acoustid_answered(FILE, "refused")),
-    ("file: AcoustID named a song kept off", "Sift", say.acoustid_answered(FILE, "named", "Blue")),
+    ("file: AcoustID named a Song kept off", "Sift", say.acoustid_answered(FILE, "named", "Blue")),
     ("file: a pass gave up", "Sift", say.could_not(FILE, "identity", again=True)),
     ("file: a box match waiting", "Sift", say.asked_and_waiting(A_BOX, FILE)),
     ("file: faces deleted", None, say.faces_taken_off(FILE, 3)),
@@ -718,7 +718,7 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         ),
     ),
     (
-        "feed: filed from file names",
+        "feed: filed from filenames",
         "Sift",
         _feed(
             "filed",
@@ -1250,14 +1250,14 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
             payload={"from": "Chrome on Android", "here": False},
         ),
     ),
-    ("feed: you started a swap", "You", _feed("swap_started", payload={"role": "host"})),
+    ("feed: you started a Swap", "You", _feed("swap_started", payload={"role": "host"})),
     (
-        "feed: you joined a swap",
+        "feed: you joined a Swap",
         "You",
         _feed("swap_started", payload={"role": "guest", "device": DEVICE}),
     ),
     (
-        "feed: a guest asked for a swap of a person",
+        "feed: a guest asked for a Swap of a person",
         SOMEBODY,
         _feed(
             "swap_asked",

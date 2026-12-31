@@ -88,6 +88,8 @@ async def drop_unplayed_copies(context: JobContext, *, now: float | None = None)
     if removed:
         # What History says of the run; a run that deleted nothing says nothing and writes none.
         copies = "1 copy" if removed == 1 else f"{removed:,} copies"
-        await context.set_note(f"Deleted {copies} nobody had played for {UNPLAYED_COPY_DAYS} days.")
+        await context.set_note(
+            f"Deleted {copies} that nobody played for {UNPLAYED_COPY_DAYS} days."
+        )
     await context.set_progress(1.0)
     log.info("remux.unplayed_dropped", removed=removed, bytes=freed)

@@ -240,7 +240,7 @@ async def test_a_copy_nobody_plays_for_weeks_is_deleted_and_a_played_one_stays(
     await jobs.drop_unplayed_copies(context, now=now)
 
     assert not unplayed_file.exists()
-    assert context.noted == "Deleted 1 copy nobody had played for 7 days."
+    assert context.noted == "Deleted 1 copy that nobody played for 7 days."
     # Nothing left to delete: the run says nothing, and so writes no History line.
     again_context = await context_for(jobs.UNPLAYED_COPIES, {})
     await jobs.drop_unplayed_copies(again_context, now=now)

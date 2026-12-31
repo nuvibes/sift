@@ -89,7 +89,9 @@ def test_a_nested_archive_is_skipped_rather_than_opened(tmp_path: Path) -> None:
 def test_a_password_protected_archive_is_refused_with_a_sentence(tmp_path: Path) -> None:
     """A password-protected archive is refused: Sift has nowhere to ask for one."""
     locked = _mark_encrypted(_zip(tmp_path / "locked.zip", {"a.jpg": b"a" * 200}))
-    with pytest.raises(ArchiveRefused, match="password-protected"):
+    with pytest.raises(
+        ArchiveRefused, match=r"this \.zip file needs a password, so Sift can't open it"
+    ):
         archives.inspect(locked, wanted=PICTURES)
 
 
@@ -99,7 +101,9 @@ def test_too_many_members_is_refused_before_anything_is_read(
     """Read off the index."""
     monkeypatch.setattr(archives, "MAX_MEMBERS", 2)
     archive = _zip(tmp_path / "many.zip", {"a.jpg": b"a", "b.jpg": b"b", "c.jpg": b"c"})
-    with pytest.raises(ArchiveRefused, match="more than Sift can import"):
+    with pytest.raises(
+        ArchiveRefused, match=r"files, which is more than Sift can import from one \.zip file"
+    ):
         archives.inspect(archive, wanted=PICTURES)
 
 
@@ -117,14 +121,20 @@ def test_an_archive_claiming_to_unpack_to_too_much_is_refused(
 ) -> None:
     monkeypatch.setattr(archives, "MAX_TOTAL_BYTES", 12)
     archive = _zip(tmp_path / "total.zip", {"a.jpg": b"0123456789", "b.jpg": b"0123456789"})
-    with pytest.raises(ArchiveRefused, match="more than Sift can import"):
+    with pytest.raises(ArchiveRefused, match=r"this \.zip file is too large for Sift to extract"):
         archives.inspect(archive, wanted=PICTURES)
 
 
 def test_a_bomb_ratio_is_refused_and_a_real_gallery_is_not(tmp_path: Path) -> None:
     """A bomb's ratio is refused and a real gallery's (pictures sit near one) is not."""
     bomb = _zip(tmp_path / "bomb.zip", {"a.jpg": b"\x00" * 5_000_000})
-    with pytest.raises(ArchiveRefused, match="unpacks to far more"):
+    with pytest.raises(
+        ArchiveRefused,
+        match=(
+            r"this .zip file is much larger once extracted than it should be, so Sift "
+            r"didn't open it"
+        ),
+    ):
         archives.inspect(bomb, wanted=PICTURES)
 
     # Incompressible bytes, compressed, so this goes down the bomb's code path.
@@ -135,7 +145,7 @@ def test_a_bomb_ratio_is_refused_and_a_real_gallery_is_not(tmp_path: Path) -> No
 def test_a_file_that_is_not_an_archive_is_refused_rather_than_crashing(tmp_path: Path) -> None:
     not_one = tmp_path / "picture.zip"
     not_one.write_bytes(b"not a zip at all")
-    with pytest.raises(ArchiveRefused, match="isn't a readable archive"):
+    with pytest.raises(ArchiveRefused, match=r"this .zip file is damaged or isn't a .zip file"):
         archives.inspect(not_one, wanted=PICTURES)
 
 
@@ -164,7 +174,7 @@ def test_a_member_bigger_than_it_promised_is_cut_off_and_deleted(
     cache = tmp_path / "cache"
     monkeypatch.setattr(archives, "MAX_MEMBER_BYTES", 4)
     destination = cache / "a.jpg"
-    with pytest.raises(ArchiveRefused, match="bigger than it claimed"):
+    with pytest.raises(ArchiveRefused, match=r"this file is larger than the .zip file says it is"):
         archives.extract_member(archive, "a.jpg", destination, cache_dir=cache)
     assert not destination.exists()
 
@@ -190,7 +200,7 @@ def test_asking_for_a_member_that_is_not_there_is_refused_not_a_crash(tmp_path: 
     """A database row can outlive the archive it names a member of."""
     archive = _zip(tmp_path / "s.zip", {"a.jpg": b"hello"})
     cache = tmp_path / "cache"
-    with pytest.raises(ArchiveRefused, match="couldn't be read"):
+    with pytest.raises(ArchiveRefused, match=r"Sift couldn't extract this file from the .zip file"):
         archives.extract_member(archive, "gone.jpg", cache / "gone.jpg", cache_dir=cache)
 
 

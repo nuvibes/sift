@@ -52,7 +52,7 @@ PAUSED = "Paused."
 
 #: What a task still running says once it is paused: some stop after the file in hand, some at
 #: their end.
-FINISHING = "Finishing what it has in hand before the pause."
+FINISHING = "Finishing the current file before pausing."
 
 #: What Run now on each pass presses, by the sub-task it runs: a task, and its part that is this
 #: pass's (None for all of it). A test holds every id to the task registry and every part to its task.
@@ -239,9 +239,7 @@ async def _named(which: WhichWork, queue: JobQueue) -> tuple[list[str], list[str
 def _running_pool(request: Request) -> WorkerPool:
     pool: WorkerPool | None = part_or_none(request, wiring.POOL)
     if pool is None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Tasks aren't running on the computer running Sift."
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, "Sift can't run tasks right now.")
     return pool
 
 

@@ -97,11 +97,14 @@ register_setting(
     choice_labels=("Normal", "Detailed"),
     choice_notes={
         NORMAL: "Records what happened",
-        DETAILED: "Also records every line Normal leaves out, which fills the log faster",
+        DETAILED: "Includes more technical details and fills the log faster",
     },
     section="Logs",
     label="Log detail",
-    help="Choose Detailed when you're tracking down a problem, and Normal the rest of the time.",
+    help=(
+        "Choose how much Sift records in the log. Use Detailed when you're"
+        " troubleshooting a problem."
+    ),
 )
 
 # On the Logs page, as it changes what this log records; secrets stay hidden regardless.
@@ -111,9 +114,12 @@ register_setting(
     default=False,
     section="Logs",
     label="Hide personal details in the log",
-    help="Hide the names in file paths, usernames and email addresses, so the log is safer to "
-    "share.",
-    disclosure="Passwords, cookies and keys are always hidden. Lines already in the log don't change.",
+    help="Hide the names in file paths, usernames and email addresses, so you can share"
+    " the log more safely.",
+    disclosure=(
+        "Sift always hides passwords, cookies and keys. This doesn't change lines that"
+        " are already in the log."
+    ),
     default_since="0.1.218",
 )
 
@@ -128,9 +134,8 @@ register_setting(
     section="Logs",
     label="Maximum log size",
     disclosure=(
-        "Sift deletes the oldest entries as the log fills, counting the current file and the "
-        "older ones kept in the same folder. How many days the log covers depends on how busy "
-        "your library is, and Detailed fills the log faster."
+        "Sift deletes the oldest lines when the log is full. How many days the log covers"
+        " depends on how busy your library is."
     ),
-    help="Set the most disk space the log may use.",
+    help="Set the maximum disk space the log can use.",
 )

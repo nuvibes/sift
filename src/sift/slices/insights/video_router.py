@@ -39,7 +39,7 @@ def film_name(period: str) -> str:
 
 #: One at a time for the whole Sift: each holds its pictures in memory and the processor for minutes.
 _ENCODING = asyncio.Lock()
-ANOTHER_IS_ENCODING = "Sift is already creating a video. Try again when that video is done."
+ANOTHER_IS_ENCODING = "Sift is already creating a video. Try again when it's done."
 
 #: Films one User may have encoded: two in a row, then one every five minutes.
 FILMS_PER_SECOND, FILMS_BURST = 1 / 300, 2

@@ -334,8 +334,8 @@ class ChildStopped(DeviceUnavailable):
 
     def __init__(self, feature: str, how: str) -> None:
         super().__init__(
-            f"The model process stopped while {feature} was using it ({how}). Sift starts the "
-            "process again the next time a task needs it."
+            f"The model stopped unexpectedly while {feature} was using it ({how}). Sift starts"
+            " it again the next time a task needs it."
         )
         self.how = how
 
@@ -600,8 +600,8 @@ class ChildRunner:
         self._lost_at = None
         self._lost_why = None
         FELL_BACK[self._feature] = (
-            f"The GPU stopped working for {self._feature} ({why}), so it runs on the CPU until "
-            "Sift restarts."
+            f"The GPU stopped working for {self._feature} ({why}). Sift uses the CPU until you"
+            " restart Sift."
         )
         log.warning("ml.device.fell_back", feature=self._feature, detail=why)
 
@@ -622,14 +622,14 @@ class ChildRunner:
         except TimeoutError:
             self._end(patience=0)
             raise DeviceUnavailable(
-                f"The model process didn't answer {self._feature} within {limit:.0f} seconds and "
-                "was stopped. Sift starts the process again the next time a task needs it."
+                f"The model for {self._feature} didn't respond within {limit:.0f} seconds, so Sift"
+                " stopped it. Sift starts it again the next time a task needs it."
             ) from None
         except (OSError, ValueError, KeyError, TypeError) as error:
             self._end()
             raise DeviceUnavailable(
-                f"The model process stopped while {self._feature} was using it ({error}). Sift "
-                "starts the process again the next time a task needs it."
+                f"The model stopped unexpectedly while {self._feature} was using it ({error})."
+                " Sift starts it again the next time a task needs it."
             ) from error
         if answer is None:
             self._end()
@@ -661,8 +661,8 @@ class ChildRunner:
             self._end()
             self._lost_at = time.monotonic()
             self._lost_why = (
-                f"{_DEVICES.get(lost, ('', lost))[1]} stopped answering ({why}). Sift tries the "
-                "GPU again in a minute, and nothing runs on the GPU until then."
+                f"{_DEVICES.get(lost, ('', lost))[1]} stopped responding ({why}). Sift tries the"
+                " GPU again in a minute."
             )
             log.error("ml.device.lost", device=self._device, feature=self._feature, detail=why)
             raise DeviceLost(self._lost_why)
@@ -708,7 +708,7 @@ class ChildRunner:
             # In a job of its own, so it cannot outlive Sift and its peak is read when it ends.
             child = started_contained(start, background=True)
         except OSError as error:
-            raise DeviceUnavailable(f"The model process couldn't be started ({error}).") from error
+            raise DeviceUnavailable(f"Sift couldn't start the model ({error}).") from error
         threading.Thread(
             target=relay,
             args=(getattr(child, "stderr", None), child.pid),
@@ -741,11 +741,11 @@ class ChildRunner:
         except (TimeoutError, OSError, ValueError, KeyError, TypeError) as error:
             self._end(patience=0)
             why = str(error) or type(error).__name__
-            raise DeviceUnavailable(f"The model process didn't answer ({why}).") from error
+            raise DeviceUnavailable(f"The model didn't respond ({why}).") from error
         if answer is None or "error" in answer:
             self._end()
             why = "it exited" if answer is None else str(answer["error"])
-            raise DeviceUnavailable(f"The model process couldn't start ({why}).")
+            raise DeviceUnavailable(f"Sift couldn't start the model ({why}).")
         self._pid = int(answer.get("pid") or child.pid)
         _count_as_own(child, self._pid)
         self._runs_on = runs_on
@@ -846,19 +846,19 @@ FELL_BACK: dict[str, str] = {}
 def runtime_wont_start(feature: str, why: str) -> str:
     """What a screen says when the runtime can't load on this device."""
     return (
-        f"{feature} can't run on this device, because the model runtime couldn't start ({why}). "
-        "Restart Sift to try again."
+        f"{feature} can't run because Sift couldn't start its models ({why}). Restart Sift"
+        " to try again."
     )
 
 
 #: What a screen says while the runtime has not answered yet.
-STILL_CHECKING = "Sift is still checking whether the models run on the GPU or the CPU."
+STILL_CHECKING = "Sift is checking whether the models can use the GPU."
 
 
 def runtime_was_slow(feature: str) -> str:
     """What a screen says while a start that ran out of its wait is held against."""
     return (
-        f"{feature} can't run just now, because the model runtime didn't start within "
+        f"{feature} can't run right now because its models didn't start within "
         f"{DEVICES_TIMEOUT_SECONDS:.0f} seconds. Sift tries again in a minute."
     )
 

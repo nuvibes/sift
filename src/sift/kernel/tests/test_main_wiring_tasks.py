@@ -620,7 +620,9 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
     an admin with the vault shut, and a device with no admin to read it as cannot receive one."""
     for access in (_SwapAccess(admin=None), _SwapAccess(admin="admin-1")):
         seams = await _swap_seams(monkeypatch, tmp_path, access)
-        with pytest.raises(swap.SwapRefused, match="no admin to receive a swap"):
+        with pytest.raises(
+            swap.SwapRefused, match=r"There's no admin to receive a Swap on this device\."
+        ):
             await seams["assess"]("an offer", "their-device")
 
     admin = Viewer(id="admin-1", role=Role.ADMIN)

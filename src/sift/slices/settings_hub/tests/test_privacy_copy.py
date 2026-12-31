@@ -36,9 +36,16 @@ def test_the_guest_switch_says_it_is_not_a_lock() -> None:
     assert setting is not None
     assert setting.label == "Guests can save files"
     assert setting.disclosure is not None
-    assert "isn't a lock" in setting.disclosure
+    assert (
+        "Turning this off doesn't fully prevent it, because Sift sends the whole "
+        "file to a guest who plays it. Only share files you're comfortable with a "
+        "guest keeping."
+    ) in setting.disclosure
     # Off hides the press, and the stream still carries every byte of the file.
-    assert "sent to them whole" in setting.disclosure
+    assert (
+        "Turning this off doesn't fully prevent it, because Sift sends the whole file to a guest who plays it. Only share files you're comfortable with a guest keeping."
+        in setting.disclosure
+    )
 
 
 def test_hiding_the_profile_folder_is_an_admins_setting() -> None:

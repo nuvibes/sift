@@ -132,7 +132,7 @@ async def run(
         return 0
     if not have_a_backup and not await backed_up(database, now=clock()):
         raise Refused(
-            "No backup finished in the last hour. Press Back up now, or add --i-have-a-backup."
+            "No backup finished in the last hour. Click Back up now, or add --i-have-a-backup."
         )
     began = clock()
     done = await misfiled.put_right(planned, said=say)

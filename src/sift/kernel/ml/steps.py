@@ -429,7 +429,7 @@ def start_worker(warm: Step | None = None) -> _Worker:
         )
     except (TimeoutError, OSError, ValueError) as error:
         worker.end(patience=0)
-        raise DeviceUnavailable(f"A preparation process didn't answer ({error}).") from error
+        raise DeviceUnavailable(f"A preparation process didn't respond ({error}).") from error
     if said is None or "error" in said:
         worker.end(patience=0)
         raise DeviceUnavailable("A preparation process couldn't start.")

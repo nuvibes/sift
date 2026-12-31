@@ -117,11 +117,11 @@ def focus(first_month: str, first_kind: str, last_month: str, last_kind: str) ->
 
 
 def months_led(period: Period, person: Named, months: int, of: int) -> Line:
-    """ "Ava Lin was the person you viewed most in 7 of 12 months in 2026." Over the months with
+    """ "Ava Lin was the Person you viewed most in 7 of 12 months in 2026." Over the months with
     any time, the top five people's month by month beside it."""
     return said(
         named(person),
-        f" was the person you viewed most in {count(months)} of "
+        f" was the Person you viewed most in {count(months)} of "
         f"{counted(of, 'month', 'months')} {when(period)}.",
     )
 

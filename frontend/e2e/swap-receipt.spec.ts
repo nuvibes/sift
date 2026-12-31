@@ -25,7 +25,7 @@ const LINE = {
 	object: null,
 	count: null,
 	receipt: null,
-	pieces: [words('The swap with device DESK-2F9A ended: 12 files received')],
+	pieces: [words('The Swap with device DESK-2F9A ended: 12 files received')],
 	detail: [],
 	more: '',
 	folded: 1,
@@ -160,7 +160,7 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	await dialog.getByRole('button', { name: 'Undo this Swap' }).click();
 
 	await expect(card).toContainText(
-		'Undone: 9 files removed from the library and deleted from disk. 2 files are still in use. Undo again later to remove them.'
+		'Undone: 9 files removed from the library and deleted from disk. 2 files are still in use. Undo again later to remove the files.'
 	);
 	await expect(card).toContainText('kept.jpg was kept, already in your library before the Swap.');
 	await card.getByRole('button', { name: 'Show which' }).click();

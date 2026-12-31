@@ -24,15 +24,13 @@ DECISIONS_FLOOR = 5
 SHARE_FLOOR = 10
 
 
-NOT_ENOUGH = "There's too little in this period to show figures yet."
+NOT_ENOUGH = "There isn't enough activity in this period to show yet."
 
 
-NOTHING_YET = (
-    "Figures appear here after you view a few files. Sift counts what you view from today."
-)
+NOTHING_YET = "Your activity shows here after you view a few files."
 
 
-NOTHING_SHARED = "Nothing is shared with you yet."
+NOTHING_SHARED = "Nobody has shared anything with you yet."
 
 
 CAME_BACK = 3
@@ -417,15 +415,15 @@ def files_by_kind(files: Mapping[str, int], sittings: int) -> Line | None:
 
 
 def most_viewed_person(period: Period, person: Named, ms: int, files: Mapping[str, int]) -> Line:
-    """ "Your most-viewed person this month was Ava Example: 6 hours, 38 videos." """
+    """ "Your most-viewed Person this month was Ava Example: 6 hours, 38 videos." """
     parts = [duration(ms)]
     parts += [counted(files.get(kind, 0), *KIND_WORDS[kind]) for kind in KINDS if files.get(kind)]
     return said(
-        f"Your most-viewed person {when(period)} was ", named(person), f": {and_then(parts)}."
+        f"Your most-viewed Person {when(period)} was ", named(person), f": {and_then(parts)}."
     )
 
 
-_THING_WORDS: Mapping[str, str] = {"site": "Site", "tag": "tag", "song": "song"}
+_THING_WORDS: Mapping[str, str] = {"site": "Site", "tag": "Tag", "song": "Song"}
 
 
 def most_viewed(period: Period, one: Named, ms: int) -> Line:
@@ -438,8 +436,8 @@ def most_viewed(period: Period, one: Named, ms: int) -> Line:
 
 
 def most_viewed_people(period: Period) -> Line:
-    """ "The people you viewed most in September." The heading of a ranked list of five."""
-    return said(f"The people you viewed most {when(period)}.")
+    """ "The People you viewed most in September." The heading of a ranked list of five."""
+    return said(f"The People you viewed most {when(period)}.")
 
 
 def theater(period: Period, total_ms: int, wall: Named | None, wall_ms: int, sessions: int) -> Line:
@@ -635,12 +633,14 @@ def found_and_fingerprinted(faces_found: int, fingerprints: int) -> Line | None:
 
 def still_counting() -> Line:
     """ "Sift is still counting some earlier days.", so a figure that will grow is not a fact."""
-    return said("Sift is still counting some earlier days.")
+    return said("Sift is still calculating some earlier days.")
 
 
 def some_hidden(period: Period) -> Line:
     """ "Some of September is hidden. Unlock Hidden to include what you hid.", in placeholder mode only."""
-    return said(f"Some of {named_period(period)} is hidden. Unlock Hidden to include what you hid.")
+    return said(
+        f"Some of {named_period(period)} is hidden. Unlock Hidden to include the hidden files."
+    )
 
 
 def statements_of(lines: Sequence[Line | None]) -> list[Line]:

@@ -335,7 +335,9 @@ async def test_a_selection_whose_list_failed_says_so(
     kept = await selections.make(actors.admin, EVERYTHING, wall="", files=2)
     await temp_db.execute("UPDATE users SET disabled = 1 WHERE id = ?", (actors.admin.id,))
     context = await _claimed(job_queue)
-    with pytest.raises(JobFailedPermanently, match="isn't there anymore"):
+    with pytest.raises(
+        JobFailedPermanently, match=r"Your selection expired. Select the files again."
+    ):
         await registered_handlers()[LIST_FILES](context)
     await job_queue.fail(context.job.id, "worker", GONE, permanent=True)
 
@@ -382,7 +384,9 @@ async def test_an_action_reaches_every_file_and_says_how_many(
     pages = len(marks.pages)
     assert job is not None and job.units == len(listed) - 1
     assert job.payload["title"] == f"Mark {len(listed) - 1:,} files"
-    assert job.note == (f"Marked {len(listed) - 1 - pages} files. {pages} files needed no change.")
+    assert job.note == (
+        f"Marked {len(listed) - 1 - pages} files. {pages} files were already up to date."
+    )
 
 
 async def test_an_action_waits_for_a_selection_still_being_listed(
@@ -629,7 +633,7 @@ async def test_a_cancel_finishes_the_page_in_hand_and_says_how_far_it_got(
     job = await job_queue.get(context.job.id)
     assert len(marks.files) == 2
     assert job is not None
-    assert job.note == f"Marked 2 files. Stopped with {kept.files - 2} files still to do."
+    assert job.note == f"Marked 2 files. Stopped with {kept.files - 2} files remaining."
     assert job.payload["so_far"]["page"] == 1
 
 
@@ -651,7 +655,7 @@ async def test_files_out_of_reach_are_counted_and_an_action_on_none_says_so(
 
     job = await job_queue.get(job_id)
     assert job is not None and job.note == (
-        f"No files changed. Sift couldn't reach {kept.files} files, so they were left as they were."
+        f"No files changed. Sift couldn't open {kept.files} files, so it didn't change them."
     )
 
 
@@ -755,7 +759,7 @@ async def test_a_row_counts_no_file_a_readers_hidden_holds(
         other.id: f"Mark {kept.files - 1} files",
     }
     assert job.note is not None and "needed no change" not in job.note
-    assert ("Files Sift couldn't reach were left as they were." in job.note) is one_is_gone
+    assert ("Sift couldn't open some files, so it didn't change them." in job.note) is one_is_gone
 
 
 def test_files_are_named_by_id_or_by_a_selection_and_not_both() -> None:

@@ -105,7 +105,7 @@ export const VOCABULARY = join(HERE, '..', '..', '..', 'tests', 'gates', 'data',
  *
  * @type {PatternList[]}
  */
-export const RATCHETED = ['plainer_words', 'capital_names'];
+export const RATCHETED = [];
 
 /**
  * The word lists held at ZERO: one occurrence anywhere fails, and nothing is recorded for them.
@@ -136,6 +136,8 @@ export const RATCHETED = ['plainer_words', 'capital_names'];
 export const HELD_AT_ZERO = [
 	'spelling',
 	'typography',
+	'plainer_words',
+	'capital_names',
 	'paths',
 	'lower_case_names',
 	'retired_words',

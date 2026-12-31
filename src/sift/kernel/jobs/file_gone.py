@@ -42,12 +42,10 @@ if TYPE_CHECKING:
 log = get_logger("sift.kernel.jobs.queue")
 
 #: What a task about a file that has left the library says.
-NOT_IN_THE_LIBRARY = "The file is no longer in your library, so this task had nothing to work on."
+NOT_IN_THE_LIBRARY = "The file isn't in your library anymore."
 
 #: What one says whose file is not on its disk any more, though Sift still lists it.
-NOT_ON_ITS_DISK = (
-    "The file is no longer where Sift last saw it, so this task had nothing to work on."
-)
+NOT_ON_ITS_DISK = "Sift couldn't find the file. It may have been moved, renamed or deleted."
 
 #: How many tasks one write lets go of.
 LET_GO_TOGETHER = 500
@@ -148,7 +146,7 @@ def _under(rel_path: str, path: str) -> bool:
 
 
 #: What a task says that starts again because its file moved, and when it does.
-MOVED_MEANWHILE = "The file moved while the task was running, so the task starts again."
+MOVED_MEANWHILE = "The file moved while this task was running, so Sift is starting the task again."
 _MOVED_WAIT = 1.0
 
 

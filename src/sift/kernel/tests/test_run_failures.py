@@ -22,7 +22,7 @@ from sift.kernel.jobs.run_failures import FilesDone, OnlyFile, RunFailures
 pytestmark = pytest.mark.integration
 
 UNREADABLE = "Invalid data found when processing input"
-READ = "A file couldn't be read. It may be damaged or only partly downloaded."
+READ = "Sift couldn't open a file. It may be incomplete or damaged."
 
 
 async def _file(database: Database, name: str) -> str:

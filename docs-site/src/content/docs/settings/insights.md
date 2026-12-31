@@ -13,9 +13,9 @@ This page lists every setting on the pane, in the order Sift declares them. To o
 
 ### Create a recap of each day
 
-Get a recap of each day with ten or more views, the next morning.
+Create a recap the next morning for each day with ten or more views.
 
-Recaps already created stay until you clear your history.
+Turning one off doesn't delete the recaps you already have.
 
 - **Path**: [Settings > Insights > Create a recap of each day](/settings/insights#insights.recap_day)
 - **Default**: On
@@ -25,9 +25,9 @@ Recaps already created stay until you clear your history.
 
 ### Create a recap of each week
 
-Get a recap of each week with ten or more views, on the Monday after.
+Create a recap every Monday for each week with ten or more views.
 
-Recaps already created stay until you clear your history.
+Turning one off doesn't delete the recaps you already have.
 
 - **Path**: [Settings > Insights > Create a recap of each week](/settings/insights#insights.recap_week)
 - **Default**: On
@@ -37,9 +37,9 @@ Recaps already created stay until you clear your history.
 
 ### Create a recap of each month
 
-Get a recap of each month with ten or more views, on the first day of the next month.
+Create a recap on the first of the month for each month with ten or more views.
 
-Recaps already created stay until you clear your history.
+Turning one off doesn't delete the recaps you already have.
 
 - **Path**: [Settings > Insights > Create a recap of each month](/settings/insights#insights.recap_month)
 - **Default**: On
@@ -49,9 +49,9 @@ Recaps already created stay until you clear your history.
 
 ### Create a recap of each year
 
-Get a recap of each year with ten or more views, on the first day of the next year.
+Create a recap after each year with ten or more views.
 
-Recaps already created stay until you clear your history.
+Turning one off doesn't delete the recaps you already have.
 
 - **Path**: [Settings > Insights > Create a recap of each year](/settings/insights#insights.recap_year)
 - **Default**: On

@@ -183,7 +183,7 @@ async def test_a_model_that_is_not_installed_is_refused_by_name(store: WeightSto
     )
     child = ChildRunner(store, machine(), device="cpu", feature="Probe")
     try:
-        with pytest.raises(WeightError, match="hasn't been installed"):
+        with pytest.raises(WeightError, match="model hasn't been downloaded yet"):
             child.load(missing)
         # And the child is still there to answer for the model that is.
         assert child.run(child.load(weight), np.ones((3, 2), dtype=np.float32))
@@ -231,7 +231,7 @@ def test_a_lost_device_is_held_against_for_a_while_and_then_tried_again(
         archive_member=None, licence="MIT",
     )  # fmt: skip
 
-    with pytest.raises(DeviceUnavailable, match="stopped answering"):
+    with pytest.raises(DeviceUnavailable, match=r". Sift tries the GPU again in a minute."):
         runner.load(weight)
     assert runner.broken is not None and "tries the GPU again in a minute" in runner.broken
     # Held: the next ask is refused immediately, with the same sentence, and starts nothing.
@@ -344,7 +344,9 @@ def test_a_child_that_never_answers_is_stopped_at_the_deadline(
         archive_member=None, licence="MIT",
     )  # fmt: skip
     expected = (
-        r"didn't answer Probe within 0 seconds" if greets else r"didn't answer \(TimeoutError"
+        "seconds, so Sift stopped it. Sift starts it again the next time a task needs it."
+        if greets
+        else "The model didn't respond"
     )
     with pytest.raises(DeviceUnavailable, match=expected):
         runner.load(weight)
@@ -404,21 +406,23 @@ def test_a_child_that_cannot_start_or_answer_says_so(
         )
 
     refuses()
-    with pytest.raises(DeviceUnavailable, match="couldn't be started"):
+    with pytest.raises(DeviceUnavailable, match="Sift couldn't start the model"):
         runner.load(weight)
     starts()
-    with pytest.raises(DeviceUnavailable, match=r"couldn't start \(it exited\)"):
+    with pytest.raises(DeviceUnavailable, match="Sift couldn't start the model"):
         runner.load(weight)
     starts({"error": "no such device"})
-    with pytest.raises(DeviceUnavailable, match=r"couldn't start \(no such device\)"):
+    with pytest.raises(DeviceUnavailable, match="Sift couldn't start the model"):
         runner.load(weight)
     starts({"ok": True}, breaks=True)
-    with pytest.raises(DeviceUnavailable, match=r"stopped while Probe was using it \(gone\)"):
+    with pytest.raises(
+        DeviceUnavailable, match=r"\. Sift starts it again the next time a task needs it\."
+    ):
         runner.load(weight)
     starts({"ok": True})  # the pipe ends where the answer should be
     with pytest.raises(
         DeviceUnavailable,
-        match=r"stopped while Probe was using it \(it stopped with code 1\)\. Sift starts the process",
+        match=r"unexpectedly while Probe was using it \(it stopped with code 1\)\. Sift starts it again",
     ):
         runner.load(weight)
     starts(
@@ -710,8 +714,9 @@ def test_a_runtime_that_raises_as_it_loads_costs_one_child_and_says_why(
         DeviceQuestion().ask(settings, "Recognition")
 
     assert str(refused.value) == (
-        "Recognition can't run on this device, because the model runtime couldn't start "
-        "(ImportError: DLL load failed: the specified module). Restart Sift to try again."
+        "Recognition can't run because Sift couldn't start its models "
+        "(ImportError: DLL load failed: the specified module). Restart Sift to try "
+        "again."
     )
 
 
@@ -730,7 +735,7 @@ def test_a_runtime_that_kills_its_process_costs_one_child_and_leaves_a_record(
         DeviceQuestion().ask(settings, "Smart Search")
 
     said = str(refused.value)
-    assert said.startswith("Smart Search can't run on this device, ")
+    assert said.startswith("Smart Search can't run because Sift couldn't")
     if sys.platform == "win32":
         assert "(it stopped with code 0xC0000005)" in said
     else:
@@ -993,7 +998,7 @@ def test_a_card_that_fails_under_automatic_leaves_the_work_to_the_processor(
     assert runner.device == "auto"
     assert runner.runs_on == "cpu"
     assert runner.broken is None
-    assert "runs on the CPU until Sift restarts" in module.FELL_BACK["Probe"]
+    assert ". Sift uses the CPU until you restart Sift." in module.FELL_BACK["Probe"]
 
 
 def test_automatic_where_the_runtime_cannot_say_what_it_offers_is_the_processor(

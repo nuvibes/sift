@@ -205,7 +205,7 @@ class CoverPictures:
             raw += chunk
             if len(raw) > COVER_PICTURE_MAX_BYTES:
                 raise CoverPictureRefused(
-                    f"A cover picture has to be under {size_said(COVER_PICTURE_MAX_BYTES)}."
+                    f"Choose a picture smaller than {size_said(COVER_PICTURE_MAX_BYTES)}."
                 )
         if not raw:
             raise CoverPictureRefused("That file is empty. Choose another picture.")
@@ -216,7 +216,7 @@ class CoverPictures:
             except svg_raster.SvgRefused as refused:
                 log.info("cover.upload.refused", detail=f"svg: {refused}")
                 raise CoverPictureRefused(
-                    "Sift couldn't read that as a picture. Try a JPEG or a PNG."
+                    "Sift can't open that picture. Try a JPEG or PNG."
                 ) from None
 
         upload_id = new_id()
@@ -233,14 +233,12 @@ class CoverPictures:
         except media.FFmpegError as failure:
             # The tool's own words name paths and demuxers, so they are logged, never shown.
             log.info("cover.upload.refused", detail=str(failure))
-            raise CoverPictureRefused(
-                "Sift couldn't read that as a picture. Try a JPEG or a PNG."
-            ) from None
+            raise CoverPictureRefused("Sift can't open that picture. Try a JPEG or PNG.") from None
 
         size = await asyncio.to_thread(_size_of, destination)
         if size is None:
             # A zero exit is not proof there is a picture, so the picture is checked.
-            raise CoverPictureRefused("Sift couldn't read that as a picture. Try a JPEG or a PNG.")
+            raise CoverPictureRefused("Sift can't open that picture. Try a JPEG or PNG.")
 
         await self._db.execute(
             "INSERT INTO cover_pictures (id, rel_cache_path, size_bytes, created_at) "
@@ -531,7 +529,7 @@ def upload_kept_by_put(
     if frame is not None and asset_id is None and upload_id is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Choose a picture before you choose which part of it to show.",
+            "Choose a picture before you reframe it.",
         )
     return upload_id
 

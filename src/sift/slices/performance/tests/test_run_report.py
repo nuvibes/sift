@@ -34,7 +34,10 @@ from sift.testing.library import seed_root
 
 pytestmark = pytest.mark.integration
 
-GONE = "A file it needed wasn't there. It may have been moved or deleted, or its drive isn't connected."
+GONE = (
+    "Sift couldn't find a file it needed. Someone may have moved or deleted "
+    "it, or its drive isn't connected."
+)
 #: What only a reader of the whole run is told, whatever its files were.
 COUNTED = ("Tasks:", "Pace:", "Per ", "Built", "Stages", "video", "image", "MB", "GB", "each")
 

@@ -232,7 +232,7 @@ async def test_a_read_of_moments_raises_the_format_and_is_never_tried_again(
             said = str(refused.value)
             assert policy.refused_format(said) == name
             assert cannot_change(refused.value) and not media.is_broken_data(said)
-            named = f"This version of Sift doesn't process the {name} format."
+            named = f"This version of Sift doesn't support the {name} format."
             assert in_plain_words(said) == damaged(said) == format_refused(name) == named
 
 

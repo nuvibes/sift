@@ -43,9 +43,9 @@ While signing is off, Sift reminds you once a day and each time you open the win
 
 ### Tasks at the same time
 
-Run more background tasks together to finish sooner, or fewer to keep the computer running Sift quick.
+Choose how many background tasks run at the same time. More tasks finish sooner, but can slow down the computer running Sift.
 
-Automatic is the number the benchmark measured, or an estimate from your CPU until the benchmark has run. A change takes effect within seconds, with no restart.
+Automatic uses the benchmark's result, or an estimate based on your CPU until you run the benchmark. Changes apply within seconds.
 
 - **Path**: [Settings > Performance > Tasks at the same time](/settings/performance#performance.worker_count)
 - **Default**: Automatic
@@ -56,9 +56,9 @@ Automatic is the number the benchmark measured, or an estimate from your CPU unt
 
 ### Previews at the same time
 
-Limit how many hover previews and scrubber strips are generated at the same time.
+Choose how many hover previews and scrubber strips Sift generates at the same time.
 
-Previews use the most CPU. Automatic is the number the benchmark measured, or half the tasks above until the benchmark has run.
+Previews use the most CPU. Automatic uses the benchmark's result, or half the number of tasks until you run the benchmark.
 
 - **Path**: [Settings > Performance > Previews at the same time](/settings/performance#performance.generation_limit)
 - **Default**: Automatic
@@ -69,9 +69,9 @@ Previews use the most CPU. Automatic is the number the benchmark measured, or ha
 
 ### Folder scans at the same time
 
-Limit scans when they keep a slow disk or a network share too busy to browse.
+Choose how many folders Sift scans at the same time. Lower this if scanning makes a drive or network share slow to browse.
 
-Automatic lets scans share the tasks above, and use all of them when nothing else is running. A number is a limit, and Sift never runs more scans at the same time than that number.
+Automatic lets scans use any tasks that aren't busy. If you choose a number, Sift never runs more scans than that at the same time.
 
 - **Path**: [Settings > Performance > Folder scans at the same time](/settings/performance#performance.scan_limit)
 - **Default**: Automatic
@@ -82,9 +82,9 @@ Automatic lets scans share the tasks above, and use all of them when nothing els
 
 ### Files read per share
 
-Limit how many files Sift opens at the same time from each network share.
+Choose how many files Sift can read at the same time from each network share.
 
-A share slows down when too many files are read together. Automatic reads each share at the number the benchmark measured for it, and two from a share not measured yet. A number here is used for every share instead. A local drive is never limited.
+Reading too many files at the same time slows down a network share. Automatic uses the benchmark's result for each one, or two files until you run the benchmark. If you choose a number, it applies to every network share. It doesn't affect local drives.
 
 - **Path**: [Settings > Performance > Files read per share](/settings/performance#performance.share_reads_at_once)
 - **Default**: Automatic
@@ -95,9 +95,9 @@ A share slows down when too many files are read together. Automatic reads each s
 
 ### Use less system resources while you're working
 
-Give background tasks less of the computer running Sift while you type, watch or use Sift from any device.
+Slow down background tasks while you're using the computer running Sift, or using Sift on any device.
 
-Sift is then in eco mode, so the computer running Sift stays quick. Sift checks every few seconds. After a minute with no keyboard, mouse, video or use of Sift from any device, it goes back to its usual number of tasks. Reading the keyboard and mouse works only on Windows.
+This turns on eco mode while you're using the keyboard or mouse, watching a video or using Sift on any device. Sift goes back to normal after a minute without activity. Detecting the keyboard and mouse only works on Windows.
 
 - **Path**: [Settings > Performance > Use less system resources while you're working](/settings/performance#performance.step_back_while_used)
 - **Default**: On
@@ -107,9 +107,9 @@ Sift is then in eco mode, so the computer running Sift stays quick. Sift checks 
 
 ### Use less system resources while other programs are busy
 
-Give background tasks only a share of the computer running Sift while other programs keep it busy.
+Slow down background tasks while other apps are using a lot of the computer running Sift.
 
-Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU are with other programs, not counting its own work. Once other programs have been quiet for a minute, Sift goes back to its usual number of tasks. Reading what other programs use works only on Windows.
+This turns on eco mode while other apps are using a lot of the CPU or GPU. Sift goes back to normal after a minute. This only works on Windows.
 
 - **Path**: [Settings > Performance > Use less system resources while other programs are busy](/settings/performance#performance.step_back_while_busy)
 - **Default**: Off
@@ -119,9 +119,9 @@ Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU
 
 ### System resource usage in eco mode
 
-Choose how much of the computer running Sift background tasks use in eco mode.
+Choose how much of the computer running Sift background tasks can use in eco mode.
 
-Sift is in eco mode while you're working or using Sift, a video is playing or other programs are busy. The two settings above choose which. Every kind of task shares this amount, and a task's own share, such as the one for recognizing faces, is a share of it. Eco mode limits how much of the CPU your background tasks use, not how much of the GPU.
+Sift uses eco mode while you're working, using Sift or watching a video, or while other apps are busy. You can choose which with the two settings above. All of your tasks share this limit, including facial recognition. Eco mode limits how much of the CPU your background tasks use, not how much of the GPU.
 
 - **Path**: [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share)
 - **Default**: 25 %
@@ -132,9 +132,9 @@ Sift is in eco mode while you're working or using Sift, a video is playing or ot
 
 ### Suggest downloading the models
 
-Show a suggestion on Browse to download the models that faces, Smart Search and watermarks need.
+Show a reminder on Browse to download the models for facial recognition, Smart Search and watermarks.
 
-Pressing Not now on the suggestion stops Sift from showing it. You can still download the models here, under Models.
+Clicking Not now also turns this off. You can still download the models here, under Models.
 
 - **Path**: [Settings > Performance > Suggest downloading the models](/settings/performance#performance.suggest_models)
 - **Default**: On

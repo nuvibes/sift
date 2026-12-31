@@ -1060,7 +1060,7 @@ async def test_a_dry_run_queues_only_itself_and_its_report_comes_back_on_the_row
     assert report.said == (
         "Generate would work on 3 files. First files: beach.mp4, and 2 more. Nothing was changed."
     )
-    with pytest.raises(TaskRefused, match="no dry run"):
+    with pytest.raises(TaskRefused, match=r"This task doesn't have a dry run\."):
         await service.run("backup", at="now", viewer=admin, dry=True)
     waiting = {one.task.id: one for one in await service.states(admin)}
     assert waiting["generate"].dry_running, "the row says so while the plan is out"
@@ -1111,7 +1111,7 @@ async def test_a_dry_run_over_some_folders_plans_them_and_says_which(
 
     assert asked == [("plan", Selection(locations=("root-a",)))]
     assert report.said.startswith("Generate for Holidays would work on 3 files.")
-    with pytest.raises(TaskRefused, match="no longer in your library"):
+    with pytest.raises(TaskRefused, match=r"One of those folders isn't in your library anymore."):
         await service.rehearse("generate", Selection(locations=("root-gone",)), "admin-1")
     assert len(asked) == 1, "a folder that is gone is never planned"
 
@@ -1177,7 +1177,9 @@ async def test_a_dry_run_is_refused_for_a_task_without_one_and_for_nobody(
 
     with pytest.raises(UnknownTask):
         await service.rehearse("backup", EVERYTHING, "admin-1")
-    with pytest.raises(TaskRefused, match="no longer a user here"):
+    with pytest.raises(
+        TaskRefused, match=r"The person who started this dry run doesn't exist anymore."
+    ):
         await service.rehearse("generate", EVERYTHING, None)
     with pytest.raises(UnknownTask):
         await service.run("not-a-task", at="now", viewer=admin)
@@ -1333,9 +1335,9 @@ async def test_a_task_whose_job_hands_out_work_ran_for_as_long_as_its_family(
         return (await _rows(service))["enrichment"].last
 
     first = await queue.enqueue(sweep, {"n": 1})
-    await finish(first, "Every file has already been asked about.", after=2)
+    await finish(first, "Sift already looked up every file.", after=2)
     assert (await last()) == LastRun(
-        ended_at=1002, outcome="done", seconds=2, said="Every file has already been asked about."
+        ended_at=1002, outcome="done", seconds=2, said="Sift already looked up every file."
     )
 
     clock.advance(10)
@@ -1350,17 +1352,17 @@ async def test_a_task_whose_job_hands_out_work_ran_for_as_long_as_its_family(
         for one in ("f-1", "f-2")
     ]
     clock.advance(2)
-    await queue.set_note(head, "worker-1", "Working out which files to ask about\u2026")
+    await queue.set_note(head, "worker-1", "Checking which files to look up\u2026")
     await queue.complete(head, "worker-1")
     going = await last()
     assert going is not None and going.ended_at == 1002, "a run still going is not the last one"
 
-    await finish(page, "2 files queued to ask about.", after=6)
+    await finish(page, "2 files queued to look up.", after=6)
     for ask in asks:
         await finish(ask, after=10)
     ended = await last()
     assert ended == LastRun(
-        ended_at=1040, outcome="done", seconds=28, said="2 files queued to ask about."
+        ended_at=1040, outcome="done", seconds=28, said="2 files queued to look up."
     ), "the family's span, and the sentence the walk ended with"
 
     clock.advance(10)

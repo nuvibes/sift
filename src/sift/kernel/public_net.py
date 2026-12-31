@@ -708,7 +708,7 @@ class ToolProxy:
         try:
             addresses = await self._resolve(request.host, request.port)
         except (OSError, UnicodeError):
-            raise _Answer("502 Bad Gateway", "That address couldn't be found.") from None
+            raise _Answer("502 Bad Gateway", "Sift couldn't find that address.") from None
         self._judge(request, addresses)
         for address in addresses:
             try:
@@ -722,7 +722,7 @@ class ToolProxy:
                 route="direct",
             )
             return opened
-        raise _Answer("502 Bad Gateway", "That address couldn't be reached.")
+        raise _Answer("502 Bad Gateway", "Sift couldn't connect to that address.")
 
     def _judge(self, request: _Request, addresses: list[str]) -> None:
         """Refuse unless every address is public: a client is free to connect to any of them."""
@@ -733,7 +733,7 @@ class ToolProxy:
         security_event("ssrf_blocked", reason=reason, destination=request.destination, via="tool")
         return _Answer(
             REFUSED_STATUS,
-            "Sift doesn't let a download reach the computer running Sift or its private network.",
+            "Sift doesn't allow downloads from the computer running Sift or your private network.",
             Refusal(request.destination, reason),
         )
 
@@ -743,7 +743,7 @@ class ToolProxy:
         try:
             return await asyncio.wait_for(dial(address, port), CONNECT_TIMEOUT_SECONDS)
         except (OSError, TimeoutError):
-            raise _Answer("502 Bad Gateway", "That address couldn't be reached.") from None
+            raise _Answer("502 Bad Gateway", "Sift couldn't connect to that address.") from None
 
     async def _connect_through(
         self,
@@ -763,10 +763,10 @@ class ToolProxy:
                 server_reader.readuntil(b"\r\n\r\n"), CONNECT_TIMEOUT_SECONDS
             )
         except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, TimeoutError):
-            raise _Answer("502 Bad Gateway", "The tunnel didn't answer.") from None
+            raise _Answer("502 Bad Gateway", "The tunnel didn't respond.") from None
         status = head.split(b" ", 2)[1:2]
         if status != [b"200"]:
-            raise _Answer("502 Bad Gateway", "The tunnel couldn't reach that address.")
+            raise _Answer("502 Bad Gateway", "The tunnel couldn't connect to that address.")
 
     # --- the record, from the proxy's loop ---
 

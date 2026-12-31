@@ -1021,7 +1021,7 @@ async def test_a_hung_job_eventually_fails_rather_than_hanging_the_next_worker(
     job = await queue.get(job_id)
     assert job is not None
     assert job.state is JobState.FAILED
-    assert job.error == "This task stopped responding, so Sift ended it."
+    assert job.error == "This task stopped responding, so Sift canceled it."
 
 
 @pytest.mark.integration

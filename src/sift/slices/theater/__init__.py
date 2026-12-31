@@ -70,8 +70,8 @@ register_setting(
     default="side_by_side_by_side",
     section="Theater",
     label="Default layout when Theater opens",
-    help="Choose the layout Theater opens with.",
-    disclosure="You can switch to another layout while Theater is open.",
+    help="Choose the default layout for Theater.",
+    disclosure="You can change the layout at any time in Theater.",
     # What the picker OFFERS, which is a shorter list than what the server accepts. See
     # `LAYOUT_CELLS`, which still answers to the names retired walls are filed under.
     choices=_OFFERED,
@@ -91,7 +91,7 @@ register_setting(
     default=False,
     section="Theater",
     label="Start playing when Theater opens",
-    help="Start every cell as soon as you open Theater.",
+    help="Automatically start playing every cell as soon as you open Theater.",
 )
 
 register_setting(
@@ -102,8 +102,11 @@ register_setting(
     section="Theater",
     label="Play the next file after",
     automatic_label="No timer",
-    disclosure="Leave the box empty to play each file to the end.",
-    help="Choose how long a cell shows one file before it plays the next, finished or not.",
+    disclosure="Leave this empty to play each file to the end.",
+    help=(
+        "Choose how long a cell shows a file before it moves on to the next, regardless"
+        " of whether it finished."
+    ),
     minimum=0,
     maximum=MAX_TIMER_SECONDS,
     unit="sec",
@@ -118,9 +121,10 @@ register_setting(
     section="Theater",
     label="Pick up where you left off",
     help=(
-        "Bring back the layout and what each cell was playing when you return to Theater or reload."
+        "Restore your layout and what each cell was playing when you go back to Theater"
+        " or reload the page."
     ),
-    disclosure="Sift forgets the wall when you close the window.",
+    disclosure="Closing the window clears it.",
 )
 
 __all__ = [

@@ -358,16 +358,16 @@ class StrandedAssets:
 
     name = "stranded-assets"
     costly = False
-    title = "Files missing from every folder"
+    title = "Files in folders you removed"
     noun = "file"
     nouns = "files"
     detail = (
-        "Delete what Sift remembers about files whose folders you removed from your library. If "
-        "a drive is only unplugged, plug it back in first, and its files leave this list by "
-        f"themselves. Files in a folder removed in the last {STRANDED_KEEP_DAYS} days aren't "
-        "counted, because adding that folder back restores everything about them."
+        "Delete Sift's records of files in folders you removed from your library. Files"
+        f" from a folder you removed in the last {STRANDED_KEEP_DAYS} days aren't"
+        " included, because adding the folder back restores them. If a drive is only"
+        " disconnected, connect it instead."
     )
-    lost = "The files' tags, ratings, People and favorites are deleted too."
+    lost = "This also deletes the files' Tags, ratings, People and Favorites."
     #: A file hidden by its folder stops being so once the folder is gone.
     hidden_known = False
     opens = False
@@ -424,13 +424,12 @@ class GoneFiles:
     noun = "entry"
     nouns = "entries"
     detail = (
-        "Delete entries for files a scan found gone from your library folders. Sift looks for "
-        "each file again first, and keeps the entry if the file is there. A library folder "
-        "that doesn't answer, or is empty, is skipped. If you moved files to a folder Sift "
-        "doesn't have, add and scan that folder first, so the entries find their files. A file "
-        "that comes back after its entry is deleted is imported as new."
+        "Delete Sift's records of files that a scan couldn't find. Sift looks for each"
+        " file again first, and skips library folders it can't connect to. If you moved"
+        " the files to a new folder, add and scan that folder first so the files keep"
+        " their details."
     )
-    lost = "The files' tags, ratings, People and favorites are deleted too."
+    lost = "This also deletes the files' Tags, ratings, People and Favorites."
     hidden_known = True
     opens = True
 
@@ -473,14 +472,8 @@ class LeftoverDerivatives:
     title = "Leftover thumbnails and previews"
     noun = "file"
     nouns = "files"
-    detail = (
-        "Delete pictures Sift generated for files that are no longer in your library. Sift "
-        "doesn't show these pictures anywhere."
-    )
-    lost = (
-        "You lose nothing, because Sift generates a picture again from its original file "
-        "whenever one is needed."
-    )
+    detail = "Delete thumbnails and previews of files that aren't in your library anymore."
+    lost = "Sift generates new ones when it needs them."
 
     def __init__(self, resources: Resources) -> None:
         self._settings = resources.settings
@@ -523,11 +516,11 @@ class SettledFailures:
 
     name = "settled-failures"
     costly = False
-    title = "Tasks that won't be retried"
+    title = "Failed tasks that stopped retrying"
     noun = "task"
     nouns = "tasks"
-    detail = "Delete the records of tasks that failed so many times that Sift stopped trying."
-    lost = "The reason each task failed is deleted too, and none of the tasks is tried again."
+    detail = "Delete the records of tasks that failed too many times."
+    lost = "This also deletes the reason each task failed. Sift won't try them again."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database
@@ -566,13 +559,11 @@ class RepackagedCopies:
     noun = "copy"
     nouns = "copies"
     detail = (
-        "Delete the second copies Sift keeps so videos skip smoothly or play in your browser. "
-        "The copies are listed here only while Repair videos that stutter when skipping is off."
+        "Delete the copies Sift created so videos play smoothly when you skip through"
+        " them. They only appear here while Repair videos that stutter when skipping is"
+        " off."
     )
-    lost = (
-        "Your own files never change, and Sift creates a video's copy again if the video needs "
-        "one when you play it."
-    )
+    lost = "This doesn't change your files. Sift creates a copy again if a video needs one."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database

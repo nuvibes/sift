@@ -202,9 +202,9 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "add_library",
         "Add your library",
-        "Choose the folders that hold your photos and videos, so you can browse your library in "
-        "Sift. Nothing in the folders is moved or changed. Adding the first folder also benchmarks "
-        "the computer running Sift, so Sift's tasks suit the computer's speed.",
+        "Choose the folders that contain your photos and videos. Sift doesn't move or"
+        " change your files. Adding your first folder also benchmarks the computer"
+        " running Sift to find the fastest settings.",
         "/settings/library",
         None,
         admins=True,
@@ -213,8 +213,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "first_scan",
         "Scan your library",
-        "Scan your folders so your files appear in Sift. A scan finds every file and reads "
-        "the details of each file.",
+        "Scan your folders so your files appear in Sift.",
         "/settings/tasks",
         _FIRST_SCAN,
         admins=True,
@@ -223,7 +222,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "name_face",
         "Name a face",
-        "Name a face on Organize, and Sift finds the same person in your other files.",
+        "Name a face on Organize, and Sift finds the same Person in your other files.",
         "/organize/faces",
         _FIRST_DECISION_ON,
         admins=True,
@@ -232,8 +231,8 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "review_folder",
         "Review a folder",
-        "Organize asks whose files a folder holds. Answer, and Sift adds the files in the "
-        "folder to the person or Site you chose.",
+        "Organize asks you who or what a folder is named after. When you answer, Sift"
+        " adds the folder's files to the Person or Site.",
         "/organize/folders",
         _FIRST_DECISION_ON,
         admins=True,
@@ -242,7 +241,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "view_something",
         "View a file",
-        "Open any file. Insights counts what you view, and only you see those figures.",
+        "Open any file. Insights tracks what you view, and only you can see your Insights.",
         "/browse",
         _FIRST_VIEW,
         admins=False,
@@ -251,8 +250,8 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "star_or_rate",
         "Rate a file or add the file to favorites",
-        "Press the heart on any file to add the file to Favorites, or the star to rate the "
-        "file. You can then filter by favorites or by rating to find your best files again.",
+        "Click the heart to add a file to your Favorites, or the stars to rate the"
+        " file. You can then filter by Favorites or rating.",
         "/browse",
         _FIRST_OPINION,
         admins=False,
@@ -261,8 +260,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "create_collection",
         "Create a Collection",
-        "Keep files that belong together in one list. A Collection holds the files you "
-        "choose, in the order you choose.",
+        "Create a list of files that belong together, in any order you want.",
         "/collections",
         _FIRST_COLLECTION,
         admins=True,
@@ -271,8 +269,8 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "ask_stash_box",
         "Ask a stash-box (optional)",
-        "A stash-box is an online service that can tell Sift who is in a file and which Site "
-        "the file is from. Turn one on in Settings > Stash-boxes.",
+        "A stash-box is an online database that can identify the People and Site in a"
+        " file. Add one in Settings > Stash-boxes.",
         "/settings/stash-boxes",
         _FIRST_ENRICHED,
         admins=True,
@@ -281,8 +279,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "keep_filter",
         "Save a filter",
-        "Save the filters you use often, and use each one again from the Filter panel with "
-        "one press.",
+        "Save the filters you use often, and apply a saved filter with one click.",
         "/browse",
         _FIRST_KEPT_FILTER,
         admins=False,
@@ -291,8 +288,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "make_loop",
         "Create a Loop",
-        "Replay the part of a video you like best. Choose where the Loop starts and ends, "
-        "and Sift plays that part over and over.",
+        "Save your favorite part of a video to play on repeat.",
         "/loops",
         _FIRST_LOOP,
         admins=False,
@@ -301,7 +297,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "open_theater",
         "Watch in Theater",
-        "Theater plays several files side by side.",
+        "Theater plays up to four files side by side.",
         "/theater",
         _FIRST_THEATER,
         admins=False,
@@ -310,7 +306,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "first_download",
         "Download a file",
-        "Open Downloads and paste a link, and Sift saves the file in your library.",
+        "Open Downloads and paste a link to add files to your library.",
         "/downloads",
         _FIRST_DOWNLOAD,
         admins=True,
@@ -318,36 +314,35 @@ GOALS: tuple[GoalRule, ...] = (
     _milestone(
         "library_fingerprinted",
         "Fingerprint every file",
-        "Sift needs a fingerprint of each file to find copies. After a scan, Sift creates "
-        "the fingerprints for you.",
+        "Sift uses fingerprints to detect duplicates. It creates them automatically after a scan.",
         "/settings/tasks",
         admins=True,
     ),
     _milestone(
         "faces_100",
         "Name 100 faces",
-        "Each face you name teaches Sift who that person is.",
+        "Each face you name helps Sift recognize that Person.",
         "/organize/faces",
         admins=True,
     ),
     _milestone(
         "faces_1000",
         "Name 1,000 faces",
-        "The more faces you name, the more people Sift recognizes without asking you.",
+        "The more faces you name, the more People Sift can recognize automatically.",
         "/organize/faces",
         admins=True,
     ),
     _milestone(
         "queue_emptied",
         "Finish a card on Organize",
-        "Answer every question on one card, so nothing on that card waits for you.",
+        "Answer every question on one card.",
         "/organize",
         admins=True,
     ),
     _milestone(
         "year_of_sift",
         "A year of Sift",
-        "You reach this goal a year after you first opened a file in Sift.",
+        "You reach this a year after you first opened a file in Sift.",
         "/insights",
         admins=False,
     ),
@@ -373,13 +368,13 @@ PATHS: tuple[PathRule, ...] = (
     PathRule(
         "set_up",
         "Set up your library",
-        "Tell Sift where your files are, so you can browse and search your library.",
+        "Choose where your files are, so you can browse and search your library.",
         ("add_library", "first_scan", "library_fingerprinted", "ask_stash_box", "first_download"),
     ),
     PathRule(
         "watch",
         "Watch and keep",
-        "Watch what you have, keep what you like, and find everything again.",
+        "Watch your files and save your favorites.",
         (
             "view_something",
             "star_or_rate",
@@ -393,7 +388,7 @@ PATHS: tuple[PathRule, ...] = (
     PathRule(
         "organize",
         "Organize with Sift",
-        "Answer the questions on Organize, and Sift sorts your files by person, username and Site.",
+        "Review decisions on Organize to sort your files by Person, username and Site.",
         ("review_folder", "name_face", "faces_100", "queue_emptied", "faces_1000"),
     ),
 )

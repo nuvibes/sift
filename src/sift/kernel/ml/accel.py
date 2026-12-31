@@ -276,8 +276,7 @@ async def install_set(
             if not await asyncio.to_thread(_matches, target, wheel.digest):
                 await asyncio.to_thread(target.unlink, True)
                 raise AccelError(
-                    f"The {wheel.name} package came in damaged, so nothing was installed. "
-                    "Starting again downloads it afresh."
+                    f"The {wheel.name} download was damaged, so Sift didn't install it. Try again."
                 )
         done += wheel.size_bytes
         files.append((wheel, target))
@@ -387,7 +386,7 @@ print(json.dumps({"ok": True, "version": onnxruntime.__version__}))
 async def works(settings: Settings) -> str | None:
     """Prove the card runs a model, in a process of its own; None when it does, else a reason."""
     if not installed(settings):
-        return "GPU support isn't downloaded."
+        return "You haven't downloaded GPU support yet."
 
     argv = [sys.executable, "-I", "-c", _PROOF, str(directory(settings)), _PROOF_MODEL]
     return await prove(argv, pin=PIN)
@@ -401,11 +400,11 @@ async def prove(argv: list[str], *, pin: str) -> str | None:
             run_once(argv, time_limit=_PROOF_TIMEOUT), timeout=_PROOF_TIMEOUT
         )
     except (SubprocessError, TimeoutError) as exc:
-        why = str(exc) or "it didn't answer in time"
+        why = str(exc) or "it didn't respond in time"
         return (
-            "Sift couldn't test the GPU, because the check didn't start or didn't answer within "
-            "two minutes. That usually means the graphics driver is busy or has stopped "
-            f"responding, so restart the computer running Sift. ({why})"
+            "Sift couldn't test the GPU because it didn't respond within two minutes. The"
+            " graphics driver may be busy or frozen, so restart the computer running Sift. ("
+            f"{why})"
         )
     if finished.returncode == 0:
         log.info("ml.accel.proved", pin=pin)
@@ -414,7 +413,7 @@ async def prove(argv: list[str], *, pin: str) -> str | None:
     said = _readable(finished.stderr or finished.stdout)
     log.warning("ml.accel.proof_failed", detail="\n".join(said[-8:])[:800])
     return (
-        "GPU support is downloaded, but the GPU couldn't run a model. The error was: "
+        "GPU support is installed, but the GPU couldn't run a model. The error was: "
         f"{_last_sentence(said)}"
     )
 

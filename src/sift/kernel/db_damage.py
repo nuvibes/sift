@@ -67,13 +67,13 @@ _QUICK_CHECK = "PRAGMA quick_check(20)"
 
 #: Said to whatever asks to write once damage is found.
 REFUSAL = (
-    "Sift found damage in this library's database and has stopped writing to it, so nothing more "
-    "is harmed. Nothing is being saved until the library is repaired."
+    "This library's database is damaged. Sift stopped saving changes to prevent more"
+    " damage. Repair the library to continue."
 )
 #: Said to whatever asks to read a part of the file that is damaged.
 READ_REFUSAL = (
-    "Sift couldn't read this because this library's database is damaged. The library needs to be "
-    "repaired before Sift can read it again."
+    "Sift couldn't load this because the library's database is damaged. Repair the"
+    " library, then try again."
 )
 
 

@@ -123,7 +123,10 @@ def test_damage_is_said_once_and_refuses_every_write_after(
         )
     assert watch.damage is not None and watch.damage.statement == "UPDATE jobs SET state = ?"
     assert said == ["db.damaged"]
-    with pytest.raises(LibraryDamaged, match="stopped writing"):
+    with pytest.raises(
+        LibraryDamaged,
+        match=r"This library's database is damaged\. Sift stopped saving changes to prevent more damage\. Repair the library to continue\.",
+    ):
         watch.refuse()
 
 
@@ -927,11 +930,13 @@ async def test_a_repair_is_refused_with_nothing_damaged_or_no_room(damaged: Path
     await database.connect()
     try:
         sound = RepairRun(database, restart=lambda: False)
-        with pytest.raises(RepairRefused, match="Nothing is damaged"):
+        with pytest.raises(
+            RepairRefused, match=r"This library isn't damaged, so there's nothing to repair\."
+        ):
             sound.start(by="admin")
         database.damage.found(source="test", detail="database disk image is malformed")
         cramped = RepairRun(database, restart=lambda: False, free_bytes=lambda: 0)
-        room = f"needs {size_said(db_repair.room_needed(damaged))} free on the disk"
+        room = f"needs {size_said(db_repair.room_needed(damaged))} of free disk space"
         with pytest.raises(RepairRefused, match=re.escape(room)):
             cramped.start(by="admin")
         assert cramped.state().state == "idle"
@@ -985,7 +990,7 @@ async def test_a_repair_that_fails_leaves_the_library_refusing_writes(
     await run.wait()
     try:
         run.start(by="admin")
-        with pytest.raises(RepairRefused, match="already running"):
+        with pytest.raises(RepairRefused, match="already repairing"):
             run.start(by="admin")
         await run.wait()
         assert run.state().state == "failed"

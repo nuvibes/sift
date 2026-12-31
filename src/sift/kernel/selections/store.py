@@ -59,9 +59,9 @@ UNDO: Final = "undo"
 _FIRST_PAGES = 20
 _MOST_PAGES = 400
 
-GONE: Final = "That selection isn't there anymore. Select the files again."
-NOT_LISTED: Final = "Sift couldn't list the files in that selection. Select them again."
-NOTHING_IN_IT: Final = "There are no files in that selection. Select some files first."
+GONE: Final = "Your selection expired. Select the files again."
+NOT_LISTED: Final = "Sift couldn't load your selection. Select the files again."
+NOTHING_IN_IT: Final = "There aren't any files in your selection. Select some files first."
 
 #: The files a wall shows a viewer, from what it was asked.
 Lister = Callable[[Viewer, Mapping[str, Any]], Awaitable[Sequence[str]]]
@@ -122,7 +122,7 @@ def busy_with(job: Job, title: str | None = None) -> SelectionRefused:
     title = title or title_of(job)
     return SelectionRefused(
         status.HTTP_409_CONFLICT,
-        f'Sift is still working on that selection: "{title}". Wait for it to finish, then try again.',
+        f'Sift is still working on that selection ("{title}"). Try again when it\'s done.',
     )
 
 

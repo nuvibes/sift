@@ -131,9 +131,9 @@ def test_asking_for_a_card_this_machine_does_not_have_fails_loudly() -> None:
 
     message = str(failure.value)
     assert "NVIDIA" in message
-    assert "install its driver and check that it works" in message
+    assert ", but Sift can't find it. Check its driver, or change the device to CPU." in message
     # The other half's answer must not appear here, or the two failures read as one.
-    assert "until you download GPU support" not in message
+    assert ". Until then, choose Automatic or CPU." not in message
 
 
 def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
@@ -150,7 +150,7 @@ def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
         resolve_provider("nvidia", machine(cuda=True), [CPU])
 
     message = str(failure.value)
-    assert "until you download GPU support" in message
+    assert ". Until then, choose Automatic or CPU." in message
     assert "Performance" in message
 
 
@@ -219,8 +219,8 @@ def test_a_card_is_refused_in_words_when_the_runtime_cannot_start() -> None:
         refused = device_refusal("Recognition")("nvidia")
 
     assert refused == (
-        "Recognition can't run on this device, because the model runtime couldn't start "
-        "(it stopped with code 0xC0000005). Restart Sift to try again."
+        "Recognition can't run because Sift couldn't start its models (it stopped "
+        "with code 0xC0000005). Restart Sift to try again."
     )
 
 
@@ -391,7 +391,7 @@ async def test_a_file_named_as_an_archive_that_is_not_one_is_copied_whole(
 
 
 def test_a_model_that_has_not_been_installed_is_reported_as_such(store: WeightStore) -> None:
-    with pytest.raises(WeightError, match="hasn't been installed"):
+    with pytest.raises(WeightError, match="model hasn't been downloaded yet"):
         store.verify(make_weight(b"payload"))
 
 
@@ -408,7 +408,7 @@ async def test_a_model_that_changed_on_disk_is_refused_rather_than_loaded(
 
     store.path_of(weight).write_bytes(payload[:-20])
 
-    with pytest.raises(WeightError, match="isn't the one Sift expects"):
+    with pytest.raises(WeightError, match=r"model on your disk isn't the correct one. Delete"):
         store.verify(weight)
 
 
@@ -512,7 +512,9 @@ async def test_a_download_that_fails_says_so_in_words_somebody_can_act_on(
 ) -> None:
     weight = make_weight(b"never arrives")
 
-    with pytest.raises(WeightError, match="answered 503"):
+    with pytest.raises(
+        WeightError, match=r"You can also copy the file to the computer running Sift yourself\."
+    ):
         await store.fetch(weight, session_factory=lambda: FakeSession(FakeResponse(503, b"")))
 
 
@@ -634,7 +636,7 @@ async def test_a_model_is_verified_before_it_is_loaded_and_loaded_only_once(
 
 def test_a_model_cannot_be_loaded_before_it_has_been_obtained(store: WeightStore) -> None:
     """No model ships with Sift, so this is the ordinary state of a fresh install."""
-    with pytest.raises(WeightError, match="hasn't been installed"):
+    with pytest.raises(WeightError, match="model hasn't been downloaded yet"):
         Runner(store, machine()).load(make_weight(b"payload"))
 
 
@@ -749,13 +751,17 @@ async def test_a_device_that_dies_is_dead_for_the_process_and_says_so(
     before = runner.broken
     assert before is None
 
-    with pytest.raises(DeviceUnavailable, match="stopped answering"):
+    with pytest.raises(
+        DeviceUnavailable, match=r". Sift doesn't use the GPU again until you restart Sift."
+    ):
         runner.run(loaded, np.zeros((1, 3, 4, 4), dtype=np.float32))
 
     reason = runner.broken
     assert reason is not None and "restart Sift" in reason
     assert runner._loaded == {}, "every session went with the device"
-    with pytest.raises(DeviceUnavailable, match="stopped answering"):
+    with pytest.raises(
+        DeviceUnavailable, match=r". Sift doesn't use the GPU again until you restart Sift."
+    ):
         runner.load(weight)
 
 
@@ -875,7 +881,7 @@ def test_a_runtime_that_cannot_start_is_said_in_each_features_words_and_kept(
     for feature in ("Recognition", "Smart Search"):
         with pytest.raises(DeviceUnavailable) as refused:
             question.ask(settings, feature)
-        assert str(refused.value).startswith(f"{feature} can't run on this device, ")
+        assert str(refused.value).startswith(f"{feature} can't run because Sift couldn't")
         assert "(ImportError: DLL load failed)" in str(refused.value)
     assert len(asked) == 1
 
@@ -1112,7 +1118,7 @@ def test_the_decoders_words_keep_the_lines_about_broken_bytes_without_an_address
         "The decoder refused the picture: the bytes are damaged"
     )
     assert pictures.damaged("[cfhd @ 01] Codec (cfhd) not on whitelist") == (
-        "This version of Sift doesn't process the CineForm format."
+        "This version of Sift doesn't support the CineForm format."
     )
 
 
@@ -1375,7 +1381,10 @@ def test_automatic_is_never_refused_and_never_imports_the_runtime() -> None:
 
 
 def test_an_amd_card_missing_from_the_machine_fails_loudly() -> None:
-    with pytest.raises(DeviceUnavailable, match="an AMD GPU, and Sift can't see one"):
+    with pytest.raises(
+        DeviceUnavailable,
+        match=r", but Sift can't find it\. Check its driver, or change the device to CPU\.",
+    ):
         resolve_provider("amd", amd_machine(card=None), [DML, CPU])
 
 

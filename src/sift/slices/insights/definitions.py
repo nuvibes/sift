@@ -11,62 +11,67 @@ from sift.kernel.access.sentences import Line, said
 #: (`models.Figure.defines`). `test_statements` walks every label the page and the recaps draw.
 DEFINITIONS: Mapping[str, str] = {
     "Viewed": (
-        "Time you spent viewing files. A video counts after you view a quarter of the video or 30 "
-        "seconds, whichever comes first. Each hour in Theater counts once, however many cells "
-        "played."
+        "The time you spent viewing files. A video counts after 30 seconds or a quarter of"
+        " the video, whichever comes first. Each hour in Theater counts once, no matter how"
+        " many cells were playing."
     ),
-    "Viewed before": "Time viewed in the period before, counted the same way.",
+    "Viewed before": "Your viewing time in the previous period.",
     "Views": (
-        "One for each time you viewed any file outside Theater, and one for each Theater wall that "
-        "played."
+        "The number of times you viewed files outside Theater, plus the number of"
+        " Theater walls you played."
     ),
-    "First opened at": "When you first started viewing that day, after half an hour away or more.",
-    "Daily average": "Time viewed, divided by the days Sift has counted so far in the period.",
-    "Files opened": "Files you opened outside Theater, each counted once.",
-    "Files you came back to": "Files you opened three times or more outside Theater.",
+    "First opened at": (
+        "When you first started viewing that day, after a break of at least half an hour."
+    ),
+    "Daily average": "Your viewing time divided by the number of days so far in this period.",
+    "Files opened": "The number of different files you opened outside Theater.",
+    "Files you came back to": "Files you opened at least three times outside Theater.",
     "Photo Sets looked through": "Photo Sets with at least one file you viewed.",
     "In Theater": (
-        "Each hour a Theater wall played counts once, however many cells played. A wall with "
-        "nothing playing counts nothing."
+        "The time you spent in Theater. Each hour counts once, no matter how many cells"
+        " were playing."
     ),
-    "Theater views": "Theater walls that played. A wall with nothing playing isn't counted.",
-    "Files in Theater": "Files a Theater wall played, counted once a day.",
-    "Times you opened Sift": "Each time you started viewing after half an hour away or more.",
-    "Earliest start": "The earliest time you started viewing, after half an hour away or more.",
+    "Theater views": "The number of Theater walls you played.",
+    "Files in Theater": "The number of different files Theater played each day.",
+    "Times you opened Sift": (
+        "The number of times you started viewing after a break of at least half an hour."
+    ),
+    "Earliest start": (
+        "The earliest time you started viewing, after a break of at least half an hour."
+    ),
     "Latest finish": (
-        "The latest time you stopped viewing. A finish after midnight counts for the evening "
-        "before."
+        "The latest time you stopped viewing. After midnight still counts as the evening before."
     ),
-    "Rated": "Files whose rating you changed, each counted once.",
-    "Added to favorites": "Files you added to your favorites, each counted once.",
-    "O count": "Each press of O that raised the O count.",
-    "Questions answered": "Answers you gave on Organize. An answer you undid isn't counted.",
-    "Answered": "Answers you gave on Organize. An answer you undid isn't counted.",
-    "Faces named": "Faces you named on Organize, and matches you confirmed.",
-    "Files organized": "Files you added to a username or a Site on Organize, each counted once.",
-    "Imported": "Files added to your library, counted on the day of the import.",
-    "Files imported": "Files added to your library, counted on the day of the import.",
-    "Deleted": "Files deleted from your library that you could see.",
+    "Rated": "The number of files you rated.",
+    "Added to favorites": "The number of files you added to your Favorites.",
+    "O count": "The number of times you used the O counter.",
+    "Questions answered": (
+        "The number of questions you answered on Organize, not including answers you undid."
+    ),
+    "Answered": "The number of questions you answered on Organize, not including answers you undid.",
+    "Faces named": "The number of faces you named or confirmed on Organize.",
+    "Files organized": "The number of files you added to a username or Site on Organize.",
+    "Imported": "The number of files you imported each day.",
+    "Files imported": "The number of files you imported each day.",
+    "Deleted": "The number of files deleted from your library.",
     "Tasks": (
-        "Time Sift's tasks worked. Tasks can run side by side, so one day can hold more than 24 hours."
+        "The time Sift spent on tasks. Tasks can run at the same time, so one day can"
+        " have more than 24 hours."
     ),
-    "Faces found": "Faces Sift found in the files.",
-    "Files fingerprinted": "Files Sift created a fingerprint for, so Sift can find copies of the files.",
+    "Faces found": "The number of faces Sift found.",
+    "Files fingerprinted": "The number of files Sift created fingerprints for, to detect duplicates.",
     "Views of the file": (
-        "Times you viewed the file outside Theater. A video counts after you view a quarter of "
-        "the video or 30 seconds, whichever comes first."
+        "The number of times you viewed the file outside Theater. A video counts after 30"
+        " seconds or a quarter of the video, whichever comes first."
     ),
-    "Views that day": "Times you viewed the file on the first day you opened the file.",
-    "Days away": "Days between your last two views of the file.",
-    "Longest session": (
-        "The longest you stayed in Sift in one session on one device, counting the pages and files "
-        "on screen."
-    ),
-    "Downloaded": "The size of the downloads that finished.",
-    "Your session": "Your time in Sift on one device, counting the pages and files on screen.",
+    "Views that day": "The number of times you viewed the file on the day you first opened the file.",
+    "Days away": "The number of days between your last two views of the file.",
+    "Longest session": ("Your longest session in Sift on one device."),
+    "Downloaded": "The total size of your finished downloads.",
+    "Your session": "The time you spent in Sift on one device.",
     "Usual session": (
-        "A typical session in Sift on one device. Half of your sessions were shorter, and half "
-        "were longer."
+        "Your median session length on one device. Half of your sessions were shorter and"
+        " half were longer."
     ),
 }
 

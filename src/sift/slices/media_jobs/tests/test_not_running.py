@@ -29,8 +29,8 @@ from sift.slices.media_jobs.activity_wire import Later, NamedFolder
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 
 UNREACHABLE = Away(
-    "Waiting for the library folder to answer (The system cannot find the file specified)."
-    " Nothing was changed."
+    "Waiting to reconnect to the library folder (The system cannot find the "
+    "file specified). Nothing was changed."
 )
 
 
@@ -50,7 +50,7 @@ def _row(
         waiting=outstanding,
         quick_seconds=600,
         slow_seconds=1200,
-        pace="Reading is limited by the network share that holds Films.",
+        pace="The network share with Films is limiting the speed of this task.",
         task=None,
         **more,
     )
@@ -136,7 +136,8 @@ def test_a_pass_whose_every_task_is_put_off_says_its_folders_do_not_answer() -> 
     assert not_running(_rows(), None, {"scan": [UNREACHABLE] * 10})["scan"].reason is None
     failed = {"scan": [Away("The folder stopped answering partway through the scan.")] * 11}
     assert not_running(_rows(), None, failed)["scan"].reason == (
-        "A folder stopped answering partway through the scan. Scan it again once it's back."
+        "Sift lost its connection to a folder during the scan. Scan the folder "
+        "again when it's back."
     )
 
 
@@ -178,13 +179,13 @@ def test_the_folders_that_do_not_answer_are_named_and_handed_over_for_their_link
         row = {"scan": _row("Scan", ["scan"], outstanding=len(names), running=0)}
         return not_running(row, None, {"scan": _over(*names)})["scan"]
 
-    assert said("Films").reason == "Waiting for Films to answer."
+    assert said("Films").reason == "Waiting to connect to Films."
     assert said("Films").waiting_for == [NamedFolder(id="root-Films", name="Films")]
     # Two scans of one folder are one folder.
-    assert said("Films", "Films").reason == "Waiting for Films to answer."
-    assert said("Stills", "Films").reason == "Waiting for Films and Stills to answer."
+    assert said("Films", "Films").reason == "Waiting to connect to Films."
+    assert said("Stills", "Films").reason == "Waiting to connect to Films and Stills."
     many = said("Clips", "Films", "Stills", "Trips")
-    assert many.reason == "Waiting for Clips, Films and 2 more to answer."
+    assert many.reason == "Waiting to connect to Clips, Films and 2 more."
     assert [one.name for one in many.waiting_for] == ["Clips", "Films", "Stills", "Trips"]
 
 

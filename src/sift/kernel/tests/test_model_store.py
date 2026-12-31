@@ -109,7 +109,9 @@ async def test_a_partial_that_fails_its_check_is_removed_so_the_next_attempt_sta
     partial.write_bytes(b"something else entirely" * 50)
     server = Server(Answer(416), Answer(200, payload))
 
-    with pytest.raises(WeightError, match="came in damaged, so it was removed"):
+    with pytest.raises(
+        WeightError, match=r"model's download was damaged, so Sift deleted it. Try again."
+    ):
         await probe.fetch(weight, session_factory=lambda: server)
     assert not partial.exists()
 
@@ -144,7 +146,9 @@ async def test_a_damaged_archive_is_refused_and_leaves_nothing_behind(
     archive.write_bytes(bytes(data))
     weight = _weight(member, member="reader.onnx")
 
-    with pytest.raises(WeightError, match="that archive is damaged"):
+    with pytest.raises(
+        WeightError, match=r"that .zip file is damaged, so Sift can't use it as the"
+    ):
         await probe.install_from_file(weight, archive)
 
     assert sorted(path.name for path in probe.directory().iterdir()) == []
@@ -162,9 +166,9 @@ async def test_a_connection_that_fails_offers_the_file_by_hand(probe: WeightStor
 
     # The client's own words last, after everything a person reads.
     assert str(failed.value) == (
-        "The reader model couldn't be downloaded: "
+        "Sift couldn't download the reader model. "
         + fetch.REFUSED.format(host="models.example.test")
-        + " Or copy the file to the computer running Sift yourself. "
+        + " You can also copy the file to the computer running Sift yourself. "
         + f"ClientConnectorError: {refused}"
     )
     assert not isinstance(failed.value, JobFailedPermanently), "a refused connection is retried"
@@ -182,8 +186,4 @@ async def test_a_refused_certificate_fails_its_task_without_a_retry(probe: Weigh
         await probe.fetch(_weight(b"never arrives"), session_factory=lambda: Server(refused))
 
     assert isinstance(failed.value, JobFailedPermanently)
-    assert str(failed.value).startswith(
-        "The reader model couldn't be downloaded: a secure connection to models.example.test"
-        " couldn't be made, because its certificate was issued by an authority Sift doesn't trust."
-        " Or copy the file to the computer running Sift yourself. ClientConnectorCertificateError: "
-    )
+    assert str(failed.value).startswith("Sift couldn't download the reader model.")

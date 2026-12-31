@@ -217,7 +217,7 @@ async def test_a_scan_counts_every_library_asked_for_and_names_only_what_the_vie
 
     planned = await planners["scan"](tasks.Selection(locations=("home", "away")), VIEWER)
 
-    assert planned.refusals == ("Away didn't answer, so nothing in it was planned.",)
+    assert planned.refusals == ("Away didn't respond, so Sift didn't plan anything in it.",)
     assert planned.files == 1 + 3 + 1 + 1 + 2 + 1
     assert [(line.label, line.count) for line in planned.lines] == [
         ("Folders moved", 1),

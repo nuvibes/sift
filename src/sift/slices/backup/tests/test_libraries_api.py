@@ -164,7 +164,9 @@ def test_each_refusal_reaches_the_page_with_its_own_status(app: TestClient) -> N
     app.post(LIBS, json={"name": "Work"})
     taken = app.post(LIBS, json={"name": "work"})
     assert taken.status_code == 409
-    assert "already a library" in taken.json()["detail"]
+    assert (
+        "You already have a library with that name. Choose another one." in taken.json()["detail"]
+    )
 
 
 def test_opening_the_running_library_is_accepted_and_switches_nothing(
@@ -331,7 +333,7 @@ def test_the_library_that_opens_at_start_is_chosen_and_answered_with_the_list(
 
     gone = app.put(f"{LIBS}/opens-at-start", json={"library": "0123456789abcdef0123"})
     assert gone.status_code == 404
-    assert "no longer on the list" in gone.json()["detail"]
+    assert "That library isn't on the list anymore. Reload the page." in gone.json()["detail"]
 
 
 def test_a_library_in_the_folder_is_deleted_and_the_list_comes_back_without_it(

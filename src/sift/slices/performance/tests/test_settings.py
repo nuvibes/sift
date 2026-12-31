@@ -167,9 +167,12 @@ def test_the_step_back_share_is_a_quarter_on_every_install_and_lives_on_performa
     assert "eco mode" in declared.help
     assert declared.disclosure is not None
     assert (
-        "eco mode while you're working or using Sift, a video is playing or other programs are busy"
-        in declared.disclosure
-    )
+        "Sift uses eco mode while you're working, using Sift or watching a video, "
+        "or while other apps are busy. You can choose which with the two settings "
+        "above. All of your tasks share this limit, including facial recognition. "
+        "Eco mode limits how much of the CPU your background tasks use, not how "
+        "much of the GPU."
+    ) in declared.disclosure
     assert declared.disclosure.endswith(
         "Eco mode limits how much of the CPU your background tasks use, not how much of the GPU."
     )

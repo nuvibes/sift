@@ -438,7 +438,7 @@ def test_several_readings_sum_to_the_mean_the_peaks_and_the_least_memory() -> No
 
 
 @pytest.mark.parametrize(
-    ("holder", "busy"), [("another program", True), ("Sift", False), ("one of Sift's tools", False)]
+    ("holder", "busy"), [("another app", True), ("Sift", False), ("one of Sift's tools", False)]
 )
 def test_low_memory_is_busy_only_while_other_programs_hold_it(
     holder: str, busy: bool, monkeypatch: pytest.MonkeyPatch
@@ -446,7 +446,7 @@ def test_low_memory_is_busy_only_while_other_programs_hold_it(
     monkeypatch.setattr(tools, "tools_time", lambda: (0, frozenset({77})))
     api = _Api()
     api.memory = LOW_MEMORY - 1
-    api.held = {{"another program": 5, "Sift": os.getpid()}.get(holder, 77): 60.0}
+    api.held = {{"another app": 5, "Sift": os.getpid()}.get(holder, 77): 60.0}
     reader = _reader(api)
     for _ in range(3):
         api.advance(busy=0, own=0)

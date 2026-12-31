@@ -74,7 +74,7 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 #: Said under a run that found no library folder to read.
-NO_FOLDER = "No library folder yet, so no network share was measured."
+NO_FOLDER = "You don't have a library folder yet, so Sift didn't measure any drives."
 
 
 #: The previews' weight on a device with no card, where it only builds the models' clip.
@@ -113,10 +113,7 @@ STAGES_SAID = {
 def cut_said(stages: Sequence[str]) -> str:
     said = [STAGES_SAID[one] for one in stages]
     listed = said[0] if len(said) == 1 else f"{', '.join(said[:-1])} and {said[-1]}"
-    return (
-        f"To finish in time, the benchmark stopped {listed} early. The results there come from "
-        "fewer rounds, so Automatic keeps the numbers it used before."
-    )
+    return f"The benchmark ran out of time for {listed}, so Automatic keeps its previous numbers."
 
 
 class _HasRoots(Protocol):

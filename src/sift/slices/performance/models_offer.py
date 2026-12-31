@@ -227,8 +227,8 @@ async def _the_gpu(
 
 #: Said where an AMD GPU is here and this version cannot fetch its support yet.
 GPU_NOT_YET = (
-    "The models are downloaded. This version of Sift doesn't have GPU support for your GPU, so "
-    "Faces, Smart Search and Watermarks run on the CPU."
+    "This version of Sift doesn't support your GPU, so Faces, Smart Search and"
+    " Watermarks use the CPU."
 )
 
 

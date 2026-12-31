@@ -83,15 +83,14 @@ def refuse_overlaps(paths: Mapping[str, Path], names: Mapping[str, str]) -> None
         for other_id, other in ordered[at + 1 :]:
             if one == other:
                 raise RootOverlap(
-                    f"'{names.get(one_id, one.name)}' and '{names.get(other_id, other.name)}' "
-                    "would be the same folder. Leave one of the two out, or choose another "
-                    "location."
+                    f"'{names.get(one_id, one.name)}' and '{names.get(other_id, other.name)}' would"
+                    " have the same location. Deselect one of them, or choose another location."
                 )
             if overlaps(one, other):
                 raise RootOverlap(
                     f"'{names.get(one_id, one.name)}' and '{names.get(other_id, other.name)}' "
-                    "would be inside one another, and library folders can't be. Leave one of the "
-                    "two out, or choose another location."
+                    "would be"
+                    " inside each other. Deselect one of them, or choose another location."
                 )
 
 
@@ -111,7 +110,7 @@ async def relocate(
     async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
         rows = {str(row["id"]): row for row in await connection.execute_fetchall(_ROOTS)}
         if any(root_id not in rows for root_id in resolved):
-            raise LibraryError("That library folder is no longer part of your library.")
+            raise LibraryError("That library folder isn't in your library anymore.")
         after = {root_id: Path(str(row["abs_path"])) for root_id, row in rows.items()}
         after.update({root_id: path for root_id, (path, _) in resolved.items()})
         refuse_overlaps(after, {root_id: str(row["name"]) for root_id, row in rows.items()})

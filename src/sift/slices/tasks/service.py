@@ -615,7 +615,7 @@ class TasksService:
         if user_id is not None and self._viewer_for is not None:
             viewer = await self._viewer_for(user_id)
         if viewer is None:
-            raise TaskRefused("The person who asked for this dry run is no longer a user here.")
+            raise TaskRefused("The person who started this dry run doesn't exist anymore.")
         title = task.title
         if only.locations is not None:
             folders = {one.key: one.label for one in await self.folders()}
@@ -752,7 +752,7 @@ class TasksService:
     async def _queue_dry_run(self, task_id: str, only: Selection, viewer: Viewer) -> str:
         """Queue one dry run of this task for this selection, named for the person who pressed."""
         if task_id not in self._planners:
-            raise TaskRefused("This task has no dry run.")
+            raise TaskRefused("This task doesn't have a dry run.")
         payload: dict[str, Any] = {"task": task_id}
         if only.parts is not None:
             payload["parts"] = list(only.parts)

@@ -38,10 +38,10 @@ def too_old_to_bring_forward(on_disk: Mapping[str, int]) -> str | None:
             continue
         if 0 < on_disk[name] < component.baseline:
             return (
-                "This library was last opened by a version of Sift too old for this one to bring "
-                f"forward. Its {name} schema is {on_disk[name]}, and this version starts from "
-                f"{component.baseline}. Open the library once with Sift {STEPS_LAST_SHIPPED_IN}, "
-                "which brings the library up to date, then open it here. Nothing has been changed."
+                "This library is from a version of Sift that's too old to upgrade directly. Its "
+                f"{name} data is version {on_disk[name]}, and this version of Sift needs "
+                f"{component.baseline} or newer. Open it once in Sift {STEPS_LAST_SHIPPED_IN},"
+                " then open it here. Nothing was changed."
             )
     return None
 

@@ -308,9 +308,9 @@ def test_what_windows_says_of_a_long_path_tells_whether_it_reads_one(
 
 @windows
 def test_a_refusal_for_length_is_told_as_one() -> None:
-    too_long = " because its full path is too long for Windows to open"
+    too_long = " because its full path is too long for Windows"
     assert because(OSError(22, "The filename or extension is too long", "x", 206)) == too_long
-    assert because(OSError(errno.ENAMETOOLONG, "File name too long")) == too_long
+    assert because(OSError(errno.ENAMETOOLONG, "Filename too long")) == too_long
     assert because(FileNotFoundError(2, "not there", "x", 2)) != too_long
 
 

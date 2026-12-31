@@ -266,7 +266,7 @@ def test_the_share_is_named_on_each_pass_with_a_task_running_and_on_no_other() -
     read = _family("Scan", waiting=20, quick=30, slow=60).model_copy(
         update={"outstanding": 1, "running": 1}
     )
-    said = "Reading is limited by the network share that holds Films."
+    said = "The network share with Films is limiting the speed of this task."
 
     assert not_known_yet({"scan": read}, counting=(), pace=said)["scan"].pace == said
     idle = read.model_copy(update={"outstanding": 0, "running": 0})
@@ -335,7 +335,7 @@ async def test_the_share_setting_the_pace_is_named_by_its_folders(
     )
     # The share's own count leaves out what the tools read through it: no figure is said.
     said = await share_pace._paced_by(_Folders(films))
-    assert said == "Reading is limited by the network share that holds Films."
+    assert said == "The network share with Films is limiting the speed of this task."
 
 
 def test_a_pass_whose_task_is_not_registered_keeps_its_own_runs(
@@ -403,7 +403,7 @@ async def test_a_pass_the_benchmark_holds_says_so_in_place_of_a_time() -> None:
         _Book(),  # type: ignore[arg-type]
         Switchboard(),
         states=states,
-        pace="Reading is limited by the network share that holds Shows.",
+        pace="The network share with Shows is limiting the speed of this task.",
         benchmark=True,
     )
 

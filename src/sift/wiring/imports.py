@@ -247,8 +247,8 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         Switch(
             key=importing.SCAN_KEY,
             refusal=(
-                "Scanning is turned off, so nothing was read. Turn on scanning in Settings > "
-                "Tasks and Activity > Import tasks."
+                "Scan is off, so Sift didn't scan anything. Turn it on in Settings > Tasks and"
+                " Activity > Import tasks."
             ),
             on=partial(hub.get_app, importing.SCAN_KEY),
         ),
@@ -261,8 +261,8 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         Switch(
             key=dedup.SCAN_KEY,
             refusal=(
-                "Looking for duplicates is turned off, so nothing was compared. Turn on the "
-                "search for duplicates in Settings > Tasks and Activity > Import tasks."
+                "Finding duplicates is off, so Sift didn't compare any files. Turn it on in"
+                " Settings > Tasks and Activity > Import tasks."
             ),
             on=partial(hub.get_app, dedup.SCAN_KEY),
         ),
@@ -273,8 +273,8 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         Switch(
             key=dedup.EXTRA_COPIES_KEY,
             refusal=(
-                "Removing extra copies is turned off, so nothing was removed. Turn it on under "
-                "Exact duplicates."
+                "Remove extra copies automatically is off, so Sift didn't remove anything. Turn"
+                " it on under Exact duplicates."
             ),
             on=partial(_extra_copies_on, hub),
         ),
@@ -284,8 +284,8 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         Switch(
             key=suggestions.SCAN_KEY,
             refusal=(
-                "Suggesting People is turned off, so no folder was read. Turn on Suggest People "
-                "from your folders in Settings > Tasks and Activity."
+                "Suggest People from your folders is off. Turn it on in Settings > Tasks and"
+                " Activity."
             ),
             on=partial(hub.get_app, suggestions.SCAN_KEY),
         ),
@@ -295,10 +295,7 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
     queue.switchboard.declare(
         Switch(
             key=stash_boxes.ASK_NEW_FILES_KEY,
-            refusal=(
-                "Looking up new files on stash-boxes runs only when you run it, so nothing was "
-                "asked."
-            ),
+            refusal=("Look up new files on stash-boxes only runs when you start it."),
             on=partial(hub.get_app, stash_boxes.ASK_NEW_FILES_KEY),
         ),
         stash_boxes.STASH_SWEEP,

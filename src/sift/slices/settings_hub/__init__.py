@@ -24,11 +24,10 @@ register_setting(
     default=False,
     section="User Management",
     label="Guests can save files",
-    help="Let guests save a copy of what you share with them.",
+    help="Let guests save copies of the files you share with them.",
     disclosure=(
-        "Guests can always watch what you share with them. Turning this off isn't a lock, "
-        "because a file a guest plays is sent to them whole. Share only what you're comfortable "
-        "with a guest keeping."
+        "Turning this off doesn't fully prevent it, because Sift sends the whole file to"
+        " a guest who plays it. Only share files you're comfortable with a guest keeping."
     ),
 )
 
@@ -38,8 +37,11 @@ register_setting(
     default=False,
     section="User Management",
     label="Guests can change their own sign-in",
-    help="Let a guest change their username and password, and turn on sign-in codes.",
-    disclosure="Leave this off if several people share one guest, so none can lock out the rest.",
+    help="Let guests change their username and password, and turn on sign-in codes.",
+    disclosure=(
+        "Keep this off if several people share one guest account, so one of them can't"
+        " lock out the rest."
+    ),
 )
 
 
@@ -51,7 +53,7 @@ def _public_address(value: Any) -> str:
         return ""
     host = host_from(value)
     if host is None:
-        raise SettingError("Type a web address, such as sift.example.com.")
+        raise SettingError("Enter a web address, such as sift.example.com.")
     return host
 
 
@@ -62,13 +64,13 @@ register_setting(
     section="Privacy and Security",
     label="Public address",
     help=(
-        "Enter the web address for reaching Sift from outside your network, or leave it empty to "
-        "allow only your network."
+        "Set the web address you use to open Sift from outside your network. Leave this"
+        " empty to only allow your own network."
     ),
     disclosure=(
-        "For example sift.example.com. The address must use HTTPS, through a tunnel or a proxy "
-        "you set up. From outside, an admin needs a sign-in code, and nobody can change settings "
-        "that affect the computer running Sift."
+        "For example, sift.example.com. It needs to use HTTPS through a tunnel or proxy"
+        " you set up. From outside your network, admins need a sign-in code, and nobody"
+        " can change settings for the computer running Sift."
     ),
     validator=_public_address,
 )
@@ -81,12 +83,11 @@ register_setting(
     section="Privacy and Security",
     label="Hide your profile folder in paths",
     admins_only=True,
-    help=("Blur the name of your Windows profile folder wherever a file's full location is shown."),
+    help=("Blur the name of your Windows profile folder in file paths."),
     disclosure=(
-        "Your Windows sign-in name is often that folder's name. Sift removes the name before a "
-        "path reaches your browser. Only paths inside your profile folder on the computer "
-        "running Sift change, since no other path holds the name. A file on another drive or on "
-        "a network share, such as a NAS, is shown with its path as it is."
+        "This folder often has the same name you use to sign in to Windows. Sift only blurs it"
+        " in paths inside your profile folder on the computer running Sift, not on other"
+        " drives or network shares."
     ),
 )
 

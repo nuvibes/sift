@@ -96,8 +96,8 @@ async def test_a_restore_is_refused_while_the_library_is_being_duplicated(
     backup: BackupService, tmp_path: Path
 ) -> None:
     async with backup.exclusively(DUPLICATING):
-        assert "being duplicated" in (backup.refusal_while_busy() or "")
-        with pytest.raises(Busy, match="being duplicated"):
+        assert "duplicating this library" in (backup.refusal_while_busy() or "")
+        with pytest.raises(Busy, match="duplicating this library"):
             await backup.restore(tmp_path / "anything.zip")
     assert backup.refusal_while_busy() is None
 

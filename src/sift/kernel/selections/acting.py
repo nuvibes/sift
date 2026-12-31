@@ -55,7 +55,9 @@ ACT_ON_SELECTION: Final = "act_on_selection"
 #: Its row's title for a reader whose Hidden held every file of it.
 NAME: Final = "Working on selected files"
 
-NOT_THEIRS_NOW: Final = "The person who asked for this may not do it anymore, so Sift stopped."
+NOT_THEIRS_NOW: Final = (
+    "The person who started this doesn't have permission to do it anymore, so Sift stopped."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,7 +228,9 @@ class Actions:
         payload = context.payload
         action = self._actions[str(payload["action"])]
         selection = SelectionAsked.model_validate(payload["selection"])
-        actor_id = context.require_str("actor_id", "This task needs to know who asked.")
+        actor_id = context.require_str(
+            "actor_id", "Sift couldn't tell who started this task. Start the task again."
+        )
         viewer = await self._access.load_viewer(actor_id, show_hidden=bool(payload["show_hidden"]))
         if viewer is None or (action.admins_only and not viewer.is_admin):
             return _Ended([NOT_THEIRS_NOW], refused=True)
@@ -357,17 +361,21 @@ class _Run:
         if self.held:
             # The rest are counted over files a reader's Hidden may hold, so they go uncounted.
             if so_far.left_out:
-                said.append(" Files Sift couldn't reach were left as they were.")
+                said.append(" Sift couldn't open some files, so it didn't change them.")
             return said
         left = self.total - so_far.reached if more else 0
         for count, one, many in (
-            (so_far.unchanged, "{n} file needed no change.", "{n} files needed no change."),
+            (
+                so_far.unchanged,
+                "{n} file was already up to date.",
+                "{n} files were already up to date.",
+            ),
             (
                 so_far.left_out,
-                "Sift couldn't reach {n} file, so it was left as it was.",
-                "Sift couldn't reach {n} files, so they were left as they were.",
+                "Sift couldn't open {n} file, so it didn't change it.",
+                "Sift couldn't open {n} files, so it didn't change them.",
             ),
-            (left, "Stopped with {n} file still to do.", "Stopped with {n} files still to do."),
+            (left, "Stopped with {n} file remaining.", "Stopped with {n} files remaining."),
         ):
             if count > 0:
                 said.append(Counted(count, f" {one}", f" {many}"))

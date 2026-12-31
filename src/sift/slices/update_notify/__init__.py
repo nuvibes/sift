@@ -26,9 +26,8 @@ register_schedule(
         id="update-check",
         title="Check for a new version",
         explain=(
-            "Reads the public list of Sift releases and tells you when a new version is out. "
-            "The check sends nothing about you or your library, and Sift never updates itself "
-            "without asking you."
+            "Checks for new versions of Sift and notifies you. This doesn't send anything"
+            " about you or your library, and Sift never updates without asking you."
         ),
         job_type=UPDATE_CHECK,
         every=lambda _values: CHECK_INTERVAL_SECONDS,
@@ -39,7 +38,8 @@ register_schedule(
         whens=(WHEN_WORK, WHEN_PRESS),
         when_label="Check for new versions automatically",
         when_help=(
-            "Hear about a new version within a few hours, or check only when you press Check now."
+            "Get a notification when a new version is available. If you turn this off, use"
+            " Check now instead."
         ),
     )
 )
@@ -53,7 +53,7 @@ register_setting(
     default="",
     section="Updates",
     label="Hidden update notice",
-    help="Clear the version whose notice you hid to bring the notice back.",
+    help="Show the notification for the version you dismissed again.",
 )
 
 __all__ = [

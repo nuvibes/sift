@@ -79,7 +79,7 @@ function quiet(id: string, title: string): Block {
 	// fits tiles that the real one does not.
 	return block(id, title, {
 		floor_reached: false,
-		statements: [line("There's too little in this period to show figures yet.")]
+		statements: [line("There isn't enough activity in this period to show yet.")]
 	});
 }
 
@@ -228,7 +228,7 @@ function viewing(shape: Shape): Block[] {
 	const most = block('most_viewed', 'Most viewed', {
 		statements: [
 			line(
-				`Your most-viewed person ${shape.when} was `,
+				`Your most-viewed Person ${shape.when} was `,
 				piece(PEOPLE[0], 'person', 'p0'),
 				': 9 hours, 38 videos.'
 			)

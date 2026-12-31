@@ -103,8 +103,8 @@ RETIRED_SCHEDULE_KEY = "backup.schedule"
 
 #: Said wherever a chosen folder is one Sift cannot write in.
 NOT_WRITABLE = (
-    "Sift can't write to that folder, because the folder is read-only or belongs to another "
-    "user. Choose another folder."
+    "Sift can't save files in that folder. It's read-only or belongs to another"
+    " Windows user. Choose another folder."
 )
 
 #: The task's address on the Tasks screen, and the one its When is stored under.
@@ -173,12 +173,12 @@ PRUNING = "prune"
 
 #: One sentence each, naming the work running and what to do.
 BUSY = {
-    BACKING_UP: "A backup is being saved right now. Try again when the backup has finished.",
-    RESTORING: "A backup is being restored right now. Try again when the restore has finished.",
-    DUPLICATING: "This library is being duplicated right now. Try again when the copy has finished.",
-    SWITCHING: "Sift is switching libraries right now. Try again when the other library is open.",
-    DELETING: "A library is being deleted right now. Try again when the delete has finished.",
-    PRUNING: "Older backups are being deleted right now. Try again when the delete has finished.",
+    BACKING_UP: "Sift is saving a backup. Try again when it's done.",
+    RESTORING: "Sift is restoring a backup. Try again when it's done.",
+    DUPLICATING: "Sift is duplicating this library. Try again when it's done.",
+    SWITCHING: "Sift is opening another library. Try again when it's done.",
+    DELETING: "Sift is deleting a library. Try again when it's done.",
+    PRUNING: "Sift is deleting older backups. Try again when it's done.",
 }
 
 
@@ -408,8 +408,8 @@ class BackupService:
             await asyncio.to_thread(_let_go, target)
             log.error("backup.snapshot_damaged", problems=len(problems))
             raise SnapshotDamaged(
-                "The copy of the library came out damaged, so it wasn't kept. Earlier backups "
-                "are untouched."
+                "The new backup was damaged, so Sift deleted it. Your earlier backups weren't"
+                " affected."
             )
 
     async def _stamp(self, path: Path) -> None:
@@ -444,12 +444,12 @@ class BackupService:
         folder = await asyncio.to_thread(_resolved, chosen)
         if await self.in_a_library_folder(folder):
             raise DestinationRefused(
-                "That folder is part of your library, so Sift would read its own backups back in "
-                "as files. Choose a folder outside your libraries."
+                "That folder is part of your library. Choose a folder outside your libraries for"
+                " backups."
             )
 
         if not await asyncio.to_thread(os.path.isdir, system_path(folder)):
-            raise DestinationRefused("That folder isn't there any more. Pick another one.")
+            raise DestinationRefused("That folder doesn't exist anymore. Choose another one.")
         if not await asyncio.to_thread(is_writable, folder):
             raise DestinationRefused(NOT_WRITABLE)
         if ensuring:
@@ -547,11 +547,13 @@ class BackupService:
         async with self.exclusively(PRUNING):
             keeping = await self.keeping(tiers)
             if not keeping.readable:
-                raise NotThere("Sift couldn't read the backup folder, so nothing was deleted.")
+                raise NotThere(
+                    "Sift couldn't open the backup folder, so it didn't delete anything."
+                )
             if sorted(one.name for one in keeping.going) != sorted(shown):
                 raise Busy(
-                    "The backups in the folder changed since the list was shown, so nothing was "
-                    "deleted. Look at the list again."
+                    "The list of backups changed, so Sift didn't delete anything. Check the list"
+                    " again."
                 )
             await self._write(
                 by,
@@ -639,7 +641,7 @@ class BackupService:
         """The file of one backup the list shows, by its name only."""
         listed = {one.name for one in await self.unmarked()}
         if name not in listed:
-            raise NotThere("That backup isn't in the backup folder any more.")
+            raise NotThere("That backup isn't in the backup folder anymore.")
         folder = await self.resolve_folder(str(await self._read(FOLDER_KEY) or ""))
         return folder / name
 
@@ -648,7 +650,7 @@ class BackupService:
         listed = {one.name: one for one in await self.unmarked()}
         chosen = listed.get(name)
         if chosen is None:
-            raise NotThere("That backup isn't in the backup folder any more.")
+            raise NotThere("That backup isn't in the backup folder anymore.")
         folder = await self.resolve_folder(str(await self._read(FOLDER_KEY) or ""))
         entry = folder / chosen.name
         binned = await asyncio.to_thread(recycle.has_recycle_bin, folder)
@@ -657,7 +659,8 @@ class BackupService:
                 await asyncio.to_thread(recycle.to_recycle_bin, entry)
             except recycle.NoRecycleBin as refused:
                 raise NotThere(
-                    "Windows didn't move that backup to the Recycle Bin. Nothing was deleted."
+                    "Windows couldn't move that backup to the Recycle Bin. Sift didn't delete"
+                    " anything."
                 ) from refused
         else:
             await asyncio.to_thread(_let_go, entry)
@@ -755,8 +758,8 @@ class BackupService:
                 versions = await self._schema_versions(connection)
         except sqlite3.DatabaseError as broken:
             raise NotABackup(
-                "That file isn't a Sift backup. Choose a file that Save a backup saved, "
-                "which ends in .zip or .sqlite3."
+                "That file isn't a Sift backup. Choose a .zip or .sqlite3 file you saved with"
+                " Save a backup."
             ) from broken
 
         if len(rows) != 1:
@@ -788,8 +791,8 @@ class BackupService:
             known = components.get(name)
             if known is None or on_file > known.version:
                 raise BackupTooNew(
-                    "This backup is from a newer version of Sift than the one running. Update "
-                    "Sift, then restore the backup again."
+                    "This backup is from a newer version of Sift. Update Sift, then restore the"
+                    " backup again."
                 )
 
     async def unpack_into(self, source: Path, data_dir: Path, cache_dir: Path) -> dict[str, Any]:

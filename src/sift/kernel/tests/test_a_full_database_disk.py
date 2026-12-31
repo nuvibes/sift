@@ -19,7 +19,7 @@ STORED = "OperationalError: database or disk is full"
 def test_a_full_database_disk_is_said_as_a_full_disk() -> None:
     found = kind_of(STORED)
     assert found is not None and found.name == "disk-full"
-    assert in_plain_words(STORED) == "The disk ran out of room. Free some space, then run it again."
+    assert in_plain_words(STORED) == "The disk is full. Free up disk space, then try again."
 
 
 def test_a_full_database_disk_waits_the_longest_wait() -> None:

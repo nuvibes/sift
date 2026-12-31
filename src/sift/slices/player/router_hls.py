@@ -109,7 +109,7 @@ async def hls_segment(
         # 503, not 404: a failed build must not look like a refusal.
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Sift couldn't prepare the next part of the video. Try again.",
+            detail="Sift couldn't load the next part of the video. Try again.",
         ) from None
 
     try:

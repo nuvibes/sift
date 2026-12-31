@@ -565,7 +565,9 @@ async def test_no_copy_that_opens_says_what_the_person_should_check(tmp_path: Pa
         },
     )
 
-    with pytest.raises(media_sources.CopiesAway, match="may not be connected") as raised:
+    with pytest.raises(
+        media_sources.CopiesAway, match="drive or network share is connected"
+    ) as raised:
         await media.resolve(store, "01HX0000000000000000000A01")
 
     assert held_for(raised.value) == media_sources.AWAY_WAIT
@@ -590,7 +592,7 @@ async def test_a_copy_gone_from_a_folder_that_answers_is_not_retried(tmp_path: P
 async def test_an_asset_with_no_copies_at_all_is_not_retried() -> None:
     store = _store(asset=_asset(), locations=[], paths={})
 
-    with pytest.raises(media_sources.InNoFolder, match="no longer in your library"):
+    with pytest.raises(media_sources.InNoFolder, match=r"The file isn't in your library anymore\."):
         await media.resolve(store, "01HX0000000000000000000A01")
 
 
