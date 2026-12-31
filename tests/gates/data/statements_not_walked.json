@@ -1,7 +1,9 @@
 {
  "added or written again since this list began, and no step of the walk reaches it yet: a debt, not a decision": {
   "kernel.access.arrivals select:json_each": 2,
+  "kernel.access.held_follows delete:acl_grants": 1,
   "kernel.access.held_follows select:held_carried": 1,
+  "kernel.access.held_follows update:asset_user_state": 1,
   "kernel.access.history_feed select:json_each": 1,
   "kernel.access.history_feed with:viewer_assets": 4,
   "kernel.access.history_held select:json_each": 1,

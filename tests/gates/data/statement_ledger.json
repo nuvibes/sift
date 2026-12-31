@@ -231,6 +231,14 @@
     "80000": 0
    }
   },
+  "create:-#21ceb0d2": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
   "create:-#2b9fc56d": {
    "stage": "db.write",
    "steps": {
@@ -463,8 +471,8 @@
   "delete:assets_fts_rows#0c4b91ef@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 8928,
-    "80000": 8144
+    "20000": 5120,
+    "80000": 4336
    },
    "why": "rebuilding the search index and scanning a folder: a page or a row at a time"
   },
@@ -1032,6 +1040,22 @@
    },
    "why": "the folders a finished large move had written down go with it"
   },
+  "delete:visibility_owed#a312785f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 225056,
+    "80000": 265024
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the files of one batch let go, 5,000 at most"
+  },
+  "delete:visibility_owing#ad5dbf53": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 48
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
   "delete:visibility_pending#adbe06a8": {
    "stage": "db.write",
    "steps": {
@@ -1039,6 +1063,38 @@
     "80000": 16
    },
    "why": "first asked by admin PUT /api/people/{id}/vault: before, the walk did not"
+  },
+  "delete:visibility_summed_library#20d48eb5": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "delete:visibility_summed_pairs#7db313ce": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 30624,
+    "80000": 33248
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: one page of the pairs' sums let go once moved"
+  },
+  "delete:visibility_summed_things#79cc059c": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 22240,
+    "80000": 25024
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: one page of sums let go once moved"
+  },
+  "delete:visibility_summing#4255f10a": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
   },
   "delete:work_prices#071e2cf8": {
    "stage": "db.write",
@@ -1525,8 +1581,8 @@
   "insert:assets_fts_rows#57b4c2d1@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 405296,
-    "80000": 505200
+    "20000": 363152,
+    "80000": 278704
    },
    "why": "rebuilding the search index and scanning a folder: a page or a row at a time"
   },
@@ -1687,14 +1743,6 @@
    },
    "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold"
   },
-  "insert:jobs#8f3415eb": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 288,
-    "80000": 288
-   },
-   "why": "a run that finished inside its request written as one settled row of the queue; one row"
-  },
   "insert:jobs#c2924b82": {
    "stage": "db.write",
    "steps": {
@@ -1710,6 +1758,14 @@
     "80000": 352
    },
    "why": "looking for near duplicates and finding files to scan for smaller faces: a page or a row at a time"
+  },
+  "insert:jobs#f33a2bb6": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 288,
+    "80000": 288
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/assets/delete"
   },
   "insert:merged_lines#6f85839f": {
    "stage": "db.write",
@@ -1967,7 +2023,7 @@
   "insert:visibility_step_fold_page#56236f66": {
    "stage": "db.write",
    "steps": {
-    "80000": 2425232,
+    "80000": 1680368,
     "20000": 1430336
    },
    "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again: a debt, not a decision",
@@ -2012,6 +2068,39 @@
     "80000": 181120
    },
    "why": "first asked by admin PUT /api/people/{id}/vault: before, the walk did not"
+  },
+  "insert:visibility_summed_library#644293a8": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 48
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "insert:visibility_summed_pairs#be6fb310": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 51392,
+    "80000": 59040
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the pairs of one batch kept in one write"
+  },
+  "insert:visibility_summed_things#e6c7ced0": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 140048,
+    "80000": 402048
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the sums of one batch kept in one write, 5,000 files at most and fewer where a write runs long",
+   "per": "library"
+  },
+  "insert:visibility_summing#ff8cb006": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 140112,
+    "80000": 165008
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: one batch listed for its write, 5,000 files at most"
   },
   "insert:visibility_undecided#ed1814b8": {
    "stage": "db.write",
@@ -2071,10 +2160,10 @@
   "insert:workbench_decisions#414ed260@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 1824,
-    "80000": 1824
+    "20000": 2304,
+    "80000": 2304
    },
-   "why": "deleting face data: a page or a row at a time"
+   "why": "deleting face data: a page or a row at a time; several large moves can wait together, and each row written now asks which wait for its files: 480 steps more"
   },
   "insert:workbench_press_objects#89fe83aa": {
    "stage": "db.write",
@@ -3840,6 +3929,22 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:held_carried#44b5d561": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:held_carried#499f7079": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin PUT /api/folders/{id}/vault"
   },
   "select:held_carried#775a4b63": {
    "stage": "db.read",
@@ -5674,6 +5779,20 @@
     "80000": 5344
    }
   },
+  "select:sqlite_master#fb2a4a19": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 5632,
+    "80000": 5632
+   }
+  },
+  "select:sqlite_stat1#0e6ee372": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 7888,
+    "80000": 7888
+   }
+  },
   "select:stash_box_undecided#5ca216fb": {
    "stage": "db.read",
    "steps": {
@@ -6635,6 +6754,22 @@
    },
    "why": "new to the record, or written again since: asked by pass face_forget"
   },
+  "select:visibility_filing#fee257ab": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_filing#fee257ab@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
   "select:visibility_filing#ffd397e6": {
    "stage": "db.read",
    "steps": {
@@ -6691,12 +6826,35 @@
    },
    "why": "first asked by admin PUT /api/people/{id}/vault: before, the walk did not"
   },
-  "select:visibility_owed#84436425": {
+  "select:visibility_owed#101211fe": {
    "stage": "db.write",
    "steps": {
-    "20000": 0,
-    "80000": 0
+    "20000": 16,
+    "80000": 16
    }
+  },
+  "select:visibility_owed#32e74a0f": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 2496
+   },
+   "why": "the files a write is about to fold, so no batch being added up takes one of them: by the files that write touched"
+  },
+  "select:visibility_owed#5f4adeaa": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 9024,
+    "80000": 9024
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_owed#5f4adeaa@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 9024,
+    "80000": 9024
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
   },
   "select:visibility_owed#8f89a5dc": {
    "stage": "db.write",
@@ -6780,21 +6938,21 @@
    },
    "why": "new to the record, or written again since: asked by pass face_forget"
   },
-  "select:visibility_refill#22d10eb2": {
+  "select:visibility_refill#74e9a077": {
    "stage": "db.write",
    "steps": {
-    "20000": 64,
-    "80000": 64
+    "20000": 80,
+    "80000": 80
    },
-   "why": "whether any background page is owed, now also asking whether a file taken from a User has keys or words to clear: the first row of one more table"
+   "why": "new to the record, or written again since: asked by admin DELETE /api/selections/{id}"
   },
-  "select:visibility_refill#22d10eb2@pass": {
+  "select:visibility_refill#74e9a077@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 64,
-    "80000": 64
+    "20000": 80,
+    "80000": 80
    },
-   "why": "looking for near duplicates and finding files to scan for smaller faces: a page or a row at a time"
+   "why": "new to the record, or written again since: asked by pass act_on_selection"
   },
   "select:visibility_refill#bb2e9832": {
    "stage": "db.write",
@@ -6811,6 +6969,135 @@
     "80000": 16
    },
    "why": "deleting face data: a page or a row at a time"
+  },
+  "select:visibility_summed_library#05724f07": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_summed_library#05724f07@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "select:visibility_summed_library#7357d450": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_summed_library#7357d450@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "select:visibility_summed_library#ddd16339": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_summed_pairs#933f4e8c": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_summed_pairs#933f4e8c@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "select:visibility_summed_pairs#cfec044f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 13440,
+    "80000": 46176
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: whose sums one page moves, 1,000 sums at most",
+   "per": "library"
+  },
+  "select:visibility_summed_pairs#f8567b17": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 2016,
+    "80000": 2032
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_summed_pairs#f8567b17@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "select:visibility_summed_things#17ddb372": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_summed_things#17ddb372@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "select:visibility_summed_things#4ec60f54": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 2016,
+    "80000": 2016
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_summed_things#4ec60f54@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "select:visibility_summed_things#a63f7179": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 11248,
+    "80000": 14032
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_summing#8e3a6b30": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 42480,
+    "80000": 50016
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: whether every file of one batch is still owed as it was read"
   },
   "select:visibility_undecided#4dc2c78d": {
    "stage": "db.write",
@@ -7172,7 +7459,7 @@
   "update:collections#a17d6b29": {
    "stage": "db.write",
    "steps": {
-    "20000": 5040,
+    "20000": 6080,
     "80000": 11248
    },
    "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again: a debt, not a decision",
@@ -7743,6 +8030,22 @@
    "why": "first asked by admin PUT /api/people/{id}/vault: before, the walk did not",
    "per": "library"
   },
+  "update:viewer_entity_counts#05f9e91b": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "update:viewer_entity_counts#591c6b58": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 416,
+    "80000": 608
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
   "update:viewer_entity_counts#5c184b22": {
    "stage": "db.write",
    "steps": {
@@ -7751,6 +8054,31 @@
    },
    "why": "first asked by admin PATCH /api/library/roots/{id}: before, the walk did not",
    "per": "library"
+  },
+  "update:viewer_entity_counts#bb2363aa": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 453744,
+    "80000": 848448
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: one page of sums moved into the counts, 1,000 at most",
+   "per": "library"
+  },
+  "update:viewer_pair_counts#5551c15c": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 409168,
+    "80000": 538208
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: one page of the pairs' sums moved into the counts, 1,000 at most"
+  },
+  "update:viewer_stats#4578e85e": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 128,
+    "80000": 128
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
   },
   "update:visibility_filing#2772cc80": {
    "stage": "db.write",
@@ -7775,6 +8103,15 @@
     "80000": 109008
    },
    "why": "deleting face data: a page or a row at a time"
+  },
+  "update:visibility_owed#965fdc7c": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 85248
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the files of one batch that are still owed, 5,000 at most",
+   "per": "library"
   },
   "update:visibility_owed#a2591d60": {
    "stage": "db.write",
