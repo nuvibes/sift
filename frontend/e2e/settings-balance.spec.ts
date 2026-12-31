@@ -33,8 +33,11 @@ function sides(page: Page) {
 			range.selectNodeContents(words.currentNode);
 			add(range.getClientRects());
 		}
-		// The list of pages counts as wide as the column it fills: its links end where their words do.
-		for (const part of body.querySelectorAll('button, input, .row, .separator, .doc-menu')) {
+		/* The list of pages and an empty state count as wide as the column they fill: links end where
+		 * their words do, and an empty state's words stand in its middle. */
+		for (const part of body.querySelectorAll(
+			'button, input, .row, .separator, .doc-menu, .empty'
+		)) {
 			if (!part.closest('.path-copy')) add([part.getBoundingClientRect()]);
 		}
 		const list = document.querySelector('.sections-slot')!.getBoundingClientRect();
