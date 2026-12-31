@@ -361,7 +361,7 @@ class SharingService:
     async def _fold(self) -> None:
         """The pages a press left owed, by the one paced loop (`visibility_refill.next_page`); a
         stop part way leaves the rest owed, taken up by the next press, write or start."""
-        paced = visibility_refill.Paced()
+        paced = visibility_refill.PACED()
         try:
             while self._fold_asked:
                 self._fold_asked = False

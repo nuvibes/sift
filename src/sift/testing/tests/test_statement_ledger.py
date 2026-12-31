@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import sqlite3
 import tempfile
 from collections import defaultdict
@@ -12,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from sift.kernel.access import Repository
+from sift.kernel.access import Repository, visibility_refill
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.content.backlog import BUILD_TASK
@@ -453,6 +454,17 @@ def test_the_walks_pages_do_not_follow_the_machines_speed(monkeypatch: pytest.Mo
 
     assert sizes(1.0) == sizes(900.0)
     assert sizes(900.0)[-1] == 5_000
+
+
+def test_every_run_of_pages_is_sized_by_the_one_setting() -> None:
+    """The walk sets `visibility_refill.PACED`; a run that makes its own sizes follows the clock."""
+    source = Path(visibility_refill.__file__).parents[2]
+    own = [
+        path.relative_to(source).as_posix()
+        for path in source.rglob("*.py")
+        if "tests" not in path.parts and re.search(r"\bPaced\(\)", path.read_text(encoding="utf-8"))
+    ]
+    assert own == []
 
 
 def test_every_read_of_an_area_is_answered(walked: ledger.Walk) -> None:

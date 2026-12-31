@@ -380,7 +380,7 @@ async def finish_taking(database: Database, users: Iterable[str] = ()) -> None:
     async with visibility_refill.no_page_runs(database):
         began, pages = time.monotonic(), 0
         theirs = told | Audience.of(await database.fetch_all(visibility_deferred.WHO_IS_TAKEN_FROM))
-        paced = visibility_refill.Paced()
+        paced = visibility_refill.PACED()
         with told_whole(theirs):
             while (filing := await database.fetch_one(visibility_deferred.NEXT_TAKING)) is not None:
                 await visibility_refill._filing_page(database, filing, paced)
