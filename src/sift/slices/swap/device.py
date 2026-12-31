@@ -31,10 +31,7 @@ GROUP = 4
 DEVICE_ID = re.compile(r"^[A-Z2-7]{4}(?:-[A-Z2-7]{4}){7}$")
 
 #: What the screens say when a swap needs the device key and it is locked.
-LOCKED = (
-    "Your saved keys are locked. Enter your password in the box at the top of this page to "
-    "unlock your keys, then try again."
-)
+LOCKED = "Your saved keys are locked. Enter your password at the top of this page, then try again."
 
 
 class SwapRefused(Exception):

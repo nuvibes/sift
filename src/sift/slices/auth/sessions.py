@@ -253,8 +253,7 @@ async def require_vault_pin(request: Request, viewer: Viewer) -> None:
     if not await service_of(request).has_pin(viewer.id):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Create a PIN before you hide anything. Your PIN is the only thing that unlocks "
-            "Hidden.",
+            "Create a PIN before you hide anything. You need it to unlock Hidden.",
         )
 
 

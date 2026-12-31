@@ -91,11 +91,11 @@ def holds_line_break(text: str) -> bool:
 def validate_password(password: str) -> None:
     """Accept a password that meets the policy; raise PasswordPolicyError with a specific reason."""
     if holds_line_break(password):
-        raise PasswordPolicyError("Remove the line break.")
+        raise PasswordPolicyError("A password can't contain a line break.")
     if len(password) < PASSWORD_MIN_LENGTH:
-        raise PasswordPolicyError(f"Use at least {PASSWORD_MIN_LENGTH} characters.")
+        raise PasswordPolicyError(f"Use {PASSWORD_MIN_LENGTH} characters or more.")
     if len(password) > PASSWORD_MAX_LENGTH:
-        raise PasswordPolicyError(f"Use at most {PASSWORD_MAX_LENGTH} characters.")
+        raise PasswordPolicyError(f"Use {PASSWORD_MAX_LENGTH} characters or fewer.")
 
     has_upper, has_lower, has_digit, has_symbol = _character_classes(password)
     missing = []
@@ -112,18 +112,18 @@ def validate_password(password: str) -> None:
 
     if is_breached(password):
         raise PasswordPolicyError(
-            "That password appears in a list of commonly-leaked passwords. Choose another."
+            "That password is on a list of leaked passwords. Choose another one."
         )
 
 
 def validate_pin(pin: str) -> None:
     """A new PIN is exactly `PIN_DIGITS` digits; checked only where one is set."""
     if not pin.isdigit():
-        raise PasswordPolicyError("A PIN is digits only.")
+        raise PasswordPolicyError("A PIN can only contain numbers.")
     if len(pin) != PIN_DIGITS:
-        raise PasswordPolicyError(f"A PIN is {PIN_DIGITS} digits.")
+        raise PasswordPolicyError(f"A PIN is {PIN_DIGITS} digits, using only numbers.")
     if is_trivial_pin(pin):
-        raise PasswordPolicyError("That PIN is too easy to guess. Choose another.")
+        raise PasswordPolicyError("That PIN is too easy to guess. Choose another one.")
 
 
 #: The commonest PINs that are neither one digit repeated nor a straight run.

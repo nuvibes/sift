@@ -111,12 +111,12 @@ REQUEST_INDEXES = (
 
 # The words each refusal says, as they are shown.
 NO_REQUEST = "Sift couldn't find that request."
-NOT_WAITING = "This request isn't waiting for an answer any more."
-NOT_DECLINED = "This request isn't declined any more."
-NO_LONGER_WAITS = "The 14 days for an answer are over, so this request stays declined."
-NOTHING_TO_ASK = "Choose what to ask for."
-TOO_MANY_THINGS = f"A request can ask for at most {MOST_THINGS:,} things."
-ADMINS_START = "You can start a swap yourself. Choose Start a swap on the Swaps page."
+NOT_WAITING = "This request already has an answer."
+NOT_DECLINED = "This request isn't declined anymore."
+NO_LONGER_WAITS = "It's been more than 14 days, so you can't undo this."
+NOTHING_TO_ASK = "Choose what you want to ask for."
+TOO_MANY_THINGS = f"You can ask for up to {MOST_THINGS:,} things in one request."
+ADMINS_START = "Admins don't need to ask. Use Start a Swap on the Swaps page."
 
 
 def already_waiting(asked: Sequence[Key], name: str | None) -> str:
@@ -124,34 +124,31 @@ def already_waiting(asked: Sequence[Key], name: str | None) -> str:
     is what the one file or thing asked for is called, where that is one and it has a name."""
     if len(asked) == 1:
         what = f"{KIND_WORDS[asked[0][0]][0]} {name or 'you chose'}"
-        return f"You already asked for the {what}, and that request is still waiting for an admin."
-    return (
-        "You already asked for everything you chose, and those requests are still waiting"
-        " for an admin."
-    )
+        return f"You already asked for the {what}. The request is waiting for an admin."
+    return "You already asked for everything you chose. Those requests are waiting for an admin."
 
 
 def nothing_left(guest: str) -> str:
     """The refusal of Approve where the guest may see nothing of what they asked for now."""
     return (
-        f"Nothing {guest} asked for is shared with {guest} now, so there's nothing to send."
-        f" Decline the request, or share what {guest} asked for with {guest} again first."
+        f"{guest} can't see anything in this request anymore. Decline it, or share the"
+        f" items with {guest} again first."
     )
 
 
 def all_sent_before(guest: str) -> str:
     """The refusal of Approve where every file left was sent before and none is sent again."""
     return (
-        f"{guest} was already sent every file this request asks for, so there's nothing new"
-        f" to send. To send the files again, tick Send again and approve."
+        f"{guest} already received every file in this request. To send them again, select"
+        " Send again and approve it."
     )
 
 
 def too_many_files(guest: str) -> str:
     """The refusal of Approve where the things asked for hold more than a swap can offer."""
     return (
-        f"This request asks for more than {MAX_OFFER_FILES:,} files, the most a swap can"
-        f" offer. Decline the request, and {guest} can ask for less at a time."
+        f"This request has more than {MAX_OFFER_FILES:,} files, which is the limit for one"
+        f" Swap. Decline it, and {guest} can ask for fewer files."
     )
 
 
@@ -382,15 +379,12 @@ async def seen_by_guest(database: Database, guest_id: str, asset_ids: Sequence[s
 
 def asked_again(guest: str) -> str:
     """Why a decline cannot be undone once its guest has asked for any of it in a newer request."""
-    return (
-        f"{guest} has asked again since for something this request asks for, so this request"
-        " stays declined."
-    )
+    return f"{guest} has already asked again, so you can't undo this."
 
 
 def turned_off(guest: str) -> str:
     """Why a decline cannot be undone while its guest cannot sign in."""
-    return f"Sign-in is turned off for {guest}, so this request stays declined."
+    return f"{guest} can't sign in right now, so you can't undo this."
 
 
 def _by_kind(asked: Collection[Key]) -> dict[str, list[str]]:

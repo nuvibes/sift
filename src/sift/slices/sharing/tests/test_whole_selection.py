@@ -138,7 +138,7 @@ def test_a_file_shared_already_is_not_shared_or_told_again(
 
     again = _press(client, selected, guest, "share")
 
-    assert again["note"] == "No files changed. 2 files needed no change."
+    assert again["note"] == "No files changed. 2 files were already up to date."
     assert _read(client, _ACTS) == [("shared", 2)]
     assert _read(client, _MESSAGES, guest) == told
 
@@ -171,8 +171,7 @@ def test_a_file_gone_since_the_selection_is_left_out(client: TestClient, library
     done = _press(client, selected, guest, "share")
 
     assert done["note"] == (
-        "Shared with guest sharing-guest: 1 file."
-        " Sift couldn't reach 1 file, so it was left as it was."
+        "Shared with guest sharing-guest: 1 file. Sift couldn't open 1 file, so it didn't change it."
     )
     assert _granted(client, guest) == [("item", library.second, "share")]
 
@@ -208,7 +207,10 @@ def test_a_guest_deleted_or_made_an_admin_meanwhile_ends_the_task(
     client: TestClient, library: Library
 ) -> None:
     admin = sign_in(client, "admin")
-    for subject, said in ((new_id(), "guest couldn't be found"), (admin, "already sees")):
+    for subject, said in (
+        (new_id(), "Sift couldn't find that guest. They may have been deleted."),
+        (admin, "Admins can already see everything, so you don't need to share with them."),
+    ):
         with pytest.raises(JobFailedPermanently, match=said):
             carry_out_a_page(
                 client,

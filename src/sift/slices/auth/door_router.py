@@ -62,7 +62,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 Service = Annotated[AuthService, Depends(service_of)]
 
-_LINK_GONE = "That link doesn't work. It may have been used already, or be more than a week old."
+_LINK_GONE = "That link doesn't work. It may have been used already, or it expired."
 
 
 def _wrong_password() -> HTTPException:
@@ -189,7 +189,7 @@ async def turn_codes_on(
     if made is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "That code isn't right. Check the time on your phone, then type the newest code.",
+            "That code isn't correct. Check the time on your phone, then enter the newest code.",
         )
     # The row keeps what `confirm` wrote on it as it moves.
     await _moved(request, response, settings, service)
@@ -218,8 +218,8 @@ async def turn_codes_off(
 # --- the master key --------------------------------------------------------------------------
 
 _KEY_NOT_CHANGED = (
-    "The key that protects your saved cookies and keys couldn't be changed. The old key "
-    "still works."
+    "Sift couldn't change the key that protects your saved cookies and keys. The old"
+    " key still works."
 )
 
 

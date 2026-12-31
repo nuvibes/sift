@@ -340,7 +340,7 @@ async def test_what_a_guest_was_sent_is_said_on_their_next_request(rig: Rig) -> 
 
     rig.as_(admin)
     rows = {one["id"]: one for one in await rig.listed()}
-    assert rows[by_thing["id"]]["already_sent"] == 1, "the person's file that was sent"
+    assert rows[by_thing["id"]]["already_sent"] == 1, "the Person's file that was sent"
     assert rows[by_file["id"]]["already_sent"] == 1
     for request_id in (by_thing["id"], by_file["id"]):
         sent = (await rig.client.get(f"/api/swap/requests/{request_id}/sent")).json()
@@ -462,10 +462,10 @@ async def test_one_wish_never_waits_twice(rig: Rig) -> None:  # noqa: F811
     both = await _ask(rig, ("person", world.person), files=(world.solo,))
     assert (same_file.status_code, same_file.json()["detail"]) == (
         409,
-        "You already asked for the file solo.mp4, and that request is still waiting for an admin.",
+        "You already asked for the file solo.mp4. The request is waiting for an admin.",
     )
     assert same_thing.json()["detail"] == (
-        f"You already asked for the person {name}, and that request is still waiting for an admin."
+        f"You already asked for the Person {name}. The request is waiting for an admin."
     )
     assert both.json()["detail"] == requests.already_waiting(
         [("person", "a"), ("asset", "b")], None
@@ -585,15 +585,15 @@ async def test_history_and_the_message_name_the_things_asked_for(rig: Rig) -> No
     world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
     name = guest_name(guest)
     one = (await _ask(rig, ("person", world.person))).json()["id"]
-    assert await _feed_said(rig, "swap_asked") == [f"{name} asked for a swap of the person person"]
+    assert await _feed_said(rig, "swap_asked") == [f"{name} asked for a Swap of the Person person"]
     assert [words for _kind, words, _acts in await _said(rig.database, admin)] == [
-        f"{name} asked for a swap of the person person"
+        f"{name} asked for a Swap of the Person person"
     ]
     rig.as_(admin)
     assert (await rig.client.post(f"/api/swap/requests/{one}/decline")).status_code == 204
     by = f"admin-{admin.id}"
     assert await _feed_said(rig, "swap_declined", by) == [
-        f"{by} declined a swap of the person person that guest {name} asked for"
+        f"{by} declined a Swap of the Person person that guest {name} asked for"
     ]
     (row,) = await rig.listed()
     assert row["declined_by_you"] is True, "a decline of things alone still says who declined"
@@ -603,11 +603,11 @@ async def test_history_and_the_message_name_the_things_asked_for(rig: Rig) -> No
         await _ask(rig, ("tag", world.tag), ("site", world.site), files=(world.solo, world.twin))
     ).json()["id"]
     assert [words for _kind, words, _acts in await _said(rig.database, admin)] == [
-        f"{name} asked for a swap of the Site site, the tag tag and 2 files"
+        f"{name} asked for a Swap of the Site site, the Tag tag and 2 files"
     ]
     assert (await rig.client.post(f"/api/swap/requests/{mixed}/withdraw")).status_code == 204
     assert await _feed_said(rig, "swap_withdrawn") == [
-        f"{name} withdrew a request for a swap of the tag tag, the Site site and 2 files"
+        f"{name} withdrew a request for a Swap of the Tag tag, the Site site and 2 files"
     ]
     assert messages.Kind.SWAP_ASKED not in [
         kind for kind, _w, _a in await _said(rig.database, admin)
@@ -617,5 +617,5 @@ async def test_history_and_the_message_name_the_things_asked_for(rig: Rig) -> No
 def test_what_was_asked_names_one_of_a_kind_and_counts_several() -> None:
     seen = [("person", "p1"), ("tag", "t1"), ("tag", "t2"), ("asset", "a1")]
     line = asked_line(seen, {("person", "p1"): "Ava Example", ("asset", "a1"): None})
-    assert text_of(line) == "the person Ava Example, 2 tags and 1 file"
+    assert text_of(line) == "the Person Ava Example, 2 Tags and 1 file"
     assert [(one.kind, one.id) for one in line if one.kind] == [("person", "p1")]

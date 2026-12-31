@@ -65,7 +65,7 @@ NO_SCREEN = "Sift couldn't find that screen."
 One sentence for a screen that went quiet, one that was never offered and one belonging to somebody
 else, because telling those apart is telling a stranger which ids are real."""
 
-CANNOT_DO = "The screen can't use that control."
+CANNOT_DO = "You can't use that control on this screen."
 
 
 class ScreenReport(Wire):
@@ -220,7 +220,7 @@ def _spend(allowance_wait: float) -> None:
     if allowance_wait > 0:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
-            "Too many presses too quickly. Try again in a moment.",
+            "You're pressing too quickly. Try again in a moment.",
             headers={"Retry-After": str(max(1, round(allowance_wait + 0.5)))},
         )
 
@@ -338,13 +338,17 @@ async def report_screen(
     if not offered <= SURFACES[body.surface]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CANNOT_DO)
     if body.focused is not None and body.focused >= body.cells:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That cell isn't on the wall.")
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "That cell isn't on the wall anymore."
+        )
     if len(body.cell_files) > body.cells:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That cell isn't on the wall.")
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "That cell isn't on the wall anymore."
+        )
     for chosen, among in ((body.quality, body.qualities), (body.layout, body.layouts)):
         if chosen is not None and chosen >= len(among):
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "The screen doesn't offer that choice."
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "This screen doesn't have that option."
             )
     report = Report(
         label=body.label,

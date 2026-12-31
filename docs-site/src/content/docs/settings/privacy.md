@@ -68,9 +68,9 @@ Your Windows sign-in name is often that folder's name. Sift removes the name bef
 
 ### Stay signed in for
 
-Choose how long a browser stays signed in.
+Choose how long you stay signed in to a browser.
 
-Applies from your next sign-in. A browser already signed in isn't signed out early.
+This applies the next time you sign in.
 
 - **Path**: [Settings > Privacy and Security > Stay signed in for](/settings/privacy#sessions.stay_signed_in_days)
 - **Default**: 7 days
@@ -81,24 +81,24 @@ Applies from your next sign-in. A browser already signed in isn't signed out ear
 
 ### How Hidden hides files
 
-Choose what you see instead of a hidden file.
+Choose what you see while Hidden is locked.
 
-Either way, Sift never sends a hidden file until you unlock Hidden.
+With either option, Sift doesn't send hidden files to your browser until you unlock Hidden.
 
 - **Path**: [Settings > Privacy and Security > How Hidden hides files](/settings/privacy#vault.concealment)
 - **Default**: Show nothing
 - **Choices**: Show nothing, Show a locked tile
-- **Show nothing**: Hidden files are left out of every list, count and search
-- **Show a locked tile**: You see that something is hidden there, but not what
+- **Show nothing**: Removes hidden files from every page, count and search
+- **Show a locked tile**: Shows that a hidden file is there, but not what it is
 - **Who can change it**: each User, for themselves
 
 <a id="vault.lock_after_idle_minutes"></a>
 
 ### Lock Hidden after
 
-Lock Hidden after this long without use, or leave the box empty to never lock Hidden.
+Lock Hidden when you haven't used Sift for this long. Leave this empty to never lock it automatically.
 
-Unlocking Hidden again asks for your PIN.
+You need your PIN to unlock Hidden again.
 
 - **Path**: [Settings > Privacy and Security > Lock Hidden after](/settings/privacy#vault.lock_after_idle_minutes)
 - **Default**: 15 min
@@ -119,7 +119,7 @@ Lock Hidden when you switch to another tab, window or app, or your screen locks.
 
 ### Lock Hidden when Sift opens
 
-Lock Hidden each time you open Sift again.
+Lock Hidden each time you open Sift.
 
 Restarting Sift always locks Hidden.
 
@@ -131,7 +131,7 @@ Restarting Sift always locks Hidden.
 
 ### Lock Hidden when you quit Sift
 
-Lock Hidden for the next person who opens Sift on this device.
+Lock Hidden when you quit Sift, so it's locked for the next person who opens it on this device.
 
 - **Path**: [Settings > Privacy and Security > Lock Hidden when you quit Sift](/settings/privacy#vault.lock_on_close)
 - **Default**: On
@@ -141,9 +141,9 @@ Lock Hidden for the next person who opens Sift on this device.
 
 ### Unlock Sift with your PIN
 
-Use your PIN instead of your password to unlock Sift on your local network.
+Use your PIN instead of your password to unlock Sift on your own network.
 
-Locking Sift keeps you signed in either way, and you can still sign out at any time. Through a tunnel or from outside your network, Sift always asks for your password.
+Locking Sift doesn't sign you out. From outside your network, Sift always asks for your password.
 
 - **Path**: [Settings > Privacy and Security > Unlock Sift with your PIN](/settings/privacy#vault.app_lock_enabled)
 - **Default**: Off
@@ -153,9 +153,9 @@ Locking Sift keeps you signed in either way, and you can still sign out at any t
 
 ### Lock Sift after
 
-Lock all of Sift after this long without use.
+Lock Sift when you haven't used it for this long.
 
-Leave the box empty to never lock Sift automatically. To lock only your hidden files, use Lock Hidden after.
+Leave this empty to never lock Sift automatically. To only lock your hidden files, use Lock Hidden after.
 
 - **Path**: [Settings > Privacy and Security > Lock Sift after](/settings/privacy#vault.app_lock_after_idle_minutes)
 - **Default**: Never

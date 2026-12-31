@@ -55,7 +55,7 @@ class GuestTunnelMixin:
         except TunnelError as error:
             log.info("swap.tunnel_would_not_start", detail=str(error))
             raise SwapRefused(
-                f"The tunnel {view.name} is off and didn't start. {error}", field=TUNNEL_FIELD
+                f"The tunnel {view.name} is off and couldn't start. {error}", field=TUNNEL_FIELD
             ) from None
         log.info("swap.tunnel_switched_on")
         return not view.enabled

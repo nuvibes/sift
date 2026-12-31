@@ -112,7 +112,7 @@ async def setup(
         seconds = await session_seconds(request)
         result = await service.create_first_admin(body.username, body.password, ttl_seconds=seconds)
     except SetupAlreadyDone as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, "setup has already been completed") from exc
+        raise HTTPException(status.HTTP_409_CONFLICT, "Sift is already set up") from exc
     except (UnusableUsername, PasswordPolicyError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     begin_session(request, response, settings, result, seconds)
@@ -150,7 +150,9 @@ async def login(
     except (CodeNeeded, WrongCode) as exc:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
-            "That code isn't right." if body.code else "Enter the code from your app.",
+            "That code isn't correct."
+            if body.code
+            else "Enter the code from your authenticator app.",
             headers=CODE_ASKED,
         ) from exc
     except LockedOut as exc:
@@ -463,9 +465,7 @@ async def delete_user(
 # --- the app lock ------------------------------------------------------------------------------
 
 #: Why the PIN was refused off the local network; the password always works.
-PIN_NEEDS_THE_LOCAL_NETWORK = (
-    "Your PIN only unlocks Sift on your local network. From here, use your password."
-)
+PIN_NEEDS_THE_LOCAL_NETWORK = "Your PIN only works on your own network. Use your password instead."
 
 
 def _over_the_local_network(request: Request) -> bool:
@@ -525,7 +525,7 @@ async def unlock_app(
         ok = await service.unlock_app(token_from(request), body.pin)
     except LockedOut as exc:
         raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS, "too many attempts, try again later"
+            status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Try again later"
         ) from exc
     if not ok:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect PIN.")

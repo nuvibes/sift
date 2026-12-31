@@ -30,7 +30,7 @@ def test_a_short_password_is_rejected() -> None:
 @pytest.mark.parametrize("line_break", ["\n", "\r", "\r\n"])
 def test_a_password_no_form_can_type_is_rejected(line_break: str) -> None:
     for password in (GOOD + line_break, line_break + GOOD, GOOD[:5] + line_break + GOOD[5:]):
-        with pytest.raises(PasswordPolicyError, match=r"^Remove the line break\.$"):
+        with pytest.raises(PasswordPolicyError, match=r"^A password can't contain a line break\.$"):
             validate_password(password)
 
 
@@ -59,7 +59,10 @@ def test_a_breached_password_is_rejected_even_if_it_meets_the_shape() -> None:
     # complexity rules pass it; the breach check is what must reject it.
     upper, lower, digit, symbol = any(c.isupper() for c in "Password1!"), True, True, True
     assert upper and lower and digit and symbol
-    with pytest.raises(PasswordPolicyError, match="commonly-leaked"):
+    with pytest.raises(
+        PasswordPolicyError,
+        match=r"That password is on a list of leaked passwords\. Choose another one\.",
+    ):
         validate_password("Password1!")
 
 
@@ -144,7 +147,10 @@ def test_a_leaked_password_in_fancy_dress_is_still_refused(dressed: str) -> None
     digit that looks like it. Accepting `Password123!` while refusing `password123` would make
     the check answer the letter of its own question and none of its purpose.
     """
-    with pytest.raises(PasswordPolicyError, match="commonly-leaked"):
+    with pytest.raises(
+        PasswordPolicyError,
+        match=r"That password is on a list of leaked passwords\. Choose another one\.",
+    ):
         validate_password(dressed)
 
 
@@ -171,4 +177,6 @@ def test_a_password_of_nothing_but_punctuation_does_not_match_an_empty_entry() -
     with pytest.raises(PasswordPolicyError) as raised:
         validate_password("!!!!!!!!!!")
     # Refused for what it actually lacks (letters and a digit), not as a leaked password.
-    assert "commonly-leaked" not in str(raised.value)
+    assert "That password is on a list of leaked passwords. Choose another one." not in str(
+        raised.value
+    )

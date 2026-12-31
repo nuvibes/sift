@@ -260,7 +260,10 @@ def test_no_way_of_setting_a_password_takes_a_line_break(client: TestClient, rou
             refused = client.post(
                 "/api/auth/invite", json={"token": link, "password": PASSWORD + "\n"}
             )
-    assert (refused.status_code, refused.json()["detail"]) == (422, "Remove the line break.")
+    assert (refused.status_code, refused.json()["detail"]) == (
+        422,
+        "A password can't contain a line break.",
+    )
 
 
 @pytest.mark.parametrize("role", ["admin", "guest"])
@@ -330,7 +333,7 @@ def test_a_guest_runs_out_of_name_changes(client: TestClient) -> None:
     spent = rename(client, guest_id, "Four")
     assert spent.status_code == 429
     assert spent.json()["detail"] == (
-        "That's as many name changes as one day allows. Try again tomorrow."
+        "You've changed your name too many times today. Try again tomorrow."
     )
     assert client.get("/api/auth/me").json()["username"] == "Three"
 
@@ -353,7 +356,7 @@ def test_a_guest_pays_for_asking_about_a_name_that_is_taken(client: TestClient) 
     for _ in range(3):
         refused = rename(client, guest_id, taken)
         assert refused.status_code == 409
-        assert refused.json()["detail"] == "That username can't be used."
+        assert refused.json()["detail"] == "You can't use that username."
 
     spent_on_taken = rename(client, guest_id, taken)
     spent_on_free = rename(client, guest_id, "Unclaimed")

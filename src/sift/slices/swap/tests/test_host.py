@@ -938,7 +938,10 @@ async def test_a_token_tried_by_too_many_joinings_ends_the_swap(tmp_path: Path) 
         assert await _guess(rig) == {"refused": swap_handshake.TRIED}
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("ended", swap_handshake.TRIED)
-        assert "tried too often" in swap_handshake.FAILED_WORDS[swap_handshake.TRIED]
+        assert (
+            "There were too many attempts to use this token. Start a new Swap."
+            in swap_handshake.FAILED_WORDS[swap_handshake.TRIED]
+        )
 
 
 @pytest.mark.integration

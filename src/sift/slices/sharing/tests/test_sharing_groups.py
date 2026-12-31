@@ -166,7 +166,10 @@ def test_a_group_takes_only_guests_and_one_name(client: TestClient, library: Lib
     group = _group(client, "Zebrafinch")
     refused = client.put(f"{GROUPS}/{group}/members", json={"user_ids": [inside, admin]})
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Only a guest can be in a group. An admin sees everything."
+    assert (
+        refused.json()["detail"]
+        == "Only guests can be in a group. Admins can already see everything."
+    )
     # Refused whole: the guest named beside the admin was not added either.
     assert client.get(f"{GROUPS}/{group}").json()["members"] == []
     assert client.post(GROUPS, json={"name": "zebraFINCH"}).status_code == 409

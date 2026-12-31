@@ -70,8 +70,8 @@ _CLEAR_ROUTE = "DELETE FROM tunnel_routes WHERE scope = ?"
 
 #: What a swap is told when the provider gives no port, naming the one fix.
 CANNOT_HOST = (
-    "This tunnel's provider didn't give the tunnel a port. To start a swap, you need a tunnel "
-    "created on a P2P VPN server with port forwarding on."
+    "This tunnel doesn't have port forwarding. To start a Swap, use a tunnel to a P2P"
+    " VPN server with port forwarding turned on."
 )
 
 #: Ports inside the tunnel's own network stack, so nothing on the device can hold one.
@@ -143,7 +143,7 @@ def _free_udp_port() -> int:
 
 
 #: What a hosting tunnel answers a switch, a removal or a new configuration with.
-END_THE_SWAP_FIRST = "End the swap first."
+END_THE_SWAP_FIRST = "End the Swap first."
 
 
 class TunnelHosting(TunnelError):
@@ -192,7 +192,7 @@ class TunnelStore:
         await validate_config(config)
         row = await self._db.fetch_one(_GET, (tunnel_id,))
         if row is None:
-            raise TunnelError("That tunnel has been deleted.")
+            raise TunnelError("That tunnel was deleted.")
         secret_id = await self._secrets.seal(config.encode("utf-8"), master_key)
         await self._db.execute(_REPLACE_CONFIG, (secret_id, int(time.time()), tunnel_id))
         if row["secret_id"] is not None:
@@ -229,13 +229,13 @@ class TunnelStore:
         name = str(row["name"])
         if not row["enabled"]:
             return (
-                f"The tunnel {name} is turned off, so nothing was sent. Turn the tunnel on in "
-                "Settings > Sites and Tunnels, or choose another connection."
+                f"The tunnel {name} is turned off. Turn it on in Settings > Sites and Tunnels, or"
+                " select another connection."
             )
         problem = self._problems.get(tunnel_id)
         if problem is not None:
-            return f"The tunnel {name} couldn't start, so nothing was sent. {problem}"
-        return f"The tunnel {name} can't start until an admin signs in, so nothing was sent."
+            return f"Sift couldn't start the tunnel {name}. {problem}"
+        return f"Sift can't start the tunnel {name} until an admin signs in."
 
     async def check_client(self) -> str | None:
         """Check the tunnel program once at start-up, so a missing one is logged early."""
@@ -245,12 +245,11 @@ class TunnelStore:
         """The tunnel's name and opened configuration, or a refusal saying which is missing."""
         row = await self._db.fetch_one(_GET, (tunnel_id,))
         if row is None or row["secret_id"] is None:
-            raise TunnelError("That tunnel has no configuration saved for it.")
+            raise TunnelError("That tunnel doesn't have a configuration.")
         config = await self._secrets.open(str(row["secret_id"]), master_key)
         if config is None:
             raise TunnelError(
-                f"The configuration for {row['name']} couldn't be read. Import the configuration "
-                "again."
+                f"Sift couldn't open the configuration for {row['name']}. Import it again."
             )
         return TunnelSpec(id=str(row["id"]), name=str(row["name"])), config.decode(
             "utf-8", "replace"
@@ -371,7 +370,7 @@ class TunnelStore:
         Renewed every 30 seconds; refused or lost, the tunnel is put back as it was found."""
         async with self._lock_for(tunnel_id):
             if tunnel_id in self._hosted:
-                raise TunnelError("Another swap is already using that tunnel.")
+                raise TunnelError("Another Swap is already using that tunnel.")
             spec, config = await self._open(tunnel_id, master_key)
             process = self._processes.get(tunnel_id)
             was_running = process is not None and process.running()
@@ -493,8 +492,7 @@ class TunnelStore:
         await _tell_lost(
             hosted,
             TunnelError(
-                f"The tunnel {hosted.spec.name} lost the port its provider gave it, so the "
-                "swap was cut off."
+                f"The Swap ended because the tunnel {hosted.spec.name} lost its forwarded port."
             ),
         )
         async with self._lock_for(tunnel_id):

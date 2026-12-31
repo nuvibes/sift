@@ -1064,9 +1064,9 @@ async def test_a_copy_of_sift_that_cannot_lock_a_swap_refuses_both_presses(
     sessions = _sessions(database, tmp_path)
     try:
         monkeypatch.setattr(lock, "PSK_AVAILABLE", False)
-        with pytest.raises(swap.SwapRefused, match="can't lock a swap"):
+        with pytest.raises(swap.SwapRefused, match="This copy of Sift can't lock a Swap"):
             await _start_host(sessions)
-        with pytest.raises(swap.SwapRefused, match="can't lock a swap"):
+        with pytest.raises(swap.SwapRefused, match="This copy of Sift can't lock a Swap"):
             await sessions.join(
                 viewer_id=VIEWER, token_text="x", dest_folder_id="f", master_key=_MASTER
             )
@@ -1128,7 +1128,7 @@ async def test_a_provider_that_gives_no_public_address_is_refused_and_put_back(
     database = await _database(tmp_path / "s.sqlite3")
     sessions = _sessions(database, tmp_path, hoster=hoster)
     try:
-        with pytest.raises(swap.SwapRefused, match="This tunnel has no public address"):
+        with pytest.raises(swap.SwapRefused, match="This tunnel can't start a Swap"):
             await _start_host(sessions)
         assert not sessions.any_live()
         assert hoster.stopped == ["tunnel-host"], "the hosting is put back"
@@ -1177,12 +1177,12 @@ async def test_a_token_that_does_not_read_or_was_made_here_is_refused_with_words
     database = await _database(tmp_path / "s.sqlite3")
     sessions = _sessions(database, tmp_path)
     try:
-        with pytest.raises(swap.SwapRefused, match="isn't a swap token"):
+        with pytest.raises(swap.SwapRefused, match="That isn't a Swap token"):
             await sessions.join(
                 viewer_id=VIEWER, token_text="nonsense", dest_folder_id="f", master_key=_MASTER
             )
         started = await _start_host(sessions)
-        with pytest.raises(swap.SwapRefused, match="You created this token yourself"):
+        with pytest.raises(swap.SwapRefused, match="This is your own token"):
             await sessions.join(
                 viewer_id=VIEWER,
                 token_text=started.token.text,

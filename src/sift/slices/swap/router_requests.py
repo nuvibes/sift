@@ -47,8 +47,8 @@ REQUESTS: Part[SwapRequests] = Part("swap_requests")
 
 #: Said where Approve has no tunnel to open the swap through, as the Start screen says it.
 NO_TUNNELS = (
-    "A swap goes through a tunnel, so the other person never sees your home's address. You don't "
-    "have a tunnel yet, so import one in Settings > Sites and Tunnels."
+    "You need a tunnel for a Swap, so the other person can't see your IP address."
+    " Import one in Settings > Sites and Tunnels."
 )
 
 #: Requests one guest may send: one every ten seconds without pause, with a burst of thirty. Each is
@@ -478,7 +478,7 @@ async def _approve(
 def default_cannot_host(name: str) -> str:
     """Said where Approve has no chooser and the default tunnel cannot start a swap."""
     return (
-        f"Your default tunnel, {name}, can't start a swap. Approve this request on the Swaps "
+        f"Your default tunnel, {name}, can't start a Swap. Approve this request on the Swaps "
         "screen, where you can choose another tunnel."
     )
 

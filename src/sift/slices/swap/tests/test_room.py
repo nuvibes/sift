@@ -168,7 +168,10 @@ async def test_take_these_is_refused_on_the_server_when_the_files_do_not_fit() -
 
 def test_the_refusal_names_the_drive_short_of_space() -> None:
     assert 'the folder "Received"' in no_room_words("Received")
-    assert "until they're added to your library" in no_room_words(None)
+    assert no_room_words(None).startswith(
+        "There isn't enough free space for these files on the disk"
+    )
+    assert no_room_words(None).endswith("free up disk space, then try again.")
 
 
 class _AtTheTop(_Library):

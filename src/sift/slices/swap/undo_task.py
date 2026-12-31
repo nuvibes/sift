@@ -69,7 +69,7 @@ async def acting_admin(access: Repository, asked_by: str) -> Viewer | None:
 
 async def run(context: JobContext, *, sessions: SwapSessions, parts: Parts) -> None:
     """Carry out the Undo of the task's swap from where it stands."""
-    session_id = context.require_str("session", "This task needs the swap it undoes.")
+    session_id = context.require_str("session", "This task needs the Swap it undoes.")
     database = sessions.store.database
     mark = await undo_plan.mark_of(database, session_id)
     row = await sessions.row(session_id)
@@ -121,4 +121,4 @@ def register(*, sessions: SwapSessions, parts: Parts) -> None:
     async def handle(context: JobContext) -> None:
         await run(context, sessions=sessions, parts=parts)
 
-    register_handler(UNDO_SWAP, handle, name="Undoing a swap", family=Family.OTHER)
+    register_handler(UNDO_SWAP, handle, name="Undoing a Swap", family=Family.OTHER)

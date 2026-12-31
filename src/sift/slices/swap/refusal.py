@@ -26,7 +26,7 @@ from sift.slices.swap.request_things import Key, seen_things
 Kind = Literal["asset", "person", "site", "tag", "folder"]
 KINDS: tuple[Kind, ...] = ("asset", "person", "site", "tag", "folder")
 
-BY_ENRICHMENT = "Kept out by Don't enrich, which keeps its details on the computer running Sift"
+BY_ENRICHMENT = "Not included because Don't enrich is on"
 
 
 async def name_for(access: Repository, viewer: Viewer, kind: Kind, local_id: str) -> str | None:

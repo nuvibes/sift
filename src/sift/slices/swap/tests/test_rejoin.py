@@ -524,7 +524,7 @@ async def test_a_join_whose_tunnel_will_not_start_is_refused_by_its_name_before_
         sessions = _sessions(database, tmp_path, hoster=_Switched(starts=False))
         with pytest.raises(SwapRefused) as refused:
             await _join(sessions)
-        assert str(refused.value).startswith("The tunnel NY-711 is off and didn't start.")
+        assert str(refused.value).startswith("The tunnel NY-711 is off and couldn't start.")
         assert refused.value.field == swap.TUNNEL_FIELD
         assert await sessions.store.unfinished() == [] and not sessions.any_live()
     finally:

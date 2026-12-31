@@ -213,7 +213,7 @@ async def test_a_first_file_that_fails_leaves_the_next_of_theirs_to_go_first(
         assert land.running == {"k0"}
         land.let_go("k0")
         await _settle()
-        assert len(land.running) == 1, "the person is not settled yet: one goes first again"
+        assert len(land.running) == 1, "the Person is not settled yet: one goes first again"
         for key in ["k1", "k2"]:
             land.let_go(key)
         await asyncio.wait_for(side.landing.join(), EVENTUALLY_SECONDS)

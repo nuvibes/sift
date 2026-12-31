@@ -227,7 +227,7 @@ async def test_the_receipt_reads_back_and_its_undo_runs_once(world: Any) -> None
     # A second press while it runs is refused; one whose task was lost hands it back to one.
     queue.live = False
     second = await client.post(f"/api/swap/receipts/{session_id}/undo")
-    assert second.status_code == 409 and "being undone" in second.text
+    assert second.status_code == 409 and "Sift is still undoing this Swap." in second.text
     assert len(queue.queued) == 2
 
     await undo_task.run(
@@ -246,7 +246,11 @@ async def test_the_receipt_reads_back_and_its_undo_runs_once(world: Any) -> None
     await store.create(other, role="guest", started_at=1, started_by=VIEWER)
     await store.end(other, state="ended", reason="ended_by_you", now=2)
     nothing = await client.post(f"/api/swap/receipts/{other}/undo")
-    assert nothing.status_code == 409 and "added no files" in nothing.text
+    assert (
+        nothing.status_code == 409
+        and "This Swap didn't add any files to your library, so there's nothing to undo."
+        in nothing.text
+    )
 
 
 async def test_two_presses_of_undo_at_once_begin_it_once(world: Any) -> None:  # noqa: F811

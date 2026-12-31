@@ -658,13 +658,16 @@ async def test_a_token_its_host_turns_down_says_so_and_cannot_be_joined_again(
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("failed", handshake.NOT_TAKEN)
         assert (
-            "ask for the one on the other person's screen now"
-            in handshake.FAILED_WORDS[handshake.NOT_TAKEN]
-        )
+            "The other person's Sift didn't accept that token. It may be from a Swap "
+            "that ended, so ask for a new one."
+        ) in handshake.FAILED_WORDS[handshake.NOT_TAKEN]
         made = token_module.mint(
             _ADDRESS, _PORT, rig.host.id, rig.sessions.now(), secret=rig.secret
         )
-        with pytest.raises(swap.SwapRefused, match="that swap has ended") as refused:
+        with pytest.raises(
+            swap.SwapRefused,
+            match=r"You already used this token, and that Swap has ended\. Ask the other person for a new one\.",
+        ) as refused:
             await rig.sessions.join(
                 viewer_id=VIEWER, token_text=made.text, dest_folder_id="folder", master_key=_MASTER
             )

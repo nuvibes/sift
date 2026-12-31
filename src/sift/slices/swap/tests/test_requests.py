@@ -218,7 +218,7 @@ async def test_a_guest_asks_only_for_what_they_may_see(rig: Rig) -> None:
     assert await _said(rig.database, admin) == [
         (
             messages.Kind.SWAP_ASKED,
-            f"{guest_name(guest)} asked for a swap of the file solo.mp4",
+            f"{guest_name(guest)} asked for a Swap of the file solo.mp4",
             ["Approve", "Decline"],
         )
     ]
@@ -298,7 +298,7 @@ async def test_approve_opens_a_swap_of_exactly_what_the_guest_may_still_see(rig:
     assert facts is not None and facts.token
     assert (mine["state"], mine["token"]) == ("open", facts.token)
     assert await _said(rig.database, guest) == [
-        (messages.Kind.SWAP_APPROVED, "Your request for a swap was approved", [])
+        (messages.Kind.SWAP_APPROVED, "Your request for a Swap was approved", [])
     ]
 
     # Unshared after Approve and before the guest's Sift joined: it does not go.
@@ -326,8 +326,8 @@ async def test_approve_with_nothing_left_is_refused_and_the_request_waits(rig: R
     name = guest_name(guest)
     assert (refused.status_code, refused.json()["detail"]) == (
         409,
-        f"Nothing {name} asked for is shared with {name} now, so there's nothing to send."
-        f" Decline the request, or share what {name} asked for with {name} again first.",
+        f"{name} can't see anything in this request anymore. Decline it, or share the items"
+        f" with {name} again first.",
     )
     assert rig.sessions._live == {}, "no swap is opened"
     (row,) = await rig.listed()
@@ -438,13 +438,13 @@ async def test_a_guest_asks_as_often_as_they_like_and_withdraws(rig: Rig) -> Non
     own = await rig.client.post("/api/swap/requests", json={"asset_ids": [world.solo]})
     assert (own.status_code, own.json()["detail"]) == (409, requests.ADMINS_START)
     assert requests.ADMINS_START == (
-        "You can start a swap yourself. Choose Start a swap on the Swaps page."
+        "Admins don't need to ask. Use Start a Swap on the Swaps page."
     )
 
 
 def test_a_file_with_no_name_is_said_as_the_one_chosen() -> None:
     assert requests.already_waiting([("asset", "a")], None) == (
-        "You already asked for the file you chose, and that request is still waiting for an admin."
+        "You already asked for the file you chose. The request is waiting for an admin."
     )
 
 
@@ -612,7 +612,13 @@ async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Pat
         lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: _MASTER, _no_default
     )
 
-    with pytest.raises(Exception, match="You don't have a tunnel yet") as none:
+    with pytest.raises(
+        Exception,
+        match=(
+            r"You need a tunnel for a Swap, so the other person can't see your IP "
+            r"address. Import one in Settings > Sites and Tunnels."
+        ),
+    ) as none:
         await approve(admin, asked)
     assert getattr(none.value, "status_code", None) == 409
 
@@ -637,7 +643,7 @@ async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Pat
 
     other = (await rig.ask(world.twin)).json()["id"]
     await decline(admin, other)
-    with pytest.raises(Exception, match="any more"):
+    with pytest.raises(Exception, match=r"This request already has an answer\."):
         await decline(admin, other)
     assert await requests.seen_by_guest(rig.database, rig.actors.guest.id, []) == set()
     assert await rig.requests.mine(rig.access, admin) == ([], 0)
@@ -732,7 +738,9 @@ async def test_undo_of_a_decline_is_refused_when_the_request_cannot_wait_again(r
     now += 5
     await service.ask(guest, [world.solo])
 
-    with pytest.raises(requests.RequestRefused, match="has asked again since for something"):
+    with pytest.raises(
+        requests.RequestRefused, match=r"has already asked again, so you can't undo this."
+    ):
         await service.put_back(admin, older)
     ((left,), _) = await service.every(rig.access, admin, only=older)
     assert left.request.state == "declined"
@@ -740,11 +748,15 @@ async def test_undo_of_a_decline_is_refused_when_the_request_cannot_wait_again(r
 
     # A newer request for other files is no answer to this one.
     await rig.database.execute("UPDATE users SET disabled = 1 WHERE id = ?", (guest.id,))
-    with pytest.raises(requests.RequestRefused, match="Sign-in is turned off"):
+    with pytest.raises(
+        requests.RequestRefused, match=r"can't sign in right now, so you can't undo this\."
+    ):
         await service.put_back(admin, apart)
     await rig.database.execute("UPDATE users SET disabled = 0 WHERE id = ?", (guest.id,))
     now += requests.WAITS_SECONDS
-    with pytest.raises(requests.RequestRefused, match="14 days for an answer are over"):
+    with pytest.raises(
+        requests.RequestRefused, match=r"It's been more than 14 days, so you can't undo this\."
+    ):
         await service.put_back(admin, apart)
     now -= requests.WAITS_SECONDS
     await service.put_back(admin, apart)
@@ -1043,12 +1055,12 @@ async def test_asking_and_withdrawing_are_on_history_for_the_guest_and_an_admin(
     world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
     asked = (await rig.ask(world.solo)).json()["id"]
     name = guest_name(guest)
-    assert await _feed_said(rig, "swap_asked") == [f"{name} asked for a swap of the file solo.mp4"]
+    assert await _feed_said(rig, "swap_asked") == [f"{name} asked for a Swap of the file solo.mp4"]
     assert await _feed_said(rig, "swap_withdrawn") == []
 
     assert (await _press(rig, asked, "withdraw")).status_code == 204
     assert await _feed_said(rig, "swap_withdrawn") == [
-        f"{name} withdrew a request for a swap of the file solo.mp4"
+        f"{name} withdrew a request for a Swap of the file solo.mp4"
     ]
 
     async def said_to(viewer: Viewer) -> list[str]:
@@ -1060,12 +1072,12 @@ async def test_asking_and_withdrawing_are_on_history_for_the_guest_and_an_admin(
         ]
 
     assert await said_to(guest) == [
-        "You asked for a swap of solo.mp4",
-        "You withdrew a request for a swap of solo.mp4",
+        "You asked for a Swap of solo.mp4",
+        "You withdrew a request for a Swap of solo.mp4",
     ]
     assert await said_to(admin) == [
-        f"{name} asked for a swap of solo.mp4",
-        f"{name} withdrew a request for a swap of solo.mp4",
+        f"{name} asked for a Swap of solo.mp4",
+        f"{name} withdrew a request for a Swap of solo.mp4",
     ]
     # Another guest who may see the file is told of neither.
     other = await create_user(rig.database, Role.GUEST)

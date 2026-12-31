@@ -443,7 +443,7 @@ class SharingService:
             raise NoSuchSubject("there's no such user")
         if str(row["role"]) != "guest":
             raise SubjectNotAGuest(
-                "An admin already sees everything, so sharing with an admin changes nothing."
+                "Admins can already see everything, so you don't need to share with them."
             )
 
 

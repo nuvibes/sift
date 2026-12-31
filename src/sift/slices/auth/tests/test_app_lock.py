@@ -460,7 +460,7 @@ def test_the_pin_is_refused_through_a_tunnel_with_the_sentence(
         refused = client.post("/api/auth/unlock", json={"pin": TEST_PIN}, headers=headers)
         assert refused.status_code == 403
         assert refused.json()["detail"] == (
-            "Your PIN only unlocks Sift on your local network. From here, use your password."
+            "Your PIN only works on your own network. Use your password instead."
         )
     assert client.get("/api/auth/me").json()["locked"] is True
 

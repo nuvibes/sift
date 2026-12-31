@@ -49,7 +49,7 @@ retire_setting(
     into=(DEFAULT_TUNNEL_KEY,),
     read=lambda now: now[0],
     write=lambda value, _now: (value,),
-    why="One default tunnel covers every swap, not joining alone",
+    why="One default tunnel covers every Swap, not joining alone",
 )
 
 __all__ = [

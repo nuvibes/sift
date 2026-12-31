@@ -47,7 +47,7 @@ class SignInBusy(AuthError):
 
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__(
-            "A sign-in for that username is already being checked. Try again in a moment."
+            "Sift is already checking a sign-in for that username. Try again in a moment."
         )
         self.retry_after_seconds = retry_after_seconds
 

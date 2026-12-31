@@ -30,15 +30,14 @@ from sift.slices.swap.store import LiveJob, SessionStore
 log = get_logger(__name__)
 
 #: The reason kept on a job an Undo called off (the job's own record, never on screen).
-UNDO_CALLS_OFF = "the undo of a swap is removing this task's file"
+UNDO_CALLS_OFF = "the undo of a Swap is removing this task's file"
 
 #: How many ended swaps' tokens this device remembers having joined with.
 JOINED_TOKENS_KEPT = 64
 
 #: A token this device already joined a swap with, and that swap has ended.
 JOINED_BEFORE = (
-    "You joined a swap with this token, and that swap has ended. Ask the other person for the "
-    "token on the other person's screen now."
+    "You already used this token, and that Swap has ended. Ask the other person for a new one."
 )
 
 

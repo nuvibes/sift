@@ -71,17 +71,17 @@ def test_a_swap_waiting_for_a_token_and_the_port_its_provider_gave_have_their_wo
     """Neither says a port or an address: the payload holds neither."""
     on = {"role": "host", "device": DEVICE}
     assert _feed("swap_waiting", on, task=VIA_SWAP) == (
-        f"The swap with device {DEVICE} lost the connection and is waiting for a new token"
+        f"The Swap with device {DEVICE} lost the connection and is waiting for a new token"
     )
     assert _feed("swap_waiting", {"role": "guest"}, task=VIA_SWAP) == (
-        "The swap lost the connection and is waiting for a new token"
+        "The Swap lost the connection and is waiting for a new token"
     )
     assert _feed("swap_port", {**on, "same": True}, task=VIA_SWAP) == (
-        f"The swap with device {DEVICE} kept the same port after the connection dropped,"
+        f"The Swap with device {DEVICE} kept the same port after the connection dropped,"
         " so the same token still works"
     )
     assert _feed("swap_port", {**on, "same": False}, task=VIA_SWAP) == (
-        f"The swap with device {DEVICE} was given a new port after the connection dropped,"
+        f"The Swap with device {DEVICE} was given a new port after the connection dropped,"
         " so the token changed"
     )
     for verb in ("swap_waiting", "swap_port"):
@@ -97,48 +97,57 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
 @pytest.mark.parametrize(
     ("said", "expected"),
     [
-        (_feed("swap_started", {"role": "host"}, by="You"), "You started a swap"),
+        (_feed("swap_started", {"role": "host"}, by="You"), "You started a Swap"),
         (
             _feed("swap_started", {"role": "guest", "device": DEVICE}, by="You"),
-            f"You joined a swap from device {DEVICE}",
+            f"You joined a Swap from device {DEVICE}",
         ),
-        (_ended("guest", "done", 38), f"The swap with device {DEVICE} ended: 38 files received"),
-        (_ended("host", "done", 38), f"The swap with device {DEVICE} ended: 38 files sent"),
-        (_ended("host", "done", 1), f"The swap with device {DEVICE} ended: 1 file sent"),
-        (_ended("guest", "done", 0), f"The swap with device {DEVICE} ended: nothing received"),
+        (_ended("guest", "done", 38), f"The Swap with device {DEVICE} ended: 38 files received"),
+        (_ended("host", "done", 38), f"The Swap with device {DEVICE} ended: 38 files sent"),
+        (_ended("host", "done", 1), f"The Swap with device {DEVICE} ended: 1 file sent"),
+        (_ended("guest", "done", 0), f"The Swap with device {DEVICE} ended: nothing received"),
         (
             _ended("guest", "ended by you", 12),
-            f"This device ended the swap with device {DEVICE}: 12 files received",
+            f"This device ended the Swap with device {DEVICE}: 12 files received",
         ),
-        (_ended("host", "ended by them", 12), f"Device {DEVICE} ended the swap: 12 files sent"),
+        (_ended("host", "ended by them", 12), f"Device {DEVICE} ended the Swap: 12 files sent"),
         (
             _ended("guest", "lost", 12),
-            f"The swap with device {DEVICE} lost the connection after 12 files",
+            f"The Swap with device {DEVICE} lost the connection after 12 files",
         ),
         (
             _ended("guest", "lost", 0),
-            f"The swap with device {DEVICE} lost the connection with nothing received",
+            f"The Swap with device {DEVICE} lost the connection with nothing received",
         ),
         # The host's session before anybody joined has no other device to name.
-        (_ended("host", "lost", None, None), "The swap lost the connection with nothing sent"),
+        (_ended("host", "lost", None, None), "The Swap lost the connection with nothing sent"),
         (
             _ended("guest", "refused", 0),
-            f"The swap with device {DEVICE} ended with nothing sent, because the codes didn't match",
+            (
+                f"The Swap with device {DEVICE} ended with nothing sent, because the codes "
+                "didn't match"
+            ),
         ),
         (
             _ended("guest", "wrong device", 0),
-            f"The swap with device {DEVICE} ended with nothing sent, because a different device answered",
+            (
+                f"The Swap with device {DEVICE} ended with nothing sent, because a "
+                "different device answered"
+            ),
         ),
         # Nobody joined in time, and a guest's token had been used: never "lost".
         (
             _ended("host", "expired", None, None),
-            "The swap ended with nothing sent, because nobody joined in time",
+            "The Swap ended with nothing sent, because nobody joined in time",
         ),
         (
             _ended("guest", "used", 0),
-            f"The swap with device {DEVICE} ended with nothing sent, because the swap had been joined already",
+            (
+                f"The Swap with device {DEVICE} ended with nothing sent, because the Swap "
+                "had been joined already"
+            ),
         ),
-        (_ended("host", "a reason from a later build", 3), f"The swap with device {DEVICE} ended"),
+        (_ended("host", "a reason from a later build", 3), f"The Swap with device {DEVICE} ended"),
         # A swap that sends and receives is an exchange, and says both counts, from the side whose
         # record it is.
         (
@@ -175,7 +184,7 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
         ),
         (
             say.text_of(say.added_by(FILE, VIA_SWAP, {"device": DEVICE, "session": "7Q4K2M9X"})),
-            f"Sift added holiday.mp4 to the library by swap from device {DEVICE}",
+            f"Sift added holiday.mp4 to the library by Swap from device {DEVICE}",
         ),
         (
             _feed(
@@ -184,7 +193,7 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
                 task=VIA_SWAP,
                 subjects=[("asset", FILE)],
             ),
-            f"Sift added holiday.mp4 to the library by swap from device {DEVICE}",
+            f"Sift added holiday.mp4 to the library by Swap from device {DEVICE}",
         ),
         (
             say.text_of(
@@ -198,7 +207,7 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
                     payload={"device": DEVICE, "session": "7Q4K2M9X"},
                 ).pieces
             ),
-            f"Sift added 38 files to the library by swap from device {DEVICE}",
+            f"Sift added 38 files to the library by Swap from device {DEVICE}",
         ),
     ],
 )
@@ -329,9 +338,9 @@ async def test_one_swap_s_arrivals_fold_apart_from_another_s(
         database=temp_db, bench=Workbench(), runs=Ledger(temp_db), viewer=actors.admin
     )
     said = ["".join(piece.lead + piece.text for piece in one.pieces) for one in page.items]
-    assert said.count("You started a swap") == 2
-    assert f"Sift added 2 files to the library by swap from device {DEVICE}" in said
-    alone = [one for one in said if one.endswith(f"by swap from device {OTHER_DEVICE}")]
+    assert said.count("You started a Swap") == 2
+    assert f"Sift added 2 files to the library by Swap from device {DEVICE}" in said
+    alone = [one for one in said if one.endswith(f"by Swap from device {OTHER_DEVICE}")]
     assert len(alone) == 1 and alone[0].startswith("Sift added "), said
 
 
@@ -346,7 +355,7 @@ async def test_a_file_that_arrived_by_swap_says_the_device_on_its_own_page(
 
     # The `added` event is the arrival line's, and is not drawn a second time.
     arrivals = [say.text_of(one.pieces) for one in thread if one.kind == "added"]
-    assert arrivals == [f"Sift added solo.mp4 to the library by swap from device {DEVICE}"]
+    assert arrivals == [f"Sift added solo.mp4 to the library by Swap from device {DEVICE}"]
 
 
 @pytest.mark.anyio
@@ -384,7 +393,7 @@ async def test_an_exchange_started_says_so_in_history_and_a_swap_one_way_does_no
         database=temp_db, bench=Workbench(), runs=Ledger(temp_db), viewer=actors.admin
     )
     said = ["".join(piece.lead + piece.text for piece in one.pieces) for one in page.items]
-    assert sorted(said) == ["You started a swap", "You started an exchange"]
+    assert sorted(said) == ["You started a Swap", "You started an exchange"]
 
 
 @pytest.mark.anyio

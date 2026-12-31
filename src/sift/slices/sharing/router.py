@@ -403,7 +403,7 @@ async def revoke_selection(
     return SelectionGrantStarted(job_id=await hand_over(queue, admin, left, pressed))
 
 
-_NAME_TAKEN = "A group already has that name."
+_NAME_TAKEN = "You already have a group with that name."
 _NO_GROUP = "There's no such group."
 _GroupId = Annotated[str, Path(min_length=1, max_length=64)]
 
@@ -721,7 +721,8 @@ async def add_to_group(
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
     except NotAGuest as exc:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Only a guest can be in a group. An admin sees everything."
+            status.HTTP_409_CONFLICT,
+            "Only guests can be in a group. Admins can already see everything.",
         ) from exc
     whom = a_guest(body.user_ids[0]) if len(set(body.user_ids)) == 1 else A_GROUP
     return await _members_now(queue, admin, left, found, Pressed(Effect.RESTRICT, False, whom))

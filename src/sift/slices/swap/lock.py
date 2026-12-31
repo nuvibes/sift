@@ -46,7 +46,7 @@ _PROXY_REPLY_CAP = 8 * 1024
 #: PSK callbacks need CPython 3.13 and an OpenSSL with PSK; elsewhere a swap is refused.
 PSK_AVAILABLE = sys.version_info >= (3, 13) and hasattr(ssl.SSLContext, "set_psk_server_callback")
 
-NOT_HERE = "This copy of Sift can't lock a swap. Update Sift, then try again."
+NOT_HERE = "This copy of Sift can't lock a Swap. Update Sift, then try again."
 
 
 class LockFailed(ConnectionError):

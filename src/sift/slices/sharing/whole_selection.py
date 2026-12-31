@@ -16,7 +16,7 @@ from sift.slices.sharing.taking_task import SAID, a_guest
 
 SHARE: Final = "share"
 
-GONE: Final = "That guest couldn't be found. The guest may have been deleted."
+GONE: Final = "Sift couldn't find that guest. They may have been deleted."
 
 
 def _words(asked: Mapping[str, Any], *, done: bool) -> Words:

@@ -102,17 +102,21 @@ def test_a_token_of_another_version_says_which_side_to_update() -> None:
         with pytest.raises(token.TokenRefused) as refused:
             token.parse(older, _NOW)
         assert str(refused.value) == (
-            "This token is from an older Sift. Ask the other person to update Sift, then start a new swap."
+            "This token is from an older version of Sift. Ask the other person to "
+            "update Sift, then start a new Swap."
         )
     with pytest.raises(token.TokenRefused) as refused:
         token.parse(_packed(version=4), _NOW)
-    assert str(refused.value) == "This token is from a newer Sift. Update Sift, then join again."
+    assert (
+        str(refused.value)
+        == "This token is from a newer version of Sift. Update Sift, then join again."
+    )
 
 
 @pytest.mark.unit
 def test_the_sentence_is_the_one_the_screen_shows() -> None:
     assert token.SENTENCE == (
-        "This token holds your VPN's address, not your home's, and it works once."
+        "This token contains your VPN server's IP address, not your own, and it only works once."
     )
 
 
@@ -150,23 +154,62 @@ def _packed(server: bytes = bytes(4), **fields: object) -> str:
 @pytest.mark.parametrize(
     ("text", "words"),
     [
-        (_packed(version=4), "newer Sift"),
-        (_packed(bytes([9, 9, 9, 9]), version=2), "older Sift"),
-        (_packed_v1(), "older Sift"),
-        (_packed(version=0), "isn't a swap token"),
-        (_packed(bytes([192, 168, 1, 1])), "isn't a swap token"),
-        (_packed(bytes([224, 0, 0, 1])), "isn't a swap token"),
-        (_packed(expires=_NOW - 1), "run out"),
-        (_packed(expires=_NOW), "run out"),
-        (_packed(expires=_NOW + 3 * 86400), "isn't a swap token"),
+        (
+            _packed(version=4),
+            "This token is from a newer version of Sift. Update Sift, then join again.",
+        ),
+        (
+            _packed(bytes([9, 9, 9, 9]), version=2),
+            (
+                "This token is from an older version of Sift. Ask the other person to "
+                "update Sift, then start a new Swap."
+            ),
+        ),
+        (
+            _packed_v1(),
+            (
+                "This token is from an older version of Sift. Ask the other person to "
+                "update Sift, then start a new Swap."
+            ),
+        ),
+        (
+            _packed(version=0),
+            "That isn't a Swap token. Paste the whole token the other person sent you.",
+        ),
+        (
+            _packed(bytes([192, 168, 1, 1])),
+            "That isn't a Swap token. Paste the whole token the other person sent you.",
+        ),
+        (
+            _packed(bytes([224, 0, 0, 1])),
+            "That isn't a Swap token. Paste the whole token the other person sent you.",
+        ),
+        (
+            _packed(expires=_NOW - 1),
+            "This token expired. Ask the other person to start a new Swap.",
+        ),
+        (_packed(expires=_NOW), "This token expired. Ask the other person to start a new Swap."),
+        (
+            _packed(expires=_NOW + 3 * 86400),
+            "That isn't a Swap token. Paste the whole token the other person sent you.",
+        ),
         (_packed(ip=bytes([192, 168, 1, 10])), "address"),
         (_packed(ip=bytes([127, 0, 0, 1])), "address"),
         (_packed(ip=bytes([10, 2, 0, 1])), "address"),
         (_packed(port=0), "address"),
-        (_packed()[:-8], "isn't a swap token"),
-        (_packed() + "AAAAAAAA", "isn't a swap token"),
-        ("not a token at all!", "isn't a swap token"),
-        ("", "isn't a swap token"),
+        (
+            _packed()[:-8],
+            "That isn't a Swap token. Paste the whole token the other person sent you.",
+        ),
+        (
+            _packed() + "AAAAAAAA",
+            "That isn't a Swap token. Paste the whole token the other person sent you.",
+        ),
+        (
+            "not a token at all!",
+            "That isn't a Swap token. Paste the whole token the other person sent you.",
+        ),
+        ("", "That isn't a Swap token. Paste the whole token the other person sent you."),
     ],
 )
 def test_a_bad_token_is_refused_with_words(text: str, words: str) -> None:
@@ -190,7 +233,13 @@ def test_a_host_cannot_mint_a_token_for_a_private_address() -> None:
         token.mint("8.8.4.4", 0, _HOST, _NOW)
     # An address that is not an IPv4 address at all is refused in the same words, and a secret
     # that is not thirty-two bytes is a bug in the caller rather than a token.
-    with pytest.raises(token.TokenRefused, match="no address Sift can reach"):
+    with pytest.raises(
+        token.TokenRefused,
+        match=(
+            r"This token doesn't have an address Sift can connect to. Ask the other "
+            r"person to start a new Swap."
+        ),
+    ):
         token.mint("tunnel.example", 41234, _HOST, _NOW)
     with pytest.raises(ValueError, match="32 bytes"):
         token.mint("8.8.4.4", 41234, _HOST, _NOW, secret=b"\x05" * 31)

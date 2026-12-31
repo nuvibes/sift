@@ -75,7 +75,14 @@ async def test_a_device_key_that_will_not_open_refuses_both_presses_until_the_id
                 await store.replace_device(device_id_of(bytes(32)), row.key_secret_id, 1)
 
         for press in (_start_host, _join):
-            with pytest.raises(swap.SwapRefused, match="press Reset device id") as refused:
+            with pytest.raises(
+                swap.SwapRefused,
+                match=(
+                    r"Sift can't open the key for your device ID. In Settings > Swaps, open the "
+                    r"three dots next to your device ID and click Reset device ID, then try "
+                    r"again."
+                ),
+            ) as refused:
                 await press(sessions)
             assert refused.value.field is None
         # Refused before anything began: no listener asked for, no session, no row.
@@ -121,7 +128,9 @@ async def test_a_task_whose_device_key_will_not_open_fails_naming_the_key(
     try:
         started = await _start_host(sessions)
 
-        with pytest.raises(JobFailedPermanently, match="couldn't open the key for your device id"):
+        with pytest.raises(
+            JobFailedPermanently, match=r"Sift couldn't open the key for your device ID. Try again."
+        ):
             await sessions.task(_OtherKey(started.session_id, tmp_path / "ws", key))  # type: ignore[arg-type]
 
         row = await sessions.row(started.session_id)

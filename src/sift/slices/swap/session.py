@@ -538,8 +538,8 @@ class SwapSessions(GuestTunnelMixin):
             )
         except (TokenRefused, ValueError) as error:
             raise SwapRefused(
-                "This tunnel has no public address, so the other person can't reach you through "
-                "it. Choose a tunnel created on a P2P VPN server with port forwarding on."
+                "This tunnel can't start a Swap. Select a tunnel to a P2P VPN server with port"
+                " forwarding turned on."
             ) from error
         live.token = token
         await self.store.create(
@@ -600,8 +600,7 @@ class SwapSessions(GuestTunnelMixin):
         device = await self._own_device(master_key)
         if token.host_device == device:
             raise SwapRefused(
-                "You created this token yourself. Send the token to the person you're swapping "
-                "with.",
+                "This is your own token. Send it to the person you're swapping with.",
                 field=PASTED_FIELD,
             )
         switched_on = await self._tunnel_ready(route, token, master_key)
@@ -819,7 +818,7 @@ class SwapSessions(GuestTunnelMixin):
         """Try now: the guest, cut off, dials again immediately."""
         live = self._live.get(session_id)
         if not isinstance(live, GuestSession) or not live.try_now():
-            raise SwapRefused("This swap isn't waiting to be joined again.")
+            raise SwapRefused("This Swap isn't waiting to be joined again.")
 
     def time_left(self) -> OwnEstimate:
         """What Activity's row for swaps says of them: waiting while no session is moving files,

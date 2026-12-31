@@ -350,21 +350,20 @@ async def test_a_download_over_a_tunnel_that_is_down_is_told_why_not_that_it_is_
         raise TunnelError("Sweden did not connect.")
 
     monkeypatch.setattr(TunnelProcess, "start", fails)
-    assert await refusal() == (
-        "The tunnel Sweden couldn't start, so nothing was sent. Sweden did not connect."
-    )
+    assert await refusal() == ("Sift couldn't start the tunnel Sweden. Sweden did not connect.")
 
     keys[0] = None
     store._problems.clear()
-    assert await refusal() == (
-        "The tunnel Sweden can't start until an admin signs in, so nothing was sent."
-    )
+    assert await refusal() == ("Sift can't start the tunnel Sweden until an admin signs in.")
 
     await store.stop(tunnel_id)
     assert "is turned off" in await refusal()
 
     await store.remove(tunnel_id)
-    assert "has been deleted" in await refusal()
+    assert (
+        "Sift didn't connect because the tunnel for this connection was deleted. Select another tunnel, then try again."
+        in await refusal()
+    )
 
 
 def test_the_composition_root_hands_the_router_the_stores_reason() -> None:
@@ -667,8 +666,8 @@ async def test_a_tunnel_whose_provider_gives_no_port_says_so_and_is_put_back(
         ("Sweden", "proxy", "relay_closed")
     ]
     assert CANNOT_HOST == (
-        "This tunnel's provider didn't give the tunnel a port. To start a swap, you need a "
-        "tunnel created on a P2P VPN server with port forwarding on."
+        "This tunnel doesn't have port forwarding. To start a Swap, use a tunnel "
+        "to a P2P VPN server with port forwarding turned on."
     )
     assert await store.can_host(running) is False
     assert [view.can_host for view in await store.list()] == [False]
@@ -764,7 +763,7 @@ async def test_a_tunnel_hosts_one_swap_at_a_time(
     monkeypatch.setattr(store_module, "NatPmp", _Provider())
     await store.host_on(running, target_port=53002, master_key=master_key)
 
-    with pytest.raises(TunnelError, match="Another swap is already using that tunnel"):
+    with pytest.raises(TunnelError, match=r"Another Swap is already using that tunnel\."):
         await store.host_on(running, target_port=53003, master_key=master_key)
     await store.stop_hosting(running)
     await store.stop_hosting(running)  # and a second stop is nothing
@@ -795,7 +794,7 @@ async def test_a_failed_renewal_ends_the_hosting_and_tells_the_session(
     assert (gone["hop"], gone["kind"]) == ("gateway", "no_answer")
 
     assert [str(error) for error in lost] == [
-        "The tunnel Sweden lost the port its provider gave it, so the swap was cut off."
+        "The Swap ended because the tunnel Sweden lost its forwarded port."
     ]
     assert starts.listeners[-1] is None and running in store.processes
 
@@ -888,7 +887,7 @@ async def test_a_tunnel_hosting_a_swap_refuses_to_be_turned_off_or_removed(
 
     await store.host_on(running, target_port=53002, master_key=master_key, on_lost=on_lost)
     for press in (store.stop(running), store.stop(running, drain=False), store.remove(running)):
-        with pytest.raises(TunnelHosting, match="End the swap first"):
+        with pytest.raises(TunnelHosting, match=r"End the Swap first\."):
             await press
 
     assert lost == [], "nothing was ended, so nothing is told"

@@ -110,7 +110,7 @@ def clean_username(username: str) -> str:
     """The name without its outer spaces, or a refusal for one no sign-in form can type."""
     cleaned = username.strip()
     if not cleaned:
-        raise UnusableUsername("A username can't be blank.")
+        raise UnusableUsername("Enter a username.")
     if holds_line_break(cleaned):
         raise UnusableUsername("A username can't contain a line break.")
     return cleaned
@@ -234,7 +234,7 @@ class ManagedUsers:
                 break
             else:
                 raise UsernameTaken(
-                    "Sift couldn't find an unused username. Type one yourself under New guest."
+                    "Sift couldn't generate a username. Enter one yourself under New guest."
                 )
 
         log.info("auth.guest_created", user_id=user_id)
@@ -250,7 +250,7 @@ class ManagedUsers:
         within_window = started is not None and self._now() - int(started) < RENAME_WINDOW_SECONDS
         if within_window and used >= MAX_RENAMES_PER_WINDOW:
             raise TooManyRenames(
-                "That's as many name changes as one day allows. Try again tomorrow."
+                "You've changed your name too many times today. Try again tomorrow."
             )
 
     async def _record_rename(self, connection: Connection, row: Row, user_id: str) -> None:
@@ -275,7 +275,7 @@ class ManagedUsers:
         async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
             existing = list(await connection.execute_fetchall(_MANAGED_USER_BY_ID, (user_id,)))
             if not existing:
-                raise NoSuchUser("There's no such user.")
+                raise NoSuchUser("Sift couldn't find that User.")
 
             # The cap is on renaming yourself, not on an admin renaming somebody.
             if not counted_against_admin:
@@ -299,7 +299,7 @@ class ManagedUsers:
             raise UsernameTaken(
                 f"There's already a user called {cleaned!r}."
                 if counted_against_admin
-                else "That username can't be used."
+                else "You can't use that username."
             )
 
         security_event("account.renamed", user_id=user_id)
@@ -389,7 +389,7 @@ class ManagedUsers:
         """The user this operation is about: 404 for no such id, 403 for an admin."""
         row = await self._db.fetch_one(_MANAGED_USER_BY_ID, (user_id,))
         if row is None:
-            raise NoSuchUser("There's no such user.")
+            raise NoSuchUser("Sift couldn't find that User.")
         user = _user_from_row(row)
         if user.role != "guest":
             raise NotAGuestUser("only guest users are managed here")

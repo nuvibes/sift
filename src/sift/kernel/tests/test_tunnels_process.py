@@ -186,7 +186,13 @@ async def test_a_configuration_the_client_rejects_says_what_to_do(
     monkeypatch.setattr(tunnels, "run_once", fake_run)
     # A WHOLE configuration the client still refuses: the parts are all present, so the answer is
     # about the file being malformed rather than about a missing half.
-    with pytest.raises(TunnelConfigInvalid, match="use the file unchanged"):
+    with pytest.raises(
+        TunnelConfigInvalid,
+        match=(
+            r"Sift can't open this configuration file. Download it from your VPN "
+            r"provider again, and don't change it."
+        ),
+    ):
         await validate_config(_CONFIG)
 
 
@@ -224,7 +230,10 @@ async def test_a_configuration_that_opens_its_own_port_is_refused(
     monkeypatch.setattr(tunnels, "run_once", never_asked)
     carrying = _CONFIG + f"\n{section}\nBindAddress = 0.0.0.0:8080\n"
 
-    with pytest.raises(TunnelConfigInvalid, match="does more than connect"):
+    with pytest.raises(
+        TunnelConfigInvalid,
+        match=r"section in this file. Use a standard WireGuard configuration file with only",
+    ):
         await validate_config(carrying)
 
 
@@ -271,7 +280,10 @@ async def test_a_key_that_is_not_a_key_says_what_one_looks_like(
         raise AssertionError("a key of the wrong shape is refused before the client is asked")
 
     monkeypatch.setattr(tunnels, "run_once", never_asked)
-    with pytest.raises(TunnelConfigInvalid, match="isn't a key"):
+    with pytest.raises(
+        TunnelConfigInvalid,
+        match=r"in this file isn't valid\. Download the configuration file from your VPN provider again, and don't change it\.",
+    ):
         await validate_config(_CONFIG.replace(_A_KEY, "PUT-YOUR-KEY-HERE"))
 
 
@@ -290,7 +302,13 @@ async def test_a_key_that_was_masked_on_a_website_is_named_as_masked(
         raise AssertionError("a masked key is refused before the client is asked")
 
     monkeypatch.setattr(tunnels, "run_once", never_asked)
-    with pytest.raises(TunnelConfigInvalid, match="hides the key until you reveal it"):
+    with pytest.raises(
+        TunnelConfigInvalid,
+        match=(
+            r". Download the configuration file from your VPN provider, or show the key "
+            r"on their website and copy it again."
+        ),
+    ):
         await validate_config(_CONFIG.replace(_A_KEY, "*****"))
 
 
@@ -683,7 +701,10 @@ async def test_ports_that_are_taken_every_time_give_up_and_say_so(
     monkeypatch.setattr(tunnels, "start_long_lived", spawn)
     monkeypatch.setattr(TunnelProcess, "_read_handshake", lambda _self: _none())
     tunnel = TunnelProcess(spec)
-    with pytest.raises(TunnelError, match="another program on the computer running Sift"):
+    with pytest.raises(
+        TunnelError,
+        match=r"didn't start because another app was using its ports. Try turning it on again.",
+    ):
         await tunnel.start(_CONFIG)
     assert not tunnel.running() and holders.ended == []
 
@@ -788,7 +809,13 @@ async def test_a_tunnel_with_no_client_reads_no_status_and_hands_out_no_proxy() 
     download, rather than the port the last run happened to have."""
     tunnel = TunnelProcess(TunnelSpec(id="t", name="Test"))
     assert await tunnel._read_metrics() == (None, None)
-    with pytest.raises(TunnelError, match="isn't available"):
+    with pytest.raises(
+        TunnelError,
+        match=(
+            r"isn't connected. Turn it on in Settings > Sites and Tunnels, or select "
+            r"another connection."
+        ),
+    ):
         _ = tunnel.proxy_url
 
 
@@ -990,7 +1017,11 @@ def _names_both_causes_and_one_fix(said: str) -> None:
     the one people do not think of, so the sentence names it. No spaced double hyphen either: the
     words are shown on screen.
     """
-    assert "Your antivirus may have removed the program" in said, said
+    assert (
+        "Sift can't start a tunnel because its tunnel program is missing. Your "
+        "antivirus may have removed it. Allow it in your antivirus, then install "
+        "Sift again."
+    ) in said, said
     assert "install Sift again" in said, said
     assert " -- " not in said, said
 
@@ -1027,7 +1058,9 @@ async def test_a_configuration_that_cannot_be_checked_with_the_client_present_sa
     monkeypatch.setattr(tunnels, "run_once", refuse)
     monkeypatch.setattr(tunnels, "_client_is_present", lambda: True)
 
-    with pytest.raises(TunnelConfigInvalid, match="Try saving the tunnel again"):
+    with pytest.raises(
+        TunnelConfigInvalid, match=r"Sift couldn't check the tunnel. Try saving it again."
+    ):
         await validate_config(_CONFIG)
 
 

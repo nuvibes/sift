@@ -142,8 +142,8 @@ class EgressRouter:
             raise TunnelError(
                 why
                 or (
-                    "Nothing was sent, because the tunnel chosen for this connection has been "
-                    "deleted. Choose another tunnel, then try again."
+                    "Sift didn't connect because the tunnel for this connection was deleted. Select"
+                    " another tunnel, then try again."
                 )
             )
         async with tunnel.lease() as proxy:

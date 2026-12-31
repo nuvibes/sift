@@ -68,10 +68,10 @@ def _assessor(store: Storage, hub: settings_hub.SettingsService) -> Any:
         # fact about the library, and a match against a hidden file is still a match.
         admin_id = await store.access.an_admin()
         if admin_id is None:
-            raise swap.SwapRefused("There's no admin to receive a swap on this device.")
+            raise swap.SwapRefused("There's no admin to receive a Swap on this device.")
         viewer = await store.access.load_viewer(admin_id)
         if viewer is None:
-            raise swap.SwapRefused("There's no admin to receive a swap on this device.")
+            raise swap.SwapRefused("There's no admin to receive a Swap on this device.")
         duplicates = DuplicateReads(store.database)
         held = swap_diff.held_from(await duplicates.fingerprints())
         rule = swap_diff.NearRule.from_bound(await dedup_service.bound_rule(hub))

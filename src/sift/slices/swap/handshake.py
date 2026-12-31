@@ -58,16 +58,12 @@ SWAP_SESSION = "swap_session"
 #: Silence from the other side for this long cuts the session off. See `session.py`.
 WATCHDOG_SECONDS = 10.0
 
-#: How long a session waits on the other side when all it hears is pings: a Sift that keeps the
-#: line open and does nothing else holds this side's listener and tunnel, and is let go. Time
-#: this side's own person takes (comparing the code, choosing what to take) is never counted.
-#: Nor is time cut off: a session cut off waits for its token to run out.
+#: How long a session waits on the other side when all it hears is pings, so an idle Sift doesn't
+#: hold the listener and the tunnel. Time a person takes on this side, and time cut off, isn't counted.
 IDLE_SECONDS = 60 * 60
 
-#: How long past the last frame that moved something a side still landing what it received keeps
-#: the session alive: it says `busy` in place of a ping while it lands, and this side counts that,
-#: and only that, as the other side at work. A side that only ever says busy is let go once this
-#: is spent and the idle limit after it.
+#: How long `busy`, said in place of a ping by a side still landing what it received, keeps the
+#: session alive after the last frame that moved something. The idle limit follows it.
 BUSY_MOST = 24 * 60 * 60
 
 #: How often each side says it is still there, on the control connection.
@@ -149,7 +145,7 @@ CUT_HOSTING_LOST = "hosting_lost"
 
 #: What the session's task says of itself on Activity: before the other side is there, and cut off.
 WAITING_NOTE = "Waiting for the other person to join"
-CUT_OFF_NOTE = "Connection lost, waiting for the other person"
+CUT_OFF_NOTE = "Connection lost. Waiting for the other person"
 
 #: The code is this many characters of base32.
 CODE_LENGTH = 6
@@ -237,42 +233,36 @@ _STATE_OF = {
 #: What the session's task says when the swap did not happen or did not finish: the task fails with
 #: it. Done, and an end either person pressed, are not failures.
 FAILED_WORDS = {
-    LOST: "The connection was lost.",
-    EXPIRED: "The token ran out before anyone joined, so nothing was sent.",
-    REFUSED: "The codes didn't match, so nothing was sent.",
-    WRONG_DEVICE: "A different device answered the token, so nothing was sent.",
-    USED: "That token has been used already, so nothing was sent.",
-    TRIED: "The token was tried too often, so nothing was sent. Start a new swap.",
-    OLDER: "The other person's Sift can't send files back, so nothing was sent.",
+    LOST: "The Swap lost its connection.",
+    EXPIRED: "The token expired before anyone joined.",
+    REFUSED: "The codes didn't match, so Sift didn't send anything.",
+    WRONG_DEVICE: "A different device used the token, so Sift didn't send anything.",
+    USED: "That token was already used. Ask for a new one.",
+    TRIED: "There were too many attempts to use this token. Start a new Swap.",
+    OLDER: "The other person's version of Sift can't exchange files. Ask them to update Sift.",
     THEIRS_OLDER: (
-        "The other person's Sift is older than yours, so nothing was sent. Ask the other person "
-        "to update Sift, then swap again."
+        "The other person's version of Sift is too old. Ask them to update Sift, then swap again."
     ),
-    MINE_OLDER: (
-        "Your Sift is older than the other person's, so nothing was sent. Update Sift, then swap "
-        "again."
-    ),
+    MINE_OLDER: ("Your version of Sift is too old. Update Sift, then swap again."),
     DISK_FULL: (
-        "This device ran out of disk space, so the swap stopped. Free some space, then swap again."
+        "This device ran out of disk space, so the Swap stopped. Free up disk space, then"
+        " swap again."
     ),
     NOT_TAKEN: (
-        "The other person's Sift didn't accept that token, so nothing was sent. The token may be "
-        "from a swap that has ended, so ask for the one on the other person's screen now."
+        "The other person's Sift didn't accept that token. It may be from a Swap that"
+        " ended, so ask for a new one."
     ),
     NOT_REACHED: (
-        "Sift couldn't reach the other person's Sift, so nothing was sent. Join again with the token "
-        "on the other person's screen."
+        "Sift couldn't connect to the other person's Sift. Join again with the token on"
+        " the other person's screen."
     ),
     TUNNEL_DOWN: (
-        "Your tunnel couldn't carry the swap, so nothing was sent. Check your tunnel in Settings > "
-        "Sites and Tunnels, then join again."
+        "Your tunnel couldn't connect. Check it in Settings > Sites and Tunnels, then join again."
     ),
-    DEVICE_KEY: (
-        "Sift couldn't open the key for your device id, so nothing was sent. Try the swap again."
-    ),
+    DEVICE_KEY: ("Sift couldn't open the key for your device ID. Try again."),
     OTHER_GUEST: (
-        "A different device tried to join this swap, so Sift refused the device and sent "
-        "nothing. Swap again to get a new token."
+        "A different device tried to join this Swap, so Sift blocked it. Swap again to"
+        " get a new token."
     ),
 }
 
@@ -291,28 +281,27 @@ _CODE_CONTEXT = b"sift-swap-code-2"
 _KEY_CONTEXT = b"sift-swap-key-2"
 
 #: What the screens say when a swap cannot start. Each is shown as it is.
-NO_TUNNEL = "A swap goes through a tunnel on your side too. Choose a tunnel, then join again."
+NO_TUNNEL = "You need a tunnel to join a Swap. Select one, then join again."
 #: The saved keys are open and this device's own is not among them, as after a password reset, or
 #: is not its id's: nothing but a reset of the id gives a swap a key to sign with.
 DEVICE_KEY_GONE = (
-    "Sift can't open the key for your device id, so you can't swap. In Settings > Swaps, open the "
-    "three dots next to your device id and press Reset device id, then try again."
+    "Sift can't open the key for your device ID. In Settings > Swaps, open the three"
+    " dots next to your device ID and click Reset device ID, then try again."
 )
 #: A guest tunnel on the server the token names, or leaving from its address, has its dial answered
 #: by that server and never reaches them. Refused before dialling (`SwapSessions.join`).
 SAME_SERVER = (
-    "Your tunnel and the other person's tunnel use the same VPN server. Choose a tunnel on "
-    "another VPN server."
+    "You and the other person are using the same VPN server. Select a tunnel to a different one."
 )
 
 PAUSED = (
-    "All tasks are paused, and a swap runs as a task. Press Resume all tasks in Settings > Tasks "
-    "and Activity, then try again."
+    "All tasks are paused, and a Swap is a task. Click Resume all tasks in Settings >"
+    " Tasks and Activity, then try again."
 )
 
 #: A swap both ways asks for a folder beside Start, and the guest's files with its They match.
-NO_FOLDER = "Choose a folder to put received files in."
-CHOOSE_FIRST = "Choose what to send, then press They match."
+NO_FOLDER = "Choose a folder for the files you receive."
+CHOOSE_FIRST = "Choose what to send, then click They match."
 
 
 def no_room_words(folder: str | None) -> str:
@@ -320,11 +309,11 @@ def no_room_words(folder: str | None) -> str:
     where = (
         f'the disk the folder "{folder}" is on'
         if folder
-        else "the disk where Sift keeps received files until they're added to your library"
+        else "the disk Sift uses for files it hasn't added to your library yet"
     )
     return (
-        f"There isn't enough free space on {where} for these files. Take fewer, or free some "
-        "space, then try again."
+        f"There isn't enough free space for these files on {where}. Select fewer files or"
+        " free up disk space, then try again."
     )
 
 
@@ -378,7 +367,7 @@ class OtherVersion(ProtocolError):
     """The other side speaks another version of the swap. `theirs` is the one it said."""
 
     def __init__(self, theirs: int) -> None:
-        super().__init__("a swap of another version")
+        super().__init__("a Swap of another version")
         self.theirs = theirs
 
     @property
@@ -465,7 +454,7 @@ def _side_of(frame: Mapping[str, Any]) -> tuple[str, _Side, dict[str, Any]]:
     )
     device = frame.get("device")
     if not isinstance(device, str) or device != device_id_of(public):
-        raise ProtocolError("a side whose device id isn't its key's")
+        raise ProtocolError("a side whose device ID isn't its key's")
     return device, side, dict(frame.get("says", {}))
 
 
