@@ -1207,10 +1207,10 @@ async def test_the_boot_sweep_leaves_an_empty_root_alone_and_survives_one_it_can
     await pool._sweep_stale_workspaces()
     assert asked == []
 
-    def refuse(_root: Path) -> list[str]:
+    def refuse(_self: Workspaces) -> list[str]:
         raise PermissionError("the cache folder is not ours to read")
 
-    monkeypatch.setattr(worker_pool, "_directories_under", refuse)
+    monkeypatch.setattr(Workspaces, "job_ids", refuse)
     await pool._sweep_stale_workspaces()
     assert workspaces.root.is_dir()
 

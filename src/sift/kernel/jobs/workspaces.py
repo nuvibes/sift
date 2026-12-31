@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
 
 from sift.kernel.log import get_logger
@@ -57,6 +58,24 @@ class Workspaces:
         # nosemgrep: sift-no-file-removal-outside-delete-trash
         shutil.rmtree(path, ignore_errors=True)
         log.info("job.workspace.swept", job_id=job_id)
+
+    async def sweep_left_over(
+        self, unfinished: Callable[[list[str]], Awaitable[Iterable[str]]]
+    ) -> None:
+        """At boot: remove the directories of the jobs `unfinished` does not answer with."""
+        try:
+            named = await asyncio.to_thread(self.job_ids)
+            if named:
+                self.sweep_all_but(await unfinished(named))
+        except FileNotFoundError:
+            return  # nothing has ever asked for a workspace on this machine
+        except Exception:
+            log.exception("jobs.workspaces.sweep_failed")
+
+    @waits_on_storage
+    def job_ids(self) -> list[str]:
+        """The jobs that have a directory here."""
+        return [entry.name for entry in self._root.iterdir() if entry.is_dir()]
 
     def sweep_all_but(self, keep: Iterable[str]) -> int:
         """Remove every workspace whose job is not in `keep`, at boot; returns how many went."""

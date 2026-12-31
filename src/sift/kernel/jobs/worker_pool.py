@@ -366,16 +366,8 @@ class WorkerPool:
     async def _sweep_stale_workspaces(self) -> None:
         """At boot, while nothing is claimed, remove the directories of jobs not coming back."""
         workspaces = None if self._capabilities is None else self._capabilities.workspaces
-        if workspaces is None:
-            return
-        try:
-            named = await asyncio.to_thread(_directories_under, workspaces.root)
-            if named:
-                workspaces.sweep_all_but(await self._queue.unfinished_among(named))
-        except FileNotFoundError:
-            return  # nothing has ever asked for a workspace on this machine
-        except Exception:
-            log.exception("jobs.workspaces.sweep_failed")
+        if workspaces is not None:
+            await workspaces.sweep_left_over(self._queue.unfinished_among)
 
     async def stop(self) -> None:
         """Stop taking work, let what is in flight finish, then go.
@@ -971,8 +963,3 @@ def _summarized(*args: Any, **kwargs: Any) -> dict[str, Any]:
     said = summary(*args, **kwargs)
     log.info("job.summary", **said)
     return said
-
-
-def _directories_under(root: Path) -> list[str]:
-    """The names of the directories directly under `root`."""
-    return [entry.name for entry in root.iterdir() if entry.is_dir()]
