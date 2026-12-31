@@ -572,6 +572,25 @@ describe('the update switch', () => {
 		flushSync();
 		expect(now!.disabled).toBe(false);
 	});
+
+	it('gives Check now back where there is no list to check, and says no moment for it', async () => {
+		const said =
+			"Sift has no list of releases to check, so it can't tell you about a newer version.";
+		withWhen('press');
+		await settled();
+		const now = [...host.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
+			one.textContent?.includes(COPY.checking.now)
+		);
+		now!.click();
+		await settled();
+		expect(now!.disabled).toBe(true);
+
+		updates.state = { ...NOTHING_KNOWN, last_checked: 0, last_check: said };
+		flushSync();
+		expect(now!.disabled).toBe(false);
+		expect(text()).toContain(said);
+		expect(text()).not.toContain('Last checked');
+	});
 });
 
 it('copies the version when it is pressed, the one copy helper the file name uses', async () => {

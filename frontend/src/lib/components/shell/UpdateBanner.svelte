@@ -47,7 +47,7 @@
 		if (!session.isAdmin || !known?.current_version) return;
 		/* The pane draws a newer version's notes over these. */
 		const hasNotes = !known.notes && known.installed_notes.trim() !== '';
-		void sayUpdated(known.current_version, hasNotes, known.last_checked > 0);
+		void sayUpdated(known.current_version, hasNotes, known.last_checked > 0 || !!known.last_check);
 	});
 
 	/** `checked`: before the first check after a start, whether there are notes isn't known. */

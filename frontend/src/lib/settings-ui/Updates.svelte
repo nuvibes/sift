@@ -144,11 +144,13 @@
 	});
 	/* The run is over when the check's time MOVES, not when the answer is merely read again: the
 	   bell rings as the run is queued too, and that re-read carries the old time in a new
-	   object; ending the wait there would leave Last checked where it was until a reload. */
+	   object; ending the wait there would leave Last checked where it was until a reload. Where
+	   there is no list to check no time ever moves, and any answer ends the wait. */
 	let checkedAt: number | null | undefined;
 	$effect(() => {
 		const at = current?.last_checked;
-		if (at === checkedAt) return;
+		const noList = at === 0 && !!current?.last_check;
+		if (at === checkedAt && !noList) return;
 		checkedAt = at;
 		checking = false;
 	});

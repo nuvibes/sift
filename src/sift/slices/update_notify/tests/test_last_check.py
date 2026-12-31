@@ -3,11 +3,20 @@
 
 from __future__ import annotations
 
+from functools import partial
+from typing import Any
+
 import pytest
 
 from sift.kernel.system_proxy import ProxyTrouble
 from sift.slices.settings_hub.service import SettingsService
-from sift.slices.update_notify.service import UNREAD, Release, UpdateService
+from sift.slices.update_notify.service import (
+    NO_LIST,
+    UNREAD,
+    Release,
+    UpdateService,
+    fetch_release,
+)
 from sift.slices.update_notify.tests.test_service import (
     CURRENT,
     NEWER,
@@ -51,6 +60,26 @@ async def test_a_newer_release_says_so(settings: SettingsService) -> None:
 
     assert said == f"Sift {NEWER} is available."
     assert (await service.report()).last_check == said
+
+
+async def test_a_sift_with_no_list_never_says_it_could_not_read_one(
+    settings: SettingsService,
+) -> None:
+    """Started without the desktop app, Sift is given no list of releases and asks for none."""
+
+    def never() -> Any:
+        raise AssertionError("a session was opened with no list to read")
+
+    service = UpdateService(settings, partial(fetch_release, never, None))
+
+    said = await service.check()
+
+    assert said == f"{NO_LIST}."
+    assert UNREAD not in said
+    report = await service.report()
+    assert report.last_check == said
+    # Nothing was checked, so no moment is said for it.
+    assert report.last_checked == 0
 
 
 async def test_a_feed_not_read_says_so_and_never_reads_as_current(

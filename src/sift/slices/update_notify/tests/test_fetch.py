@@ -14,6 +14,7 @@ import pytest
 
 from sift.slices.update_notify.service import (
     MAX_FEED_BYTES,
+    NoReleaseList,
     Release,
     fetch_release,
 )
@@ -113,7 +114,8 @@ async def test_the_release_page_is_kept_only_when_it_is_https(wire: Recorded) ->
 async def test_no_feed_means_no_request_at_all(wire: Recorded) -> None:
     """A backend started without a feed, from a source checkout, checks nothing."""
     for nothing in (None, ""):
-        assert await fetch_release(wire.open, nothing) is None
+        with pytest.raises(NoReleaseList):
+            await fetch_release(wire.open, nothing)
     assert wire.url == ""
 
 

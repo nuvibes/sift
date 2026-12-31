@@ -126,6 +126,16 @@ describe('an update', () => {
 		[
 			'the pane shows the notes of a newer version',
 			{ notes: 'Faster thumbnails.', installed_notes: '', dismissed: true, update_available: true }
+		],
+		[
+			'there is no list of releases to check',
+			{
+				installed_notes: '',
+				latest_version: null,
+				last_checked: 0,
+				last_check:
+					"Sift has no list of releases to check, so it can't tell you about a newer version."
+			}
 		]
 	])('promises no notes where %s', async (_why, state) => {
 		seen.set('notice.updated', '1.3.0');

@@ -31,7 +31,7 @@ export interface UpdateState {
 	installed_notes: string;
 	/** The release's own page, https only, or empty. The notes may link to it. */
 	release_page: string;
-	/** Unix time of the last attempt, or 0 if none has happened. */
+	/** Unix time of the last attempt, or 0 if none has happened or there is no list to check. */
 	last_checked: number;
 	dismissed: boolean;
 	/** What the last check found, in the server's own sentence; null before any check. */

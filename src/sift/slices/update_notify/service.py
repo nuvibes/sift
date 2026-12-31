@@ -43,11 +43,18 @@ MAX_PAGE_CHARS = 2048
 #: What the task's row says when the feed was not read.
 UNREAD = "Sift couldn't read the list of Sift releases"
 
+#: What it says where Sift was started with no address to read one from: outside the desktop app.
+NO_LIST = "Sift has no list of releases to check, so it can't tell you about a newer version"
+
 DISMISSED_KEY = "updates.dismissed_version"
 ENABLED_KEY = "updates.check_for_new_versions"
 
 #: Injected so the check can be exercised without a network.
 Fetcher = Callable[[], Awaitable["Release | None"]]
+
+
+class NoReleaseList(Exception):
+    """Sift was given no address of a list of releases, so none was asked for."""
 
 
 class SessionFactory(Protocol):
@@ -124,6 +131,7 @@ class UpdateService:
         self._clock = clock
         self._known: Release | None = None
         self._trouble: ProxyTrouble | None = None
+        self._no_list = False
         self._last_checked: int = 0
         self._said: str | None = None
         self._lock = asyncio.Lock()
@@ -151,8 +159,12 @@ class UpdateService:
         """Read the feed once, stamping the attempt whether or not it worked."""
         self._last_checked = int(self._clock())
         self._trouble = None
+        self._no_list = False
         try:
             release = await self._fetch()
+        except NoReleaseList:
+            # Nothing was checked, so no moment is kept for it.
+            self._no_list, self._last_checked, release = True, 0, None
         except ProxyTrouble as trouble:
             self._trouble, release = trouble, None
         if release is not None and release != self._known:
@@ -163,6 +175,8 @@ class UpdateService:
 
     def _found_words(self, found: Release | None, report: UpdateReport) -> str:
         """The one sentence for what a check found: the task's row and the Updates pane both say it."""
+        if self._no_list:
+            return f"{NO_LIST}."
         if found is None:
             return self._trouble.after(UNREAD) if self._trouble is not None else f"{UNREAD}."
         if report.update_available:
@@ -211,10 +225,11 @@ async def fetch_release(
     open_direct: SessionFactory = _direct_session,
 ) -> Release | None:
     """Read the newest published release from `feed_url`, or None if it could not be read.
-    Raises ProxyTrouble when the system's proxy is what failed, so the reason can be said."""
+    Raises ProxyTrouble when the system's proxy is what failed, so the reason can be said, and
+    NoReleaseList with no address to read from."""
     if not feed_url:
         log.info("update.no_feed")
-        return None
+        raise NoReleaseList
     literal = _given_as_an_address(feed_url)
     try:
         async with (
@@ -280,8 +295,10 @@ __all__ = [
     "MAX_FEED_BYTES",
     "MAX_NOTES_CHARS",
     "MAX_PAGE_CHARS",
+    "NO_LIST",
     "UNREAD",
     "Fetcher",
+    "NoReleaseList",
     "Release",
     "SessionFactory",
     "SettingsStore",
