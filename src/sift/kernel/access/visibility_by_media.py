@@ -436,6 +436,13 @@ FILL_FIRST_PAGE = 100
 #: The pause while a share's counts are owed past its press: those files are folded first.
 OWED_PAUSE_SECONDS = 1.0
 
+#: Whether the counts are of another moment than the rows: some are owed, or a User is still being
+#: filed or counted for the first time, whose pages would count again what is counted here.
+UNSETTLED = (
+    "SELECT 1 FROM visibility_refill UNION ALL SELECT 1 FROM visibility_filing UNION ALL "  # noqa: S608
+    + visibility_settled.ANY_OWED
+)
+
 # The last file of the next page, in id order; NULL when nothing is left.
 _NEXT_UPTO = "SELECT MAX(id) AS upto FROM (SELECT id FROM assets WHERE id > ? ORDER BY id LIMIT ?)"
 
@@ -515,14 +522,15 @@ async def fill_page(
     connection: Connection, limit: int = FILL_PAGE, fill: Fill = BY_MEDIA
 ) -> bool | None:
     """Count the next `limit` files of one set in this write. True when more is left, False when
-    its counts are whole, None when a share's counts are owed and this page waits for their fold."""
+    its counts are whole, None while this page waits for the counts to settle (`UNSETTLED`)."""
     held = next(iter(await connection.execute_fetchall(fill.sql(_HELD))), None)
     if held is None or held["done"]:
         return False
     if held["upto"] == STALE:
         # Its rows go first (`_drop_stale`): nothing is counted on top of them.
         return True
-    if await connection.execute_fetchall(visibility_settled.ANY_OWED):
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    if await connection.execute_fetchall(UNSETTLED):
         return None
     after = str(held["upto"])
     rows = list(await connection.execute_fetchall(_NEXT_UPTO, (after, limit)))
@@ -653,13 +661,13 @@ before_commit(wake_columns)
 # --- the fourth set held to a recount after start-up --------------------------------------------
 
 # How many rows of one kind the facts give and the counts lack, or the other way round. No row while
-# a count is owed: asked in the same read, so a write that lands meanwhile is never taken for a fault.
+# the counts are `UNSETTLED`: asked in the same read, so a write that lands meanwhile is no fault.
 _APART = (
     "SELECT (SELECT COALESCE(SUM(ABS(one.apart)), 0) FROM (SELECT SUM(side) AS apart FROM ("  # noqa: S608
     "SELECT 1 AS side, user_id, object_id, permitted, concealed FROM (<<ROWS>>)"
     " UNION ALL SELECT -1, user_id, object_id, permitted, concealed FROM viewer_entity_counts"
     " WHERE kind = :kind) GROUP BY user_id, object_id, permitted, concealed) one) AS apart"
-    " WHERE NOT EXISTS (" + visibility_settled.ANY_OWED + ")"
+    " WHERE NOT EXISTS (" + UNSETTLED + ")"
 )
 
 
@@ -673,7 +681,7 @@ async def columns_whole(database: Database) -> bool:
 
 
 async def _rows_apart(database: Database, one: Counted) -> int:
-    """The rows of one kind out of step with a recount, asked once no count is owed."""
+    """The rows of one kind out of step with a recount, asked once the counts are settled."""
     from sift.kernel.access.visibility_kinds import _every_kind_joined
     from sift.kernel.access.visibility_tables import _ENTITY_COUNT_ROWS_ONE
 

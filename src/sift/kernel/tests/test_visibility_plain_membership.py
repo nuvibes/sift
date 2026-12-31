@@ -119,6 +119,8 @@ async def _tagging_steps(tmp_path: Path, files: int, granted: bool) -> int:
     try:
         await database.connect()
         await database.initialize_schema()
+        # What runs behind the start is no part of the write.
+        await database.after_boot_settled()
         tag = new_id()
         await database.execute(_KINDS["tag"][0], (tag, "fifty", "fifty"))
         if granted:

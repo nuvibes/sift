@@ -6,6 +6,7 @@ A press that shows them more files its rows after it the same way, seeing less u
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import pytest
 
 from sift.kernel.access import (
     visibility,
+    visibility_by_media,
     visibility_deferred,
     visibility_refill,
     visibility_settled,
@@ -340,6 +342,40 @@ async def test_a_write_during_a_refill_moves_no_count_past_it(library: Library) 
     assert await _wrong(database) == []
 
 
+@pytest.mark.parametrize("work", ["fill", "check"])
+async def test_the_filter_panels_counts_wait_for_a_user_still_being_counted(
+    library: Library, monkeypatch: pytest.MonkeyPatch, work: str
+) -> None:
+    """A folder renamed while a User's files are counted for the first time had the ones past the
+    page reached counted twice; the start's check took that User's counts so far for a fault."""
+    lib, database = library
+    await database.after_boot_settled()
+    monkeypatch.setattr(visibility_by_media, "OWED_PAUSE_SECONDS", 0.01)
+    for role in ("guest", "admin"):
+        await database.execute("UPDATE users SET role = ? WHERE id = ?", (role, lib.admin))
+    marker = None
+    while marker is None or not marker["after"]:
+        assert await visibility_refill.next_page(database)
+        marker = await database.fetch_one("SELECT after FROM visibility_refill")
+    if work == "fill":
+        await database.execute(visibility_by_media.COLUMN_STALED)
+        await asyncio.sleep(0)
+    behind = asyncio.create_task(
+        visibility_by_media.fill_in_background(database)
+        if work == "fill"
+        else visibility_by_media.check_columns(database)
+    )
+    await asyncio.sleep(0.5)
+    assert not behind.done()
+    if work == "check":
+        assert await visibility_by_media.columns_whole(database), "no count was called a fault"
+    while await visibility_refill.next_page(database):
+        pass
+    await asyncio.wait_for(behind, 60)
+    assert await visibility_by_media.columns_whole(database)
+    assert await _wrong(database) == []
+
+
 async def _press_steps(tmp_path: Path, files: int) -> list[int]:
     """The steps of three presses that show a User more of a library of `files` files: a role
     given, an admin added, a whole-library grant. Each is its filing, never its files."""
@@ -350,6 +386,8 @@ async def _press_steps(tmp_path: Path, files: int) -> list[int]:
     statement_budget().heard = heard
     await database.connect()
     await database.initialize_schema()
+    # What runs behind the start is no part of a press.
+    await database.after_boot_settled()
     presses = (
         [("UPDATE users SET role = 'admin' WHERE id = ?", (lib.guests[0],))],
         [(_ADD_USER, (new_id(), "late-admin", "admin"))],
