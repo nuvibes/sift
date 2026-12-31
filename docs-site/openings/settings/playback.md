@@ -1,14 +1,12 @@
-Use Playback to choose how videos and photos play in the player, the popout and Theater. To open it, go to [Settings > Playback](/settings/playback).
+Choose how videos and photos play in the players and Theater. To open these settings, go to [Settings > Playback](/settings/playback).
 
 ![The Playback pane in Settings](../../../assets/screens/settings-playback.jpg)
 
-## On this pane
+## On this page
 
-The pane draws these groups, in this order:
-
-- **Where you left off**: whether a video starts where you stopped, for which videos, and whether Repeat all includes photos.
-- **Converted videos**: the largest size Sift converts a video to, and the space its converted copies may take.
-- **Screenshots**: what happens when you take a screenshot of a video, and where a saved one goes.
-- **Popout**: whether a video keeps playing in the Mini player when you leave the popout.
-- **Remote**: whether a phone signed in as you can control this browser.
-- **Theater**: the layout Theater opens with, autoplay and how long each cell plays.
+- **Where you left off**: choose whether videos resume where you stopped, and whether Repeat all includes photos.
+- **Converted videos**: set the maximum resolution for transcoded videos, and how much space they can take.
+- **Screenshots**: choose what happens when you take a screenshot, and where Sift saves it.
+- **Popout**: choose whether videos keep playing in the Mini player when you leave the popout player.
+- **Remote**: choose whether you can control this browser from your phone.
+- **Theater**: choose the default layout, whether videos start playing automatically, and how long each cell shows a file.

@@ -1,29 +1,29 @@
-Use Faces to set up face recognition, check who Sift can recognize, and move facial fingerprints between Sift libraries. To open it, go to [Settings > Faces](/settings/faces).
+Set up facial recognition, see who Sift can recognize, and share facial fingerprints between Sift libraries. To open these settings, go to [Settings > Faces](/settings/faces).
 
-You can also subscribe to a facial fingerprints file published at a web address. Sift checks the address once a day for a newer file and sends nothing about your library. A newer file replaces the older one, and the people and faces you confirmed stay.
+You can also subscribe to a facial fingerprints file that someone publishes online. Sift checks for a new version once a day and doesn't send anything about your library. New versions replace the old one, and you keep the People and faces you confirmed.
 
-The InsightFace models, or YuNet and ArcFace when you choose Permissive, run on the computer running Sift.
+Facial recognition runs on the computer running Sift. It uses the InsightFace models, or YuNet and ArcFace if you choose Permissive.
 
 ![The Faces pane in Settings](../../../assets/screens/settings-faces.jpg)
 
-## On this pane
+## On this page
 
-The first rows, with no heading, hold the switch, how thorough Sift is, when it runs, and **More settings**. The switch is only here. Identify settings on Tasks and Activity says whether it's on. Then the pane draws these groups, in this order:
+At the top, you can turn on facial recognition, choose how thorough it should be and when it runs, or open **More settings**. Below that:
 
-- <a id="faces.people"></a>**People Sift can recognize**: everyone Sift can recognize from faces or starter pictures, so you can check before adding someone. Type in the box over the list to find someone by name.
-- <a id="faces.waiting"></a>**Waiting for a matching face**: people from a facial fingerprints file or a folder that no face in your library matches yet. Each line shows how many faces it holds, how many were confirmed, and the file or folder it came from.
-- <a id="faces.packs"></a>**Facial fingerprints**: what Sift learned from the faces of the people it can recognize. They move between Sift libraries as one file, without any of your files.
-- <a id="faces.folder"></a>**Creating facial fingerprints**: teach Sift many people together from photos you already keep, one subfolder for each person.
+- <a id="faces.people"></a>**People Sift can recognize**: see everyone Sift can recognize from confirmed faces or starter pictures. Use the search box to find someone by name.
+- <a id="faces.waiting"></a>**Waiting for a matching face**: see People from a facial fingerprints file or folder who haven't matched a face in your library yet. Each one shows its number of faces, how many are confirmed, and the file or folder it came from.
+- <a id="faces.packs"></a>**Facial fingerprints**: import or export the facial fingerprints of the People Sift can recognize. The file doesn't include your media.
+- <a id="faces.folder"></a>**Creating facial fingerprints**: teach Sift to recognize several People at the same time from a folder of photos, with one subfolder for each Person.
 - **Start over**: delete every face Sift found.
 
-## Rows the pane draws by hand
+## Other options
 
-- <a id="faces.more"></a>**More settings**: **Edit** opens the device and models, the lowest face quality and the longest time on one file. It also holds **Group faces again** and **Identify all files again**. A download that can't connect shows why and what to check. It uses the proxy set in Windows, or in `HTTPS_PROXY`. A proxy set by an automatic configuration script isn't read.
-- <a id="faces.starters"></a>**Add starter pictures from stash-boxes**: **Add** keeps up to five stash-box pictures of a person linked to a stash-box who has no confirmed faces.
-- **Remove** and **Create a person**, at the end of each row waiting for a matching face, forget their facial fingerprints or create that person now. Nothing in your library changes when you remove one.
-- <a id="faces.pack-import"></a>**Import a facial fingerprints file**: **Import file** opens the file chooser. Sift can then recognize the people in the file, and nothing is added to your library.
-- <a id="faces.subscribe"></a>**Subscribe to a facial fingerprints file**: give a name and the https address of a file another Sift library publishes, and **Subscribe**. While face recognition is on, Sift checks each address once a day. Each row shows its host, how many people it holds, when it was last checked and what happened. A check that fails says why and keeps what the file brought. **Pause**, **Check now** and **Remove** are on each row. **Remove** asks whether to keep what the file brought or remove it too, with an Undo in History.
-- <a id="faces.pack-export"></a>**Export your library's facial fingerprints**: **Export** saves what Sift learned about everyone it can recognize as one file. **Choose people** picks who goes in it, with **Include everyone, except the people you pick** or **Include only the people you pick**. Sift remembers your choice. Anyone with fewer than 20 confirmed faces shows a strength bar there, because Sift recognizes them less surely. The file carries each person's count, so the library that imports it shows the same bar.
-- <a id="faces.pack-pictures"></a>**Include their face pictures**: facial fingerprints are numbers made by one face model, and a Sift set to a different model can't compare them. With the pictures in the file, the other library measures the faces again with its own model, so the file works anywhere. Without them, the file holds no picture of a real face.
-- <a id="faces.folder-import"></a>**Create facial fingerprints from a folder**: **Import folder** opens the folder chooser. Sift keeps the face it learns from each photo and never adds the photo to your library.
-- <a id="faces.forget"></a>**Face data**: **Delete face data** deletes every face Sift found and everything it learned from them. Your files aren't touched.
+- <a id="faces.more"></a>**More settings**: click **Edit** to change the device, models, minimum face quality and time limit for each file. You can also use **Group faces again** and **Identify all files again**. If a model doesn't download, Sift shows why and what to check. Sift uses the proxy from Windows or `HTTPS_PROXY`, but not from an automatic configuration script.
+- <a id="faces.starters"></a>**Add starter pictures from stash-boxes**: click **Add** to download up to five pictures of each Person who has a stash-box link but no confirmed faces.
+- **Remove** and **Create a person**: for anyone waiting for a matching face, delete their facial fingerprints or add them to People now. Removing one doesn't change your library.
+- <a id="faces.pack-import"></a>**Import a facial fingerprints file**: click **Import file** to teach Sift to recognize the People in the file. This doesn't add anything to your library.
+- <a id="faces.subscribe"></a>**Subscribe to a facial fingerprints file**: enter a name and the https address of the file, then click **Subscribe**. Sift checks for updates once a day while facial recognition is on. Each subscription shows its number of People and when Sift last checked it. If a check fails, Sift shows why and keeps the current version. You can use **Pause**, **Check now** or **Remove** on each one. When you remove a subscription, you can choose to keep the facial fingerprints it added.
+- <a id="faces.pack-export"></a>**Export your library's facial fingerprints**: click **Export** to save everyone Sift can recognize to one file. To choose who to include, click **Choose people**, then **Include everyone, except the people you pick** or **Include only the people you pick**. Sift is less accurate for People with fewer than 20 confirmed faces, so they show a strength bar. The same bar shows in the library that imports the file.
+- <a id="faces.pack-pictures"></a>**Include their face pictures**: facial fingerprints only work with the model that created them. Including the pictures lets a Sift library with a different model use the file too. If you leave this off, the file doesn't include any pictures of faces.
+- <a id="faces.folder-import"></a>**Create facial fingerprints from a folder**: click **Import folder** and choose a folder. Sift learns the face in each photo, but doesn't add the photos to your library.
+- <a id="faces.forget"></a>**Face data**: click **Delete face data** to delete every face Sift found and every facial fingerprint. This doesn't change your files.

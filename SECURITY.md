@@ -1,20 +1,20 @@
 # Security
 
-This page covers how to report a vulnerability in Sift, what Sift protects, and how to check that a
-download is a real release.
+This page explains how to report a vulnerability, what Sift protects against, and how to verify a
+download.
 
 ## Report a vulnerability
 
-Report it privately, never as a public issue. Use GitHub's
+Report vulnerabilities privately, never as a public issue. Use GitHub's
 [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)
 on this repository: open the **Security** tab and click **Report a vulnerability**. Only the
 maintainers can read the thread it opens.
 
-Include the version, what an attacker can do, and the smallest way to reproduce it. A short proof
-of concept is welcome. Leave out passwords, keys and media from a real library.
+Include the version, what an attacker can do, and the simplest way to reproduce it. A short proof of
+concept helps. Don't include passwords, keys or media from a real library.
 
-You'll get an acknowledgment within a week. If the maintainers confirm the report, they tell you
-when the fix ships and, unless you'd rather they didn't, credit you in the advisory. Test only against a Sift you
+You'll get a reply within a week. If the maintainers confirm the problem, they'll tell you when the
+fix is due and credit you in the advisory, unless you ask them not to. Only test against a Sift you
 run yourself.
 
 ## What Sift protects
@@ -136,20 +136,19 @@ From a source checkout, run `uv run sift-admin reset-password`. The reset keeps 
 deletes that User's saved Cookies, because nothing can open them without the old password. The
 command says so and asks before it changes anything.
 
-## If you think somebody got in
+## If you think someone has access to your Sift
 
-1. Change the admin's password. That ends every session the admin had.
-2. Sign everyone out, so every User signs in again, and change the password of any User you're
-   unsure of.
-3. Look at **Where you're signed in**, and remove invites and sign-in codes you don't recognize.
-4. Read the security lines in Settings, **Logs**. Sift writes each refusal from outside there, the
-   first of each kind at once and the rest as a count every minute per caller.
-5. If you restore a backup made before the break-in, its sessions, passwords and invites come back
-   with it. Do steps 1 and 2 again afterwards.
+1. Change the admin's password. This signs the admin out everywhere.
+2. Sign everyone out, and change the password of any User you're not sure about.
+3. Open **Where you're signed in**, and remove any invites and sign-in codes you don't recognize.
+4. Check the security lines in Settings, **Logs**. Sift logs the first request it refuses from outside
+   your network immediately, then a count every minute for each caller.
+5. If you restore a backup from before this happened, its sessions, passwords and invites come back
+   too. Repeat steps 1 and 2 afterwards.
 
 ## Supported versions
 
-Security fixes go into the newest release only. Sift tells you when a new release is out.
+Only the most recent release gets security fixes. Sift notifies you when a new version is available.
 
 ## Verifying a release
 

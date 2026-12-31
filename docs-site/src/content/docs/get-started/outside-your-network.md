@@ -1,69 +1,69 @@
 ---
 title: Sift from outside your network
-description: Put Sift on a web address of your own, safely, and invite guests to it.
+description: Set up a public address so you and your guests can use Sift from anywhere.
 sidebar:
   order: 6
 ---
 
-Sift answers nobody outside your network until you give it a public address. Set one in [Settings > Privacy and Security](/settings/privacy), under **Public address**. People then reach Sift through a tunnel or a proxy that you set up, and guests see only what you share with them.
+By default, nobody outside your network can open Sift. To allow it, set up a tunnel or proxy, then enter your public address in [Settings > Privacy and Security](/settings/privacy) under **Public address**. Guests can still only see what you share with them.
 
-Anyone on the internet can reach a public address, so finish every step here before you share it.
+Anyone on the internet can open a public address, so complete every step on this page before you give it to anyone.
 
 ## Before you start
 
-- Choose a long password for your admin sign-in that you use nowhere else.
-- Turn on sign-in codes in [Settings > Profile](/settings/profile), under **Sign-in codes**. Scan the picture with an authenticator app on your phone, and keep the backup codes somewhere safe.
+- Use a long, unique password for your admin sign-in.
+- Turn on sign-in codes in [Settings > Profile](/settings/profile), under **Sign-in codes**. Scan the QR code with an authenticator app on your phone, and store your backup codes somewhere safe.
 
-Until your sign-in codes are on, your admin sign-in is refused from outside. The refusal reads the same as a wrong password.
+Sift refuses admin sign-ins from outside your network until you turn on sign-in codes. The message is the same as for a wrong password.
 
 ## Set the address
 
-1. Set up a tunnel or a proxy on the computer running Sift. The tunnel or proxy serves Sift over HTTPS and hands each request to `http://127.0.0.1:5172`. Sift keeps port 5172 for requests from outside, so point nothing else at that port. At home you open Sift on port 5171 as before.
-2. In Sift on the computer running Sift, open [Settings > Privacy and Security](/settings/privacy).
-3. Under **Public address**, type the address, such as `sift.example.com`.
+1. Set up a tunnel or proxy on the computer running Sift. It needs to use HTTPS and forward requests to `http://127.0.0.1:5172`. Port 5172 is only for requests from outside your network. On your own network, keep using port 5171.
+2. On the computer running Sift, open [Settings > Privacy and Security](/settings/privacy).
+3. Under **Public address**, enter your address, such as `sift.example.com`.
 
-Empty the box to close Sift to the outside immediately.
+To stop access from outside your network immediately, clear the box.
 
-Sift limits sign-ins by the visitor's own address. Your tunnel or proxy must send that address in `X-Forwarded-For`, and `X-Forwarded-Proto: https`. A Cloudflare Tunnel sends both.
+Sift limits sign-in attempts by IP address. Your tunnel or proxy needs to send the visitor's IP address in `X-Forwarded-For`, and `X-Forwarded-Proto: https`. Cloudflare Tunnel sends both automatically.
 
 ## Turn the cache off
 
-Sift tells Cloudflare to store nothing Sift sends, so Cloudflare keeps no copy of your files. A rule in your Cloudflare account can override that. To be certain, add a rule there too, under **Caching > Cache Rules**: match the **Hostname** you gave Sift and choose **Bypass cache**.
+Sift tells Cloudflare not to cache your files, but a rule in your Cloudflare account can override this. To make sure nothing gets cached, open **Caching > Cache Rules** in Cloudflare. Create a rule that matches your **Hostname** and choose **Bypass cache**.
 
-Two things stay true with the cache off:
+Two things still apply with the cache turned off:
 
-- **Cloudflare can read everything sent through a Cloudflare Tunnel.** Cloudflare opens the encrypted connection and creates a new one to the computer running Sift.
-- **Cloudflare's terms limit video.** Its Free, Pro and Business plans don't allow [video through a tunnel's public address](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/). Turning the cache off doesn't change that. Cloudflare may limit or redirect your address, so read its terms and decide for yourself.
+- **Cloudflare can see everything you send through a Cloudflare Tunnel.** Cloudflare decrypts the connection and encrypts it again before sending it to the computer running Sift.
+- **Cloudflare limits video streaming.** Its Free, Pro and Business plans don't allow [video through a tunnel's public address](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/), even with the cache turned off. Cloudflare may limit or redirect your address, so read its terms before you decide.
 
-With a different proxy, turn off any cache it has.
+If you use a different proxy, turn off its cache too.
 
 ## Invite a guest
 
-Add a guest in [Settings > User Management](/settings/users). Then open the menu on their row, choose **Create invite link**, and click **Copy link**. Send the link privately. The link works once, for a week, and the guest chooses their own password.
+Add a guest in [Settings > User Management](/settings/users). Then open the menu on their row, choose **Create invite link**, and click **Copy link**. Send the link to your guest privately. The link works once and expires after a week. Your guest chooses their own password.
 
-A guest needs a username and a password only. Sift keeps no email address, no real name and no record of their internet address.
+Guests only need a username and password. Sift doesn't store their email address, real name or IP address.
 
-Create a guest for each person. People who share one guest share everything that guest has: what was watched and searched, favorites, ratings, Loops and Insights. You also can't sign one of them out alone.
+Create a separate guest account for each person. People who share a guest account also share its viewing history, searches, Favorites, ratings, Loops and Insights. You also can't sign out only one of them.
 
-If several people do share one, keep **Guests can change their own sign-in** off in [Settings > Privacy and Security](/settings/privacy), which is how it starts. None of them can then lock out the rest.
+If several people do share a guest account, keep **Guests can change their own sign-in** turned off in [Settings > Privacy and Security](/settings/privacy). This is the default, and it prevents one of them from locking the others out.
 
-A guest sees the files you share and the names on them: people, tags, Sites, usernames and Collections. A guest never sees which folders a file is in.
+Guests can see the files you share with them, along with the People, Tags, Sites, usernames and Collections on those files. They can never see which folder a file is in.
 
 ## See who tried
 
-[Settings > Privacy and Security](/settings/privacy) shows **Failed sign-ins**: how many Sift refused in the last 7 days, and how many came from outside your network. Sift warns you when a sign-in had the right password but not the code. Change that password if the sign-in wasn't yours or a guest's.
+Under **Failed sign-ins**, [Settings > Privacy and Security](/settings/privacy) shows how many sign-ins failed in the last 7 days and how many came from outside your network. Sift warns you if someone entered the correct password but the wrong sign-in code. If it wasn't you or your guest, change that password.
 
 ## What changes when you're away
 
-- An admin gives a code from the authenticator app as well as the password.
-- You give your password again before you add a User, change what's shared, or delete files.
-- Anything that reaches the computer itself is refused: library folders, backups, tunnels, saved Cookies, logs, and settings for the whole of Sift. Change those at home.
-- Your PIN works only on your local network.
+- Admins need a code from their authenticator app as well as their password.
+- You need to enter your password again before you add a User, change sharing or delete files.
+- You can't change library folders, backups, tunnels, saved Cookies, logs or settings that apply to all of Sift. You can only change those on your own network.
+- Your PIN only works on your own network.
 
 ## If something looks wrong
 
-- **A guest's password got out**: open the menu on their row in [Settings > User Management](/settings/users) and choose **Sign out everywhere**. Then choose **Create invite link**, so they can set a new password.
-- **You lost your phone**: sign in with a backup code, or sign in at home, where no code is needed. Then turn sign-in codes off and on again.
-- **You want to close Sift to the outside**: empty **Public address**.
+- **Someone has a guest's password**: open the menu on the guest's row in [Settings > User Management](/settings/users) and choose **Sign out everywhere**. Then choose **Create invite link** so your guest can set a new password.
+- **You lost your phone**: sign in with a backup code, or sign in on your own network, where you don't need a code. Then turn sign-in codes off and on again.
+- **You want to stop access from outside your network**: clear **Public address**.
 
-Sift's log notes each refused sign-in and each refused request.
+Sift logs every sign-in and request it refuses.

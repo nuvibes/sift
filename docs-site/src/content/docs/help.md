@@ -1,41 +1,41 @@
 ---
 title: Help
-description: Where to ask about Sift and how to report a bug.
+description: Where to get help with Sift and how to report a bug.
 ---
 
-Help with Sift is on GitHub, where you can ask a question or report a bug, and on [Sift's Discord]({{discord}}). To start, open [Sift's issues](https://github.com/nuvibes/sift/issues).
+You can ask questions and report bugs on GitHub, or ask for help on [Sift's Discord]({{discord}}). To see what other people have reported, open [Sift's issues](https://github.com/nuvibes/sift/issues).
 
 ## Ask a question or report a bug
 
-Search the issues first, because someone may have asked already. If nothing matches, open a new issue and say what you did, what you expected and what happened instead. A bug report that lists the steps to see it again is the quickest to fix.
+Search the existing issues first, because someone may have already reported the same problem. If you can't find it, open a new issue and describe what you did, what you expected to happen and what happened instead. Bug reports that include the steps to reproduce the problem get fixed fastest.
 
-A security problem never goes in a public issue. [SECURITY.md](https://github.com/nuvibes/sift/blob/main/SECURITY.md#report-a-vulnerability) has the private way to report it.
+Never report a security problem in a public issue. [SECURITY.md](https://github.com/nuvibes/sift/blob/main/SECURITY.md#report-a-vulnerability) explains how to report it privately.
 
 ## Add the log to a bug report
 
-Sift's log records what it did, and it's the first thing to read when something goes wrong. To open it, go to [Settings > Tasks and Activity > Logs](/settings/tasks#activity.log).
+Sift's log is a record of everything Sift does. Check it first when something goes wrong. To open it, go to [Settings > Tasks and Activity > Logs](/settings/tasks#activity.log).
 
-1. Click **Download log**. Sift saves every log whole as one zip file, whatever the screen is filtered to, without your personal details and secrets.
-2. Attach the file to your issue.
+1. Click **Download log**. Sift saves the full log as a .zip file with your personal details and secrets removed.
+2. Attach the .zip file to your issue.
 
-In the Sift app the file holds the logs of this device. If the app shows a library on another computer, download the log on the computer running Sift too.
+In the Sift app, the .zip file contains the logs for this device. If your library is on another computer, download the log on the computer running Sift too.
 
-> **Note:** **Copy for a bug report** copies the lines on screen as they are, without redaction. Read the lines before you paste them anywhere public.
+> **Note:** **Copy for a bug report** copies the lines on screen without removing your personal details. Check for private information before you post them publicly.
 
 ## If Sift keeps stopping
 
-When Sift stops several times in a row, or while it's starting, the Sift app shows what happened and its exit code. It explains what that code usually means and offers these choices:
+If Sift crashes several times in a row, or crashes while starting, the Sift app shows the exit code and what usually causes it. You can then choose from these options:
 
-- **Start with those features off**: starts Sift this once with face recognition, Smart Search and watermark reading turned off. Your settings don't change.
-- **Download log**: saves the same redacted zip without Sift running, and shows where it is. Attach the file to your issue.
+- **Start with those features off**: starts Sift with face recognition, Smart Search and watermark recognition turned off. This only applies once and doesn't change your settings.
+- **Download log**: saves a redacted log without starting Sift and shows you where the file is. Attach it to your issue.
 - **Quit**: closes Sift.
 
-Your library may not be where Sift was set up to find it, for example on a drive that isn't plugged in. The dialog then names the folder and offers these instead:
+If Sift can't find your library, for example because its drive isn't connected, Sift shows the missing folder and these options instead:
 
-- **Start again**: plug the drive in first, then start again with the same folder.
-- **Choose another folder**: asks where your library is now, for when it has moved. A folder with no library in it starts a new, empty library, and your old library stays untouched.
-- **Download log** and **Quit**, as above.
+- **Start again**: tries the same folder again. Connect the drive first.
+- **Choose another folder**: selects the folder your library is in now. If the folder doesn't contain a library, Sift creates a new, empty one. Your old library doesn't change.
+- **Download log** and **Quit**: the same as above.
 
 ## Discord
 
-On Sift's Discord, people who use Sift ask questions and help each other. To join it, open [Sift's Discord]({{discord}}).
+Ask questions and get help from other people who use Sift on [Sift's Discord]({{discord}}).

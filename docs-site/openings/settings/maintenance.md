@@ -1,33 +1,31 @@
-Use Maintenance to free disk space and to bring old thumbnails and previews up to date. To open it, go to [Settings > Maintenance](/settings/maintenance).
+Free up disk space and update old thumbnails and previews. To open these settings, go to [Settings > Maintenance](/settings/maintenance).
 
-Each row shows what it would delete before you choose **Delete**, and every delete is permanent.
+Sift shows you what it would delete before you click **Delete**. You can't undo this.
 
 ![The Maintenance pane in Settings](../../../assets/screens/settings-maintenance.jpg)
 
-## On this pane
+## On this page
 
-The first rows have no heading. Then the pane draws two groups:
+- <a id="maintenance.tidy"></a>**Cleanup**: delete records and files Sift doesn't need anymore.
+- <a id="maintenance.quarantine"></a>**Quarantined files**: review files Sift couldn't import, and choose how many days to keep them.
 
-- <a id="maintenance.tidy"></a>**Cleanup**: records and files left behind by things you have already done, one row for each kind, each with **Delete**.
-- <a id="maintenance.quarantine"></a>**Quarantined files**: files Sift couldn't import. Review them in Organize, and choose how many days to keep them.
+## Other options
 
-## Rows the pane draws by hand
+- **Optimize the database**: click **Optimize** to free up disk space. This can also make searches and pages faster. It doesn't change anything in your library.
+- <a id="maintenance.rebuild"></a>**Generate all thumbnails again**: click **Generate** to create new thumbnails for every file, for example after you change their size.
+- **Generate all hover previews again**: click **Generate** to create new hover previews with the length you chose.
+- <a id="maintenance.survey"></a>**Count thumbnails and previews on disk**: click **Count now** to update the numbers below.
 
-- **Optimize the database**: **Optimize** frees disk space and can speed up search and slow screens. Nothing in your library changes.
-- <a id="maintenance.rebuild"></a>**Generate all thumbnails again**: **Generate** makes every thumbnail again, so files imported before a size change get new ones.
-- **Generate all hover previews again**: **Generate** brings every hover preview up to the length you chose.
-- <a id="maintenance.survey"></a>**Count thumbnails and previews on disk**: **Count now** reads every thumbnail and preview on disk for the counts below.
+Each item under **Cleanup** has its own **Delete** button:
 
-The **Cleanup** rows, one for each kind of leftover, each with **Delete**:
+- Records of files from folders you removed from your library.
+- **Files gone from disk**: files that a scan couldn't find in your library folders. Sift looks for each file again before deleting its record, and skips folders it can't connect to.
+- Tasks that failed too many times and stopped retrying.
+- **Leftover thumbnails and previews**: thumbnails and previews of files that aren't in your library.
+- **Repackaged copies of videos**: copies Sift created so videos play smoothly when you skip through them. This only appears while the repair setting is off.
+- Smart Search data for files that aren't in your library.
+- Smart Search data from a model you stopped using.
+- **Face pictures from earlier scans**: old face pictures that Sift doesn't use.
+- Samples from previewing how much to compress a file.
 
-- Records of files whose folders were all removed from your library.
-- **Files gone from disk**: entries for files a scan found gone from your library folders, with how many were in each. A task looks for each file again before it deletes the entry, and skips a folder that doesn't answer.
-- Work that ran out of attempts and stopped being retried.
-- **Leftover thumbnails and previews**: pictures made from files Sift doesn't have now.
-- **Repackaged copies of videos**: second copies kept so videos skip smoothly, offered while repair is off.
-- Descriptions Smart Search kept of files that left your library.
-- Descriptions from a model you switched away from.
-- **Face pictures from earlier scans**: cropped faces no screen shows any more.
-- Samples made while you chose how much to compress a file.
-
-The duplicate settings listed under **Every setting** are drawn on Organize, on the **Near duplicates** and **Exact duplicates** cards, beside the groups they decide.
+You can also change the duplicate settings under **Every setting** in Organize, on the **Near duplicates** and **Exact duplicates** pages.

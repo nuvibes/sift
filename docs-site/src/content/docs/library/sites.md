@@ -1,52 +1,52 @@
 ---
 title: Sites
-description: A card and a page for each Site your files came from, with its usernames, its people and how it connects.
+description: See the Sites your files came from, and manage their usernames and connections.
 ---
 
-Sites holds a card for each Site your files came from, such as Instagram or TikTok, and a page with everything filed under it. To open it, click [Sites](/sites) in the sidebar.
+Sites shows every Site your files came from, such as Instagram or TikTok. To open it, click [Sites](/sites) in the sidebar.
 
 ![Sites, with four Sites and their logos from the demo library](../../../assets/screens/library-sites.jpg)
 
-Sift downloads from a Site with yt-dlp and gallery-dl. A Site can download through a WireGuard tunnel instead of your own connection.
+Sift downloads from Sites using yt-dlp and gallery-dl. You can set a Site to use a WireGuard tunnel instead of your own IP address.
 
 ## The Sites wall
 
-Each card shows the Site's logo, how many files came from it and how much room those take. Its marks count the people, Photo Sets, Collections and tags its files are in.
+Each card shows the Site's logo, number of files and total size. Icons show how many People, Photo Sets, Collections and Tags its files have.
 
-The logos come from a pack that ships with Sift, with one for each of hundreds of Sites, found by the Site's address. Sift never downloads a logo from a Site while you use it, so drawing this wall tells no Site what is in your library. A Site the pack doesn't have shows its first letter until you choose a picture.
+Sift comes with logos for hundreds of Sites. It never downloads logos from the Sites themselves, so they can't tell that you have their files. If Sift doesn't have a logo, the card shows the Site's first letter until you choose a picture.
 
-**Search Sites** finds a Site by its name or any of its aliases. **Add Site** creates a Site with a name and an optional picture.
+Use **Search Sites** to find a Site by its name or an alias. Click **Add Site** to create a Site with a name and an optional picture.
 
-**Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each Site: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**.
+You can sort by **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total** use the combined size or length of a Site's files.
 
-**Filter** works as it does on [People](/library/people/#the-people-wall). The Sites' own columns include **Network**, the network a Site belongs to, and **Usernames**, whether the Site has any.
+**Filter** works the same way as on [People](/library/people/#the-people-wall). It also has **Network**, the network a Site belongs to, and **Usernames**, whether the Site has any.
 
 ## A Site's menu on the wall
 
-Right-click a card, or select several, to open the menu. It has the same rows as a person's menu on [People](/library/people/#a-persons-menu-on-the-wall). **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of your selection** finds files with at least one, and **Add all of your selection** files with every one. **Add to**, **Rename**, **Auto-enrich**, **Enrich**, **Don't enrich** or **Allow enrichment**, **Don't swap** or **Allow swapping**, **Hide** or **Unhide**, and **Share** work as they do there. **Delete** forgets the Site and where its files came from, and the people and the files stay.
+Right-click a card, or select several, to open the menu. It has the same options as a Person's menu on [People](/library/people/#a-persons-menu-on-the-wall). These include **Add to**, **Rename**, **Auto-enrich**, **Enrich**, and **Don't enrich** or **Allow enrichment**. You can also use **Don't swap** or **Allow swapping**, **Hide** or **Unhide**, and **Share**. **Add to filter** shows the Site's files on Browse and keeps the filters you're already using. If you selected several, **Add any of your selection** finds files from at least one of them. **Add all of your selection** finds files from all of them. **Delete** removes the Site from your files but doesn't delete the files or People.
 
 ## A Site's page
 
-The page opens with the Site's logo or cover, how many files and people it has, and **Created by**. **Created by Sift, from a mirror folder** means Sift created the Site from a folder named for one username on it, such as `cassialynn (Instagram)`.
+A Site's page shows its logo or cover, how many files and People it has, and **Created by**. For example, **Created by Sift, from a mirror folder** means Sift found the Site on a folder named after a username, such as `cassialynn (Instagram)`.
 
-**More** opens the whole record, and **Edit** turns it into a form. **Part of** names the network the Site belongs to, and **Stash-boxes** the stash-box entries it's linked to.
+Click **More** to see all of its details, or **Edit** to change them. **Part of** shows the network the Site belongs to, and **Stash-boxes** shows the stash-box entries linked to it.
 
-The tabs are **Files**, **Photo Sets**, **Loops**, **Sites**, **People**, **Tags**, **Collections**, **Music** and **History**. **Sites** shows the Sites that are part of this one, when it's a network.
+A Site has these tabs: **Files**, **Photo Sets**, **Loops**, **Sites**, **People**, **Tags**, **Collections**, **Music** and **History**. If the Site is a network, **Sites** shows the Sites that belong to it.
 
 ## Usernames
 
-A username is a person's name on one Site, so the same name on two Sites is two usernames. A username has no page of its own. It stands on its Site's **People** tab, under the person it belongs to, with a line such as **junopellerin posted 6 files**. A username that belongs to nobody yet stands as a card of its own after the people.
+A username belongs to one Site, so the same name on two Sites counts as two usernames. Usernames appear on the Site's **People** tab under the Person they belong to, such as **junopellerin posted 6 files**. Usernames that don't belong to anyone yet come after the People.
 
-When you download from a Site, Sift adds the username in the link too. [Settings > Downloads > Add creators you download to People](/settings/downloads#download.people_from_usernames) decides whether Sift also creates a person for that username.
+When you download from a Site, Sift also adds the username that posted the file. Use [Settings > Downloads > Add creators you download to People](/settings/downloads#download.people_from_usernames) to choose whether Sift also creates a Person for it.
 
 ## Options
 
-**Options** at the top of a Site's page holds the stash-box rows, **Don't swap**, **Edit sharing** and **Delete**, as on the wall, and **Merge into&hellip;**. A merge moves the Site's files, usernames, aliases and links into the Site you pick, with the Sites published under it. You can't undo a merge.
+**Options** at the top of the page has the stash-box options, **Don't swap**, **Edit sharing**, **Delete** and **Merge into&hellip;**. Merging moves the Site's files, usernames, aliases and links to the Site you choose, along with any Sites that belong to it. You can't undo this.
 
 ## Tunnels and cookies
 
-A download from a Site uses your own connection unless you choose a tunnel for that Site. Import a WireGuard tunnel in [Settings > Sites and Tunnels > Tunnels](/settings/sites#sites.tunnels). Then choose which Sites use it in [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing).
+Every Site uses your own IP address unless you select a tunnel for it. Import a WireGuard tunnel in [Settings > Sites and Tunnels > Tunnels](/settings/sites#sites.tunnels). Then choose which Sites use it in [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing).
 
-> **Note:** A Site set to a tunnel that isn't connected doesn't download at all. Sift never falls back to your own connection.
+> **Note:** When you set a Site to use a tunnel, Sift never falls back to your own IP address. If the tunnel isn't connected, downloads from that Site don't start.
 
-Some Sites show their files only when you're signed in. Add the cookies your browser holds for that Site in [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies). [Settings > Sites and Tunnels > Supported Sites](/settings/sites#sites.supported) lists the Sites Sift recognizes and what each one needs.
+Some Sites only show their files when you sign in. To download from them, add your browser's cookies in [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies). To see which Sites you can download from and what each one needs, open [Settings > Sites and Tunnels > Supported Sites](/settings/sites#sites.supported).

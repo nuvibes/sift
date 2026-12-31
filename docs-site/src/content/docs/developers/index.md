@@ -3,7 +3,7 @@ title: For developers
 description: Build Sift from source and read its API.
 ---
 
-Sift's source is on GitHub, under the AGPL-3.0-or-later license, with the steps to build it in CONTRIBUTING.md. To start, read [CONTRIBUTING.md](https://github.com/nuvibes/sift/blob/main/CONTRIBUTING.md#build-and-run-sift).
+Sift is open source under the AGPL-3.0-or-later license. To build it yourself, see [CONTRIBUTING.md](https://github.com/nuvibes/sift/blob/main/CONTRIBUTING.md#build-and-run-sift).
 
 ## Build Sift from source
 
@@ -22,8 +22,8 @@ On Windows, `uv run python scripts/fetch_vendor.py` downloads ffmpeg, the libweb
 
 ## How the code is put together
 
-[ARCHITECTURE.md](https://github.com/nuvibes/sift/blob/main/ARCHITECTURE.md) sets out how the code is organized and which check holds which rule. It's the one copy, kept in the source tree beside the code it describes.
+[ARCHITECTURE.md](https://github.com/nuvibes/sift/blob/main/ARCHITECTURE.md) explains how the code is organized and which checks enforce its rules.
 
 ## The API
 
-Every route Sift answers is listed in the [API reference](/developers/api/#_top), written from the OpenAPI file Sift publishes. The routes serve Sift's own browser client and desktop app. They aren't a public API, and they change between releases without notice.
+The [API reference](/developers/api/#_top) lists every route, based on Sift's OpenAPI file. These routes are for Sift's own browser client and desktop app. They aren't a public API and can change in any release.

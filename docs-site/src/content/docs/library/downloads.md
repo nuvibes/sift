@@ -1,50 +1,50 @@
 ---
 title: Downloads
-description: Paste a link and Sift downloads the file into your library, with the queue, its states and where files go.
+description: Download files by pasting a link, and manage your download queue.
 ---
 
-Downloads takes a link you paste, downloads the files the link points to, and adds them to your library. To open it, click [Downloads](/downloads) in the sidebar.
+Paste a link to download its files and add them to your library. To open Downloads, click [Downloads](/downloads) in the sidebar.
 
 ![Downloads, with the paste box and an empty queue](../../../assets/screens/library-downloads.jpg)
 
-Sift downloads with yt-dlp and gallery-dl, two open-source downloaders that read each Site's pages. Sift finds who posted a file and adds the file to their Username. To see every Site Sift can download from, click **Open supported Sites**.
+Sift downloads files using yt-dlp and gallery-dl, two open-source download tools. Sift automatically files each download under the Username that posted it. To see every Site you can download from, click **Open supported Sites**.
 
 ## Download a link
 
-Paste a link into **Paste a link**, or anywhere on the screen, and click **Download**. Paste several links together to queue them all.
+Paste a link into **Paste a link**, or anywhere on the page, and click **Download**. You can paste several links at the same time.
 
-When a link is a creator's whole page, Sift first shows how many files it found, with **Download all** and **Download only this link**. Nothing is queued until you choose.
+If you paste a link to a creator's page, Sift shows how many files it has. Choose **Download all** or **Download only this link** to start.
 
 ## The queue
 
-The tabs over the list split the queue, and **Sort by** adds **Site A-Z** to the usual orders. **Needs you** holds the downloads that stopped for something only you can fix, such as missing cookies or a failure. Click **Show more** on a row to open its details, and **Copy the details** to copy them for a bug report.
+Use the tabs to see downloads by status. **Needs you** shows downloads that need you to do something, such as adding cookies or fixing a failed download. **Sort by** also has **Site A-Z**. Click **Show more** to see a download's details, and **Copy the details** to copy them for a bug report.
 
-**Pause the queue** holds back every download that hasn't started, and anything already downloading finishes. To hold back one download, choose **Pause** from its menu. What it downloaded so far is kept, and **Resume** continues from there.
+**Pause the queue** pauses every download that hasn't started yet. Downloads already in progress will finish. To pause one download, choose **Pause** in its menu. **Resume** continues from where it stopped.
 
 ## What a download's menu does
 
-Right-click a row, or click its three dots, to open its menu. It offers only the rows that fit the download's state. These need a word:
+Right-click a download, or click its three dots, to open its menu. The options depend on the download's status. These need more explanation:
 
-- **Move to the front**: on a queued download, starts it next.
-- **Cancel**: stops a download and drops what it downloaded so far.
-- **Open quarantine**: on a quarantined download, opens [`Organize > Quarantined and skipped files`](/organize/quarantine).
-- **Download anyway**: on a download Sift skipped, downloads it after all.
-- **Remove from the list**: takes the row off this list. The file stays in your library.
+- **Move to the front**: start this download next.
+- **Cancel**: stop the download and delete the part that already downloaded.
+- **Open quarantine**: open [`Organize > Quarantined and skipped files`](/organize/quarantine) to review a quarantined download.
+- **Download anyway**: download a file that Sift skipped.
+- **Remove from the list**: remove the download from this list. The file stays in your library.
 
-**Already in library** on a row means you already have the file.
+**Already in library** means you already have the file.
 
 ## Options
 
-**Options**, beside the title, holds **Edit cookies**, **Open settings** and **Skip links you already downloaded**. It also holds **Download folder** for the next downloads, and **Start or join a swap** for an admin.
+The **Options** menu has **Edit cookies**, **Open settings** and **Skip links you already downloaded**. Use **Download folder** to choose the folder for your next downloads. Admins can also use **Start or join a swap**.
 
 ## Cookies
 
-Some Sites show their files only when you're signed in. Add the cookies your browser already holds for that Site, and Sift can download from it. Choose **Options > Edit cookies**, or open [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies). A download that needs cookies waits in **Needs you** until you add them.
+Some Sites only show their files when you sign in. To download from them, add your browser's cookies for that Site. Choose **Options > Edit cookies**, or open [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies). Downloads that need cookies wait in **Needs you** until you add them.
 
 ## Where files go
 
-A download goes in the folder set in [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To send the next downloads to another location, choose a folder under **Options > Download folder**. If that folder is outside your library, Sift adds the folder to your library.
+Sift saves downloads to the folder in [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To use a different folder for your next downloads, choose one in **Options > Download folder**. If the folder is outside your library, Sift adds it to your library.
 
-[Settings > Downloads > Name template](/settings/downloads#downloads.name_template) sets what each file is called and which folder under the Download folder it goes in.
+Use [Settings > Downloads > Name template](/settings/downloads#downloads.name_template) to choose how Sift names downloaded files and which subfolder they go in.
 
-The **Connection** line under the paste box shows which Sites go through a tunnel. Click **Edit** to change it in [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing).
+The **Connection** line under the paste box shows which Sites use a tunnel. Click **Edit** to change this in [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing).

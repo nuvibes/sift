@@ -1,15 +1,15 @@
-Use Music to add your AcoustID key so Sift can name songs, and to choose when music fingerprints are made. To open it, go to [Settings > Music](/settings/music).
+Use music recognition to match Songs to your files. To open these settings, go to [Settings > Music](/settings/music).
 
 ![The Music pane in Settings](../../../assets/screens/settings-music.jpg)
 
-## On this pane
+## On this page
 
-The first rows, with no heading, turn on naming songs with AcoustID, hold your key and choose the connection Sift uses to reach AcoustID. Then the pane draws one group:
+At the top, you can turn on naming Songs with AcoustID, enter your key and choose the connection Sift uses for it. Below that:
 
-- <a id="music.fingerprints"></a>**Music fingerprints**: a short summary of a file's sound, made on the computer running Sift, so Sift can match files that share a song. It shows when creating them runs.
+- <a id="music.fingerprints"></a>**Music fingerprints**: choose when Sift creates music fingerprints, which it uses to match files with the same Song. This runs on the computer running Sift.
 
-## Rows the pane draws by hand
+## Other options
 
-- **AcoustID key**: your AcoustID application key. **Save** encrypts it, and Sift never shows it again.
+- **AcoustID key**: enter your AcoustID application key and click **Save**. Sift encrypts it.
 
-A lookup sends a fingerprint of the file's sound and its length to AcoustID, never the file.
+Sift only sends AcoustID the file's length and music fingerprint, never the file itself.

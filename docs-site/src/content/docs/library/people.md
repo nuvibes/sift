@@ -1,79 +1,79 @@
 ---
 title: People
-description: A card and a page for each person in your files, with their faces, names, links and files.
+description: See everyone in your files, with their details and faces.
 ---
 
-People holds a card for each person in your files, and a page with everything Sift has filed under them. To open it, click [People](/people) in the sidebar.
+People shows everyone in your files, and each Person has their own page. To open it, click [People](/people) in the sidebar.
 
 ![People, with ten people from the demo library on the wall](../../../assets/screens/library-people.jpg)
 
-Sift recognizes faces with the InsightFace models, which run on the computer running Sift. Sift looks people up on the stash-boxes you add.
+Sift recognizes faces using the InsightFace models, which run on the computer running Sift. Sift can also look up People on your stash-boxes.
 
 ## The People wall
 
-Each card shows a person's cover, how many files they're on and how much room those take. Its marks count the Sites, Collections, Photo Sets and tags their files are in.
+Each card shows a Person's cover, number of files and total size. Icons show how many Sites, Collections, Photo Sets and Tags their files have.
 
-**Search people** finds a person by any name they go by. **Add person** creates a person with a name and an optional picture.
+Use **Search people** to find someone by their name or an alias. Click **Add person** to create a Person with a name and an optional picture.
 
-**Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each person: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**.
+You can sort by **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total** use the combined size or length of a Person's files.
 
-**Filter** opens columns about the people themselves, such as **Gender**, **Height** and **Age**, which comes from the birthdate. A few need a word:
+**Filter** uses details about each Person, such as **Gender**, **Height** and **Age**. These filters need more explanation:
 
-- **Tags**: the tags on the person, not on their files.
-- **Enriched by**: which stash-box filled in the person, or **Not enriched**.
-- **Created by**: who or what created the person, whether you, a stash-box, or Sift from a folder name, a face, a download or a swap.
-- **Sharing status** and **Stash-box disagreements**: who the person is shared with, and people whose stash-boxes give different answers. Only an admin sees these columns.
+- **Tags**: Tags on the Person, not on their files.
+- **Enriched by**: the stash-box that added the Person's details, or **Not enriched**.
+- **Created by**: how the Person got into your library, such as you, a stash-box, a folder name, a face, a download or a Swap.
+- **Sharing status** and **Stash-box disagreements**: who can see the Person, and People whose stash-boxes have conflicting details. Only admins can see these filters.
 
 ## A person's menu on the wall
 
-Right-click a card, or select several, to open the menu. Most rows, such as **Hide** or **Unhide**, match a file's menu (see [A file's menu](/library/browse/#a-files-menu)). These are the person's own:
+Right-click a card, or select several, to open the menu. Most options are the same as a file's menu, such as **Hide** or **Unhide** (see [A file's menu](/library/browse/#a-files-menu)). These need more explanation:
 
-- **Add to filter**: opens Browse on the person's files, keeping any filter you already have there. With several people picked, **Add any of your selection** finds files with at least one. **Add all of your selection** finds files with every one.
-- **Add to**: **Tag** puts a tag on the person, and **Favorites** adds them to your Favorites.
-- **Merge**: folds the people you picked into one. You choose which one stays.
-- **Don't enrich** or **Allow enrichment**: stops or allows sending the person to any stash-box.
-- **Don't swap** or **Allow swapping**: keeps the person out of a swap, or offers them again.
-- **Delete**: takes the person off every file they're on and forgets their other names. The files themselves aren't touched.
+- **Add to filter**: show the Person's files on Browse and keep the filters you're already using. If you selected several People, **Add any of your selection** finds files with at least one of them. **Add all of your selection** finds files with all of them.
+- **Add to**: add a **Tag** to the Person, or add them to your **Favorites**.
+- **Merge**: combine the People you selected into one. You choose which one to keep.
+- **Don't enrich** or **Allow enrichment**: choose whether Sift can look up the Person on your stash-boxes.
+- **Don't swap** or **Allow swapping**: choose whether you can add the Person to a Swap.
+- **Delete**: delete the Person and their aliases, and remove them from every file. This doesn't delete the files.
 
-Only an admin sees Tag under Add to, Merge, Rename, the three stash-box rows, Don't swap, Share and Delete.
+Tag, Merge, Rename, Don't swap, Share, Delete and the stash-box options are only for admins.
 
 ## A person's page
 
-The page opens with the person's cover and what Sift has on them. Their other names appear as chips under the name, and their links as marks.
+A Person's page shows their cover and details. Their aliases and links are under their name.
 
-**Created by** shows who or what created the person. **Created by Sift, from a folder name** means Sift created them from the name of a folder their files are in.
+**Created by** shows how the Person got into your library. For example, **Created by Sift, from a folder name** means Sift found their name on a folder.
 
-Point at the cover for **Change the picture**, **Reframe the cover** and **Remove the cover**. **Hide the details** folds this part away so the files start at the top. **More** opens every field of the record, and **Edit** turns it into a form.
+Point at the cover for **Change the picture**, **Reframe the cover** and **Remove the cover**. Click **Hide the details** to collapse the details. Click **More** to see every detail, or **Edit** to change them.
 
 ## The faces lines
 
-When Sift recognizes faces, the lines under the cover show what Sift has learned of this person's face. A line with nothing to count isn't shown.
+Below the cover, you can see how well Sift recognizes this Person:
 
-- **Faces recognized as** this person counts every face with their name, whether you or Sift named it. Click the line to see them in Organize, where pointing at a face says who named it and how sure Sift was.
-- **Faces awaiting your input** counts the faces Sift thinks may be this person. Click the line to answer yes or no to each one.
-- **Files from a folder have a face with no name yet** counts the files filed under them from a folder whose face nobody has named. Click the line to see those files in Browse.
+- **Faces recognized as** this Person shows how many faces have their name, whether you or Sift named them. Click it to see the faces in Organize, along with who named each one and how confident Sift was.
+- **Faces awaiting your input** shows how many faces Sift thinks belong to this Person. Click it to confirm them.
+- **Files from a folder have a face with no name yet** counts their files from a folder with an unnamed face. Click it to see those files on Browse.
 
-A bar under the lines shows how well Sift recognizes this person, such as **Sift now identifies Anouk effectively**.
+A bar shows how well Sift can recognize this Person, such as **Sift now identifies Anouk effectively**.
 
-Turn recognition on in [Settings > Faces > Recognize faces in your library](/settings/faces#faces.enabled).
+To use facial recognition, turn on [Settings > Faces > Recognize faces in your library](/settings/faces#faces.enabled).
 
 ## Aliases and stash-box links
 
-**Aliases** in the form holds the other names a person goes by, one each. Searching for any of them finds the person.
+**Aliases** are the other names a Person uses. Searching for an alias also finds the Person.
 
-**Stash-boxes** lists the stash-box entries the person is linked to. **Auto-enrich** and **Enrich** make that link and fill in fields from it. [Settings > Stash-boxes > Auto-enrich using](/settings/stash-boxes#stash_boxes.auto_box) chooses the box a plain **Auto-enrich** asks. A row for each field, such as [Settings > Stash-boxes > Name](/settings/stash-boxes#enrich.person.name), chooses whether a stash-box fills it in, replaces it or leaves it alone.
+**Stash-boxes** shows the stash-box entries linked to the Person. Use **Auto-enrich** or **Enrich** to link an entry and copy its details. Choose which stash-box **Auto-enrich** uses in [Settings > Stash-boxes > Auto-enrich using](/settings/stash-boxes#stash_boxes.auto_box). You can also choose whether a stash-box can fill in or replace each detail, such as [Settings > Stash-boxes > Name](/settings/stash-boxes#enrich.person.name).
 
 ## The tabs
 
-The tabs under the header are **Files**, **Photo Sets**, **Loops**, **Tags**, **Sites**, **Collections**, **Music**, **Seen with** and **History**. **Seen with** shows the people who appear in the same files.
+A Person has these tabs: **Files**, **Photo Sets**, **Loops**, **Tags**, **Sites**, **Collections**, **Music**, **Seen with** and **History**. **Seen with** shows other People in the same files.
 
-Select cards on **Seen with**, **Tags** or **Sites** to filter the **Files** tab to the files with them. The count beside the tab names shows how many you picked, and its cross clears them.
+Select cards on **Seen with**, **Tags** or **Sites** to only show the files they have in common on the **Files** tab. The number beside the tabs shows how many you selected. Click its X to clear them.
 
-On the **Files** tab, **Choose as the cover** on a tile makes that file the person's cover.
+To change the Person's cover, choose **Choose as the cover** in a file's menu on the **Files** tab.
 
 ## Options
 
-**Options** at the top of a person's page holds the stash-box rows, **Don't swap**, **Edit sharing** and **Delete**, as on the wall, and these:
+**Options** at the top of the page has the stash-box options, **Don't swap**, **Edit sharing** and **Delete**. It also has:
 
-- **Merge into&hellip;**: folds this person into another one you pick. Their files, usernames, aliases, links and faces move across, and empty fields are filled in. You can't undo a merge.
-- **Hide**: moves the person into Hidden. On a hidden person the row reads **Unhide**.
+- **Merge into&hellip;**: combine this Person with another one. Their files, usernames, aliases, links and faces move to the other Person, along with any details that Person doesn't have. You can't undo this.
+- **Hide** or **Unhide**: hide the Person and their files from your own library, or show them again.

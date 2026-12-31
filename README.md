@@ -20,62 +20,58 @@
 </p>
 
 Sift is a media manager for your photo and video folders. You can browse, download, watch and
-organize them in one app. It recognizes faces, reads watermarks and looks up details, so a
-library with no structure gets some. Theater plays up to four videos side by side. Sift is in
+organize your media in one app. Sift organizes your library using facial recognition, watermark
+recognition and details from stash-boxes. Theater plays up to four videos side by side. Sift is in
 early development.
 
-> **Note:** Sift changes a file only when you confirm, but keep a backup of your media. A Sift
-> backup holds Sift's records, never your files.
+> **Note:** Sift only changes a file when you confirm it, but you should still back up your media. A
+> Sift backup includes Sift's database, not your photos and videos.
 
 ## What Sift does
 
-- **Indexes your folders where they are.** A scan reads your files and keeps thumbnails and previews
-  apart from them. Sift moves, renames or deletes a file only after you confirm.
-- **Downloads from a link.** Sift runs yt-dlp and gallery-dl for you, and can send a Site's
+- **Your existing folders.** Sift scans your folders and stores thumbnails and previews separately.
+  Sift only moves, renames or deletes a file after you confirm it.
+- **Downloads.** Paste a link to download it with yt-dlp or gallery-dl. You can send a Site's
   downloads through a WireGuard tunnel.
-- **Recognizes the people in your files.** Faces runs the InsightFace models, or a pair with a
-  permissive license, on the computer running Sift.
-- **Searches by what a picture shows.** Smart Search finds files from a few words you type, with
-  SigLIP 2.
-- **Reads a Site's watermark.** Watermarks reads the address burned into a picture with PP-OCRv4 and
-  adds the file to that Site.
-- **Names songs.** Music compares the sound of your files with Chromaprint, and names a song with
-  AcoustID when you turn that on.
-- **Fills in details from stash-boxes.** Sift looks up your files on StashDB, FansDB and PMVStash
-  when you add a box and turn on lookups.
-- **Shares only what you choose.** Each User sees what you share with them, and Hidden keeps files
-  out of sight until you unlock it.
+- **Facial recognition.** Find the people in your files using the InsightFace models, or a pair of
+  models with a permissive license. Both run on the computer running Sift.
+- **Smart Search.** Find files using natural language descriptions. Smart Search uses the SigLIP 2
+  model.
+- **Watermark recognition.** Find out which Site a file came from by its watermark, using PP-OCRv4.
+- **Music recognition.** Match Songs to your files using Chromaprint, and name them using AcoustID
+  if you turn it on.
+- **Stash-boxes.** Fill in details about your files from StashDB, FansDB and PMVStash.
+- **Sharing and Hidden.** Choose what each User can see, and hide files behind a PIN.
 
-Sift downloads no model until you turn on the feature that needs it.
-[docs/model-licences.md](docs/model-licences.md) lists each model's license and its training
-data.
+Sift doesn't download a model until you turn on the feature that uses it.
+[docs/model-licences.md](docs/model-licences.md) lists the license and training data of each model.
 
 ## Install
 
 Sift is a desktop app for 64-bit Windows. Download the installer, the file ending in
-`-x64-setup.exe`, from the [latest release](https://github.com/nuvibes/sift/releases/latest). It
-installs for the person signed in to Windows and needs no administrator rights. For the steps, see
-[Step 1: Install Sift](https://nuvibes.github.io/sift/get-started/install-sift/).
+`-x64-setup.exe`, from the [latest release](https://github.com/nuvibes/sift/releases/latest). Sift
+installs for the current Windows user and doesn't need administrator rights. For step-by-step
+instructions, see [Step 1: Install Sift](https://nuvibes.github.io/sift/get-started/install-sift/).
 
-Every release carries a signature. [SECURITY.md](SECURITY.md#verifying-a-release) shows how to check a
-download, and Sift checks every update the same way before it installs it.
+Every release has a signature. [SECURITY.md](SECURITY.md#verifying-a-release) explains how to verify
+a download. Sift verifies every update the same way before installing it.
 
 ## Documentation
 
-[Sift's documentation](https://nuvibes.github.io/sift/) covers installing Sift, each screen of your
-library and every setting. Ask a question or report a bug in
-[this repository's issues](https://github.com/nuvibes/sift/issues), or talk with other people who use
-Sift on [Sift's Discord](https://discord.gg/VjHQDA3kSw).
+[Sift's documentation](https://nuvibes.github.io/sift/) covers installation, every screen and every
+setting. Ask a question or report a bug in
+[Sift's issues](https://github.com/nuvibes/sift/issues), or join
+[Sift's Discord](https://discord.gg/VjHQDA3kSw).
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers building Sift from source, the checks every change runs
-and how to write a commit. [ARCHITECTURE.md](ARCHITECTURE.md) describes how the code fits together.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build Sift from source, which checks every change
+runs and how to write a commit. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together.
 
 ## Security
 
-Report a vulnerability privately, never as a public issue. [SECURITY.md](SECURITY.md) explains how
-to report one and what Sift protects.
+Report a vulnerability privately, never as a public issue. [SECURITY.md](SECURITY.md) explains how to
+report one and what Sift protects against.
 
 ## License
 

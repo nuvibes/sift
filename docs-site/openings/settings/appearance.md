@@ -1,23 +1,21 @@
-Use Appearance to choose how Sift looks to you, from the background and accent color to the pages the sidebar shows. To open it, go to [Settings > Appearance](/settings/appearance).
+Choose how Sift looks, including its colors, fonts and sidebar. To open these settings, go to [Settings > Appearance](/settings/appearance).
 
 ![The Appearance pane in Settings](../../../assets/screens/settings-appearance.jpg)
 
-## On this pane
+## On this page
 
-The pane draws these groups, in this order:
+- **Background**: choose one of four dark backgrounds: **Obsidian**, **Midnight**, **Graphite** or **Chrome**.
+- **Accent**: choose one of seven accent colors, or **Custom** for your own.
+- **Font**: choose one of six font pairings, or set the **Main** and **Secondary** fonts yourself.
+- **Ratings**: choose **Five stars** or **Ten stars**.
+- **Time**: choose a 12-hour or 24-hour clock.
+- **Motion**: choose how much Sift animates. This only applies to the browser you're using.
+- **People details**: choose which details show on a Person's page, and the units for height.
+- <a id="appearance.tile_marks"></a>**Marks on a tile**: choose when each icon shows on a file. Select an icon on the picture, then choose **Always on the tile**, **Only when you point at the tile** or **Never**.
+- **Importing**: choose whether files show as shimmering tiles while Sift imports them.
+- **Sidebar**: choose which pages show in the sidebar, and drag them to change their order. This only applies to the browser you're using.
 
-- **Background**: four dark backgrounds, **Obsidian**, **Midnight**, **Graphite** and **Chrome**.
-- **Accent**: seven accent colors and **Custom**.
-- **Font**: six font pairings, then **Main** and **Secondary** to choose each font yourself.
-- **Ratings**: **Five stars** or **Ten stars**.
-- **Time**: a 12-hour or 24-hour clock.
-- **Motion**: how much Sift animates. It's saved in this browser only.
-- **People details**: how much of a person's record you see, and the units heights are shown in.
-- <a id="appearance.tile_marks"></a>**Marks on a tile**: when each mark appears. Select a mark on the picture, then choose **Always on the tile**, **Only when you point at the tile** or **Never**.
-- **Importing**: whether files being imported show as shimmering tiles.
-- **Sidebar**: which pages the sidebar shows, and their order. Drag a row by its grip to move it. It's saved in this browser only.
+## Other options
 
-## Rows the pane draws by hand
-
-- **Movement**: **Full motion**, **Same as this device** or **Reduced motion**, for this browser.
-- <a id="appearance.sidebar-reset"></a>**Reset the sidebar**: **Reset** shows every page again, in the order Sift started with.
+- **Movement**: choose **Full motion**, **Same as this device** or **Reduced motion**.
+- <a id="appearance.sidebar-reset"></a>**Reset the sidebar**: click **Reset** to show every page in the default order.

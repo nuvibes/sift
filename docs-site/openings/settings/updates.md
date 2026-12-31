@@ -1,17 +1,17 @@
-Use Updates and Info to see which version you run, check for a new one, and read the license. To open it, go to [Settings > Updates and Info](/settings/updates).
+See which version of Sift you're using, check for updates and read the license. To open these settings, go to [Settings > Updates and Info](/settings/updates).
 
-Sift tells you about a new version and never updates itself without asking you.
+Sift notifies you when a new version is available, and never installs it without asking you.
 
 ![The Updates and Info pane in Settings](../../../assets/screens/settings-updates.jpg)
 
-## On this pane
+## On this page
 
-The first rows, with no heading, show the version you run, the **Check for new versions automatically** switch and **Check now**. Then the pane draws these groups, in this order:
+At the top, you can see your version, turn **Check for new versions automatically** on or off, or click **Check now**. Below that:
 
-- <a id="updates.download_tools"></a>**Download tools**: the version of each program Sift downloads with, which are ffmpeg, yt-dlp, gallery-dl and the JavaScript engine.
-- <a id="updates.download_tools.yt-dlp"></a>**Check for a newer yt-dlp**: **Check** looks for a newer yt-dlp, which often fixes a download that stopped.
-- <a id="updates.license"></a>**License and source code**: the license, the address of the source code, and **Read the notices** for the tools Sift comes with.
+- <a id="updates.download_tools"></a>**Download tools**: see the version of each program Sift uses to download files: ffmpeg, yt-dlp, gallery-dl and the JavaScript engine.
+- <a id="updates.download_tools.yt-dlp"></a>**Check for a newer yt-dlp**: click **Check** to update yt-dlp. This often fixes Sites that stopped downloading.
+- <a id="updates.license"></a>**License and source code**: see Sift's license and source code. Click **Read the notices** for the licenses of the tools Sift includes.
 
-**Check now** tells you whether Sift is up to date or a new version is out. It also says when the list of releases couldn't be read.
+**Check now** shows whether a new version is available, or why Sift couldn't check.
 
-When a new version is out, the pane shows its release notes and how to update. From another device, an admin can install it on the computer running Sift, which closes, updates and starts again automatically.
+When a new version is available, you can read its release notes and install it here. Admins can also install it from another device. Sift closes on the computer running it, updates and starts again automatically.

@@ -1,5 +1,5 @@
 name: Request a feature
-description: Something Sift could do, or do differently.
+description: Suggest something new, or a change to how Sift works.
 labels: [enhancement]
 body:
   - type: textarea
@@ -11,7 +11,7 @@ body:
   - type: textarea
     id: obstacle
     attributes:
-      label: What gets in the way today
+      label: What makes this difficult today
     validations:
       required: true
   - type: textarea

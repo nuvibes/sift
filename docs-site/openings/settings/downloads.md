@@ -1,35 +1,33 @@
-Use Downloads to set the quality, the size limits, the folder and the file names of what Sift downloads from a link. To open it, go to [Settings > Downloads](/settings/downloads).
+Choose what Sift downloads, where it saves downloads to and how it names them. To open these settings, go to [Settings > Downloads](/settings/downloads).
 
 ![The Downloads pane in Settings](../../../assets/screens/settings-downloads.jpg)
 
-## On this pane
+## On this page
 
-The pane draws these groups, in this order:
+- **What gets downloaded**: set the video quality, skip links you already downloaded, and add creators to People.
+- **Limits**: set the minimum and maximum file size, and how much free space to keep on your disk.
+- **When a download finishes**: choose whether Sift shows a notification or plays a sound.
+- **Folders and file names**: set your default download folder and filename template.
+- **Per-Site settings**: use different settings for a specific Site.
 
-- **What gets downloaded**: the video quality, skipping links you already downloaded, and adding creators to People.
-- **Limits**: the smallest and largest file to keep, and the free space to leave on the disk.
-- **When a download finishes**: the message and the sound.
-- **Folders and file names**: the download folder, the name template and its presets.
-- **Per-Site settings**: settings of a Site's own.
+## Other options
 
-## Rows the pane draws by hand
+- <a id="downloads.default_folder"></a>**Download folder**: choose where Sift saves downloads to by default. Click **Choose a folder** to set it.
+- <a id="downloads.name_template"></a>**Name template for other addresses**: set the filename template for Sites that Sift doesn't officially support.
+- **Name presets**: choose a ready-made filename template.
+- **Give a Site its own settings**: click **Select a Site** to give it its own folder, filename template or downloader.
+- <a id="downloads.more"></a>**More settings**: click **Edit** to set how many files download at the same time, the speed limit, the wait between requests, retries and timeouts.
 
-- <a id="downloads.default_folder"></a>**Download folder**: where a download lands when you don't choose a folder for it. **Choose a folder** sets it.
-- <a id="downloads.name_template"></a>**Name template for other addresses**: the file name for a link from an address Sift has no Site for.
-- **Name presets**: a ready-made rule. Choosing one fills the template.
-- **Give a Site its own settings**: **Select a Site** to give it its own folder, name template or downloader.
-- <a id="downloads.more"></a>**More settings**: **Edit** opens how many downloads run at the same time, the speed limit, the wait between requests, retries and time-outs.
+## Filename templates
 
-## What a name template can hold
-
-Choose a word to add it to the name:
+Choose a word to add it to the filename:
 
 - `{site}`: the Site the file came from.
-- `{creator}`: the username that posted the file. Empty on Sites that don't say who posted it.
-- `{name}`: the file's own name, which is often the title the Site gave it.
-- `{date}`: the date the file was downloaded.
-- `{time}`: the time the file was downloaded.
-- `{id}`: the post's own ID on the Site.
-- `{n}`: the file's number in its post, as 1, 2, 3.
-- `{title}`: the post's title or caption, where the Site has one.
-- `{posted}`: the date the file was posted, if the Site gives one.
+- `{creator}`: the username that posted the file. This is empty if the Site doesn't show it.
+- `{name}`: the file's original name, which is often its title on the Site.
+- `{date}`: the date you downloaded the file.
+- `{time}`: the time you downloaded the file.
+- `{id}`: the post's ID on the Site.
+- `{n}`: the file's number in a post with several files, such as 1, 2, 3.
+- `{title}`: the post's title or caption, if it has one.
+- `{posted}`: the date someone posted the file, if the Site shows it.

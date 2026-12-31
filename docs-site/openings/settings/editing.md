@@ -1,10 +1,8 @@
-Use Editing to choose the format of a GIF you create and the sizes **Compress** aims for. To open it, go to [Settings > Editing](/settings/editing).
+Choose the format for GIFs you create and the file sizes **Compress** aims for. To open these settings, go to [Settings > Editing](/settings/editing).
 
 ![The Editing pane in Settings](../../../assets/screens/settings-editing.jpg)
 
-## On this pane
+## On this page
 
-The pane draws two groups:
-
-- **GIFs**: the file format of a GIF you make from part of a video.
-- **Compression**: the four sizes, **Small**, **Standard**, **Large** and **Very large**, that **Compress** offers on a file.
+- **GIFs**: choose the file format for GIFs you create from a video.
+- **Compression**: set the target file sizes for **Small**, **Standard**, **Large** and **Very large**.

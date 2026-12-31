@@ -1,39 +1,39 @@
 ---
 title: Loops
-description: The stretches of video you saved as a Loop, and what you can do with each one.
+description: Save and replay your favorite parts of a video.
 ---
 
-Loops holds every stretch of a video you saved as a Loop, each as a tile that plays the stretch. To open it, click [Loops](/loops) in the sidebar.
+A Loop is a section of a video that you saved so you can play it on repeat. To see all of them, click [Loops](/loops) in the sidebar.
 
-An admin sees every Loop. Any other User sees the Loops they saved and the ones an admin saved, on the videos they can see. Another User's Loops never show, and no count includes them.
+Admins can see every Loop. Guests can see their own Loops and the ones an admin saved, as long as they can see the video. They can't see other guests' Loops.
 
 ![Loops, with one Loop on the wall](../../../assets/screens/library-loops.jpg)
 
 ## Save a Loop
 
-You cut a Loop in the player, from a video that's playing:
+You create Loops in the player:
 
 1. Open a video and play it.
-2. Press **L** at the start of the stretch you want, and press **L** again at its end.
+2. Press **L** where you want the Loop to start, and **L** again where you want it to end.
 3. Click **Save as Loop**.
 
-Sift saves the stretch as a clip of its own, so the tile plays exactly what you marked. The video you cut it from doesn't change. In Theater, the same two presses and **Save as Loop** are in each cell's controls (see [Theater](/library/theater/#the-bar-under-the-wall)).
+Sift saves the Loop as its own clip and doesn't change the original video. You can also save a Loop from any cell in Theater (see [Theater](/library/theater/#the-bar-under-the-wall)).
 
 ## Find a Loop
 
-The search box at the top of Loops finds a Loop by its own name or by the name of the file it's cut from. **Filter** filters the wall by the files the Loops are cut from, as it does on Browse.
+Search for a Loop by its name or by the name of its video. **Filter** works the same way as on Browse, and uses the details of the original video.
 
-**Sort by** offers the orders by when a Loop was created or edited, by name, and by length. **Longest** and **Shortest** go by the length of the Loop, not of the video.
+You can sort Loops by name, length, or the date you created or edited them. **Longest** and **Shortest** use the length of the Loop, not the video.
 
 ## What a Loop's menu does
 
-Right-click a tile, or click its three dots, to open its menu. Most rows act on the video the Loop is cut from, as on Browse (see [A file's menu](/library/browse/#a-files-menu)). A video you hide moves into [Hidden](/library/hidden/#what-hidden-holds). Moving, compressing, trimming and deleting the video aren't offered here, so a press on a Loop can't remove the video by mistake.
+Right-click a Loop, or click its three dots, to open its menu. Most options apply to the original video, the same as on Browse (see [A file's menu](/library/browse/#a-files-menu)). If you hide the video, it goes to [Hidden](/library/hidden/#what-hidden-holds). You can't move, compress, trim or delete the video from here, so you can't delete it by mistake.
 
-The last rows act on the Loop itself:
+These options apply to the Loop itself:
 
-- **Tag this loop**: puts a tag on the Loop, not on the whole video. Only an admin sees this row.
-- **Save as a clip**: turns a Loop that's still a stretch of its video into a clip of its own. It's offered only on those Loops.
-- **Rename this loop**: gives the Loop a name, shown under its tile.
-- **Delete this Loop**: deletes the Loop and leaves the video as it was.
+- **Tag this loop**: add a Tag to the Loop instead of the whole video. Only admins can do this.
+- **Save as a clip**: save the Loop as its own clip. This only appears for Loops that don't have one yet.
+- **Rename this loop**: change the Loop's name.
+- **Delete this Loop**: delete the Loop but not the original video.
 
-Select several tiles to delete them together.
+To delete several Loops, select them first.

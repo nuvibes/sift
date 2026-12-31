@@ -1,80 +1,80 @@
 ---
 title: Organize
-description: The board where Sift's questions about your folders, faces, duplicates and usernames wait for your answer.
+description: Review folders, faces, duplicates and usernames that need your input.
 ---
 
-Organize is the board where Sift's questions about your library wait for your answer, one card per group of questions. To open it, click [Organize](/organize) in the sidebar.
+Organize is where you review decisions that need your input, such as duplicate files, unnamed faces and folders named after a Person. To open it, click [Organize](/organize) in the sidebar.
 
 ![Organize, with its cards](../../../assets/screens/library-organize.jpg)
 
 ## The board
 
-Every card stays on the board, with how many items wait in it and a few of them. Click **Review** on a card to open its page. Organize is meant to be empty most of the time. Only an admin sees it.
+Each card shows how many items need a decision. Click **Review** to open it. If there's nothing to review, the card is empty. Only admins can see Organize.
 
-Every answer you give here is a line in your history, with its Undo. Click **Decisions**, beside the title, to open them in [Settings > Tasks and Activity > App History](/settings/tasks#activity.decisions).
+You can undo your decisions at any time. Click **Decisions** beside the title to see them in [Settings > Tasks and Activity > App History](/settings/tasks#activity.decisions).
 
 ## Folders
 
-Folders holds the folders whose names look like a person, a Site or a username. Each question gives its reason, such as **The same face appears throughout this folder**.
+Folders whose names Sift thinks could be a Person, a Site or a username. Each one shows why Sift suggested it, such as **The same face appears throughout this folder**.
 
-- **Yes, a person** adds every file in the folder to that person, creating them if they're new.
-- **Yes, a Site** makes the word a Site and adds the folder to it. Each file's person comes from the file's own name.
-- **Yes, add to that username** adds the folder to that username on its Site, and to no person.
-- **No, not a person**, **No, not a Site** and **No, not that username** set the name aside permanently. They change no file.
-- **Someone else** names the folder as a different person, and **No, it's one person** says a Site or username folder is one person's.
+- **Yes, a person** adds every file in the folder to that Person. Sift creates the Person if they're new.
+- **Yes, a Site** adds the folder to that Site. Sift uses each filename to find the Person.
+- **Yes, add to that username** adds the folder to that username on its Site, but not to a Person.
+- **No, not a person**, **No, not a Site** and **No, not that username** permanently discard the suggestion. This doesn't change your files.
+- **Someone else** adds the folder to a different Person. Use **No, it's one person** if Sift thinks the folder is a Site or username but it's a Person.
 
-Files that don't match the rest of the folder are listed under it. Deselect any you want to leave out before you answer.
+Files that don't match the rest of the folder have their own list. Deselect any files you want to leave out before you answer.
 
-**Added without asking** lists the folders whose faces or name already matched a person, so Sift added their files without asking. **Undo** on a folder takes that person off the files Sift added, and Sift won't add that folder to them again.
+**Added without asking** shows folders Sift added automatically because it already recognized the Person. Click **Undo** to remove the Person from those files. Sift won't add that folder to them again.
 
 ## Faces
 
-Faces holds the questions about who is in your files. Sift groups the faces that look alike, and each answer teaches it that person.
+Make decisions about files Sift has processed using facial recognition. Sift groups similar faces together, and gets better at recognizing someone each time you answer.
 
-**Needs your input** holds the questions: faces that look like people you already named, the surest first. Click **Yes**, or use the arrow for **No**, **No, one at a time** or **Show these faces**. Type a name in **Search people** to see only that person's questions, by name or alias.
+**Needs your input** shows faces Sift thinks belong to People you've already named, with the best matches first. Click **Yes**, or click the arrow for **No**, **No, one at a time** or **Show these faces**. Use **Search people** to only see one Person.
 
-**Unnamed faces** holds groups of look-alike faces Sift can't name yet, the largest first. The board counts only questions, never these groups. **Add as person** names every face in the group. Under the arrow, **Discard** stops Sift asking about the group, and **Delete** deletes the faces Sift found in it. Your files aren't touched, and you can't bring a deleted face back.
+**Unnamed faces** shows groups of similar faces that Sift doesn't recognize, with the largest first. Click **Add as person** to name everyone in the group. Click the arrow for **Discard**, which hides the group, or **Delete**, which permanently deletes the faces in it. Neither option changes your files. The number on the Faces card doesn't include these groups.
 
-A group can look like someone from a facial fingerprints file you added in [Settings > Faces](/settings/faces). The group then offers **Create a person**, while [Settings > Faces > Create people from these fingerprints as their faces are recognized](/settings/faces#faces.people_from_files) is off.
+If a group matches someone from a facial fingerprints file you added in [Settings > Faces](/settings/faces), you can choose **Create a person**. This only appears while [Settings > Faces > Create people from these fingerprints as their faces are recognized](/settings/faces#faces.people_from_files) is off.
 
-Two buttons at the end of the tabs open the groups the list leaves out. **Small groups** holds the groups of fewer than five faces. **Discarded groups** holds the ones you discarded, and **Restore** puts one back in the list.
+Use **Small groups** to see groups with fewer than five faces, and **Discarded groups** to see the ones you discarded. **Restore** moves a discarded group back to the list.
 
-**People** lists everyone Sift has faces for, with how many faces are recognized as them and how many still need you. Open someone to see those faces. Select the faces that are wrong, and the button that starts with **Not** and their name takes the name off them. **Starter pictures only** and **Everyone else** split the list.
+**People** shows everyone Sift can recognize, with the number of recognized faces and faces that need your input. Click a Person to see their faces. To fix mistakes, select the wrong faces and click the button that starts with **Not**, followed by their name. Use **Starter pictures only** and **Everyone else** to filter the list.
 
 ## Duplicates
 
-**Near duplicates** shows groups of files that look alike, with the copy Sift would keep marked. Three choices at the top decide the groups. **Which copy to keep** is the rule for the copy. **How similar duplicates must be** is how alike two files must look, and a looser setting shows more pairs immediately, without comparing again. **Largest difference in length** is how far apart two videos' lengths may be.
+Manage duplicate files. **Near duplicates** shows groups of similar files and marks the copy Sift suggests keeping. Use the three options at the top to change the results. **Which copy to keep** sets how Sift chooses the best copy. **How similar duplicates must be** sets how similar two files need to look. **Largest difference in length** sets how much the length of two videos can differ.
 
-Click **Keep this one instead** to keep a file in place of Sift's choice, or **Keep all** to keep every file in a group. **Delete other copies** deletes the rest of one group, and **Delete other copies on this page** answers every group on the page. **Show groups that need your input** shows only the groups no rule could decide. **Copy details** gives each duplicate the details of a copy that looks the same and deletes nothing.
+Click **Keep this one instead** to choose a different copy, or **Keep all** to keep every file in the group. **Delete other copies** deletes the rest of the group, and **Delete other copies on this page** does this for every group on the page. **Show groups that need your input** only shows groups where Sift couldn't choose a copy. **Copy details** copies details such as Tags and ratings to the other copies without deleting anything.
 
-**Exact duplicates** shows the same file, byte for byte, in more than one location. Choose the copy to keep with **Keep this one instead**, then **Delete this copy**. The button at the top deletes every extra copy on the page together. Deleting frees the disk space permanently, and the copy you keep keeps everything recorded about it.
+**Exact duplicates** shows identical files that you have in more than one location. Click **Keep this one instead** to choose which copy to keep, then **Delete this copy**. The button at the top deletes every extra copy on the page. This permanently deletes the extra copies from your disk, and the copy you keep doesn't lose any details.
 
-The same three choices are in [Settings > Maintenance > Which copy to keep](/settings/maintenance#dedup.keep), [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level) and [Settings > Maintenance > Largest difference in length](/settings/maintenance#dedup.max_duration_gap_seconds).
+You can also change these options in [Settings > Maintenance > Which copy to keep](/settings/maintenance#dedup.keep), [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level) and [Settings > Maintenance > Largest difference in length](/settings/maintenance#dedup.max_duration_gap_seconds).
 
 ## Usernames to assign
 
-Usernames to assign lists the usernames Sift couldn't give a person, because two people share the name or nobody has it yet. Click **Choose person** to name who posts under a username, or **Open the files** to look at them first.
+Usernames that aren't assigned to a Person yet, either because two People share the name or because nobody has it. Click **Choose person** to assign one, or **Open the files** to look at its files first.
 
 ## Music
 
-The Music card counts the files whose music Sift hasn't fingerprinted yet. Its **Review** opens the task that fingerprints them, in [Settings > Tasks and Activity](/settings/tasks#tasks.music.when).
+Use music recognition to match Songs to your files. The card shows how many files Sift hasn't processed yet. Click **Review** to open the task in [Settings > Tasks and Activity](/settings/tasks#tasks.music.when).
 
 ## Files a stash-box recognized
 
-This card appears after you set up a stash-box in [Settings > Stash-boxes](/settings/stash-boxes).
+This card appears after you add a stash-box in [Settings > Stash-boxes](/settings/stash-boxes).
 
-**Matches to review** holds what a stash-box found for each file where the match wasn't certain. Each match shows how sure the match is, such as **Exact fingerprint** or **Looks the same and is about as long**. The stash-box's details are beside yours. For each field, choose **Keep** for yours or **Use** for the stash-box's. **Apply to** saves the chosen matches, and **Discard** sets them aside. Nothing is saved until you confirm, and Auto-enrich adds exact matches without asking.
+**Matches to review** shows possible matches from your stash-boxes. Each one shows how confident the match is, such as **Exact fingerprint** or **Looks the same and is about as long**. Compare the stash-box's details with yours, and choose **Keep** or **Use** for each field. Click **Apply to** to save the matches you selected, or **Discard** to ignore them. Auto-enrich applies exact matches automatically, so they don't appear here.
 
-**Enriched by a stash-box** lists every person, Site and tag linked to a stash-box, with **See them in Browse** for the files. To remove a link, open the record.
+**Enriched by a stash-box** shows every Person, Site and Tag linked to a stash-box. Click **See them in Browse** to see their files. To remove a link, open the Person, Site or Tag.
 
-**Names with more than one entry** lists names a stash-box has several entries for. Click **Choose** on a name to pick the right one.
+**Names with more than one entry** shows names that match several stash-box entries. Click **Choose** to select the correct one.
 
 ## Enriched from filenames
 
-Enriched from filenames lists the files Sift added to a username because their names hold a Site's username, post or ID, grouped by username. A username shows where a file came from, not who is in it, so no person is named. Click **Open these files** to check a group, and choose **No, remove from this username** from the arrow to undo one.
+Enriched from filenames shows files Sift assigned to a username based on the filename. Sift only uses the filename to find the username, not who is in the file. Click **Open these files** to check them. If they're wrong, click the arrow and choose **No, remove from this username**.
 
 ## Quarantined and skipped files
 
-**Quarantine** holds downloads whose bytes weren't the file the page promised, and files you uploaded, dropped or pasted that aren't a picture or a video. They stay until you delete them, or until [Settings > Maintenance > Delete quarantined files after](/settings/maintenance#quarantine.keep_days) runs out. A delete here is permanent.
+**Quarantine** shows downloads and uploads that turned out not to be a picture or video. Sift keeps these files until you delete them, or for the number of days in [Settings > Maintenance > Delete quarantined files after](/settings/maintenance#quarantine.keep_days). Deleting a file here is permanent.
 
-**Skipped** lists files in your folders that Sift can't import, and files you removed from Sift, with the reason. They stay where they are. Select one or several and click **Try again** to include them in the next scan.
+**Skipped** shows files in your folders that Sift couldn't import and files you removed from Sift, with the reason for each. Sift doesn't move or delete them. To include files in the next scan, select them and click **Try again**.

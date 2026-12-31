@@ -1,16 +1,16 @@
-Use Smart Search to see how many files are described, and to choose its models and what they run on. To open its settings, go to [Settings > Smart Search](/settings/semantic).
+Find files using natural language descriptions. To open these settings, go to [Settings > Smart Search](/settings/semantic).
 
-SigLIP 2 describes your files on the computer running Sift.
+Smart Search uses the SigLIP 2 model, which runs on the computer running Sift.
 
 ![The Smart Search pane in Settings](../../../assets/screens/settings-semantic.jpg)
 
-## On this pane
+## On this page
 
-The first rows, with no heading, hold the switch, how many files are described, when it runs, and **More settings**. The switch is only here. Identify settings on Tasks and Activity says whether it's on. Then the pane draws one group:
+At the top, you can turn on Smart Search, see how many files Sift has processed, choose when it runs, or open **More settings**. Below that:
 
-- **Start over**: delete every description Sift made.
+- **Start over**: delete the Smart Search index.
 
-## Rows the pane draws by hand
+## Other options
 
-- <a id="semantic.more"></a>**More settings**: **Edit** opens which models Sift uses, what it runs them on, and a fresh copy of the models. A download that can't connect shows why and what to check. It uses the proxy set in Windows, or in `HTTPS_PROXY`. A proxy set by an automatic configuration script isn't read.
-- <a id="semantic.forget"></a>**Smart Search index**: **Delete index** deletes every description Sift made, so describing the library again opens every file again.
+- <a id="semantic.more"></a>**More settings**: click **Edit** to choose the models and the device they run on, or to download the models again. If a model doesn't download, Sift shows why and what to check. Sift uses the proxy from Windows or `HTTPS_PROXY`, but not from an automatic configuration script.
+- <a id="semantic.forget"></a>**Smart Search index**: click **Delete index** to delete it. Sift will need to process your files again before you can use Smart Search.

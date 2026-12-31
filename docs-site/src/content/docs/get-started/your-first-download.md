@@ -1,50 +1,50 @@
 ---
 title: 'Step 4: Your first download'
-description: Download from a Site by pasting a link.
+description: Download files from a Site by pasting a link.
 sidebar:
   order: 4
 ---
 
-Sift downloads the files on a Site's page when you paste the page's address. To start one, open [Downloads](/downloads) and paste a link into **Paste a link**.
+You can download files from a Site by pasting a link to them. To start, open [Downloads](/downloads) and paste a link into **Paste a link**.
 
 ![The Downloads screen with the Paste a link box, the Download button and the Options menu](../../../assets/screens/get-started-your-first-download.jpg)
 
-Sift downloads with yt-dlp and gallery-dl, which come with Sift. Sift finds who posted a file and adds the file to their Username.
+Sift uses yt-dlp and gallery-dl to download files, and both come with Sift. Sift automatically files each download under the Username that posted it.
 
 ## Download a link
 
-1. Copy the address of a page on a Site, such as a video or a profile.
-2. On Downloads, paste it into **Paste a link**. Pasting anywhere on the screen fills the box too.
+1. Copy the link to a page on a Site, such as a video or a profile.
+2. Paste the link into **Paste a link**, or anywhere on the Downloads page.
 3. Click **Download**.
 
-To download several links, paste one per line. A link to a playlist or a channel first shows how many files it holds, with **Download all** and **Download only this link**.
+To download several links, paste one per line. If you paste a link to a playlist or channel, Sift shows how many files it has. Choose **Download all** or **Download only this link**.
 
-The **Connection** line under the box shows which connection each Site downloads through. Its **Edit** opens [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing), where a Site can use a tunnel instead of your own connection.
+The **Connection** line under the box shows the connection each Site uses. Click **Edit** to open [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing), where you can select a tunnel for a Site to use instead of your own IP address.
 
 ## Where a download goes
 
-Every download goes in the **Download folder**. To choose it for every download, use [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To choose it for the next download only, click **Options**, then **Download folder**.
+Sift saves downloads to your **Download folder**. To change the default folder, use [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To use a different folder for your next download only, click **Options**, then **Download folder**.
 
-While no folder is chosen, Options reads **Not set, so each download asks**, and a paste waits for you to pick one. If you choose a folder outside your library, Sift adds the folder to your library and imports the files already inside.
+If you haven't chosen a default folder, Options shows **Not set, so each download asks**. You then choose a folder each time you paste a link. If you choose a folder outside your library, Sift adds the folder to your library and imports the files in it.
 
 ## Cookies for a Site that needs them
 
-Some Sites show their files only when you're signed in. Add the cookies your browser already holds for that Site, and Sift can download from it. Click **Options**, then **Edit cookies**, or open [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies).
+Some Sites only show their files when you sign in. To download from them, add your browser's cookies for that Site. Click **Options**, then **Edit cookies**, or open [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies).
 
-To get the cookies file, click **Show how to get a cookies file** in the Cookies window:
+In the Cookies window, click **Show how to get a cookies file** for instructions:
 
 - Open the Site in your browser and sign in.
-- Export the cookies for that Site with a cookie export extension for your browser.
-- Drop the file it saves into the Cookies window, or paste what's inside it, then click **Save cookies**.
+- Export the Site's cookies using a cookie export extension for your browser.
+- Drop the exported file into the Cookies window, or paste its contents, then click **Save cookies**.
 
-Sift shows what it read from the file before you save it, and never shows the cookies again. Your password locks the cookies, and unlocks them each time you sign in.
+Sift shows you what the file contains before you save it. Sift encrypts the cookies with your password, and unlocks them when you sign in.
 
 ## Options
 
-**Options** at the top right of Downloads holds:
+The **Options** menu at the top right of Downloads has:
 
-- **Edit cookies**: adds, checks or replaces the cookies for a Site. It also shows which Site needs new cookies, and how many downloads are waiting for cookies.
-- **Open settings**: opens [Settings > Downloads](/settings/downloads).
-- **Start or join a swap**: trades files with another Sift.
-- **Skip links you already downloaded**: when selected, a link Sift has downloaded before isn't downloaded again.
-- **Download folder**: chooses the folder for the next download.
+- **Edit cookies**: add, check or replace the cookies for a Site. You can also see which Sites need new cookies and how many downloads are waiting for them.
+- **Open settings**: open [Settings > Downloads](/settings/downloads).
+- **Start or join a swap**: send files to or receive files from another person's Sift.
+- **Skip links you already downloaded**: don't download a link again if it's in your download history.
+- **Download folder**: choose the folder for your next download.

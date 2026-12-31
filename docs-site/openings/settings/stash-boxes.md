@@ -1,13 +1,13 @@
-Use Stash-boxes to add a stash-box, a shared database of who is in what, and to choose what Sift does with the details it finds. To open its settings, go to [Settings > Stash-boxes](/settings/stash-boxes).
+Add stash-boxes, which are online databases that identify the People and details in your files, and choose what Sift does with their information. To open these settings, go to [Settings > Stash-boxes](/settings/stash-boxes).
 
 ![The Stash-boxes pane in Settings](../../../assets/screens/settings-stash-boxes.jpg)
 
-## On this pane
+## On this page
 
-The first row, with no heading, is the switch that turns enrichment on. Then the pane draws these groups, in this order:
+At the top, you can turn on enrichment. Below that:
 
-- <a id="stash-boxes.list"></a>**Stash-box API keys**: the stash-boxes you added. **Add a stash-box** takes a **Name**, an **Address** and your **Key**, or **Start from a tested stash-box** fills in the first two. Then choose **Add stash-box**.
-- **Stash-box search**: **Search by name** searches every stash-box that's turned on. Nothing is saved to your library.
-- **Stash-box fields**: what Sift does when a stash-box has a value for a field. **For every field** sets one answer, and **Choose for each field** opens every field with **Edit**.
+- <a id="stash-boxes.list"></a>**Stash-box API keys**: click **Add a stash-box** and enter its **Name**, **Address** and your **Key**, then click **Add stash-box**. **Start from a tested stash-box** fills in the name and address for you.
+- **Stash-box search**: use **Search by name** to search all of your stash-boxes. This doesn't save anything to your library.
+- **Stash-box fields**: choose what Sift does with each detail from a stash-box. Use **For every field** to set all of them at the same time, or click **Edit** beside **Choose for each field**.
 
-Your key is encrypted as soon as you save it, and Sift never shows it again.
+Sift encrypts your key when you save it.

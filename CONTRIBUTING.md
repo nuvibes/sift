@@ -1,8 +1,8 @@
 # Contributing to Sift
 
-Thank you for looking. Sift has one maintainer, so this page is about what makes a change quick to
-review: how to build Sift, the checks every change runs, and how to write the code, the copy and
-the commit.
+Thanks for your interest in Sift. It has one maintainer, so this page explains how to make a change
+that's quick to review: how to build Sift, which checks every change runs, and how to write the code,
+the text on screen and the commit.
 
 ## Before you start
 
