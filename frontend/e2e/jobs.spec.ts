@@ -15,7 +15,7 @@ test('the dashboard is a screen, not a placeholder', async ({ page }) => {
 
 test('the queue is drawn from what the server answered with, not left blank', async ({ page }) => {
 	/* A real row from the server's answer, after running a task as Settings does: a fresh install
-	 * queues nothing, and the empty message is drawn while loading. */
+	 * queues nothing. */
 	await signInAsAdmin(page);
 	const me = await page.request.get('/api/auth/me');
 	const started = await page.request.post('/api/tasks/duplicates/run', {
@@ -34,8 +34,10 @@ test('the queue is drawn from what the server answered with, not left blank', as
 
 	await page.goto('/settings/tasks?show=now');
 
-	await expect(page.getByText(row!.name).first()).toBeVisible();
-	await expect(page.getByText('No tasks are running or waiting.')).toHaveCount(0);
+	/* In the queue's own table, whatever state it is in: a small library's task ends before the page
+	 * opens, and the table of every task names it with nothing run. */
+	const drawn = page.getByRole('table', { name: 'Task Queue' });
+	await expect(drawn.getByText(row!.name).first()).toBeVisible();
 });
 
 test.describe('who is turned away', () => {

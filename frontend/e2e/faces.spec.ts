@@ -131,12 +131,18 @@ test('the switch is drawn as a consent gate, and says what stays on the machine'
 	await expect(page.getByRole('switch', { name: /Use facial recognition/i })).toBeVisible();
 
 	// The promise is the feature: this is what somebody reads to decide.
-	await expect(page.getByText(/never\s+leave\s+the\s+computer\s+running\s+Sift/i)).toBeVisible();
+	await expect(
+		page.getByText(
+			/runs\s+on\s+the\s+computer\s+running\s+Sift,\s+and\s+your\s+files\s+never\s+leave\s+it/
+		)
+	).toBeVisible();
 
 	// Off on a fresh install: the pane's controls are absent, one row opens the tuning page.
 	await page.goto('/settings/faces');
-	await expect(page.getByText(/Turned\s+off\./)).toBeVisible();
-	await expect(page.getByText(/lowest\s+face\s+quality/i)).toBeHidden();
+	await expect(
+		page.getByText(/Off\.\s+Sift\s+keeps\s+the\s+faces\s+it\s+already\s+found\./)
+	).toBeVisible();
+	await expect(page.getByText(/minimum\s+face\s+quality/i)).toBeHidden();
 	// Off is a state, not a fault.
 	await expect(
 		page
@@ -155,9 +161,9 @@ test('switching it on does not claim it is ready, because no model ships with Si
 	await page.getByRole('switch', { name: /Use facial recognition/i }).click();
 
 	// What `ready` exists for: a fresh install must not read as broken.
-	await expect(page.getByText(/models\s+aren't\s+downloaded\s+yet/i).first()).toBeVisible();
+	await expect(page.getByText(/haven't\s+downloaded\s+the\s+models\s+yet/).first()).toBeVisible();
 	await page.goto('/settings/faces');
-	await expect(page.getByText(/lowest\s+face\s+quality/i)).toBeVisible();
+	await expect(page.getByText(/minimum\s+face\s+quality/i)).toBeVisible();
 });
 
 test('the way to delete everything is separate from the switch, and says so', async ({ page }) => {
@@ -171,15 +177,15 @@ test('the way to delete everything is separate from the switch, and says so', as
 	await expect(page).toHaveURL(/\/settings\/faces#faces\.enabled/);
 
 	// What was collected is kept, so this must not be reachable by accident.
-	await expect(page.getByText(/already\s+found\s+are\s+kept/i)).toBeVisible();
+	await expect(page.getByText(/keeps\s+the\s+faces\s+it\s+already\s+found/)).toBeVisible();
 	await page.getByRole('button', { name: 'Delete face data' }).click();
 
 	const dialog = page.getByRole('alertdialog');
 	await expect(dialog).toBeVisible();
 	// What stays is one press away, under the consequence.
 	await dialog.getByText('More about this', { exact: true }).click();
-	await expect(dialog.getByText(/files\s+(are\s+not|aren't)\s+touched/i)).toBeVisible();
-	await expect(dialog.getByText(/can't\s+be\s+undone/i)).toBeVisible();
+	await expect(dialog.getByText(/doesn't\s+change\s+your\s+files/i)).toBeVisible();
+	await expect(dialog.getByText(/permanently\s+deletes/i)).toBeVisible();
 });
 
 test('a fresh install is offered the download, and told what it costs', async ({ page }) => {
