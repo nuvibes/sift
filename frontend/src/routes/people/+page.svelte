@@ -256,7 +256,7 @@
 
 	const addPerson = () => void goto('/people/new');
 
-	/* Nobody added at all: the empty page holds the one Add person, so the head's steps aside. */
+	/* Nobody added at all: the empty page holds the one Add person, so the head draws none. */
 	const nobodyYet = $derived(
 		session.isAdmin && matches === null && people.loaded && !people.failed && people.total === 0
 	);
