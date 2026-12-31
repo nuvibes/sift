@@ -526,6 +526,28 @@ def test_the_few_with_no_price_are_a_share_of_all_the_press_has_had() -> None:
     assert time_left.each_task({LIGHT: 10}, {}, 8, 1_000) is None
 
 
+def test_pictures_with_no_price_are_not_taken_at_what_the_videos_cost() -> None:
+    every, video, image = ("scan", time_left.ANY_KIND), ("scan", "video"), ("scan", "image")
+    prices = {every: 10.0, video: 10.0}
+    left = {video: 5.0, image: 200.0}
+    apart = time_left.pictures_apart(prices, left)
+    assert apart == {video: 10.0}
+    assert time_left.priced_part(left, apart) == (50.0, False)
+    assert time_left.pictures_at_most(left, apart) == 2_000.0
+    # A few keep the price there is: waiting for one of their own would wait for their end. So
+    # does another kind of file, which nothing bounds.
+    few = time_left.pictures_apart(prices, {video: 500.0, image: 4.0})
+    assert few == {video: 10.0, image: 10.0}
+    assert time_left.pictures_at_most({video: 500.0, image: 4.0}, few) is None
+    gifs = {**left, ("scan", "gif"): 9.0}
+    assert time_left.pictures_apart(prices, gifs) == {video: 10.0, ("scan", "gif"): 10.0}
+    # Videos after pictures: nothing says what one costs, and they stay as they were.
+    pictures = {every: 1.0, image: 1.0}
+    assert time_left.pictures_apart(pictures, left) == pictures
+    # Nor does anything say what a type nothing has finished costs.
+    assert time_left.pictures_at_most({**left, ("other", "image"): 9.0}, apart) is None
+
+
 def test_a_press_first_read_late_counts_the_tasks_still_timed_before_it() -> None:
     pace, press = time_left.TaskPace(), 1_700_000_000.0
     for at in range(50):

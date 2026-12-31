@@ -97,7 +97,9 @@ async def test_a_pass_whose_videos_come_first_is_priced_by_what_each_kind_takes(
     # reaching as far as its hours' middle miss, not its figures' own, 76%.
     assert right >= 81.9, right
     assert wide <= 3.0, wide
-    widest = sorted(_widths(said))[int(len(said) * 0.9)]
+    # Of the minutes with a range: with no picture priced yet it is calculating.
+    widths = sorted(_widths(said))
+    widest = widths[int(len(widths) * 0.9)]
     assert widest <= 4.0, "its width is what its figures missed, not the hours' pace"
 
 

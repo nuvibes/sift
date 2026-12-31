@@ -106,6 +106,46 @@ def priced_part(left: Mapping[Key, float], prices: Mapping[Key, float]) -> tuple
     return total, whole
 
 
+def _pictures_unpriced(left: Mapping[Key, float], prices: Mapping[Key, float]) -> dict[Key, float]:
+    """The pictures left of each type that has priced its videos and no picture."""
+    return {
+        (job_type, kind): n
+        for (job_type, kind), n in left.items()
+        if n > 0
+        and kind == "image"
+        and (job_type, kind) not in prices
+        and (job_type, "video") in prices
+    }
+
+
+def pictures_apart(prices: Mapping[Key, float], left: Mapping[Key, float]) -> dict[Key, float]:
+    """`prices`, with no pictures at the price over every kind while that is what the run's videos
+    cost: a picture is one frame of what a pass reads many of in a video. They keep it where it
+    adds no more than a figure's own swing (`RATIO`), and so does every other kind."""
+    found = dict(prices)
+    for (job_type, kind), n in _pictures_unpriced(left, prices).items():
+        mine = {one: m for (of, one), m in left.items() if of == job_type and m > 0}
+        every = found.pop((job_type, ANY_KIND), None)
+        if every is None:
+            continue
+        rest = sum(m * prices.get((job_type, one), every) for one, m in mine.items() if one != kind)
+        few = n < FEWEST_PRICED or n * every <= rest * (RATIO - 1)
+        for one in mine:
+            if one != kind or few:
+                found.setdefault((job_type, one), every)
+    return found
+
+
+def pictures_at_most(left: Mapping[Key, float], prices: Mapping[Key, float]) -> float | None:
+    """The most worker seconds the pictures with no price can take, each at what a video costs;
+    None where anything else has no price, or nothing lacks one."""
+    pictures = _pictures_unpriced(left, prices)
+    others = {key: n for key, n in left.items() if key not in pictures}
+    if not pictures or not priced_part(others, prices)[1]:
+        return None
+    return sum(n * prices[(job_type, "video")] for (job_type, _kind), n in pictures.items())
+
+
 @dataclass(frozen=True, slots=True)
 class Import:
     """What the read and the passes after it have left, and what the pool can do about it."""

@@ -87,6 +87,29 @@ async def test_a_run_over_a_backlog_says_the_time_its_whole_backlog_takes(
     _never_a_tenth(done)
 
 
+@pytest.mark.parametrize(("videos", "pictures"), [(100, 100), (300, 100), (100, 1_000)])
+async def test_the_pictures_after_a_runs_videos_are_never_priced_as_videos(
+    temp_db: Database, videos: int, pictures: int
+) -> None:
+    """Every file by itself on the pool, at the costs of a run pressed with the real models: 625 to
+    1,057 seconds were said with 430 left, and 346 to 625 with 20."""
+    run = _identify(videos + pictures, workers=2.0, cost=10.1, pictures=pictures, picture_cost=0.85)
+    (done,) = await play([run], temp_db, minutes=60, every=0.25)
+    whole = (videos * 10.1 + pictures * 0.85) / 2
+    ranged = [(at, quick, slow) for at, _left, quick, slow, _why in done.said if slow is not None]
+    for at, quick, slow in ranged:
+        assert quick is not None
+        low, high = time_left.window_of(quick, slow)
+        assert low - 15 <= whole - at <= high + 15, (at, quick, slow, whole - at)
+    if pictures < videos:
+        # The pictures can add a third at the most: said as soon as the run has settled.
+        assert ranged and ranged[0][0] <= 180
+        assert all(slow <= 2.5 * (whole - at) for at, _quick, slow in ranged if whole - at > 600)
+    if pictures > videos:
+        # Ten times the pictures: their bounds say nothing, so it is calculating until one is done.
+        assert all(at >= videos * 10.1 / 2 for at, _quick, _slow in ranged)
+
+
 async def test_a_task_making_two_products_is_one_task_a_file_however_many_it_lacks(
     temp_db: Database,
 ) -> None:

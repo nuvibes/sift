@@ -236,6 +236,11 @@ class Estimates:
                 out[job_type] = took
         return out
 
+    def kinds_done(self, family: Family, within: float) -> set[str]:
+        """The kinds of file the family's items finished over its newest `within` busy seconds."""
+        done = self._done(family, within)
+        return set() if done is None else {kind for (_type, kind), n in done[0].items() if n > 0}
+
     def hours_explained(
         self, family: Family, job_type: str, prices: Mapping[Key, float], hours: int
     ) -> list[float]:

@@ -7,7 +7,7 @@ from __future__ import annotations
 import math
 import time
 from collections import deque
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import replace
 from functools import partial
 from itertools import pairwise
@@ -166,7 +166,11 @@ def _settled(
     for one, row in rows.items():
         if row.outstanding <= 0 and not _going_on(ledger, one):
             FIRST_PRICED.pop(one, None)
-        elif row.running > 0 and figs[one].seconds is not None and not figs[one].at_least:
+        elif (
+            row.running > 0
+            and figs[one].seconds is not None
+            and (not figs[one].at_least or figs[one].most is not None)
+        ):
             FIRST_PRICED.setdefault(one, now)
     return {one for one, at in FIRST_PRICED.items() if now - at >= SETTLE_AFTER}
 
@@ -369,7 +373,10 @@ def _with_no_read(
     """Each pass's worker seconds left at what its items cost with no read beside them, and at
     `prices` where that is not known."""
     after = {**prices, **_carried_prices(ledger.prices(alone=True), rows, work, kinds)}
-    return {family: time_left.priced_part(mine, after)[0] for family, mine in own.items()}
+    return {
+        family: time_left.priced_part(mine, time_left.pictures_apart(after, mine))[0]
+        for family, mine in own.items()
+    }
 
 
 def _share(
@@ -437,6 +444,8 @@ class Priced(NamedTuple):
     swing: float | None = time_left.RATIO
     #: The files left, a task each however many of the row's products a file lacks.
     files: int | None = None
+    #: The most worker seconds its pictures with no price yet can add (`pictures_at_most`).
+    most: float | None = None
 
 
 def _seconds(
@@ -452,6 +461,7 @@ def _seconds(
     spare: bool = False,
     tasks: float | None = None,
     carried: float | None = None,
+    kinds_left: Collection[str] = (),
 ) -> Priced:
     """A row's seconds left, and what they were priced from: `alone` is each pass's work priced
     as it costs with no read beside it, `items` its items left. With `spare` workers in a pool
@@ -478,7 +488,7 @@ def _seconds(
         # A pass that has not measured a pace of its own is not priced at the read's: on a share
         # the read's workers mostly wait, and their pace is no measure of what the pass will get.
         return Priced(None, counting or not whole, pace, worked, None, read_seconds)
-    worked = _same_window(ledger, family, worked, pace, tasks, carried)
+    worked = _same_window(ledger, family, worked, pace, tasks, carried, kinds_left)
     seconds: float | None = worked / pace
     if spare:
         slowest, job_type = _slowest(ledger, family, types_left or {}, job.prices, worked / pace)
@@ -514,17 +524,22 @@ def _same_window(
     pace: float,
     tasks: float | None,
     carried: float | None = None,
+    kinds: Collection[str] = (),
 ) -> float:
     """The worker seconds left from the minutes the pace is read over: the tasks left at the tasks
     a second finished over those same minutes, times the pace. Items priced at the newest few
     hundred finished, over a pace read across up to an hour, are two samples of different items;
     a task's products are counted as items, so the rate is of tasks. Unchanged with no `tasks`.
-    With the `carried` files at that rate on top: the pass ends with them."""
+    With the `carried` files at that rate on top: the pass ends with them. Unchanged too with only
+    pictures left (`kinds`) and videos done in those minutes: they were timed as the videos."""
     if not tasks and not carried:
         return worked
-    rate = ledger.rate(family, time_left.TASKS, time_left.rate_over(worked / pace))
+    within = time_left.rate_over(worked / pace)
+    rate = ledger.rate(family, time_left.TASKS, within)
     if rate is None or rate.per_second <= 0:
         return worked
+    if set(kinds) == {"image"} and "video" in ledger.kinds_done(family, within):
+        tasks = None
     own = pace * tasks / rate.per_second if tasks else worked
     return own + pace * (carried or 0.0) / rate.per_second
 
@@ -653,6 +668,23 @@ def _types_left(
     return {key: n for key, n in own.items() if n > 0}
 
 
+#: The most the end with every picture at a video's cost may be of the one with none, to be said
+#: first: a range shown goes on with the bounds however far apart they get.
+PICTURES_APART = 3.0
+
+
+def _with_the_pictures(
+    priced: Priced, bounds: tuple[float, float] | None, showing: bool
+) -> tuple[float, float] | None:
+    """The true bounds of a pass whose pictures have no price yet: done with them in no time, or
+    with each at what a video costs. None where those say too little."""
+    if priced.seconds is None or not priced.pace or priced.most is None:
+        return None
+    low, high = bounds or (priced.seconds, priced.seconds)
+    high += priced.most / priced.pace
+    return (low, high) if showing or 0 < high <= low * PICTURES_APART else None
+
+
 def _shown(
     answer: dict[str, FamilyOfWork],
     family: Family,
@@ -664,8 +696,9 @@ def _shown(
 ) -> None:
     """The row's time, steadied; while it has none, how long until it has. Only the least the work
     takes (a kind not priced yet, files not all counted) is no range to say: it is calculating.
-    A pass beside others on the pool says its `bounds` (`_bounds`)."""
-    if priced.seconds is None or priced.at_least:
+    A pass beside others on the pool says its `bounds` (`_bounds`), and so does one whose pictures
+    have no price yet (`_with_the_pictures`)."""
+    if priced.seconds is None or (priced.at_least and bounds is None):
         # A pass running with a range shown keeps it, counted down: a poll whose figure dropped out
         # (its rate between windows, another pass's run beginning) does not turn it to Calculating.
         if row.running > 0:
@@ -682,7 +715,9 @@ def _shown(
     seconds, swing = priced.seconds, _missed(family, priced, now, row.waiting)
     if bounds is not None:
         # The pass's own swing either side, as a pass alone has always said.
-        quick, slow = _STEADY.contain(family, now, bounds[0] / swing, bounds[1] * swing)
+        # The end with every picture at a video's cost is past any swing already.
+        most = bounds[1] if priced.at_least else bounds[1] * swing
+        quick, slow = _STEADY.contain(family, now, bounds[0] / swing, most)
     else:
         quick, slow = _STEADY.show(family, now, seconds / swing, seconds * swing, row.waiting)
     answer[family.value] = row.model_copy(
@@ -814,6 +849,36 @@ async def _of_the_maker(
     return answer[family.value]
 
 
+def _each_priced(
+    rows: Mapping[Family, FamilyOfWork],
+    own: Mapping[Family, Mapping[Key, float]],
+    read: Mapping[Key, float],
+    work: Mapping[str, KindOfWork],
+    prices: Mapping[Key, float],
+    price: Callable[..., Priced],
+    tasks: Mapping[Family, float | None],
+    counting: Collection[Family],
+) -> dict[Family, Priced]:
+    """Each row's figure by itself, before what the others and the pool say of it."""
+    figs: dict[Family, Priced] = {}
+    for family, row in rows.items():
+        mine = own.get(family, {})
+        types_left = _types_left(read if family is Family.SCAN else mine, row, work)
+        carried = _carried_left(row, work, mine)
+        said = price(
+            family,
+            types_left=types_left,
+            tasks=tasks.get(family),
+            carried=carried,
+            kinds_left={kind for _type, kind in mine} - {ANY_KIND},
+        )
+        most = None
+        if said.at_least and family not in counting:
+            most = time_left.pictures_at_most(mine, prices)
+        figs[family] = said._replace(files=files_left(row, work), most=most)
+    return figs
+
+
 async def _priced_each(
     answer: dict[str, FamilyOfWork],
     work: Mapping[str, KindOfWork],
@@ -836,6 +901,7 @@ async def _priced_each(
     reading = Family.SCAN in rows and rows[Family.SCAN].waiting > 0
     own, passes, in_line = _own_work(rows, work, kinds)
     prices = _with_the_few(_carried_prices(ledger.prices(), rows, work, kinds), own, ledger)
+    prices = time_left.pictures_apart(prices, passes)
     read = _left([PROBE], work, kinds) if reading else {}
     if (settling := _settling(ledger, sum(read.values()))) is not None:
         stopped.discard(Family.SCAN)
@@ -864,12 +930,7 @@ async def _priced_each(
     items = {family: sum(mine.values()) for family, mine in own.items()}
     price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
     price = partial(price, uncounted=counting, alone=by_itself, spare=spare, items=items)
-    figs: dict[Family, Priced] = {}
-    for family, row in rows.items():
-        types_left = _types_left(read if family is Family.SCAN else own.get(family, {}), row, work)
-        carried = _carried_left(row, work, own.get(family))
-        said = price(family, types_left=types_left, tasks=tasks.get(family), carried=carried)
-        figs[family] = said._replace(files=files_left(row, work))
+    figs = _each_priced(rows, own, read, work, prices, price, tasks, counting)
     settled = _settled(rows, figs, now := time.monotonic(), ledger)
     figs = _after_the_others(rows, figs, settled, ledger, prices) if spare else figs
     bounds = _bounds(rows, figs, stopped, ledger, settled, work, workers) if pool_bound else {}
@@ -887,7 +948,10 @@ async def _priced_each(
             continue
         if family is not Family.SCAN and family not in settled:
             said = said._replace(seconds=None)
-        _shown(answer, family, row, said, now, ledger, bounds.get(family))
+        within = bounds.get(family)
+        if said.at_least:
+            within = _with_the_pictures(said, within, _STEADY.held(family, now) is not None)
+        _shown(answer, family, row, said, now, ledger, within)
         figures[family.value] = said
     return answer
 

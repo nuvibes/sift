@@ -59,6 +59,9 @@ class Backlog:
     #: The share of its tasks that end in `VERDICT` seconds with a verdict (a file away or
     #: unreadable), spread evenly through the run; the rest cost `cost`.
     verdicts: float = 0.0
+    #: The run's files are videos first and this many pictures after them, each at `picture_cost`.
+    pictures: int = 0
+    picture_cost: float = 0.0
     #: Files the read has waiting with none of them queued: away, so never taken in.
     unread: int = 0
     total: int = 0
@@ -74,6 +77,27 @@ class Backlog:
     def pace(self) -> float:
         """Wall seconds a file, the run's own: its share of the pool at its mean cost."""
         return ((1 - self.verdicts) * self.cost + self.verdicts * VERDICT) / self.workers
+
+    @property
+    def kind(self) -> str:
+        """What the next file is."""
+        return "video" if self.left > self.pictures and self.pictures else "image"
+
+    def by_kind(self, files: int, left: int | None = None) -> dict[str, float]:
+        """The next `files` of those left, by kind."""
+        videos = max(0, (self.left if left is None else left) - self.pictures)
+        if not self.pictures:
+            return {"image": float(files)}
+        found = {"video": float(min(files, videos)), "image": float(max(0, files - videos))}
+        return {kind: n for kind, n in found.items() if n}
+
+    def seconds_left(self) -> float:
+        """What the files left really take, at what each costs over the run's workers."""
+        kinds = self.by_kind(self.left)
+        if not self.pictures:
+            return self.left * self.pace
+        videos = kinds.get("video", 0.0) * self.cost
+        return (videos + kinds.get("image", 0.0) * self.picture_cost) / self.workers
 
     def next_cost(self) -> float:
         """What the next task costs: a verdict's seconds for its share of the tasks."""
@@ -149,6 +173,9 @@ async def play(
                 if run.verdicts:
                     _work_mixed(run, book)
                     continue
+                if run.pictures:
+                    _work_by_kind(run, book)
+                    continue
                 run.owed += TICK * run.workers / run.cost
                 while run.owed >= 1 and run.live > 0:
                     run.owed -= 1
@@ -183,6 +210,23 @@ def _work_mixed(run: Backlog, book: ledger_module.Ledger) -> None:
         run.left -= 1
         book.started(run.task, products=[run.product])
         book.finished(run.task, duration_ms=cost * 1000, ok=True, media_type="image")
+
+
+def _work_by_kind(run: Backlog, book: ledger_module.Ledger) -> None:
+    """A tick of a run of videos, then pictures: its workers' seconds spent file by file."""
+    run.owed += TICK * run.workers
+    while run.live > 0:
+        kind = run.kind
+        cost = run.cost if kind == "video" else run.picture_cost
+        if run.owed < cost:
+            return
+        run.owed -= cost
+        run.live -= 1
+        run.left -= 1
+        book.started(run.task, products=[run.product])
+        book.finished(
+            run.task, duration_ms=cost * 1000, ok=True, media_type=kind, products=run.products
+        )
 
 
 async def _read(
@@ -229,8 +273,8 @@ async def _read(
             else Presses(library=rows)
         )
         standing[run.counted] = max(0, run.left - run.live)
-        arriving[run.counted] = {"image": float(run.live)}
-        kinds[run.counted] = {"image": float(run.left)}
+        arriving[run.counted] = run.by_kind(run.live)
+        kinds[run.counted] = run.by_kind(run.left)
         if run.also is not None:
             counted, _product, share = run.also
             lacking, live_too = round(run.left * share), round(run.live * share)
