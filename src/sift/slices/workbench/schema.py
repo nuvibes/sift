@@ -144,10 +144,11 @@ async def initialize_workbench(connection: Connection, on_disk: int) -> None:
         # What the fold's key reads (23), before the key; the closings' index made again below.
         await _add_under(connection)
         await connection.execute(DROP_CLOSINGS)
-    if on_disk < 24:
+    if on_disk < 25:
         # The presses (19), each press's own totals (22): owed, and summed behind the start a page
         # per write (`history_press_totals.fill_owed`), and the closings' index with what the feed
-        # narrows them on (24). One step: a key whose rule changed marks every act again.
+        # narrows them on (24). One step: a key whose rule changed marks every act again. Here (25)
+        # and not at the boot's own look: what Hidden holds back has no trigger on the rows yet.
         await keep_presses(connection)
     if 0 < on_disk < 25 and await _says_who_acted(connection):
         await connection.execute(_RENAMES_SAID_AS_MOVES)

@@ -661,8 +661,13 @@ async def _keep_the_triggers(connection: Connection, *, added: bool) -> None:
     rolled = await _made_again(connection, ROLLUP_TRIGGERS, present)
     # Anything owed otherwise is summed when the write commits (`sum_what_is_owed`).
     if added or remade or not _TOTALLED.issubset(totalled):
+        # Off meanwhile: every press's own totals are owed at the end, not moved a row at a time.
+        for name, _ddl in ROLLUP_TRIGGERS:
+            await connection.execute(_UNTRIGGERED[name])
         for statement in TOTAL_ALL:
             await connection.execute(statement)
+        for _name, ddl in ROLLUP_TRIGGERS:
+            await connection.execute(ddl)
     elif rolled or "workbench_press_totals" not in totalled:
         # Each press's own totals owed again, and summed behind the start a page per write.
         await connection.execute("DELETE FROM workbench_press_totals")

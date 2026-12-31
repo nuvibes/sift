@@ -10,7 +10,11 @@ import pytest
 
 # Imported for its side effect: registering the record's tables, so a kernel database has them.
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access.history_press_totals import TOTALS_DROPS, totals_differences
+from sift.kernel.access.history_press_totals import (
+    TOTALS_DROPS,
+    fill_owed,
+    totals_differences,
+)
 from sift.kernel.access.history_presses import PRESS_DIFFERENCES
 from sift.kernel.db import Database
 
@@ -202,6 +206,36 @@ async def test_totals_lost_while_their_triggers_stand_are_summed_again(record: D
         await connection.execute("DROP TABLE workbench_press_subjects")
         await keep_presses(connection)
     assert await _presses(db) == 3 and await _exact(db)
+
+
+async def test_a_record_summed_whole_moves_no_press_a_row_at_a_time(record: Database) -> None:
+    """After an update that makes a press trigger again. Each row going and coming moved its press's
+    own totals, which are owed whole at the end: a million acts held the start for that."""
+    from sift.kernel.access.history_held_presses import HELD_DROPS
+    from sift.kernel.access.history_presses import keep_presses
+
+    for n in range(40):
+        await _act(record, n, AT + n * 5_000)
+    ran: list[str] = []
+    async with record.write() as connection:
+        # What Hidden holds back is kept by triggers a library of 0.2.8 does not have yet.
+        for statement in (*HELD_DROPS, "DROP TRIGGER workbench_press_goes"):
+            await connection.execute(statement)
+        # Said once for the statement, and once more for each trigger it runs.
+        await connection.set_trace_callback(ran.append)
+        try:
+            await keep_presses(connection)
+        finally:
+            await connection.set_trace_callback(None)
+    for table in ("workbench_press_objects", "workbench_press_subjects"):
+        for did in ("DELETE FROM", "INSERT INTO"):
+            assert [" ".join(one.split()[:3]) for one in ran].count(f"{did} {table}") == 1, table
+    assert await _owed(record) == await _presses(record) == 40
+    await fill_owed(record)
+    assert not await _owed(record) and await _exact(record)
+    # And the triggers are back: the next act moves its press.
+    await _act(record, 41, AT + 41 * 5_000)
+    assert await _presses(record) == 41 and not await _owed(record) and await _exact(record)
 
 
 async def test_owed_totals_are_found_from_what_is_owed_never_by_a_walk(record: Database) -> None:
