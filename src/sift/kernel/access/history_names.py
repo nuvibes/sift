@@ -2,15 +2,16 @@
 """What a thing an event named is called now.
 
 A line says a thing by the name it has today (`kernel.ledger.NAME_NOW`): the name stored with the
-event answers for one that has gone, and in the line of a rename, which is where an older name is
-found. One gone with no name stored keeps its kind, and a tunnel-valued setting's ids are said by
+event answers for one that has gone, in the line of a rename, which is where an older name is
+found, and in a line that came over by a merge, which was of the one that went (`merged_lines`).
+One gone with no name stored keeps its kind, and a tunnel-valued setting's ids are said by
 the tunnels' names now. One read per kind.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
@@ -110,12 +111,25 @@ async def _tunnels_said(database: Database, events: list[LedgerEvent]) -> list[L
     ]
 
 
+_CAME_OVER: Final = "SELECT decision_id, kind FROM merged_lines WHERE decision_id IN (?*)"
+
+
+async def came_over(database: Database, event_ids: Sequence[str]) -> set[tuple[str, str]]:
+    """The events a merge brought to the one kept, each with the kind of the thing it was of."""
+    if not event_ids:
+        return set()
+    statement, values = in_clause(_CAME_OVER, sorted(set(event_ids)))
+    rows = await database.fetch_all(statement, values)
+    return {(str(row["decision_id"]), str(row["kind"])) for row in rows}
+
+
 async def objects_named(database: Database, events: Sequence[LedgerEvent]) -> list[LedgerEvent]:
     """The events, each object named as it is now where it is still there."""
     events = await _tunnels_said(database, list(events))
+    over = await came_over(database, [one.id for one in events if one.object is not None])
     asked: dict[str, list[str]] = {}
     for one in events:
-        if one.object is not None and not says_its_time(one.verb, one.object.name):
+        if one.object is not None and not _keeps_its_objects_name(one, over):
             asked.setdefault(one.object.kind, []).append(one.object.id)
     now = await names_now(database, asked) if asked else {}
     return [
@@ -125,12 +139,19 @@ async def objects_named(database: Database, events: Sequence[LedgerEvent]) -> li
                 one.object, name=said_now(one.object.kind, one.object.name, one.object.id, now)
             ),
         )
-        if one.object is not None and not says_its_time(one.verb, one.object.name)
+        if one.object is not None and not _keeps_its_objects_name(one, over)
         else one
         for one in events
     ]
 
 
-def says_its_time(verb: str | None, stored: str | None) -> bool:
-    """Whether a line keeps the name stored with it: a rename's, where one was stored."""
-    return verb == _NAMES_ITS_TIME and stored is not None
+def _keeps_its_objects_name(one: LedgerEvent, over: Collection[tuple[str, str]]) -> bool:
+    return one.object is not None and says_its_time(
+        one.verb, one.object.name, over=(one.id, one.object.kind) in over
+    )
+
+
+def says_its_time(verb: str | None, stored: str | None, *, over: bool = False) -> bool:
+    """Whether a line keeps the name stored with it, where one was: a rename's, and one a merge
+    brought over (`came_over`)."""
+    return (over or verb == _NAMES_ITS_TIME) and stored is not None

@@ -103,7 +103,7 @@ def test_a_day_of_downloads_pages_its_files_from_the_site(
     assert (line["press"], line["files"]) == ("d2", 2)
     rest = client.get(f"/api/sites/{site}/history/d2/files?offset=1").json()
     assert (rest["total"], rest["offset"]) == (2, 1)
-    assert [(one["id"], one["name"]) for one in rest["items"]] == [(library.shared, "one")]
+    assert [(one["id"], one["name"]) for one in rest["items"]] == [(library.shared, "shared.mp4")]
     for address in (f"{other}/history/d2", f"{site}/history/none", f"{NEVER_EXISTED}/history/d2"):
         assert client.get(f"/api/sites/{address}/files").status_code == 404
 

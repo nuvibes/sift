@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Final
+from typing import Any, Final
 
 from sift.kernel.access.filter_parts import foreign_shelf
 from sift.kernel.access.held_places import (
@@ -15,8 +15,8 @@ from sift.kernel.access.held_places import (
     gone_file_said,
     gone_held,
 )
+from sift.kernel.access.history_names import came_over, objects_named, said_now, says_its_time
 from sift.kernel.access.history_names import names_now as names_now
-from sift.kernel.access.history_names import objects_named, said_now, says_its_time
 from sift.kernel.access.kept_counts import SAID_LISTED, said_in_hidden
 from sift.kernel.access.merged import MERGED_HELD
 from sift.kernel.access.merging import staying
@@ -447,9 +447,15 @@ async def subjects_of(database: Database, event_ids: Sequence[str]) -> dict[str,
     statement, values = in_clause(_SUBJECTS_OF, sorted(set(event_ids)))
     rows = [dict(row) for row in await database.fetch_all(statement, values)]
     # Named now, here, so every reader says the same act alike.
+    over = await came_over(database, event_ids)
+
+    def keeps(mapping: dict[str, Any]) -> bool:
+        brought = (str(mapping["decision_id"]), str(mapping["kind"])) in over
+        return says_its_time(mapping["verb"], mapping["name"], over=brought)
+
     asked: dict[str, list[str]] = {}
     for mapping in rows:
-        if not says_its_time(mapping["verb"], mapping["name"]):
+        if not keeps(mapping):
             asked.setdefault(str(mapping["kind"]), []).append(str(mapping["subject_id"]))
     now = await names_now(database, asked) if asked else {}
     named: dict[str, list[Thing]] = {}
@@ -461,7 +467,7 @@ async def subjects_of(database: Database, event_ids: Sequence[str]) -> dict[str,
                 id=subject_id,
                 name=(
                     str(mapping["name"])
-                    if says_its_time(mapping["verb"], mapping["name"])
+                    if keeps(mapping)
                     else said_now(kind, mapping["name"], subject_id, now)
                 ),
             )

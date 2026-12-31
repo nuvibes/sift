@@ -19,6 +19,7 @@ from sift.slices import faces, semantic, watermarks
 from sift.slices.faces.models import ScanStatus
 from sift.slices.importing import IDENTIFY_FILE, Product, ProductRegistry
 from sift.slices.importing.jobs import build_file
+from sift.slices.semantic.records import LibrarySet
 
 #: The products' three results, the task's progress after each (the bar a running row draws), and
 #: the two cancel checks between products. Before: thirteen, the products marking their own
@@ -57,7 +58,10 @@ class _Results:
     async def fingerprints_match_file(self, _asset_id: str) -> bool:
         return False
 
-    async def describe_asset(self, _asset_id: str) -> int:
+    async def library_set(self) -> LibrarySet:
+        return LibrarySet(reading="standard")
+
+    async def describe_asset(self, _asset_id: str, **_kwargs: Any) -> int:
         await self._write("meaning")
         return 0
 

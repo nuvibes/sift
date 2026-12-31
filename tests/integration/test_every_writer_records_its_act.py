@@ -97,6 +97,15 @@ async def test_a_concealed_folder_is_the_folder_s_event_and_not_its_files(
 # --- sharing --------------------------------------------------------------------------------
 
 
+async def _recorded_as(database: Database, event_id: str) -> str:
+    """The name the act wrote of what it was done with: a line says the one it has today."""
+    row = await database.fetch_one(
+        "SELECT object_name FROM workbench_decisions WHERE id = ?", (event_id,)
+    )
+    assert row is not None
+    return str(row["object_name"])
+
+
 async def test_a_share_names_the_user_it_was_made_to_by_name(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
@@ -117,7 +126,7 @@ async def test_a_share_names_the_user_it_was_made_to_by_name(
     found = await events_of_asset(temp_db, actors.admin, world.solo)
     assert [one.verb for one in found] == ["shared"]
     assert found[0].object is not None
-    assert found[0].object.name == "a guest"
+    assert await _recorded_as(temp_db, found[0].id) == "a guest"
 
 
 async def test_a_revoke_survives_the_row_it_deleted(
@@ -177,7 +186,7 @@ async def test_putting_somebody_on_a_file_names_who(
     assert [one.verb for one in found] == ["linked"]
     assert found[0].object is not None
     assert found[0].object.id == world.person
-    assert found[0].object.name == _KEEPER
+    assert await _recorded_as(temp_db, found[0].id) == _KEEPER
 
 
 async def test_a_merge_names_the_person_who_went_and_the_one_who_stayed(
