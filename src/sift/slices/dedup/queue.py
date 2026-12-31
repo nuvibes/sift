@@ -102,6 +102,8 @@ class DedupQueue:
                     "copy."
                     if needs
                     else " Sift chose the copy in every group."
+                    if groups
+                    else ""
                 )
             ),
             icon="content_copy",

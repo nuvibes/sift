@@ -403,7 +403,6 @@
 	const standing = $derived.by(() => {
 		if (!view.loaded) return '';
 		const groups = `${counted(view.summary.total)} ${view.summary.total === 1 ? 'group' : 'groups'}`;
-		const chose = view.summary.total - view.summary.needsYou;
 		const needs =
 			view.summary.needsYou > 0
 				? ` ${counted(view.summary.needsYou)} ${view.summary.needsYou === 1 ? 'needs' : 'need'} your input.`
@@ -412,7 +411,9 @@
 			view.carry.files > 0
 				? ` ${counted(view.carry.files)} ${view.carry.files === 1 ? 'duplicate' : 'duplicates'} can take the details of a copy that looks the same.`
 				: '';
-		return `${groups}. Sift chose the copy to keep in ${counted(chose)} of them.${needs}${carry}`;
+		// With no group there is nothing chosen to speak of: the empty list says so by itself.
+		if (view.summary.total === 0) return `${needs}${carry}`.trim();
+		return `${groups}. Sift chose the copy to keep in ${counted(view.summary.total - view.summary.needsYou)} of them.${needs}${carry}`;
 	});
 
 	const consequence = $derived.by(() => {

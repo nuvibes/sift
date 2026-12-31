@@ -650,6 +650,17 @@ describe('the sentence in front of the page confirm', () => {
 });
 
 describe('the ones that need a person', () => {
+	it('says nothing of copies chosen where there is no group', () => {
+		const shown = draw((one) => {
+			one.groups = [];
+			one.summary.total = 0;
+			one.summary.needsYou = 0;
+		});
+
+		expect(shown.querySelector('.standing')?.textContent ?? '').not.toContain('Sift chose');
+		expect(shown.querySelector('.standing')?.textContent ?? '').not.toContain('0 groups');
+	});
+
 	it('offers to show only those, and says how many there are in the sentence', () => {
 		const shown = draw((one) => {
 			one.groups = [group()];

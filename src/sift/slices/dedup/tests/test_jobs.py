@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from sift.kernel.content.duplicates import DuplicateReads, Fingerprint
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.jobs import (
     Family,
     JobContext,
@@ -562,6 +562,18 @@ async def test_the_comparison_leaves_the_event_loop(
     assert await scan == 0
 
 
+async def _in_a_folder(connection: Connection) -> None:
+    """Every file in one library folder: a file with no place left is in no group."""
+    await connection.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at)"
+        " VALUES ('root', 'Videos', '/library/videos', 1)"
+    )
+    await connection.execute(
+        "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename, first_seen_at,"
+        " last_seen_at) SELECT 'at-' || id, id, 'root', id, id, 1, 1 FROM assets"
+    )
+
+
 async def test_the_cluster_fold_leaves_the_event_loop(
     temp_db: Database, recorder: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -578,6 +590,7 @@ async def test_the_cluster_fold_leaves_the_event_loop(
                 for position in range(pairs * 2)
             ],
         )
+        await _in_a_folder(connection)
         await connection.executemany(
             "INSERT INTO dedup_candidates"
             " (id, asset_a, asset_b, method, distance, duration_gap_ms, created_at)"
@@ -652,6 +665,7 @@ async def test_a_scan_files_its_pairs_a_batch_per_write_and_has_the_groups_ready
             " VALUES (?, ?, 'image', 1000, 1)",
             [(name, f"digest-{name}") for name in names],
         )
+        await _in_a_folder(connection)
         await connection.execute(
             "INSERT INTO dedup_candidates (id, asset_a, asset_b, method, distance, status,"
             " created_at) VALUES ('answered', 'asset-0', 'asset-1', 'phash', 1, 'dismissed', 1)"

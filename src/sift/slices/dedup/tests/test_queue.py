@@ -124,6 +124,18 @@ async def test_the_card_counts_what_is_waiting(
     assert len(survey.preview) == 2
 
 
+async def test_the_card_claims_no_choice_where_there_is_no_group(
+    temp_db: Database, reviewed: DedupService, panel: DedupQueue, managed: Library, add_file: Any
+) -> None:
+    """With no group, Sift chose nothing: the sentence says what the page is for and stops."""
+    admin = await _an_admin(temp_db)
+    assert "Sift chose" not in (await panel.survey(admin)).decision
+
+    await _one_pair(temp_db, managed, add_file)
+    await reviewed.scan()
+    assert "Sift chose the copy in every group." in (await panel.survey(admin)).decision
+
+
 async def test_the_card_sends_no_still_that_was_never_built(
     temp_db: Database, reviewed: DedupService, panel: DedupQueue, managed: Library, add_file: Any
 ) -> None:

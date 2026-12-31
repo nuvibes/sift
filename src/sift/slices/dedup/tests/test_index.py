@@ -80,8 +80,18 @@ class _Made:
 
 
 async def _put(db: Database, rows: list[tuple[Any, ...]]) -> None:
+    """The files, each in the one library folder: a file with no place left is in no group."""
     async with db.write() as connection:
         await connection.executemany(_PUT, rows)
+        await connection.execute(
+            "INSERT OR IGNORE INTO library_roots (id, name, abs_path, created_at)"
+            " VALUES ('root', 'Videos', '/library/videos', 1)"
+        )
+        await connection.execute(
+            "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename,"
+            " first_seen_at, last_seen_at) SELECT 'at-' || id, id, 'root', id, id, 1, 1"
+            " FROM assets WHERE id NOT IN (SELECT asset_id FROM asset_locations)"
+        )
 
 
 async def _table(db: Database) -> dict[tuple[str, str, str], tuple[Any, ...]]:

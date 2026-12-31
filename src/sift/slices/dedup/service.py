@@ -64,6 +64,7 @@ from sift.slices.dedup.matcher import (
     Matcher,
     Pair,
 )
+from sift.slices.dedup.placed import Placed
 from sift.slices.dedup.schema import MARK_TRIGGERS, missing_triggers
 from sift.slices.dedup.service_carrying import CARRY_QUEUE as CARRY_QUEUE
 from sift.slices.dedup.service_carrying import CarryingMixin
@@ -325,6 +326,8 @@ class DedupService(CarryingMixin):
         self._asked: Dials | None = None
         #: The groupings kept in the library, so a restart or a decision does not group again.
         self._kept = KeptGroupings(database)
+        #: The groups without the files that left the library.
+        self._placed = Placed(database, reads)
         #: What changed in the pairs since a grouping was kept; made on the first groups read.
         self._listed: PairChanges | None = None
         #: The block index a scan keeps, so it compares only the files that changed.
@@ -446,22 +449,25 @@ class DedupService(CarryingMixin):
         return filed
 
     async def groups(self, dials: Dials) -> list[Group]:
-        """Every group these dials make of the queue, most alike first.
+        """Every group these dials make of the files in the library, most alike first.
 
         Computed rather than stored, since a group depends on the dials, and kept until a pair
         moves: only `_say`, `_file` and `dismiss` write pairs, and a file leaving takes its pairs by
         cascade. Kept in the library too, across a restart and a decision, and checked against the
-        pairs changed since at every read (`KeptGroupings`, `PairChanges`). Who may see what is
+        pairs changed since at every read (`KeptGroupings`, `PairChanges`). A file whose library
+        folder was removed keeps its pairs and is in no group (`Placed`). Who may see what is
         decided at the route.
         """
         self._asked = dials
         # The change list's mark moves with every write to a waiting pair, a file's leaving too.
         mark = await self._changes.mark()
-        return await self._groups.get(
+        at = f"{self._moved}:{mark}"
+        every = await self._groups.get(
             (dials.level.value, dials.max_duration_gap_ms, dials.rule),
-            f"{self._moved}:{mark}",
+            at,
             lambda: self._kept_or_grouped(dials, mark),
         )
+        return await self._placed.groups(every, dials, at)
 
     async def _kept_or_grouped(self, dials: Dials, mark: int) -> list[Group]:
         """The grouping kept for these dials while the pairs shown still make it, else grouped
@@ -505,10 +511,13 @@ class DedupService(CarryingMixin):
 
     async def pending_counts(self, dials: Dials) -> tuple[int, int]:
         """How many pairs these dials show, and how many are waiting in all. Every pair shown is
-        in exactly one of the dials' groups, so the first is theirs; the second is kept."""
+        in exactly one of the dials' groups, so the first is theirs; the second is kept, less the
+        pairs whose files left the library."""
         shown = sum(len(one.pairs) for one in await self.groups(dials))
+        left = await self._placed.left(f"{self._moved}:{await self._changes.mark()}")
         (row,) = await self._db.fetch_all(_PENDING_HELD)
-        return shown, int(row["n"])
+        # Read apart, so a write between them could leave the second the smaller.
+        return shown, max(shown, int(row["n"]) - len(left))
 
     async def places_of(self, asset_ids: Sequence[str]) -> dict[str, Place]:
         """Where each of these files currently sits, through the slice's declared reads

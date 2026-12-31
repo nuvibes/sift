@@ -137,6 +137,16 @@ async def _asset(temp_db: Database, asset_id: str, width: int) -> None:
         " VALUES (?, ?, 'image', '0123456789abcdef', ?, 100, 1000, 1)",
         (asset_id, f"digest-{asset_id}", width),
     )
+    # In a library folder: a file with no place left is in no group.
+    await temp_db.execute(
+        "INSERT OR IGNORE INTO library_roots (id, name, abs_path, created_at)"
+        " VALUES ('root', 'Pictures', '/library/pictures', 1)"
+    )
+    await temp_db.execute(
+        "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename, first_seen_at,"
+        " last_seen_at) VALUES (?, ?, 'root', ?, ?, 1, 1)",
+        (f"at-{asset_id}", asset_id, asset_id, asset_id),
+    )
 
 
 @pytest.fixture
