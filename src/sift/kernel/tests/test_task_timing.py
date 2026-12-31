@@ -794,3 +794,67 @@ async def test_the_prune_keeps_the_schedules_last_run_behind_a_newer_press(
 async def test_who_started_a_run_is_one_of_three_answers(job_queue: JobQueue) -> None:
     with pytest.raises(ValueError, match="started_by"):
         await job_queue.last_finished_runs(["tidy_up"], started_by="somebody")
+
+
+# --- the second quiet hours open ----------------------------------------------------------------
+
+
+async def _opening_in(
+    temp_db: Database, fake_clock: FakeClock, seconds: int, *types: str
+) -> JobQueue:
+    """A queue whose quiet hours open so many seconds from now."""
+    await temp_db.initialize_schema()
+    queue = JobQueue(temp_db, clock=fake_clock.now)
+    opens_at = int(fake_clock.now()) + seconds
+
+    async def hold() -> QuietHold:
+        now = int(fake_clock.now())
+        return QuietHold(open=now >= opens_at, types=frozenset(types), opens_at=max(now, opens_at))
+
+    queue.switchboard.declare_quiet_hours(hold)
+    return queue
+
+
+async def test_work_due_as_quiet_hours_open_is_claimed_in_that_second(
+    temp_db: Database, fake_clock: FakeClock
+) -> None:
+    """The answer of a second before said closed; kept past the opening, the idle worker that woke
+    for this row finds nothing and sleeps its longest wait."""
+    queue = await _opening_in(temp_db, fake_clock, 1, "sweep")
+    due = int(fake_clock.now()) + 1
+    await queue.enqueue("sweep", run_after=due, require_handler=False)
+    assert await queue.claim("a worker") is None
+
+    fake_clock.advance(1)
+    assert await queue.claim("a worker") is not None
+
+
+async def test_an_idle_worker_waits_no_longer_than_until_quiet_hours_open(
+    temp_db: Database, fake_clock: FakeClock
+) -> None:
+    """For work held to them with no moment of its own, which nothing else says is due."""
+    queue = await _opening_in(temp_db, fake_clock, 40, "sweep")
+    await queue.enqueue("sweep", require_handler=False)
+    assert await queue.claim("a worker") is None
+    assert await queue.seconds_until_due() == 40
+
+    await queue.enqueue("other", run_after=int(fake_clock.now()) + 10, require_handler=False)
+    assert await queue.seconds_until_due() == 10
+
+    fake_clock.advance(40)
+    assert await queue.claim("a worker") is not None
+
+
+async def test_work_queued_after_the_opening_wakes_a_worker_whatever_was_read_before_it(
+    temp_db: Database, fake_clock: FakeClock
+) -> None:
+    queue = await _opening_in(temp_db, fake_clock, 1, "sweep")
+    assert await queue.claim("a worker") is None
+    woken: list[str] = []
+    queue.listen_for_work(lambda: woken.append("work"))
+    await queue.enqueue("sweep", require_handler=False, payload={"one": 1})
+    assert woken == []
+
+    fake_clock.advance(1)
+    await queue.enqueue("sweep", require_handler=False, payload={"one": 2})
+    assert woken == ["work"]

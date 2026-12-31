@@ -171,18 +171,30 @@ class QueueCore:
                 await _read_into(kept, read)
             return kept.answer
 
+    def _hold_seen(self) -> QuietHold | None:
+        """What quiet hours held back when last asked; None once the hour it named has come."""
+        if self._quiet_seen is None:
+            return None
+        hold = self._quiet_seen[1]
+        over = not hold.open and hold.opens_at is not None and hold.opens_at <= self._now()
+        return None if over else hold
+
     def _claimable_now(self, arrival: Arrival) -> bool:
         """Whether the claim could take this row now, from what the queue already knows without a
         read: its moment, and quiet hours and readiness as last asked. A wrong no
         costs one idle poll, so what is not known counts as claimable."""
         if arrival.run_after is not None and arrival.run_after > self._now():
             return False
-        if self._quiet_seen is not None and not self._quiet_seen[1].open:
-            quiet = self._quiet_seen[1]
-            if arrival.timing == AT_QUIET or (
-                arrival.timing is None and arrival.job_type in quiet.types
-            ):
-                return False
+        quiet = self._hold_seen()
+        if (
+            quiet is not None
+            and not quiet.open
+            and (
+                arrival.timing == AT_QUIET
+                or (arrival.timing is None and arrival.job_type in quiet.types)
+            )
+        ):
+            return False
         if (
             self._full is not None
             and not arrival.beside_the_cap

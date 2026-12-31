@@ -116,10 +116,14 @@ class SwitchboardReads(QueueCore):
 
     async def _held(self) -> QuietHold:
         """What the claim holds back of the work nobody pressed right now (quiet hours, and a disk
-        with no room), kept for `READINESS_FRESH_FOR_SECONDS`."""
-        now = self._now()
-        if self._quiet_seen is not None and now - self._quiet_seen[0] < READINESS_FRESH_FOR_SECONDS:
-            return self._quiet_seen[1]
+        with no room), kept for `READINESS_FRESH_FOR_SECONDS`, and never past the opening."""
+        now, seen = self._now(), self._hold_seen()
+        if (
+            seen is not None
+            and self._quiet_seen is not None
+            and now - self._quiet_seen[0] < READINESS_FRESH_FOR_SECONDS
+        ):
+            return seen
         answer = await self._switchboard.unpressed_hold()
         self._quiet_seen = (now, answer)
         return answer

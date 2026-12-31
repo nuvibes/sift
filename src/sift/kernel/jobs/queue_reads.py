@@ -874,11 +874,14 @@ class Reads(SwitchboardReads):
         return None if due is None else int(due)
 
     async def seconds_until_due(self) -> float | None:
-        """How long until the next row put off to later comes due, or None: what an idle worker
-        waits for when no work arrives."""
+        """How long until the next row put off to later comes due or quiet hours open, or None:
+        what an idle worker waits for when no work arrives."""
         now = self._clock()
         (row,) = await self._db.fetch_all(_NEXT_DUE, (int(now),))
-        return None if row["due"] is None else max(0.0, int(row["due"]) - now)
+        hold = self._hold_seen()
+        opens_at = None if hold is None or hold.open else hold.opens_at
+        moments = [int(one) for one in (row["due"], opens_at) if one is not None]
+        return max(0.0, min(moments) - now) if moments else None
 
     async def put_off(self, *, most: int = PUT_OFF_READ) -> dict[str, list[PutOff]]:
         """The rows put off to later by type, up to `most` of them."""
