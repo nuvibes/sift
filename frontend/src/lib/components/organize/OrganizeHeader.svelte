@@ -11,7 +11,7 @@
 	/* The top of every Organize screen: the trail carries all navigation (nothing on the right),
 	 * every screen has a title, and the tabs sit under it with the lit tab's sentence after. */
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
-	import { HeaderSkeleton, Skeleton } from '$lib/components/common';
+	import { Skeleton } from '$lib/components/common';
 	import Tabs, { type TabLink } from '$lib/components/common/Tabs.svelte';
 	import { titleOf } from '$lib/organize/bands';
 	import { tabsFor } from '$lib/organize/bands';
@@ -62,8 +62,8 @@
 		void heldBoard.ensure().finally(() => (asked = true));
 	});
 
-	/* Opened by its address, before the board is read: the tab line and the sentence keep their
-	   room, so the screen under them does not drop when they come. */
+	/* Opened by its address, before the board is read: the sentence keeps its line. Not the tab
+	   line, which a queue alone on its page never gets. */
 	const unread = $derived(
 		given === undefined && queue !== undefined && heldBoard.found === null && !asked
 	);
@@ -125,7 +125,6 @@
 		<p class="lede">{@render lede()}</p>
 	{/if}
 {:else if unread}
-	<div class="tab-line"><HeaderSkeleton look="tabs" tabs={3} /></div>
 	<p class="lede" aria-hidden="true"><Skeleton /></p>
 {/if}
 

@@ -45,6 +45,22 @@ it('declares one busy region, named', () => {
 	expect(region?.classList.contains('page')).toBe(true);
 });
 
+it('is busy once on a page whose parts are read apart, and the next takes over when it is done', () => {
+	const children = createRawSnippet(() => ({ render: () => '<i>block</i>' }));
+	const first = mount(Loading, { target: host, props: { children, scope: 'part', label: 'One' } });
+	const second = mount(Loading, { target: host, props: { children, scope: 'part', label: 'Two' } });
+	flushSync();
+	const busy = () =>
+		[...host.querySelectorAll('[aria-busy="true"]')].map((one) => one.getAttribute('aria-label'));
+	expect(host.querySelectorAll('.loading')).toHaveLength(2);
+	expect(busy()).toEqual(['One']);
+
+	void unmount(first);
+	flushSync();
+	expect(busy()).toEqual(['Two']);
+	void unmount(second);
+});
+
 it('fills the box it stands in only when asked', () => {
 	expect(draw(Skeleton, { shape: 'block' }).querySelector('.fill')).toBeNull();
 	draw(Skeleton, { shape: 'block', fill: true });
