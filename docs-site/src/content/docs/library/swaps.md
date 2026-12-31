@@ -14,6 +14,8 @@ Swaps never use your own IP address. Each person needs a tunnel in [Settings > S
 - **The person who starts the Swap** needs a tunnel to a P2P VPN server with port forwarding turned on. If you use Proton VPN, choose a P2P VPN server and turn on **NAT-PMP (Port Forwarding)** before you create the WireGuard configuration. You can't add port forwarding to an existing configuration.
 - **The person who joins** can use any working tunnel, including one from a free VPN plan.
 
+To choose which tunnel Sift selects for you, set your [Settings > Swaps > Default tunnel](/settings/swaps#swaps.default_tunnel).
+
 Use a different WireGuard configuration on each device. If two devices use the same one, they keep disconnecting each other.
 
 ## Start a swap
