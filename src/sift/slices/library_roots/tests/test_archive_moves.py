@@ -575,7 +575,7 @@ async def test_an_archive_whose_file_cannot_be_found_is_refused(
 
     monkeypatch.setattr(ContentStore, "container_path_of", lambda self, one: nowhere(one))
 
-    with pytest.raises(OrganizeRefused, match="Sift can't find that file where it expects it"):
+    with pytest.raises(OrganizeRefused, match="Sift can't find the file in the folder"):
         await organizer.move_archive_to(root.id, "set/shoot.zip", root_id=far.id, rel_path="a.zip")
     assert await _places(temp_db) == shoot
 
