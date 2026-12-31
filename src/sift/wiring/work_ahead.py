@@ -20,6 +20,7 @@ from sift.kernel.jobs.work_ahead import Standing
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import provide
 from sift.slices import faces, importing, media_jobs, music, semantic, stash_migration, watermarks
+from sift.slices.importing.jobs import OLDER
 from sift.wiring.built import Storage, Understanding
 from sift.wiring.readiness import identify_can_run, meaning_can_run
 
@@ -41,7 +42,8 @@ def _asked_for(payloads: Sequence[Mapping[str, Any]]) -> tuple[list[str], list[s
             if isinstance(key, str) and key not in keys:
                 keys.append(key)
         named = payload.get("roots")
-        if isinstance(named, list):
+        # A run nobody pressed is over every folder.
+        if isinstance(named, list) and not payload.get(OLDER):
             roots.update(one for one in named if isinstance(one, str))
         else:
             whole = True

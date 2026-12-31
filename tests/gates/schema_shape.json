@@ -20,7 +20,7 @@
     "stash_boxes": 21,
     "visibility": 56,
     "gone_from_hidden": 4,
-    "importing": 1,
+    "importing": 2,
     "player": 7,
     "theater": 8,
     "ledger": 8,
@@ -4112,6 +4112,15 @@
       "constraints": [
         "primary key ( user_id , kind , object_id )"
       ],
+      "options": "without rowid"
+    },
+    "older_work_called_off": {
+      "columns": {
+        "product": "text primary key",
+        "called_off": "integer not null check ( called_off in ( 0 , 1 ) )",
+        "since": "integer not null"
+      },
+      "constraints": [],
       "options": "without rowid"
     }
   },

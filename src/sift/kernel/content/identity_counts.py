@@ -273,6 +273,10 @@ LACKS_FINGERPRINT = """(
     OR a.fingerprint_version < ?
   )"""
 
+_WITHOUT_DERIVATIVE = (
+    "NOT EXISTS (SELECT 1 FROM derivatives d WHERE d.asset_id = a.id AND d.kind = ?)"
+)
+
 #: `_LACKING_DERIVATIVE`'s test as a `Lack`, held in step by a test counting both ways.
 LACKS_DERIVATIVE = (
     "NOT EXISTS (SELECT 1 FROM derivatives d"
@@ -309,6 +313,16 @@ def lacks_derivative(kinds: Sequence[DerivativeKind]) -> Lack | None:
     for kind in kinds:
         bound += [kind.value, RECIPE_VERSIONS[kind]]
     return Lack(_any_of([_LACKS_DERIVATIVE_OF[kind] for kind in kinds]), tuple(bound))
+
+
+def without_derivative(kind: DerivativeKind) -> Lack:
+    """The files with none of this kind, by any recipe."""
+    return Lack(_WITHOUT_DERIVATIVE, (kind.value,))
+
+
+def without_fingerprint() -> Lack:
+    """The files no fingerprint was ever taken of, by any version."""
+    return Lack("a.fingerprint_version IS NULL")
 
 
 def _any_of(conditions: Sequence[str]) -> str:

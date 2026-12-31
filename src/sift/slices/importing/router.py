@@ -315,6 +315,8 @@ async def start_runs(
     `roots` key at all, so a whole run is the same row whoever asks for it.
     """
     within = None if roots is None else sorted(set(roots))
+    if requested_by is not None and within is None:
+        await products.pressed(keys)
     # THE PRESS COUNTS NOTHING ITSELF: the kept counts answer, or the run's first page
     # weighs it (`jobs.WEIGHED_AS_WALKED`); a count not kept yet is built behind the answer, so a
     # press never waits on a walk of the library. Nothing lacking, where that is known, starts

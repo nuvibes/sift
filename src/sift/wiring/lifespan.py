@@ -588,6 +588,7 @@ async def _after_ready(
                     wiring.part_of_app(app, importing.SERVICE),
                     store.content,
                 ),
+                older_files=True,
             )
     except Exception:
         # Said, and the workers start anyway: without them no work at all would run.

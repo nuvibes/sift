@@ -346,11 +346,11 @@ async def _keep_generate_counts(app: object, roots: list[str]) -> None:
     """The kept count of Generate's products over these folders, built and settled."""
     from sift.kernel.wiring import CONTENT
     from sift.slices.importing.products import PRODUCTS, count_lacking_kept
-    from sift.wiring.tasks import _task_products
+    from sift.wiring.tasks import task_products_of
 
     registry = wiring.part_of_app(app, PRODUCTS)  # type: ignore[arg-type]
     content = wiring.part_of_app(app, CONTENT)  # type: ignore[arg-type]
-    keys = list(_task_products(registry)["generate"])
+    keys = list(task_products_of(registry)["generate"])
     await count_lacking_kept(registry, content, keys, roots=roots)
     await content._kept.settled()
 

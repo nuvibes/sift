@@ -178,6 +178,10 @@ class WatermarkService:
 
     # No "is this switched on" here: the import policy answers that for arriving files.
 
+    def never_read(self) -> Lack:
+        """The files never read for a watermark, by any models."""
+        return self._store.never_read()
+
     async def lack(self) -> Lack | None:
         """Files with no reading yet, as one catch-up term; None while nothing will be read."""
         allowed, _ = await self.ready()

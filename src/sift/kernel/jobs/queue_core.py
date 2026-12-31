@@ -131,6 +131,8 @@ class QueueCore:
         self._settled_at_start: list[Row] = []
         #: Who is told, once a cancel, that work of a type was canceled (`listen_for_canceled`).
         self._canceled_listeners: dict[str, list[Callable[[], Awaitable[None]]]] = {}
+        #: Who is told what kinds of work and products a person called off as a whole.
+        self._called_off_listeners: list[Callable[[set[str], set[str]], Awaitable[None]]] = []
         #: Finished jobs whose settle waits on a busy database: never reclaimed meanwhile.
         self.settling: set[str] = set()
         #: The jobs held by a worker of this process, each with its worker, and when the last

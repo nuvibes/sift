@@ -16,6 +16,7 @@ from sift.kernel.settings_registry import get_retired
 from sift.kernel.wiring import provide
 from sift.slices import (
     faces,
+    importing,
     library_roots,
     semantic,
     settings_hub,
@@ -24,6 +25,7 @@ from sift.slices import (
 )
 from sift.wiring.built import Understanding
 from sift.wiring.catch_up import SCAN_TASK
+from sift.wiring.imports import import_switches
 from sift.wiring.sign_in import open_front_door
 from sift.wiring.watching import watch_as_scan_starts
 
@@ -90,6 +92,9 @@ class _Reactions:
             # Asked again of quiet hours, so a task moved to "As soon as there is work" starts
             # immediately.
             queue.forget_quiet_hours()
+        if saved := expanded & (whens | import_switches()):
+            # A task set to start as files are imported, or a feature turned on, has older files.
+            await importing.ask_for_older_files(queue, settings=saved)
         if when_key(SCAN_TASK) in expanded:
             await watch_as_scan_starts(self.watcher, self.hub)
         if expanded & quiet_range:

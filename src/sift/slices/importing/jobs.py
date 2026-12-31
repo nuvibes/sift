@@ -61,6 +61,9 @@ MEASURED_FIRST = "measured_first"
 #: switches want for it, asked when it runs (`Arriving`). Kept beside the take-over that reads it.
 ARRIVED = coming.ARRIVED
 
+#: The payload key of a run nobody pressed, over older files, and of its tasks (`older.OlderFiles`).
+OLDER = "older"
+
 #: The payload key of which walk of the library a page belongs to: 0 is the press's own.
 WALK = "walk"
 
@@ -94,6 +97,15 @@ class OnePicture(Protocol):
 
 #: Which of the identify products the import switches want for a file as it lands, by key.
 Arriving = Callable[[str], Awaitable[list[str]]]
+
+
+class Unpressed(Protocol):
+    """The runs over older files that nobody pressed (`older.OlderFiles`)."""
+
+    async def page(self, context: JobContext, run_type: str, file_type: str) -> None: ...
+
+    async def still_wanted(self, asset_id: str, keys: Sequence[str]) -> list[str]: ...
+
 
 #: How long a task for a file not yet read waits before it asks again: its read is queued ahead.
 NOT_READ_YET_SECONDS = 60.0
@@ -163,7 +175,7 @@ async def build(
     queued = queued_before + len(
         [asset_id for asset_id in taken if not lacking.by_file.get(asset_id)]
     )
-    fresh, added = await _hand_out(context, lacking, file_type)
+    fresh, added = await hand_out(context, lacking, file_type)
     # ONE RULE FOR WHAT A RUN IS WEIGHED BY, a whole run or one over some folders: every file
     # it hands out AND every file whose waiting work it takes over from another run or a
     # landing file is this run's work. The count at the press already holds both for its own
@@ -180,9 +192,9 @@ async def build(
     fresh += int(context.payload.get(FRESH) or 0)
     done = walked.done
     last = walked.last if not done else None
-    await _ask_next(context, run_type, keys, roots, last, queued, fresh=fresh)
+    await ask_next(context, run_type, keys, roots, last, queued, fresh=fresh)
     await context.set_progress(1.0)
-    await context.set_note(_handed_out(queued=queued, files=files, done=done))
+    await context.set_note(handed_out(queued=queued, files=files, done=done))
     log.info(
         "importing.build.page",
         queued=queued,
@@ -216,17 +228,18 @@ async def _weigh_the_run(
     await context.queue.set_weight(context.job.id, context.worker_id, lacking_now)
 
 
-async def _hand_out(
-    context: JobContext, lacking: Lacking, file_type: str
+async def hand_out(
+    context: JobContext, lacking: Lacking, file_type: str, *, mark: str | None = None
 ) -> tuple[int, dict[str, int]]:
     """One task per file lacking anything, at the urgency the run was asked for, read from this
-    job's own row: how many, and how many per product."""
+    job's own row: how many, and how many per product. `mark` is a payload key each carries."""
+    marked = {} if mark is None else {mark: True}
     added: dict[str, int] = {}
     payloads = []
     for asset_id, wanted in lacking.by_file.items():
         if not wanted:
             continue
-        payloads.append({"asset_id": asset_id, "products": wanted})
+        payloads.append({"asset_id": asset_id, "products": wanted, **marked})
         for key in wanted:
             added[key] = added.get(key, 0) + 1
     if not payloads:
@@ -237,7 +250,7 @@ async def _hand_out(
     return len(payloads), added
 
 
-async def _ask_next(
+async def ask_next(
     context: JobContext,
     run_type: str,
     keys: list[str],
@@ -255,6 +268,8 @@ async def _ask_next(
     following: dict[str, object] = {"products": keys, "queued": queued, "files": files}
     if roots is not None:
         following["roots"] = list(roots)
+    if context.payload.get(OLDER):
+        following[OLDER] = True
     if last is not None:
         following["after"] = last
         if walk:
@@ -393,6 +408,7 @@ async def build_file(
     pictures: OnePicture | None = None,
     arriving: Arriving | None = None,
     content: ContentStore | None = None,
+    older: Unpressed | None = None,
 ) -> None:
     """Make every product this file lacks on one read; one that must wait does not park the rest.
 
@@ -409,7 +425,7 @@ async def build_file(
         # A wait for that read never ends, and nothing here can be made.
         await context.set_note(gave_up)
         return
-    wanted = await _wanted(context, asset_id, arriving)
+    wanted = await _wanted(context, asset_id, arriving, older)
     made = [products.get(key) for key in wanted]
     steps = [one for one in made if one is not None]
     not_made = _NotMade()
@@ -442,12 +458,17 @@ async def build_file(
         raise why
 
 
-async def _wanted(context: JobContext, asset_id: str, arriving: Arriving | None) -> list[str]:
+async def _wanted(
+    context: JobContext, asset_id: str, arriving: Arriving | None, older: Unpressed | None
+) -> list[str]:
     """The products this file is to have, as queued or as its folder's switches say now."""
     wanted = [str(one) for one in context.payload.get("products") or []]
     if context.payload.get(ARRIVED) and arriving is not None:
         # A file that just landed: what its folder's switches want now, not when it was queued.
         wanted = await arriving(asset_id)
+    if context.payload.get(OLDER) and context.job.requested_by is None and older is not None:
+        # A press that took this task over wants it made whatever its task is set to now.
+        wanted = await older.still_wanted(asset_id, wanted)
     return wanted
 
 
@@ -487,7 +508,7 @@ def _roots(value: object) -> list[str] | None:
     return [str(one) for one in value]
 
 
-def _handed_out(*, queued: int, files: int, done: bool) -> str:
+def handed_out(*, queued: int, files: int, done: bool) -> str:
     """How many files the run is over, for whoever pressed the button: said while it goes on and
     after it has ended, so in words that hold in both."""
     if not done and not files:
@@ -504,10 +525,14 @@ def _page_handler(
     run_type: str,
     file_type: str,
     arriving: Arriving | None,
+    older: Unpressed | None = None,
 ) -> Callable[[JobContext], Awaitable[None]]:
     """One family's page job with its two job types bound, as a closure, not a loop lambda."""
 
     async def page(context: JobContext) -> None:
+        if older is not None and context.payload.get(OLDER):
+            await older.page(context, run_type, file_type)
+            return
         await build(
             context,
             content=content,
@@ -529,13 +554,19 @@ def _file_handler(
     pictures: OnePicture | None,
     arriving: Arriving | None,
     content: ContentStore | None,
+    older: Unpressed | None = None,
 ) -> Callable[[JobContext], Awaitable[None]]:
     """One family's task per file, as a closure, not a loop lambda: the Generate run's products
     read no still and wait for no read, so only Identify's task is handed the two."""
 
     async def one_file(context: JobContext) -> None:
         await build_file(
-            context, products=products, pictures=pictures, arriving=arriving, content=content
+            context,
+            products=products,
+            pictures=pictures,
+            arriving=arriving,
+            content=content,
+            older=older,
         )
 
     return one_file
@@ -549,6 +580,7 @@ def register_handlers(
     arriving: Arriving | None = None,
     arrivals_make: Callable[[], Awaitable[Sequence[str]]] | None = None,
     tools_that_run: Guard | None = None,
+    older: Unpressed | None = None,
 ) -> None:
     """Claim both runs' job types, each under its own family; neither waits on readiness.
 
@@ -565,6 +597,7 @@ def register_handlers(
                 run_type,
                 file_type,
                 arriving if family is Family.IDENTIFY else None,
+                older,
             ),
             # Named per family, so the Type list on Activity can tell the two apart.
             name=(
@@ -581,6 +614,7 @@ def register_handlers(
             pictures if family is Family.IDENTIFY else None,
             arriving,
             content if family is Family.IDENTIFY else None,
+            older,
         )
         register_handler(
             file_type,

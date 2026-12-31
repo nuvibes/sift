@@ -41,6 +41,8 @@ from sift.kernel.content.identity_counts import (
     wanted_by_both,
     wanted_inside,
     wanted_outside,
+    without_derivative,
+    without_fingerprint,
 )
 from sift.kernel.content.identity_derivatives import Derivatives
 from sift.kernel.content.identity_fields import (
@@ -136,6 +138,8 @@ __all__ = [
     "wanted_by_both",
     "wanted_inside",
     "wanted_outside",
+    "without_derivative",
+    "without_fingerprint",
 ]
 
 

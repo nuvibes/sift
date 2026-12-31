@@ -124,6 +124,33 @@ class HandOffs(QueueCore):
         landed. A listener that raises is logged."""
         self._canceled_listeners.setdefault(job_type, []).append(listener)
 
+    def listen_for_called_off(
+        self, listener: Callable[[set[str], set[str]], Awaitable[None]]
+    ) -> None:
+        """Be told the job types and the products a person's Cancel of a run, a pass or everything
+        took, after it landed. One file's Cancel tells nobody. A listener that raises is logged."""
+        self._called_off_listeners.append(listener)
+
+    async def _tell_called_off(
+        self, rows: Sequence[Row], among: Collection[str] | None = None
+    ) -> None:
+        """`among` is the products the stop named: a step making others beside them kept those."""
+        if not rows or not self._called_off_listeners:
+            return
+        # Looked up as it is asked: the registry loads this package.
+        from sift.kernel.jobs.registry import made_by
+
+        products: set[str] = set()
+        for kind, named in {(str(row["type"]), row["products"]) for row in rows}:
+            products.update(await made_by(kind, json.loads(named) if named else ()))
+        if among:
+            products.intersection_update(among)
+        for listener in self._called_off_listeners:
+            try:
+                await listener({str(row["type"]) for row in rows}, products)
+            except Exception:
+                log.exception("job.called_off_listener_failed")
+
     async def _tell_canceled(self, rows: Sequence[Row]) -> None:
         listeners = [
             one

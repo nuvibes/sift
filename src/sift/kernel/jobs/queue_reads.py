@@ -150,6 +150,13 @@ _LIVE_FOR = (
     " AND json_extract(payload, '$.asset_id') IN (SELECT value FROM json_each(?))"
 )
 
+_STOPPED_FOR = (
+    "SELECT type, payload FROM jobs"
+    " WHERE state IN ('failed', 'canceled') AND type IN (SELECT value FROM json_each(?))"
+    " AND (state = 'failed' OR updated_at > ?)"
+    " AND json_extract(payload, '$.asset_id') IN (SELECT value FROM json_each(?))"
+)
+
 _LIVE_PAYLOADS = (
     "SELECT payload FROM jobs WHERE type = ? "
     "AND unlikely(state IN ('queued', 'running', 'blocked', 'paused'))"
@@ -446,6 +453,23 @@ class Reads(SwitchboardReads):
         rows = await self._db.fetch_all(
             _LIVE_FOR,
             (of_job, json.dumps(sorted(set(job_types))), json.dumps(sorted(set(asset_ids)))),
+        )
+        return [{**dict(row), "payload": json.loads(row["payload"])} for row in rows]
+
+    async def stopped_for(
+        self, job_types: Sequence[str], asset_ids: Sequence[str], *, canceled_after: int
+    ) -> list[dict[str, Any]]:
+        """Every job of these kinds about one of these files that failed, or was canceled past
+        `canceled_after`: its type and its payload."""
+        if not job_types or not asset_ids:
+            return []
+        rows = await self._db.fetch_all(
+            _STOPPED_FOR,
+            (
+                json.dumps(sorted(set(job_types))),
+                canceled_after,
+                json.dumps(sorted(set(asset_ids))),
+            ),
         )
         return [{**dict(row), "payload": json.loads(row["payload"])} for row in rows]
 

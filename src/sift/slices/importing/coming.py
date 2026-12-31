@@ -49,6 +49,17 @@ async def _about(payload: Mapping[str, object], key: str, wants: Wants | None) -
     return True
 
 
+def files_with(rows: Sequence[Mapping[str, Any]], key: str) -> set[str]:
+    """The files these rows are `key`'s work for. A landing task counts as every product's: it is
+    asked about only where the switches want the product, as the task will ask."""
+    found = set()
+    for row in rows:
+        products = row["payload"].get("products")
+        if not isinstance(products, list) or key in products:
+            found.add(str(row["payload"].get("asset_id")))
+    return found
+
+
 async def take_over(
     queue: JobQueue,
     job_types: Sequence[str],

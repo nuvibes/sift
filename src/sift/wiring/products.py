@@ -13,11 +13,17 @@ from fastapi import FastAPI
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
-from sift.kernel.content import Lack, lacks_fingerprint
+from sift.kernel.content import (
+    Lack,
+    lacks_fingerprint,
+    without_derivative,
+    without_fingerprint,
+)
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobContext, JobQueue
 from sift.kernel.jobs.families import Family
-from sift.kernel.jobs.quiet_hours import next_opening
+from sift.kernel.jobs.quiet_hours import WHEN_WORK, next_opening
+from sift.kernel.jobs.schedules import when_key
 from sift.kernel.media import Accelerator
 from sift.kernel.ml.pictures import OnePicture
 from sift.kernel.tunnels import EGRESS
@@ -44,6 +50,7 @@ from sift.slices.watermarks.frames import frame_requests as marks_frame_requests
 from sift.wiring.built import Storage, Understanding
 from sift.wiring.imports import arriving_products
 from sift.wiring.readiness import marks_cannot_run, meaning_cannot_run
+from sift.wiring.tasks import task_products_of
 
 
 class Wanted(Protocol):
@@ -112,6 +119,7 @@ def _register_pictures(
                     allowed=wanted,
                 ),
                 governed_by=picture.job_type,
+                never_made=without_derivative(picture.kind),
                 # A press on a file that has this picture makes it again: `build_picture` honours
                 # the key. See `Product.again`.
                 doing=f"Creating {picture.label.lower()} for",
@@ -146,6 +154,7 @@ def _register_fingerprints(
             build=fingerprint_file,
             frames=media_jobs.fingerprint_frames,
             governed_by=media_jobs.FINGERPRINT_FILE,
+            never_made=without_fingerprint(),
             made_while_off=True,
             doing="Fingerprinting",
             # `fingerprint_one` measures the file every time it is asked.
@@ -185,6 +194,7 @@ def _register_faces_and_meaning(
             build=partial(faces.scan_file, service=face_service),
             frames=face_service.frame_requests,
             governed_by=faces.FACE_SCAN,
+            never_made=face_service.never_looked_at(),
             doing="Looking for faces in",
             # A press on a finished scan looks at it again from the first moment; one on a pass
             # the time limit cut short reads on from where it stopped (see
@@ -209,6 +219,7 @@ def _register_faces_and_meaning(
         # no foreign key), so each run of the Build drops them first.
         before_run=meaning.prune_index,
         governed_by=semantic.SEMANTIC_DESCRIBE,
+        never_made=meaning.never_described(),
         doing="Describing",
         # A file described since it was last read is not described again (`describe_asset`),
         # so a press offers it only where the description is missing or out of date.
@@ -241,6 +252,7 @@ def _register_watermarks(products: importing.ProductRegistry, app: FastAPI, want
         lacking_among=marks_service.unread_among,
         build=partial(watermarks.read_one, service=marks_service),
         governed_by=watermarks.WATERMARK_READ,
+        never_made=marks_service.never_read(),
         doing="Looking for a watermark on",
         # `read_asset` reads the file every time it is asked.
         again=True,
@@ -364,6 +376,7 @@ def _register_music(
             # kernel's one-decode reader to prepare.
             before_run=music_service.before_run,
             governed_by=music.AUDIO_FINGERPRINT,
+            never_made=music_service.never_fingerprinted(),
             doing="Generating a music fingerprint for",
             # A file that has its sound fingerprint is not read again (`MusicService.fingerprint`).
             again=False,
@@ -406,6 +419,55 @@ def _registry(
             store.content, settings=settings, rates=machine.read_rates
         ),
     )
+
+
+def _older_files(
+    products: importing.ProductRegistry,
+    policy: importing.ImportPolicy,
+    store: Storage,
+    hub: settings_hub.SettingsService,
+    queue: JobQueue,
+) -> importing.OlderFiles:
+    """The files a task's When says start by themselves and nothing got to."""
+    whens = {
+        key: when_key(task) for task, keys in task_products_of(products).items() for key in keys
+    }
+
+    async def begins(product: str) -> bool:
+        return str(await hub.get_app(whens[product])) == WHEN_WORK
+
+    async def folders() -> list[str]:
+        return [root.id for root in await store.library.roots()]
+
+    def set_by(product: str) -> set[str]:
+        made = products.get(product)
+        kind = None if made is None else made.governed_by
+        return {whens[product], *(policy.gates.get(kind, ()) if kind else ())}
+
+    async def fetched(_job_id: str) -> None:
+        await importing.ask_for_older_files(queue)
+
+    older = importing.OlderFiles(
+        products,
+        policy,
+        store.content,
+        queue,
+        begins,
+        folders,
+        importing.CalledOff(store.database),
+        set_by,
+    )
+    importing.register_older_files(older)
+    products.pressed = older.pressed
+    queue.listen_for_called_off(older.call_off)
+    # Models that came by download: what waited for them has files to go to now.
+    for models in (
+        faces.FACE_FETCH_WEIGHTS,
+        semantic.SEMANTIC_FETCH_MODELS,
+        watermarks.WATERMARK_FETCH_MODELS,
+    ):
+        queue.listen_for_settled(models, fetched)
+    return older
 
 
 def build_products(
@@ -467,5 +529,6 @@ def build_products(
         arriving=partial(arriving_products, policy),
         arrivals_make=partial(arriving_products, policy),
         tools_that_run=partial(with_tools_that_run, settings=settings),
+        older=_older_files(products, policy, store, hub, queue),
     )
     return products

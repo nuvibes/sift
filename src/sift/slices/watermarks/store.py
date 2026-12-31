@@ -175,6 +175,10 @@ class Store:
             self._db, revision, asset_ids, matcher=signatures.MATCHER_VERSION
         )
 
+    def never_read(self) -> Lack:
+        """Read at no revision, as a condition beside `lack`'s."""
+        return Lack("NOT EXISTS (SELECT 1 FROM watermark_scans s WHERE s.asset_id = a.id)")
+
     def lack(self, revision: str) -> Lack:
         """Not read at this revision, as one term of the catch-up count (see `_LACKS_READING`)."""
         return Lack(_LACKS_READING, (revision, signatures.MATCHER_VERSION))

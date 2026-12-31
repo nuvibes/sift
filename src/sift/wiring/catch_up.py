@@ -17,6 +17,7 @@ from sift.slices import (
     capture,
     download,
     faces,
+    importing,
     loops,
     media_jobs,
     performance,
@@ -163,6 +164,7 @@ async def catch_up(
     meaning: semantic.SemanticService | None = None,
     filling: photo_sets.Filling | None = None,
     parked: ParkedFiles | None = None,
+    older_files: bool = False,
 ) -> None:
     """Work a start owes the library that no scan can do, each queued only when owed."""
     # Photo Sets a stop left part way filled, handed back to their task.
@@ -182,3 +184,6 @@ async def catch_up(
     await asyncio.to_thread(segments.reload)
 
     await _rows_owed(content, queue, hub, sets, marks)
+    # Looked for by a job of its own: finding none can take a walk of the library.
+    if older_files:
+        await importing.ask_for_older_files(queue)

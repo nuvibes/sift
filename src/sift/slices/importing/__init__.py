@@ -17,6 +17,8 @@ from sift.slices.importing.jobs import (
     RUNS,
     register_handlers,
 )
+from sift.slices.importing.older import OLDER_FILES, OlderFiles, register_older_files
+from sift.slices.importing.older import ask as ask_for_older_files
 from sift.slices.importing.products import (
     PRODUCTS,
     FinishedFiles,
@@ -31,7 +33,7 @@ from sift.slices.importing.products import (
 )
 from sift.slices.importing.router import JOBS_AT_ONCE, files_router, router, start_runs
 from sift.slices.importing.service import SERVICE, ImportPolicy
-from sift.slices.importing.store import ROOT_PREFS, RootPreferences, copy_answers
+from sift.slices.importing.store import ROOT_PREFS, CalledOff, RootPreferences, copy_answers
 
 SECTION = "Importing"
 
@@ -91,25 +93,30 @@ __all__ = [
     "IDENTIFY_KEY",
     "IDENTIFY_READS",
     "JOBS_AT_ONCE",
+    "OLDER_FILES",
     "PRODUCTS",
     "ROOT_PREFS",
     "RUNS",
     "SCAN_KEY",
     "SECTION",
     "SERVICE",
+    "CalledOff",
     "FinishedFiles",
     "ImportPolicy",
     "Machine",
+    "OlderFiles",
     "OnePass",
     "Product",
     "ProductRegistry",
     "Reading",
     "RootPreferences",
+    "ask_for_older_files",
     "copy_answers",
     "files_lacking",
     "files_router",
     "lacking_by_kind",
     "register_handlers",
+    "register_older_files",
     "router",
     "schema",
     "start_runs",

@@ -98,7 +98,7 @@ class _Queue:
         self.enqueued: list[tuple[str, dict[str, Any]]] = []
         self.settled: list[tuple[str, int | None]] = []
 
-    async def enqueue_when_settled(self, job_type: str, *, delay: int | None = None) -> str:
+    async def enqueue_when_settled(self, job_type: str, *, delay: Any = None, **_: Any) -> str:
         """Whole-library work, asked for once the queue is quiet, or immediately, with `delay=0`."""
         self.settled.append((job_type, delay))
         return "job-2"
@@ -799,9 +799,9 @@ class _SettledQueue:
         self.let_go.append(waiting_for)
         return []
 
-    async def enqueue_when_settled(self, job_type: str, *, priority: int | None = None) -> str:
+    async def enqueue_when_settled(self, job_type: str, **about: Any) -> str:
         self.asked.append(job_type)
-        self.priorities.append(priority)
+        self.priorities.append(about.get("priority"))
         return "job-1"
 
 

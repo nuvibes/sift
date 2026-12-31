@@ -53,6 +53,10 @@ class MusicService:
         self._job_type = job_type
         self._on_pairs_settled = on_pairs_settled
 
+    def never_fingerprinted(self) -> Lack:
+        """The files whose sound was never read."""
+        return self._store.never_fingerprinted()
+
     async def lack(self) -> Lack | None:
         """Files lacking a fingerprint or pairing, as a Generate term; None while switched off."""
         if not await self._allowed(self._job_type, None):

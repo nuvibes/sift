@@ -78,6 +78,9 @@ class Product:
     """The whole-library passes that read what this product makes, by job type: asked for once a
     run's files stop landing, after any file had it made. The fingerprints settle into the near
     duplicate sweep and the stash-box ask, which nothing else asks for after a pressed run."""
+    never_made: Lack | None = None
+    """Of the files lacking it, those with none at all, not one an older setting or model made:
+    the files it is made for without a press (`older.OlderFiles`). None: only at a press."""
     cannot_run: Callable[[], Awaitable[str | None]] | None = None
     """Why this cannot be made on this machine at all just now, in a sentence, or None when it can:
     the device recognition is set to is missing, the models were never fetched. Asked by a press
@@ -156,6 +159,10 @@ class FolderPolicy(Protocol):
     async def folder_term(self, job_type: str, *, as_if_on: bool = False) -> Within | None: ...
 
 
+async def _nobody_asks(_keys: Sequence[str]) -> None:
+    """What a press tells until the composition root hands the registry its listener."""
+
+
 class ProductRegistry:
     """The products, in the order the sheet draws them, and the two things the sheet and the pass
     need from other features: when tonight starts, and whether this machine has been measured."""
@@ -187,6 +194,8 @@ class ProductRegistry:
         self.one_pass: OnePass = one_pass or EachOnItsOwn()
         """The reader that reads a file once for every product of a task. See `OnePass`."""
         self._policy = policy
+        self.pressed: Callable[[Sequence[str]], Awaitable[None]] = _nobody_asks
+        """Told the products of every press over the whole library (`older.OlderFiles.pressed`)."""
 
     async def _next_start(self) -> int:
         start = clock(await self.night_start())

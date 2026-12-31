@@ -604,6 +604,10 @@ class SemanticService:
             return self._records.lack(revision)
         return self._records.lack_both(revision, weights.revision_of(beside))
 
+    def never_described(self) -> Lack:
+        """The files no model has described."""
+        return self._records.never()
+
     async def lack(self) -> Lack | None:
         """Not described by the configured model, as a term of the Build's count; None while off."""
         if not await self.enabled():

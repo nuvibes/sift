@@ -230,6 +230,10 @@ class MusicStore:
     def __init__(self, database: Database) -> None:
         self._db = database
 
+    def never_fingerprinted(self) -> Lack:
+        """Files with no audio fingerprint by any algorithm, as a condition beside `lack`'s."""
+        return Lack("NOT EXISTS (SELECT 1 FROM audio_fingerprints f WHERE f.asset_id = a.id)")
+
     def lack(self) -> Lack:
         """Files with audio and no fingerprint, as a Generate term; an empty row is an answer."""
         return Lack(LACKS_AUDIO_FINGERPRINT, params=(KEY_SCHEME, chromaprint.ALGORITHM))

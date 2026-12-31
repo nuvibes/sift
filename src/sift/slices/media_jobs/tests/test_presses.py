@@ -414,12 +414,12 @@ async def _keep_generate_counts(client: TestClient, roots: list[str]) -> None:
     from sift.kernel import wiring
     from sift.slices.importing import PRODUCTS
     from sift.slices.importing.products import count_lacking_kept
-    from sift.wiring.tasks import _task_products
+    from sift.wiring.tasks import task_products_of
 
     registry = wiring.part_of_app(client.app, PRODUCTS)  # type: ignore[arg-type]
     content = wiring.part_of_app(client.app, wiring.CONTENT)  # type: ignore[arg-type]
     await count_lacking_kept(
-        registry, content, list(_task_products(registry)["generate"]), roots=roots
+        registry, content, list(task_products_of(registry)["generate"]), roots=roots
     )
     await content._kept.settled()
 

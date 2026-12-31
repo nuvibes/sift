@@ -140,6 +140,10 @@ class SweepMixin(FaceServiceBase):
         """How many files not read yet will want a look; zero while off."""
         return await self._unread.get() if await self.enabled() else 0
 
+    def never_looked_at(self) -> Lack:
+        """The files never looked at for faces, under any settings."""
+        return self._store.never_scanned()
+
     async def lack(self) -> Lack | None:
         """What a pass would look at, as one term of the Build's count; None while off."""
         if not await self.enabled():

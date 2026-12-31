@@ -54,10 +54,10 @@ from sift.slices.importing.jobs import (
     MEASURED_FIRST,
     MEASURING_FIRST,
     WEIGHED_AS_WALKED,
-    _handed_out,
     _page_key,
     build,
     build_file,
+    handed_out,
 )
 from sift.slices.importing.products import (
     Product,
@@ -344,7 +344,7 @@ async def test_a_measured_machine_is_not_measured_again(
     assert machine.measured_times == 0
 
 
-async def test_only_the_ticked_products_are_handed_out(
+async def test_only_the_ticked_products_arehanded_out(
     content_store: ContentStore,
     library_root: LibraryRoot,
     settings: Settings,
@@ -884,11 +884,11 @@ async def test_what_is_lacking_is_split_by_kind_once_per_file_or_once_per_produc
 
 
 def test_what_a_page_says_it_did() -> None:
-    assert _handed_out(queued=0, files=0, done=True) == "Nothing was missing."
-    assert _handed_out(queued=1200, files=1200, done=True) == "1,200 files were missing something."
-    assert _handed_out(queued=2, files=3, done=False) == "3 files were missing something."
-    assert _handed_out(queued=1, files=0, done=True) == "1 file was missing something."
-    assert _handed_out(queued=1000, files=0, done=False) == "1,000 files so far."
+    assert handed_out(queued=0, files=0, done=True) == "Nothing was missing."
+    assert handed_out(queued=1200, files=1200, done=True) == "1,200 files were missing something."
+    assert handed_out(queued=2, files=3, done=False) == "3 files were missing something."
+    assert handed_out(queued=1, files=0, done=True) == "1 file was missing something."
+    assert handed_out(queued=1000, files=0, done=False) == "1,000 files so far."
 
 
 async def test_the_task_reads_the_file_once_for_every_product(

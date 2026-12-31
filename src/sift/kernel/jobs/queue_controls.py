@@ -68,7 +68,8 @@ UPDATE jobs
        updated_at = ?
  WHERE id IN (?*)
    AND state IN ('queued', 'running', 'blocked', 'paused')
-RETURNING id, parent_id, root_id, type, started_at, note, requested_by
+RETURNING id, parent_id, root_id, type, started_at, note, requested_by,
+          json_extract(payload, '$.products') AS products
 """
 
 # A head that had finished when its family was stopped is called off with it, so a pass stopped
@@ -391,6 +392,9 @@ class Controls(HandOffs):
         if all(str(row["id"]) != job_id for row in rows):
             async with self._writing() as connection:
                 await _fetch(connection, _CALL_OFF_THE_HEAD, (self._now(), job_id))
+        head = await self._db.fetch_one(_ONE_ROW, (job_id,))
+        if why is None and head is not None and "asset_id" not in json.loads(head["payload"]):
+            await self._tell_called_off(rows)
         canceled = [row["id"] for row in rows]
         log.info("job.canceled", job_id=job_id, job_count=len(canceled))
         return canceled
@@ -447,6 +451,7 @@ class Controls(HandOffs):
             async with self._writing() as connection:
                 await connection.execute(sql, (self._now(), *params))
 
+        await self._tell_called_off(rows)
         log.info("job.canceled_everything", job_count=len(rows))
         return await self._acted([str(row["id"]) for row in rows])
 
@@ -469,6 +474,7 @@ class Controls(HandOffs):
         if not reads:
             return Acted(0)
         rows = await self._stop(reads, kinds=frozenset(job_types))
+        await self._tell_called_off(rows, products)
         log.info("job.canceled_types", job_types=sorted(job_types), job_count=len(rows))
         return await self._acted([str(row["id"]) for row in rows])
 

@@ -416,7 +416,7 @@ def _library_starters(
     }
 
 
-def _task_products(products: importing.ProductRegistry) -> dict[str, tuple[str, ...]]:
+def task_products_of(products: importing.ProductRegistry) -> dict[str, tuple[str, ...]]:
     # WHICH PRODUCTS EACH TASK IS: what its Run now builds, and whose runs are its "last ran" (see
     # `Ledger.last_run_for`). One declaration for both, so the press and the row cannot come to
     # name two different things. Generate is every Generate-family product but the music, which is
@@ -464,7 +464,7 @@ def _tasks_service(
 ) -> tasks.TasksService:
     products = wiring.part_of_app(app, importing.PRODUCTS)
     builds = _Builds(products, store, queue)
-    task_products = _task_products(products)
+    task_products = task_products_of(products)
     identify_products = IDENTIFY_PRODUCTS
     starters: dict[str, tasks.Starter] = {
         **{task: builds.by_products(*keys) for task, keys in task_products.items()},

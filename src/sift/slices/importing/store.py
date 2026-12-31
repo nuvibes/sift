@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading and writing what a folder answers differently."""
+"""Reading and writing what a folder answers differently, and which work was called off."""
 
 from __future__ import annotations
 
@@ -95,3 +95,38 @@ class RootPreferences:
         """Put this folder back to following the library, whatever it was saying."""
         async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
             await connection.execute(_CLEAR_ALL, (root_id,))
+
+
+_CALLED_OFF = "SELECT product, called_off, since FROM older_work_called_off"
+
+#: Asked for again where it was never called off writes nothing.
+_ASKED_AGAIN = (
+    "UPDATE older_work_called_off SET called_off = 0, since = ?"
+    " WHERE called_off = 1 AND product IN (SELECT value FROM json_each(?))"
+)
+
+_CALL_OFF = """
+INSERT INTO older_work_called_off (product, called_off, since)
+SELECT value, 1, ? FROM json_each(?) WHERE true
+ON CONFLICT(product) DO UPDATE SET called_off = 1, since = excluded.since
+"""
+
+
+class CalledOff:
+    """The products whose older files a person called off: left alone until asked for again."""
+
+    def __init__(self, database: Database) -> None:
+        self._db = database
+
+    async def standing(self) -> tuple[frozenset[str], dict[str, int]]:
+        """Those called off now, and since when each of the others was asked for again."""
+        rows = await self._db.fetch_all(_CALLED_OFF)
+        off = frozenset(str(row["product"]) for row in rows if row["called_off"])
+        again = {str(row["product"]): int(row["since"]) for row in rows if not row["called_off"]}
+        return off, again
+
+    async def call_off(self, products: Iterable[str]) -> None:
+        await self._db.execute(_CALL_OFF, (int(time.time()), json.dumps(sorted(products))))
+
+    async def ask_again(self, products: Iterable[str]) -> None:
+        await self._db.execute(_ASKED_AGAIN, (int(time.time()), json.dumps(sorted(products))))

@@ -99,10 +99,7 @@ _LACKS_DESCRIPTION = (
 #: Described by neither of two, while a switch-over is under way.
 _LACKS_BOTH = f"({_LACKS_DESCRIPTION} AND {_LACKS_DESCRIPTION})"
 
-#: Described by this model at any time, also before the file was last read.
-_EVER_DESCRIBED = (
-    "EXISTS (SELECT 1 FROM semantic_indexed e WHERE e.asset_id = a.id AND e.revision = ?)"
-)
+_NEVER_DESCRIBED = "NOT EXISTS (SELECT 1 FROM semantic_indexed e WHERE e.asset_id = a.id)"
 
 #: When as well as which model: "already done" holds only for a file not read again since.
 _DESCRIBED = (
@@ -290,9 +287,9 @@ class Records:
         """Described by neither the set read nor the one a switch-over writes."""
         return Lack(_LACKS_BOTH, (reading, beside))
 
-    def ever(self, revision: str) -> Lack:
-        """Described by this model, however long ago, as a condition beside `lack`'s."""
-        return Lack(_EVER_DESCRIBED, (revision,))
+    def never(self) -> Lack:
+        """Described by no model at all, as a condition beside `lack`'s."""
+        return Lack(_NEVER_DESCRIBED)
 
     async def settled_ids(self, revision: str) -> set[str]:
         """The files this model already described, compared in memory, never joined to assets."""

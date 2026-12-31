@@ -64,6 +64,8 @@ from sift.kernel.content.identity import (
     wanted_by_both,
     wanted_inside,
     wanted_outside,
+    without_derivative,
+    without_fingerprint,
 )
 from sift.kernel.content.library import (
     MAX_NAME_LENGTH,
@@ -170,4 +172,6 @@ __all__ = [
     "wanted_by_both",
     "wanted_inside",
     "wanted_outside",
+    "without_derivative",
+    "without_fingerprint",
 ]

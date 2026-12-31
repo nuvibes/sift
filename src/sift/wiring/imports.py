@@ -99,6 +99,11 @@ def _generate_keys() -> dict[str, tuple[str, ...]]:
     }
 
 
+def import_switches() -> set[str]:
+    """Every switch some work on a file as it lands depends on."""
+    return {key for keys in _generate_keys().values() for key in keys}
+
+
 #: The identify products a file is read for as it lands, each with the job its switches are
 #: asked under: the three passes `build_imports` hands out as one task.
 ON_ARRIVAL: tuple[tuple[str, str], ...] = (
