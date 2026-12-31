@@ -39,9 +39,16 @@ class Job:
 @dataclass
 class Queue:
     settled: list[tuple[str, ...]] = field(default_factory=list)
+    unblocked: list[str | None] = field(default_factory=list)
 
     async def settle_into(self, job_types: Sequence[str], *, priority: int = 0) -> None:
         self.settled.append(tuple(job_types))
+
+    async def unblock(
+        self, *, job_type: str | None = None, waiting_for: str | None = None
+    ) -> list[str]:
+        self.unblocked.append(job_type)
+        return ["parked"]
 
 
 @dataclass
@@ -159,6 +166,22 @@ async def test_fetching_the_models_reports_it_finished() -> None:
     await semantic_jobs.fetch_models(context, service=service)  # type: ignore[arg-type]
 
     assert context.progress == 1.0
+
+
+@pytest.mark.parametrize("arrived", [["compact.pictures"], []])
+async def test_the_models_arriving_release_the_files_parked_on_another_product(
+    monkeypatch: pytest.MonkeyPatch, arrived: list[str]
+) -> None:
+    """A file's one task parked on the faces' models was tried with no Smart Search models here,
+    so it describes the file only if it runs again."""
+    monkeypatch.setattr(semantic_jobs, "registered_product_carriers", lambda: {"makes_several"})
+    service = Recording()
+    service.installed = arrived
+    context = Context()
+
+    await semantic_jobs.fetch_models(context, service=service)  # type: ignore[arg-type]
+
+    assert context.queue.unblocked == (["makes_several"] if arrived else [])
 
 
 async def test_the_models_are_not_fetched_for_a_feature_nobody_switched_on() -> None:

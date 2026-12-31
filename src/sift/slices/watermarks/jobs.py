@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from contextlib import suppress
 
-from sift.kernel.jobs import JobContext, register_handler
+from sift.kernel.jobs import JobContext, register_handler, registered_product_carriers
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import get_logger
 from sift.slices.watermarks.service import WatermarkService
@@ -27,6 +28,13 @@ async def read_one(context: JobContext, *, service: WatermarkService) -> None:
     asset_id = str(context.payload["asset_id"])
     await service.read_asset(asset_id)
     await context.set_progress(1.0)
+
+
+async def _try_parked_again(context: JobContext, installed: Sequence[str]) -> None:
+    """A file's task of several products, parked on another's models, was tried without the ones
+    just `installed`: it runs again for them, and parks again on what it still lacks."""
+    for job_type in sorted(registered_product_carriers()) if installed else ():
+        await context.queue.unblock(job_type=job_type)
 
 
 async def fetch_models(context: JobContext, *, service: WatermarkService) -> None:
@@ -67,6 +75,7 @@ async def fetch_models(context: JobContext, *, service: WatermarkService) -> Non
 
     await context.set_progress(1.0)
     log.info("watermarks.models.job_finished", installed=len(installed))
+    await _try_parked_again(context, installed)
 
 
 def register_handlers(*, service: WatermarkService) -> None:

@@ -48,11 +48,23 @@ class Feature:
                 self.stopped_at = written
                 return []
             await asyncio.sleep(0)
-        return ["finder", "reader"]
+        return ["finder", "reader"] if self.chunks else []
+
+
+@dataclass
+class Queue:
+    unblocked: list[str | None] = field(default_factory=list)
+
+    async def unblock(
+        self, *, job_type: str | None = None, waiting_for: str | None = None
+    ) -> list[str]:
+        self.unblocked.append(job_type)
+        return ["parked"]
 
 
 @dataclass
 class Context:
+    queue: Queue = field(default_factory=Queue)
     payload: dict[str, Any] = field(default_factory=dict)
     reported: list[float] = field(default_factory=list)
     #: Set to make `raise_if_canceled` raise, which is what a cancelled job looks like from inside.
@@ -111,6 +123,21 @@ async def test_the_download_reports_where_it_got_to_and_finishes_at_the_end(
     assert feature.forced == [False]
     assert context.reported[-1] == 1.0
     assert any(0 < value < 1 for value in context.reported)
+
+
+@pytest.mark.parametrize("chunks", [(100,), ()])
+async def test_the_models_arriving_release_the_files_parked_on_another_product(
+    monkeypatch: pytest.MonkeyPatch, chunks: tuple[int, ...]
+) -> None:
+    """A file's one task parked on the faces' models was tried with no watermark models here, so
+    it reads the file's watermark only if it runs again."""
+    monkeypatch.setattr(jobs, "registered_product_carriers", lambda: {"makes_several"})
+    feature = Feature(chunks=chunks)
+    context = Context()
+
+    await jobs.fetch_models(context, service=feature)  # type: ignore[arg-type]
+
+    assert context.queue.unblocked == (["makes_several"] if chunks else [])
 
 
 async def test_nothing_is_published_before_the_first_byte_arrives(
