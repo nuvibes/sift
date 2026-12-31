@@ -802,7 +802,6 @@
 		if (!video) return;
 		video.muted = !video.muted;
 		muted = video.muted;
-		// Written down, like the volume; one press, so not debounced.
 		void saveSettings({ [MUTED_KEY]: muted }).catch(() => {
 			// A preference that could not be saved must not interrupt what is playing.
 		});
@@ -814,6 +813,7 @@
 <!-- The video and the bar, inside a MediaStage, which owns the frame, fullscreen and the fading.
      The states that are not the video sit over the picture, so the fullscreen element stays. -->
 <PlayerState
+	{id}
 	{failed}
 	{scanQueued}
 	{unasked}

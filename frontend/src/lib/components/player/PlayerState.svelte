@@ -12,6 +12,7 @@
 	import FileUnreachable from './FileUnreachable.svelte';
 
 	interface Props {
+		id: string;
 		/** No copy of the file can be read. */
 		failed: boolean;
 		/** A scan that will find the file if it moved is waiting or running. */
@@ -33,6 +34,7 @@
 	}
 
 	let {
+		id,
 		failed,
 		scanQueued = false,
 		unasked,
@@ -58,7 +60,7 @@
 
 {#if failed}
 	<!-- The row is here, the bytes are not: the page a picture draws for the same fact. -->
-	<div class="over"><FileUnreachable {scanQueued} {compact} /></div>
+	<div class="over"><FileUnreachable {id} {scanQueued} {compact} /></div>
 {:else if unasked}
 	<div class="warning over">
 		<Icon name="warning" size={20} label="" />

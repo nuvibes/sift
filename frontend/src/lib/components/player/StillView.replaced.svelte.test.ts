@@ -5,7 +5,8 @@ import { flushSync, mount, unmount } from 'svelte';
 const files = vi.hoisted(() => new Map<string, () => Promise<Response>>());
 vi.mock('$lib/api/client', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/client')>()),
-	fetchInSession: (path: string) => files.get(path)!()
+	fetchInSession: (path: string) => files.get(path)!(),
+	api: { get: async () => ({ filename: 'one.gif', concealed: false }) }
 }));
 vi.mock('$lib/settings-ui/settings', () => ({
 	fetchSettingValues: vi.fn(async () => new Map<string, unknown>()),
@@ -108,5 +109,5 @@ it('still says so when the GIF on screen is the one that fails', async () => {
 	files.set('/api/assets/one/stream', () => Promise.reject(new Error('gone')));
 	draw('one', () => {});
 	await settled();
-	expect(host.textContent).toContain("Sift can't reach this file");
+	expect(host.textContent).toContain("Sift can't reach one.gif");
 });

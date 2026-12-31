@@ -575,7 +575,7 @@
 	}
 
 	/* Pulled in by clipping, not a margin, so picking reflows nothing. */
-	.card.selected :global(.face) {
+	.card.selected :global(.face:not(.avatar)) {
 		clip-path: inset(
 			var(--selected-ring-width) round calc(var(--tile-radius) - var(--selected-ring-width))
 		);
@@ -608,8 +608,9 @@
 		text-align: center;
 	}
 
-	/* Portrait, one shape on every wall: here the content is a name, so the wall must scan. */
-	.card :global(.face) {
+	/* Portrait, one shape on every wall: here the content is a name, so the wall must scan. Not the
+	   picture itself, whose own class is the same word: in a phone's row it is a round of its own. */
+	.card :global(.face:not(.avatar)) {
 		position: relative;
 		display: block;
 		aspect-ratio: 2 / 3;
@@ -621,7 +622,7 @@
 	}
 
 	/* Out of flow; `aspect-ratio: auto`, or Avatar's 3/4 would crop. */
-	.card :global(.face) > :global(.avatar) {
+	.card :global(.face:not(.avatar)) > :global(.avatar) {
 		position: absolute;
 		inset: 0;
 		aspect-ratio: auto;

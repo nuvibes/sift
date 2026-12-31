@@ -1,5 +1,6 @@
 /* What a card says while something is held over it, and what its marks and corners do. */
 
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 
@@ -122,4 +123,18 @@ it("draws the file's own still where the chosen moment cannot be drawn", async (
 		flushSync();
 		expect(src()).toBe('/api/assets/a1/thumb');
 	});
+});
+
+it("gives the tile's portrait shape to a tile, and never to the round picture of a row", () => {
+	const css = readFileSync('src/lib/components/entity/EntityCard.svelte', 'utf8');
+	const [, written] = /\n\t(\.card [^{\n]*) \{[^}]*aspect-ratio: 2 \/ 3;/.exec(css)!;
+	const portrait = written.replace(/:global\((.*)\)$/, '$1');
+
+	draw({});
+	expect(host.querySelectorAll(portrait)).toHaveLength(1);
+	unmount(drawn!);
+
+	draw({ row: true });
+	expect(host.querySelector('.card .avatar.face')).not.toBeNull();
+	expect(host.querySelectorAll(portrait)).toHaveLength(0);
 });
