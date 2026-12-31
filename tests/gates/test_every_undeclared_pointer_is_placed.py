@@ -59,6 +59,10 @@ NOT_HOLDING: dict[tuple[str, str], str] = {
     ("visibility_filing", "object_id"): "what each User may see, kept from the filings",
     ("visibility_hiding", "object_id"): "a hide under way, let go when it ends or is shown again",
     ("visibility_members", "object_id"): "what each User may see, kept from the filings",
+    (
+        "visibility_summed_things",
+        "object_id",
+    ): "what a large hide still owes, added up by thing; emptied as it is folded into the counts",
     ("visibility_move", "object_id"): "a move waiting on its counts, let go with its last file",
     ("workbench_press_objects", "object_id"): "a press's totals, kept from the ledger",
     ("workbench_press_subjects", "subject_id"): "a press's totals, kept from the ledger",

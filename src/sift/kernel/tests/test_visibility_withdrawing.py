@@ -413,9 +413,10 @@ async def test_the_write_that_records_the_move_leaves_the_sort_keys_and_words_to
         await connection.set_progress_handler(counted, 100)
         await connection.execute(_MOVE_SITE, (None, moving.site))
         await connection.set_progress_handler(lambda: 0, 0)
-    # About 300 steps a pair taken, and 90 more for its keys alone where they go in the write.
+    # About 350 steps a pair taken (50 of them the file noted for a guest's App History), and 90
+    # more for its keys alone where they go in the write.
     pairs = len(moving.files) * _FIVE
-    assert steps * 100 / pairs < 340, steps * 100 / pairs
+    assert steps * 100 / pairs < 390, steps * 100 / pairs
     left = {(str(row[0]), str(row[1])) for row in await moving.database.fetch_all(_LEFT)}
     assert left == {(guest.id, one) for guest in moving.guests for one in moving.files}
     for guest in moving.guests:

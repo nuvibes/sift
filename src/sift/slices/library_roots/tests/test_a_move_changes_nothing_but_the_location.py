@@ -98,6 +98,10 @@ TOLD_ALSO = {
     "workbench_press_totals": "the lines of one press, counted",
     "workbench_press_subjects": "the lines of one press, counted",
     "workbench_press_objects": "the lines of one press, counted",
+    "workbench_seen_presses": "the presses in a guest's sight, kept from those lines",
+    "workbench_seen_owed": "the files whose presses are to be looked at again",
+    "workbench_seen_acts": "the lines still to be looked at, emptied by the pages",
+    "workbench_seen_build": "how far the first building of them has come",
 }
 
 #: Empty between two writes, so a row seeded there means nothing.
