@@ -134,10 +134,11 @@ async def test_a_record_at_version_eighteen_is_summed_once(record: Database) -> 
     assert await _presses(db) == 5 and await _exact(db)
 
 
-async def test_a_random_walk_of_every_change_keeps_them_exact(record: Database) -> None:
+@pytest.mark.parametrize("seed", [16, 17, 18])
+async def test_a_random_walk_of_every_change_keeps_them_exact(record: Database, seed: int) -> None:
     """Arrivals, goings, moves, undos and merges of things in a seeded order, checked after each."""
     db = record
-    pick = random.Random(16)
+    pick = random.Random(seed)
     alive: list[int] = []
     for step in range(120):
         roll = pick.random()
@@ -159,10 +160,25 @@ async def test_a_random_walk_of_every_change_keeps_them_exact(record: Database) 
                 " THEN ? END WHERE id = ?",
                 (AT, _id(pick.choice(alive))),
             )
-        elif roll < 0.93:
+        elif roll < 0.89:
             await db.execute(
                 "UPDATE workbench_decisions SET object_id = ? WHERE id = ?",
                 (pick.choice(("p0", "p1", "p2")), _id(pick.choice(alive))),
+            )
+        elif roll < 0.92:
+            await db.execute(
+                "UPDATE workbench_decisions SET object_name = ? WHERE id = ?",
+                (pick.choice(("name p0", "other", None)), _id(pick.choice(alive))),
+            )
+        elif roll < 0.94:
+            await db.execute(
+                "UPDATE workbench_decision_subjects SET name = ? WHERE decision_id = ?",
+                (pick.choice(("FILE0", "OTHER", None)), _id(pick.choice(alive))),
+            )
+        elif roll < 0.96:
+            await db.execute(
+                "DELETE FROM workbench_decision_subjects WHERE decision_id = ? AND subject_id = ?",
+                (_id(pick.choice(alive)), f"file{pick.randrange(6)}"),
             )
         else:
             await db.execute(

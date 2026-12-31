@@ -145,6 +145,50 @@ _OWE = (
     " SELECT {{L}}, {{PART}}, {{K}}, {{I}} WHERE {{L}} IS NOT NULL"
 )
 
+# Parts 2 and 3: a thing whose counts the triggers moved exactly, and only its newest act (2, what a
+# press was about) or its name (3, what it was done with) may have left. A few seeks tell that they
+# stand, so a page of a merge never walks the press; the rest become parts 1 and 0, summed again.
+_NAME_STANDS = """EXISTS (SELECT 1 FROM workbench_decisions d
+        WHERE d.object_kind = p.object_kind AND d.object_id = p.object_id
+          AND d.decided_at BETWEEN
+              (SELECT MIN(b.decided_at) FROM workbench_decisions b WHERE b.press_id = p.press_id)
+              AND (SELECT MAX(b.decided_at) FROM workbench_decisions b WHERE b.press_id = p.press_id)
+          AND d.press_id = p.press_id AND d.object_name = p.name)"""
+# The newest id and the newest time may be two acts'.
+_ABOUT_IT = """EXISTS (SELECT 1 FROM workbench_decisions d CROSS JOIN workbench_decision_subjects s
+        WHERE {{WHICH}}
+          AND s.decision_id = d.id AND s.kind = p.kind AND s.subject_id = p.subject_id)"""
+_NEWEST_STANDS = (
+    "("
+    + _put(_ABOUT_IT, WHICH="+d.press_id = p.press_id AND d.id = p.latest AND s.name IS p.name")
+    + " AND "
+    + _put(_ABOUT_IT, WHICH="d.press_id = p.press_id AND d.decided_at = p.at")
+    + ")"
+)
+SETTLE_DOUBTS: Final = (
+    splice(
+        """DELETE FROM workbench_totals_owed WHERE part = 2 AND NOT EXISTS (
+SELECT 1 FROM workbench_press_subjects p
+ WHERE p.press_id = workbench_totals_owed.press_id AND p.kind = workbench_totals_owed.kind
+   AND p.subject_id = workbench_totals_owed.thing AND NOT {{STANDS}})""",
+        STANDS=_NEWEST_STANDS,
+    ),
+    splice(
+        """DELETE FROM workbench_totals_owed WHERE part = 3 AND NOT EXISTS (
+SELECT 1 FROM workbench_press_objects p
+ WHERE p.press_id = workbench_totals_owed.press_id AND p.object_kind IS workbench_totals_owed.kind
+   AND p.object_id IS workbench_totals_owed.thing AND p.name IS NOT NULL AND NOT {{STANDS}})""",
+        STANDS=_NAME_STANDS,
+    ),
+    "UPDATE workbench_totals_owed SET part = 3 - part WHERE part > 1",
+)
+#: A page moves many acts of one thing: its doubt is settled once.
+ONE_DOUBT_EACH: Final = (
+    "DELETE FROM workbench_totals_owed WHERE part > 1 AND rowid NOT IN (SELECT MIN(rowid)"
+    " FROM workbench_totals_owed WHERE part > 1 GROUP BY press_id, part, kind, thing)"
+)
+_ANY_DOUBT = "SELECT 1 FROM workbench_totals_owed WHERE part > 1 LIMIT 1"
+
 # The presses owed anything: each is walked once, by a seek on its label, however many of its things
 # are owed and however many other presses those are in.
 _OWED = "SELECT DISTINCT press_id FROM workbench_totals_owed WHERE part = {{PART}}"
@@ -195,6 +239,10 @@ async def sum_what_is_owed(connection: Connection) -> None:
     except OperationalError:  # the table dropped since, as an older record's step does
         tables_held.forget(connection)
         return
+    if owed and await connection.execute_fetchall(_ANY_DOUBT, ()):
+        for statement in ONE_DOUBT_EACH, *SETTLE_DOUBTS:
+            await connection.execute(statement)
+        owed = await connection.execute_fetchall(ANY_OWED, ())
     if owed:
         for statement in SUM_OWED:
             await connection.execute(statement)
@@ -278,6 +326,25 @@ SELECT OLD.press_id, 1, s.kind, s.subject_id FROM workbench_decision_subjects s
 
 # An act's first label: its object only, since its subjects are written after it.
 _ARRIVES_ALONE = _ARRIVES.split(";\nINSERT INTO workbench_press_subjects")[0]
+_OBJECT_LEAVES = _LEAVES.split(";\nUPDATE workbench_press_subjects")[0]
+
+# One thing an act was about leaving its press's rows, and one arriving.
+_SUBJECT_LEAVES = _put(
+    """UPDATE workbench_press_subjects SET acts = acts - 1
+ WHERE press_id = {{L}} AND kind = OLD.kind AND subject_id = OLD.subject_id;
+DELETE FROM workbench_press_subjects
+ WHERE press_id = {{L}} AND kind = OLD.kind AND subject_id = OLD.subject_id AND acts <= 0;
+{{DOUBT}}""",
+    DOUBT=_put(_OWE, PART="2", K="OLD.kind", I="OLD.subject_id"),
+).replace("{{L}}", _put(_LABEL_OF, ACT="OLD.decision_id"))
+_SUBJECT_ARRIVES = splice(
+    """INSERT INTO workbench_press_subjects (press_id, kind, subject_id, name, acts, at, latest)
+SELECT d.press_id, NEW.kind, NEW.subject_id, NEW.name, 1, d.decided_at, d.id
+  FROM workbench_decisions d WHERE d.id = NEW.decision_id AND d.press_id IS NOT NULL
+    ON CONFLICT DO UPDATE SET acts = acts + 1, name = {{NAME}},
+       at = MAX(at, excluded.at), latest = MAX(latest, excluded.latest)""",
+    NAME=_put(_LARGER_NAME, A="name", B="excluded.name"),
+)
 
 # A press's own totals row is made whole by the first act of a label no other act carries (a new
 # press: an arrival, a parting's later part) and let go once no act carries it (merged away, gone).
@@ -344,51 +411,19 @@ TOTALS_TRIGGERS: Final = (
     ),
     (
         "workbench_totals_subject_arrives",
-        splice(
-            "CREATE TRIGGER IF NOT EXISTS workbench_totals_subject_arrives"
-            " AFTER INSERT ON workbench_decision_subjects BEGIN"
-            " INSERT INTO workbench_press_subjects"
-            " (press_id, kind, subject_id, name, acts, at, latest)"
-            " SELECT d.press_id, NEW.kind, NEW.subject_id, NEW.name, 1, d.decided_at, d.id"
-            " FROM workbench_decisions d WHERE d.id = NEW.decision_id AND d.press_id IS NOT NULL"
-            " ON CONFLICT DO UPDATE SET acts = acts + 1, name = {{NAME}},"
-            " at = MAX(at, excluded.at), latest = MAX(latest, excluded.latest); END",
-            NAME=splice(_LARGER_NAME, A="name", B="excluded.name"),
-        ),
+        "CREATE TRIGGER IF NOT EXISTS workbench_totals_subject_arrives"
+        f" AFTER INSERT ON workbench_decision_subjects BEGIN {_SUBJECT_ARRIVES}; END",
     ),
     (
         "workbench_totals_subject_changes",
         "CREATE TRIGGER IF NOT EXISTS workbench_totals_subject_changes"
-        " AFTER UPDATE ON workbench_decision_subjects BEGIN "
-        + splice(
-            _OWE,
-            L=splice(_LABEL_OF, ACT="OLD.decision_id"),
-            PART="1",
-            K="OLD.kind",
-            I="OLD.subject_id",
-        )
-        + "; "
-        + splice(
-            _OWE,
-            L=splice(_LABEL_OF, ACT="NEW.decision_id"),
-            PART="1",
-            K="NEW.kind",
-            I="NEW.subject_id",
-        )
-        + "; END",
+        f" AFTER UPDATE ON workbench_decision_subjects BEGIN {_SUBJECT_LEAVES};"
+        f" {_SUBJECT_ARRIVES}; END",
     ),
     (
         "workbench_totals_subject_goes",
         "CREATE TRIGGER IF NOT EXISTS workbench_totals_subject_goes"
-        " AFTER DELETE ON workbench_decision_subjects BEGIN "
-        + splice(
-            _OWE,
-            L=splice(_LABEL_OF, ACT="OLD.decision_id"),
-            PART="1",
-            K="OLD.kind",
-            I="OLD.subject_id",
-        )
-        + "; END",
+        f" AFTER DELETE ON workbench_decision_subjects BEGIN {_SUBJECT_LEAVES}; END",
     ),
     (
         "workbench_totals_act_stands",
@@ -411,10 +446,8 @@ TOTALS_TRIGGERS: Final = (
         "workbench_totals_act_renamed",
         "CREATE TRIGGER IF NOT EXISTS workbench_totals_act_renamed"
         " AFTER UPDATE OF object_kind, object_id, object_name ON workbench_decisions"
-        f" WHEN {_STAYS} AND NOT ({_SAME_THING}) BEGIN "
-        + splice(_OWE, L="NEW.press_id", PART="0", K="OLD.object_kind", I="OLD.object_id")
-        + "; "
-        + splice(_OWE, L="NEW.press_id", PART="0", K="NEW.object_kind", I="NEW.object_id")
+        f" WHEN {_STAYS} AND NOT ({_SAME_THING}) BEGIN {_OBJECT_LEAVES}; {_ARRIVES_ALONE}; "
+        + splice(_OWE, L="NEW.press_id", PART="3", K="OLD.object_kind", I="OLD.object_id")
         + "; END",
     ),
 )

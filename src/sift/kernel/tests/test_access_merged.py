@@ -347,6 +347,58 @@ async def test_a_merge_of_one_long_press_costs_its_acts_and_never_their_square(
     assert many < few * 15, f"{few} hundred steps with 60 acts, {many} with 600"
 
 
+#: Acts of one press, each on a file and about the one going.
+ABOUT = """
+INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id, name)
+SELECT id, :kind, :thing, 'N' FROM workbench_decisions WHERE object_id = :tag ORDER BY decided_at
+"""
+
+
+async def test_a_page_of_a_merge_costs_the_same_however_long_the_press(record: Record) -> None:
+    """A page that sums a whole press again holds each save longer the longer the press is."""
+    kept, page = await record.create("Neve Arbor"), 20
+    steps = 0
+
+    def step() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    async def cost(acts: int, at: int) -> int:
+        nonlocal steps
+        going, tag = await record.create(f"Nadia Vance {acts}"), f"tag{acts}"
+        bound = {"acts": acts, "thing": tag, "kind": "tag", "at": at}
+        # nosemgrep: sift-no-string-built-sql (a module constant with one word replaced)
+        await record.db.execute(ONE_PRESS, bound)
+        await record.db.execute(ABOUT, {"kind": record.kind, "thing": going, "tag": tag})
+        writer: Any = record.db._require_writer()
+        most = 0
+        for turn in range(3):
+            steps = 0
+            await writer.set_progress_handler(step, 1)
+            try:
+                async with record.db.write() as connection:
+                    moved = await follow_page(
+                        connection,
+                        kind=record.kind,
+                        losing=going,
+                        keeping=kept,
+                        name=None,
+                        most=page,
+                    )
+            finally:
+                await writer.set_progress_handler(None, 1)
+            assert moved == page
+            assert await totals_differences(record.db) == []
+            # The first page also prepares its statements.
+            most = max(most, steps if turn else 0)
+        return most
+
+    few, many = await cost(100, 0), await cost(1000, 10**9)
+
+    assert many < few * 1.2, f"{few} steps in a press of 100 acts, {many} in one of 1,000"
+
+
 async def test_a_library_that_keeps_no_record_has_no_act_to_move(
     temp_db: Database, access: object
 ) -> None:
