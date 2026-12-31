@@ -17,7 +17,8 @@
 		Loading,
 		NarrowBox,
 		Problem,
-		RowSkeleton
+		RowSkeleton,
+		Skeleton
 	} from '$lib/components/common';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import Tabs from '$lib/components/common/Tabs.svelte';
@@ -37,6 +38,7 @@
 	} from './DownloadRow.svelte';
 	import PasteBox from './PasteBox.svelte';
 	import DownloadOptions from './DownloadOptions.svelte';
+	import { rememberRows, rememberedRows } from '$lib/shell/remembered.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import { openAsset } from '$lib/player/asset-view';
 	import { session } from '$lib/shell/session.svelte';
@@ -99,6 +101,12 @@
 	let expanded = $state<string | null>(null);
 
 	/* The queue's pause, which the head's Pause button draws. */
+	/* How many downloads the queue held, kept for the room its verb takes while it is read again. */
+	const QUEUE_ROWS = 'downloads.queue';
+	$effect(() => {
+		if (queue.loaded) rememberRows(QUEUE_ROWS, queue.total);
+	});
+
 	const PAUSED_KEY = 'download.paused';
 	let paused = $state(false);
 
@@ -583,6 +591,11 @@
 								</Button>
 							</Tooltip>
 						</span>
+					{:else if !queue.loaded && !queue.problem && rememberedRows(QUEUE_ROWS, 0) > 0}
+						<!-- The queue held downloads when this browser last read it: the verb's room. -->
+						<span class="act-slot">
+							<span class="verb-unread" aria-hidden="true"><Skeleton shape="block" fill /></span>
+						</span>
 					{/if}
 				</div>
 			{/snippet}
@@ -762,6 +775,13 @@
 
 	.act-slot {
 		display: contents;
+	}
+
+	/* As wide as the verb that comes, so the Options beside it stays where it is. */
+	.verb-unread {
+		display: inline-block;
+		inline-size: calc(3.5 * var(--space-12));
+		block-size: var(--control-height);
 	}
 
 	/* The tabs and the search, and what gives way when there is no room for both. */

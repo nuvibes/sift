@@ -95,7 +95,10 @@
 		font: var(--text-display);
 	}
 
+	/* The name gives way before a press is cut at a narrow window's edge. */
 	.name {
+		flex: 0 1 auto;
+		min-inline-size: var(--space-12);
 		inline-size: calc(4 * var(--space-12));
 		block-size: var(--space-6);
 	}

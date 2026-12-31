@@ -1,5 +1,8 @@
 <script lang="ts">
-	/* A detail page before its thing is here: the head, the tabs, then the wall of its files. */
+	/* A detail page before its thing is here: the head, the tabs, then the wall of its files.
+	 *
+	 * NOT ON THE GALLERY: it fills the window. Its pieces are there one by one: the head's
+	 * placeholder, the tiles and the rows. */
 	import { page } from '$app/state';
 	import { Loading, RowSkeleton, TileSkeleton, type Crumb } from '$lib/components/common';
 	import Pager from '$lib/components/common/Pager.svelte';

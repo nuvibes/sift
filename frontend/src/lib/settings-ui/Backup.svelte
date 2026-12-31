@@ -16,6 +16,7 @@
 	} from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import { SAVING, backup } from './backup-state.svelte';
+	import { rememberRows, rememberedRows } from '$lib/shell/remembered.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import DatabaseSwitcher from './DatabaseSwitcher.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -122,6 +123,11 @@
 
 	/* The automatic backups the saved figures keep; the ones saved by hand are listed below. */
 	const keptNow = $derived((view.keeping?.kept ?? []).filter((one) => one.reason !== 'by_hand'));
+	/* How many it listed, kept for the room its placeholder takes next time. */
+	const KEPT_ROWS = 'backup.kept';
+	$effect(() => {
+		if (view.loaded) rememberRows(KEPT_ROWS, keptNow.length);
+	});
 
 	/* The backup a Delete was pressed on, while its confirm is open. */
 	let deleting = $state<UnmarkedBackup | null>(null);
@@ -273,7 +279,9 @@
 		</Loading>
 		<!-- The heading under them is known before the backups are: it keeps its place, over one line. -->
 		<SectionHeading>{COPY.kept.name}</SectionHeading>
-		<p class="hint" aria-hidden="true"><Skeleton /></p>
+		<p class="hint" aria-hidden="true">
+			<Skeleton lines={Math.max(1, rememberedRows(KEPT_ROWS, 1))} />
+		</p>
 	{:else if !view.loaded}
 		<!-- Deliberately not "automatic backups are off". -->
 		<Problem failure={view.failure} message={COPY.notLoaded} />

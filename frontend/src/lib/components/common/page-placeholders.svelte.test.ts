@@ -71,6 +71,28 @@ it('draws a setting with the line under its help where the pane says its rows ha
 	expect(footed.querySelectorAll('.setting.footed .foot')).toHaveLength(2);
 });
 
+it('draws a card with what its wall says its cards carry', () => {
+	const plain = draw(CardSkeleton, { shape: 'card' });
+	expect(plain.querySelectorAll('.card .under')).toHaveLength(1);
+	expect(plain.querySelector('.card .press')).toBeNull();
+	if (drawn) void unmount(drawn);
+
+	const line = draw(CardSkeleton, { shape: 'card', more: 'line' });
+	expect(line.querySelectorAll('.card .under')).toHaveLength(2);
+	if (drawn) void unmount(drawn);
+
+	const answers = draw(CardSkeleton, { shape: 'card', more: 'answers' });
+	expect(answers.querySelectorAll('.card .link, .card .press')).toHaveLength(2);
+	if (drawn) void unmount(drawn);
+
+	const question = draw(CardSkeleton, { shape: 'decision' });
+	expect(question.querySelectorAll('.pile.asked .purpose')).toHaveLength(2);
+	if (drawn) void unmount(drawn);
+
+	const face = draw(CardSkeleton, { shape: 'face', more: 'line' });
+	expect(face.querySelectorAll('.one .said')).toHaveLength(2);
+});
+
 it('fills the box it stands in only when asked', () => {
 	expect(draw(Skeleton, { shape: 'block' }).querySelector('.fill')).toBeNull();
 	draw(Skeleton, { shape: 'block', fill: true });

@@ -43,6 +43,8 @@
 		look?: 'list' | 'setting';
 		/** A setting with a line under its help (a note, or its "More about this"), as most have. */
 		foot?: boolean;
+		/** A setting whose control is a fact (a version): on a phone it stands under the words. */
+		fact?: boolean;
 	}
 
 	let {
@@ -57,7 +59,8 @@
 		lines = 2,
 		fine = false,
 		look = 'list',
-		foot = false
+		foot = false,
+		fact = false
 	}: Props = $props();
 
 	const items = $derived(Array.from({ length: rows }, (_, at) => String(at)));
@@ -94,7 +97,9 @@
 <div class="list" aria-hidden="true" inert>
 	{#if look === 'setting'}
 		{#each items as at (at)}
-			<div class="setting" class:footed={foot}>{@render words()}{@render press()}</div>
+			<div class="setting" class:footed={foot} class:facted={fact}>
+				{@render words()}{@render press()}
+			</div>
 		{/each}
 	{:else}
 		<DataRows {items} key={(at) => at} label="Loading" {columns} {actions} {folds} {edges}>
@@ -236,6 +241,22 @@
 		.footed .foot {
 			block-size: var(--touch-target);
 			margin-block-start: var(--space-3);
+		}
+
+		/* A fact drops under its help, which takes two lines here. */
+		.facted {
+			flex-direction: column;
+			gap: 0;
+		}
+
+		.facted .under {
+			inline-size: 80%;
+			block-size: 2lh;
+		}
+
+		.facted > .press {
+			block-size: 1lh;
+			font: var(--text-body-sm);
 		}
 	}
 

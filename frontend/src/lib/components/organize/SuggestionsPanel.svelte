@@ -294,7 +294,7 @@
 <section class="panel">
 	<!-- Only while nothing is on screen yet, so a reload does not blink. -->
 	{#if loading && people.length === 0}
-		<PanelLoading of="cards" />
+		<PanelLoading of="decisions" />
 	{:else if people.length === 0 && addressWords}
 		<!-- A search that found nobody says so. -->
 		<Empty scope="page" icon="search">{emptyWallSays('people', addressWords, false, '')}</Empty>

@@ -126,6 +126,7 @@
 	{loading}
 	{failed}
 	measure={paging.cards}
+	cardHolds="answers"
 	page={paging.showing}
 >
 	{#each items as one (one.id)}

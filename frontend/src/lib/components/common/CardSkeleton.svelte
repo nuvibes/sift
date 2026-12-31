@@ -6,7 +6,14 @@
 		category: 'composition',
 		role: 'one card of a wall before it arrives: its picture, name, line and marks',
 		basis: 'composes:Skeleton',
-		states: ['card', 'a row of a phone', 'a card of the board', 'a group of faces', 'one face']
+		states: [
+			'card',
+			'a row of a phone',
+			'a card of the board',
+			'a group of faces',
+			'a question about faces',
+			'one face'
+		]
 	} satisfies DesignEntry;
 </script>
 
@@ -18,10 +25,13 @@
 
 	interface Props {
 		/** `card` is an `EntityCard`, `row` a phone's `EntityLine`; the rest are Organize's own. */
-		shape?: 'card' | 'row' | 'board' | 'faces' | 'face';
+		shape?: 'card' | 'row' | 'board' | 'faces' | 'decision' | 'face';
+		/** What a `card` carries under its marks: one more line, or a question's two lines and its
+		 *  two presses. On a `face`, the line of its own presses. */
+		more?: 'line' | 'answers';
 	}
 
-	let { shape = 'card' }: Props = $props();
+	let { shape = 'card', more }: Props = $props();
 
 	/* Two rows of six stills, as `BoardCard` and a group of faces draw them. */
 	const STILLS = Array.from({ length: 12 }, (_, at) => at);
@@ -45,12 +55,16 @@
 	<div class="one" aria-hidden="true">
 		<span class="still"><Skeleton shape="block" fill /></span>
 		<span class="said middle"><Skeleton /></span>
+		{#if more}<span class="said middle"><Skeleton /></span>{/if}
 	</div>
 {:else if shape !== 'card'}
-	<div class="pile" aria-hidden="true">
-		{#if shape === 'faces'}{@render stills()}{/if}
+	<div class="pile" class:asked={shape === 'decision'} aria-hidden="true">
+		{#if shape !== 'board'}{@render stills()}{/if}
+		{#if shape === 'decision'}<span class="purpose one-line"><Skeleton /></span>{/if}
 		<span class="heading"><Skeleton /></span>
-		{#if shape === 'board'}
+		{#if shape === 'decision'}
+			<span class="purpose"><Skeleton lines={2} /></span>
+		{:else if shape === 'board'}
 			<span class="purpose"><Skeleton lines={2} /></span>
 			<span class="figure"><Skeleton /></span>
 			{@render stills()}
@@ -66,6 +80,11 @@
 			<span class="name"><Skeleton /></span>
 			<span class="under"><Skeleton /></span>
 			<span class="marks"><Skeleton /></span>
+			{#if more}<span class="under"><Skeleton /></span>{/if}
+			{#if more === 'answers'}
+				<span class="link"><Skeleton /></span>
+				<span class="press end"><Skeleton shape="block" fill /></span>
+			{/if}
 		</span>
 	</div>
 {/if}
@@ -127,6 +146,27 @@
 		block-size: calc(var(--space-4) + var(--space-half));
 	}
 
+	/* A card's two presses, at its far edge: a link's line, then the button. */
+	.link {
+		display: grid;
+		align-items: center;
+		align-self: end;
+		inline-size: 40%;
+		block-size: var(--control-height);
+		font: var(--text-body);
+	}
+
+	/* A phone's presses stand a step further under the words. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.link {
+			margin-block-start: var(--space-4);
+		}
+	}
+
+	.end {
+		align-self: end;
+	}
+
 	.marks {
 		inline-size: 30%;
 		block-size: calc(1lh + 2 * var(--space-1));
@@ -143,6 +183,11 @@
 		border: 1px solid transparent;
 		border-radius: var(--radius-lg);
 		background: var(--sift-card);
+	}
+
+	/* A question's parts stand a step further apart than a group's. */
+	.asked {
+		gap: var(--space-3);
 	}
 
 	.heading,

@@ -234,7 +234,7 @@
 	{/snippet}
 
 	{#if loading && faces.length === 0}
-		<PanelLoading of="faces" />
+		<PanelLoading of="faces" pressed />
 	{:else if missing}
 		<Empty scope="page" icon="face" title="This group has been answered">
 			This group was named, discarded or regrouped after you opened Organize.

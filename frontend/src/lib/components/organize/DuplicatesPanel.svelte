@@ -587,7 +587,7 @@
 	</div>
 
 	{#if view.loading && view.groups.length === 0}
-		<PanelLoading of="rows" />
+		<PanelLoading of="groups" />
 	{:else if !view.loaded}
 		<!-- Not "nothing to review": a failed read says nothing about the library. -->
 		<Problem

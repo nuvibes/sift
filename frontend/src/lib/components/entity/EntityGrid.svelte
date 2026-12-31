@@ -56,6 +56,8 @@
 		pager?: Snippet;
 		/** Attached to the wall, so the screen's paging can measure a real card. */
 		measure?: (element: HTMLElement) => (() => void) | void;
+		/** What this wall's cards carry under their marks, so the ones on their way are as tall. */
+		cardHolds?: 'line' | 'answers';
 		/** Floats over the wall (the selection bar), in the frame's floating slot. */
 		floating?: Snippet;
 		/**
@@ -94,6 +96,7 @@
 		children,
 		pager,
 		measure,
+		cardHolds,
 		floating,
 		inside = false,
 		rows = false,
@@ -134,7 +137,7 @@ to the frame's footer, absent when the screen pages nothing. -->
 				style:--card-width={chosenWidth === null ? undefined : `${chosenWidth}px`}
 			>
 				{#each Array.from({ length: waiting }, (_, at) => at) as at (at)}
-					<CardSkeleton shape={rows ? 'row' : 'card'} />
+					<CardSkeleton shape={rows ? 'row' : 'card'} more={cardHolds} />
 				{/each}
 			</div>
 		</Loading>

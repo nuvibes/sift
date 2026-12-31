@@ -201,7 +201,7 @@
 	<ExtraCopiesBar />
 
 	{#if view.loading && !view.loaded}
-		<PanelLoading of="rows" />
+		<PanelLoading of="groups" />
 	{:else if !view.loaded}
 		<Problem
 			failure={view.failure}

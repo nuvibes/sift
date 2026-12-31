@@ -343,6 +343,7 @@
 	failed={failed ?? undefined}
 	{failure}
 	measure={paging.cards}
+	cardHolds="line"
 	page={paging.showing}
 	empty={emptyWallSays(
 		'songs',

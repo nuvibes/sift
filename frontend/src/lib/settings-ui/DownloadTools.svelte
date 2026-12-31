@@ -90,7 +90,7 @@
 		<FactRow label={COPY.name} fact={COPY.cannotAsk} />
 	{:else if tools === null}
 		<!-- A row for each program Sift comes with and one for the press, so what is below stays put. -->
-		<Loading scope="part"><RowSkeleton look="setting" rows={5} /></Loading>
+		<Loading scope="part"><RowSkeleton look="setting" fact rows={5} /></Loading>
 	{:else}
 		{#each tools as tool (tool.key)}
 			<FactRow label={label(tool)} help={help(tool)} fact={fact(tool)} />

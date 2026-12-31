@@ -177,6 +177,27 @@ describe('generating again', () => {
 		expect(buttons(COPY.rebuild.action)[0].disabled).toBe(false);
 	});
 
+	it('keeps how many rows its list had, and stands that many while it is read again', async () => {
+		localStorage.clear();
+		tidy.leftovers = [row(), row({ name: 'other' }), row({ name: 'third' })];
+		await draw();
+		const kept = Number(localStorage.getItem('sift.rows.maintenance.cleanup'));
+		expect(kept).toBeGreaterThan(0);
+		void unmount(drawn!);
+		drawn = undefined;
+
+		let read: () => void = () => {};
+		const answer = vi.mocked(api.get).getMockImplementation()!;
+		vi.mocked(api.get).mockImplementation((async (path: string) => {
+			if (path === '/tidy') await new Promise<void>((done) => (read = done));
+			return answer(path as never);
+		}) as never);
+		await draw();
+		expect(host.querySelectorAll('.list .setting')).toHaveLength(kept);
+		read();
+		await settle();
+	});
+
 	it('cannot be pressed for a count that could not be read, or for none', async () => {
 		counts = { thumbnails: null, previews: 0 };
 		await draw();

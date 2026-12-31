@@ -25,6 +25,22 @@ export function clearStored(key: string): void {
 	}
 }
 
+/* HOW MANY ROWS A LIST HAD when this browser last read it, where the number is the library's and
+ * not the screen's. A hint for the room a placeholder keeps, never drawn as rows of anything, and
+ * no more than a screen holds: a stale one costs one move, once. */
+const ROWS = 'sift.rows.';
+const MOST_ROWS = 12;
+
+export function rememberedRows(list: string, fallback: number): number {
+	const stored = readStored(ROWS + list);
+	const rows = stored === null ? Number.NaN : Number(stored);
+	return Number.isInteger(rows) && rows >= 0 ? Math.min(rows, MOST_ROWS) : fallback;
+}
+
+export function rememberRows(list: string, rows: number): void {
+	writeStored(ROWS + list, String(Math.min(Math.max(rows, 0), MOST_ROWS)));
+}
+
 export function rememberedFlag(key: string, fallback: boolean) {
 	const stored = readStored(key);
 	let value = $state(stored === null ? fallback : stored === 'yes');

@@ -16,6 +16,7 @@
 	import { splitHelp } from './help-split';
 	import { formatBytes } from './maintenance-state.svelte';
 	import { Tidy, type Leftovers } from './tidy.svelte';
+	import { rememberRows, rememberedRows } from '$lib/shell/remembered.svelte';
 	import { isFinished } from '$lib/jobs/queue.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -27,6 +28,12 @@
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const tidy = new Tidy();
+
+	/* How many rows the Cleanup list had, kept for the room its placeholder takes next time. */
+	const CLEANUP_ROWS = 'maintenance.cleanup';
+	$effect(() => {
+		if (tidy.loaded) rememberRows(CLEANUP_ROWS, tidy.worthDoing.length);
+	});
 
 	/* How long quarantined files are kept: the one registered setting on this pane. */
 	const KEEP_DAYS_KEY = 'quarantine.keep_days';
@@ -242,7 +249,9 @@
 		<Problem message={tidy.problem} />
 
 		{#if tidy.loading && !tidy.loaded}
-			<Loading scope="part"><RowSkeleton look="setting" foot rows={4} /></Loading>
+			<Loading scope="part">
+				<RowSkeleton look="setting" foot rows={Math.max(1, rememberedRows(CLEANUP_ROWS, 4))} />
+			</Loading>
 		{:else if !tidy.loaded}
 			<Problem failure={tidy.failure} message={COPY.cannotCheck} />
 		{:else}

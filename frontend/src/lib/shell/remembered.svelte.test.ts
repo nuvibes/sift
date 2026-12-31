@@ -41,3 +41,30 @@ describe('the second delete question', () => {
 		expect(localStorage.getItem('sift.delete.noConfirm')).toBeNull();
 	});
 });
+
+describe("how many rows a list had, for its placeholder's room", () => {
+	it('gives the fallback where this browser has never read the list', async () => {
+		localStorage.clear();
+		const { rememberedRows } = await import('./remembered.svelte');
+		expect(rememberedRows('some.list', 4)).toBe(4);
+	});
+
+	it('gives back what was read last, none where there were none, no more than a screen holds', async () => {
+		localStorage.clear();
+		const { rememberRows, rememberedRows } = await import('./remembered.svelte');
+		rememberRows('some.list', 7);
+		expect(localStorage.getItem('sift.rows.some.list')).toBe('7');
+		expect(rememberedRows('some.list', 4)).toBe(7);
+
+		rememberRows('some.list', 0);
+		expect(rememberedRows('some.list', 4)).toBe(0);
+		rememberRows('some.list', 400);
+		expect(rememberedRows('some.list', 4)).toBe(12);
+	});
+
+	it('gives the fallback for a value that is no count', async () => {
+		localStorage.setItem('sift.rows.some.list', 'many');
+		const { rememberedRows } = await import('./remembered.svelte');
+		expect(rememberedRows('some.list', 4)).toBe(4);
+	});
+});
