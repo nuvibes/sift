@@ -47,6 +47,18 @@ def test_a_database_in_a_folder_of_the_test_opens(tmp_path: Path) -> None:
     assert Database(tmp_path / "sift.sqlite3").path == tmp_path / "sift.sqlite3"
 
 
+def test_a_folder_one_run_is_using_is_refused_to_a_second(tmp_path: Path) -> None:
+    given = tmp_path / "base"
+    first = own_folders.hold(given)
+    try:
+        with pytest.raises(pytest.UsageError, match="Another test run is using"):
+            own_folders.hold(given)
+        own_folders.hold(tmp_path / "another").close()
+    finally:
+        first.close()
+    own_folders.hold(given).close()
+
+
 def test_a_run_clears_only_what_a_run_cut_long_ago_left(tmp_path: Path) -> None:
     old, going, anothers = (
         tmp_path / name for name in ("sift-tests-old", "sift-tests-going", "somebody-elses")

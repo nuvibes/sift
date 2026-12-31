@@ -11,17 +11,34 @@ from __future__ import annotations
 import contextlib
 import os
 import shutil
+import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import pytest
 
 from sift.kernel.config import Settings
 from sift.kernel.db import Database
 
+if sys.platform == "win32":
+    import msvcrt
+
+    def _lock(file: IO[bytes]) -> None:
+        msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+
+else:  # pragma: no cover (the branch Windows does not take)
+    import fcntl
+
+    def _lock(file: IO[bytes]) -> None:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 _ROOTS: list[Path] = []
+
+#: The lock on the folder this run was given, held until it ends.
+_HELD: list[IO[bytes]] = []
 
 #: The temporary folder every run on this machine shares, for what one run says to another.
 EVERY_RUNS = Path(tempfile.gettempdir())
@@ -68,9 +85,28 @@ def let_go_of_cut_runs(folder: Path, now: float) -> None:
                 shutil.rmtree(left, ignore_errors=True)
 
 
+def hold(folder: Path) -> IO[bytes]:
+    """Keep every other run out of `folder`, which pytest empties as it starts: a second run given
+    the same one deletes the first one's files under its tests. The system lets go of the lock
+    with the process, however it ends."""
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    beside = folder.with_name(f"{folder.name}.in-use").open("ab")
+    try:
+        _lock(beside)
+    except OSError:
+        beside.close()
+        raise pytest.UsageError(
+            f"Another test run is using {folder}. Give this one a --basetemp of its own."
+        ) from None
+    return beside
+
+
 def pytest_configure(config: pytest.Config) -> None:
     if not hasattr(config, "workerinput"):
         let_go_of_cut_runs(EVERY_RUNS, time.time())
+        given = config.getoption("basetemp", None)
+        if given:
+            _HELD.append(hold(Path(given).absolute()))
     root = Path(tempfile.mkdtemp(prefix=_NAMED))
     _ROOTS.append(root)
     # pytest's own folder stays where it was: it keeps the last few runs to be looked at.
@@ -90,5 +126,10 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def pytest_unconfigure(config: pytest.Config) -> None:
     tempfile.tempdir = None
+    while _HELD:
+        held = _HELD.pop()
+        held.close()
+        with contextlib.suppress(OSError):  # another run may have taken it already
+            Path(held.name).unlink()
     while _ROOTS:
         shutil.rmtree(_ROOTS.pop(), ignore_errors=True)
