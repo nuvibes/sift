@@ -19,11 +19,11 @@ from sift.kernel.jobs import (
     JobQueue,
     backs_off,
     register_handler,
-    registered_product_carriers,
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
+from sift.kernel.ml.weights import try_parked_again
 from sift.slices.semantic import weights
 from sift.slices.semantic.service import SemanticService
 from sift.slices.semantic.whole_picture import WholePicture
@@ -348,13 +348,6 @@ async def tile_pass(context: JobContext, *, service: SemanticService, tiles: Who
     log.info("semantic.tile_pass.queued", files=queued)
 
 
-async def _try_parked_again(context: JobContext, installed: Sequence[str]) -> None:
-    """A file's task of several products, parked on another's models, was tried without the ones
-    just `installed`: it runs again for them, and parks again on what it still lacks."""
-    for job_type in sorted(registered_product_carriers()) if installed else ():
-        await context.queue.unblock(job_type=job_type)
-
-
 async def fetch_models(context: JobContext, *, service: SemanticService) -> None:
     """Download the models; the callback only records, and a ticker reports and cancels."""
     if not await service.enabled():
@@ -410,7 +403,8 @@ async def fetch_models(context: JobContext, *, service: SemanticService) -> None
 
     await context.set_progress(1.0)
     log.info("semantic.models.job_finished", installed=len(installed))
-    await _try_parked_again(context, installed)
+    if installed:
+        await try_parked_again(context.queue)
 
 
 def register_handlers(

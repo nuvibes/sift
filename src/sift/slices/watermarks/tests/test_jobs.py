@@ -131,7 +131,7 @@ async def test_the_models_arriving_release_the_files_parked_on_another_product(
 ) -> None:
     """A file's one task parked on the faces' models was tried with no watermark models here, so
     it reads the file's watermark only if it runs again."""
-    monkeypatch.setattr(jobs, "registered_product_carriers", lambda: {"makes_several"})
+    monkeypatch.setattr("sift.kernel.jobs.registered_product_carriers", lambda: {"makes_several"})
     feature = Feature(chunks=chunks)
     context = Context()
 

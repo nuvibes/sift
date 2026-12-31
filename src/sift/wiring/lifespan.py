@@ -558,6 +558,8 @@ async def _after_ready(
     hold: float,
 ) -> None:
     """What a request never waits for: the owed work, then the workers after the first screen."""
+    from sift.slices.importing.parked import ParkedFiles  # read by the catch-up alone
+
     ready = time.monotonic()
     # Nothing owed is written and no worker starts until the file is known sound, and none at all
     # on a damaged library, which stays read-only.
@@ -581,6 +583,11 @@ async def _after_ready(
                 wiring.part_of_app(app, semantic.WHOLE_PICTURE),
                 built.understanding.semantic,
                 wiring.part_of_app(app, photo_sets.FILLING),
+                ParkedFiles(
+                    wiring.part_of_app(app, importing.PRODUCTS),
+                    wiring.part_of_app(app, importing.SERVICE),
+                    store.content,
+                ),
             )
     except Exception:
         # Said, and the workers start anyway: without them no work at all would run.

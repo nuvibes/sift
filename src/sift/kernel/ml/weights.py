@@ -12,6 +12,7 @@ import zipfile
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from blake3 import blake3
 
@@ -25,6 +26,9 @@ from sift.kernel.fetch import (
     fetch_resumable,
 )
 from sift.kernel.log import get_logger
+
+if TYPE_CHECKING:
+    from sift.kernel.jobs import JobQueue
 
 log = get_logger(__name__)
 
@@ -42,6 +46,24 @@ def refused_for_good() -> type[WeightError]:
     from sift.kernel.jobs.queue_rows import JobFailedPermanently
 
     return type("WeightRefused", (WeightError, JobFailedPermanently), {"__module__": __name__})
+
+
+async def try_parked_again(queue: JobQueue, *, waiting_for: str | None = None) -> list[str]:
+    """Start again what is parked for lack of models, now that some are here, however they came;
+    the tasks started.
+
+    `waiting_for`: the words tasks wait for these models with. Models no task waits for by name
+    are owed to each file's task of several products, tried without them while it was parked on
+    another's. Each makes what it can, and parks again on what it still lacks.
+    """
+    from sift.kernel.jobs import registered_product_carriers  # the inference child imports this
+
+    if waiting_for is not None:
+        return await queue.unblock(waiting_for=waiting_for)
+    released: list[str] = []
+    for job_type in sorted(registered_product_carriers()):
+        released += await queue.unblock(job_type=job_type)
+    return released
 
 
 @dataclass(frozen=True, slots=True)

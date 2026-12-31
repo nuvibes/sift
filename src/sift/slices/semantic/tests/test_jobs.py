@@ -174,7 +174,7 @@ async def test_the_models_arriving_release_the_files_parked_on_another_product(
 ) -> None:
     """A file's one task parked on the faces' models was tried with no Smart Search models here,
     so it describes the file only if it runs again."""
-    monkeypatch.setattr(semantic_jobs, "registered_product_carriers", lambda: {"makes_several"})
+    monkeypatch.setattr("sift.kernel.jobs.registered_product_carriers", lambda: {"makes_several"})
     service = Recording()
     service.installed = arrived
     context = Context()

@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sift.kernel import sampling as sampler
 from sift.kernel.content import ContentStore
 from sift.kernel.jobs import BACKGROUND_PRIORITY, JobQueue
 from sift.kernel.log import get_logger
+from sift.kernel.ml.weights import try_parked_again
 from sift.kernel.version import app_version
 from sift.slices import (
     capture,
@@ -24,6 +26,9 @@ from sift.slices import (
     settings_hub,
 )
 from sift.wiring.tasks import starts_on_its_own
+
+if TYPE_CHECKING:
+    from sift.slices.importing.parked import ParkedFiles
 
 log = get_logger(__name__)
 
@@ -59,16 +64,24 @@ async def _files_owed_a_read(
         await queue.enqueue_when_settled(media_jobs.READ_UNREAD, priority=BACKGROUND_PRIORITY)
 
 
+async def _models_put_here(
+    queue: JobQueue, recognition: faces.FaceService, parked: ParkedFiles | None
+) -> None:
+    # Models of any kind copied in while Sift was stopped start what is parked for lack of them,
+    # as the end of their download does. Every such task waits in the recognition models' words, so
+    # with those here all of them go; with others here, only where one of them would make more.
+    if await recognition.weights_problem() is None:
+        await try_parked_again(queue, waiting_for=faces.MODELS_NOT_INSTALLED)
+    elif parked is not None and await parked.can_make_more(queue):
+        await try_parked_again(queue)
+
+
 async def _recognition_owed(
     queue: JobQueue,
     hub: settings_hub.SettingsService,
     recognition: faces.FaceService,
     tiles: semantic.WholePicture,
 ) -> None:
-    # What waits for the models, which may have been put here while Sift was stopped.
-    if await recognition.weights_problem() is None:
-        await queue.unblock(waiting_for=faces.MODELS_NOT_INSTALLED)
-
     # Faces described by another model, measured again from their stored pictures.
     if await hub.get_app(faces.ENABLED_KEY) and await recognition.measured_by_another_model():
         await queue.enqueue_when_settled(faces.FACE_REMEASURE, priority=BACKGROUND_PRIORITY)
@@ -149,6 +162,7 @@ async def catch_up(
     tiles: semantic.WholePicture,
     meaning: semantic.SemanticService | None = None,
     filling: photo_sets.Filling | None = None,
+    parked: ParkedFiles | None = None,
 ) -> None:
     """Work a start owes the library that no scan can do, each queued only when owed."""
     # Photo Sets a stop left part way filled, handed back to their task.
@@ -162,6 +176,7 @@ async def catch_up(
     # The defaults this release's update changed, said once on History for whoever never chose.
     await hub.tell_changed_defaults(app_version())
     await _files_owed_a_read(content, queue, hub)
+    await _models_put_here(queue, recognition, parked)
     await _recognition_owed(queue, hub, recognition, tiles)
     # What the segment cache wrote before this boot, trimmed under its cap, off the loop.
     await asyncio.to_thread(segments.reload)

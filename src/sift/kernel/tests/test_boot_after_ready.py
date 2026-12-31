@@ -17,7 +17,7 @@ from sift import main as sift_main
 from sift.kernel import wiring
 from sift.kernel.db_damage import CheckProgress
 from sift.kernel.wiring import provide
-from sift.slices import photo_sets, player, semantic
+from sift.slices import importing, photo_sets, player, semantic
 from sift.wiring import lifespan
 
 
@@ -70,6 +70,8 @@ def _ready(bus: _Bus) -> FastAPI:
         photo_sets.SERVICE,
         photo_sets.FILLING,
         semantic.WHOLE_PICTURE,
+        importing.PRODUCTS,
+        importing.SERVICE,
     ):
         provide(app, part, object())
     provide(app, wiring.CHANGES, bus)

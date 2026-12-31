@@ -31,7 +31,7 @@ from sift.kernel.jobs.families import AGAIN, Family
 from sift.kernel.jobs.tuning import BATCH_SETTLE_SECONDS
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
-from sift.kernel.ml.weights import WeightError
+from sift.kernel.ml.weights import WeightError, try_parked_again
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.seams import BoxPicturesSeam
 from sift.kernel.workbench import DOER, Named, Piece, Preview, Recorded, Worded
@@ -448,7 +448,7 @@ async def fetch_weights(context: JobContext, *, service: FaceService) -> None:
     if installed:
         # What is parked on the missing models runs now, a file's scan or its task of several
         # products; any that still lack them park again.
-        released = await context.queue.unblock(waiting_for=MODELS_NOT_INSTALLED)
+        released = await try_parked_again(context.queue, waiting_for=MODELS_NOT_INSTALLED)
         if released:
             log.info("faces.scans.released", count=len(released))
         # A family changed before its models arrived can now be measured.

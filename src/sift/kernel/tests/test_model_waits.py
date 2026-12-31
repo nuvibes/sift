@@ -24,7 +24,7 @@ from sift.kernel.ml.child import ChildRunner
 from sift.kernel.ml.gather import Gatherer
 from sift.kernel.ml.runtime import Loaded
 from sift.kernel.ml.steps import Step
-from sift.kernel.ml.weights import Weight, WeightStore
+from sift.kernel.ml.weights import Weight, WeightStore, try_parked_again
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 
 
@@ -298,3 +298,24 @@ async def test_the_wait_reaches_the_job_s_line_and_the_minute(
     assert sorted(one["model_waits"] for one in summaries)[1] == 1
     assert minute.model_wait_ms == sum(waits)
     assert log_module.job_cost() is None
+
+
+@pytest.mark.parametrize("words", [None, "The models aren't here."])
+async def test_models_arriving_start_the_tasks_in_their_words_or_every_file_of_several_products(
+    monkeypatch: pytest.MonkeyPatch, words: str | None
+) -> None:
+    asked: list[dict[str, str]] = []
+
+    class Queue:
+        async def unblock(self, **named: str) -> list[str]:
+            asked.append(named)
+            return [f"job-{len(asked)}"]
+
+    monkeypatch.setattr("sift.kernel.jobs.registered_product_carriers", lambda: {"b", "a"})
+
+    started = await try_parked_again(Queue(), waiting_for=words)  # type: ignore[arg-type]
+
+    if words is None:
+        assert (asked, started) == ([{"job_type": "a"}, {"job_type": "b"}], ["job-1", "job-2"])
+    else:
+        assert (asked, started) == ([{"waiting_for": words}], ["job-1"])
