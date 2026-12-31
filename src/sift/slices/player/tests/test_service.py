@@ -26,7 +26,6 @@ from sift.slices.player.jobs import job_limits
 from sift.slices.player.service import (
     TRANSCODE,
     PlayerService,
-    SegmentUnavailable,
     byte_range,
     capped,
     master_playlist,
@@ -1501,26 +1500,29 @@ class _SegmentQueue:
 
 
 async def test_a_segment_nobody_waits_for_any_more_is_not_left_queued(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Asked twice it is one job, and when the last asker gives up the job goes with them, so
     asking and leaving builds no queue of work at a waited-on priority."""
-    monkeypatch.setattr(tuning, "SEGMENT_TIMEOUT_SECONDS", 0.05)
-    monkeypatch.setattr(tuning, "JOB_POLL_SECONDS", 0.01)
     service = _service(Encoder.CPU, tmp_path)
     queue = _SegmentQueue()
     service._queue = cast("Any", queue)
     asset = cast("Any", SimpleNamespace(id="a1"))
     plan = policy.Plan(route=policy.Route.TRANSCODE, reason="", scale_height=720)
 
-    first = asyncio.create_task(service._produce(asset, index=3, plan=plan))
-    await asyncio.sleep(0.02)
-    assert queue.canceled == []
-    with pytest.raises(SegmentUnavailable):
-        await service._produce(asset, index=3, plan=plan)
+    first, second = (
+        asyncio.create_task(service._produce(asset, index=3, plan=plan)) for _ in range(2)
+    )
+    # One turn of the loop takes each to its own wait.
+    await asyncio.sleep(0)
+    assert service._waiting == {"job-1": 2}
+    second.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await second
     # The first asker still waits, so the job stays.
-    assert queue.canceled == [] or first.done()
-    with pytest.raises(SegmentUnavailable):
+    assert not first.done() and queue.canceled == []
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
         await first
     assert queue.canceled == ["job-1"]
     assert all(one.get("dedupe") is True for one in queue.asked)
