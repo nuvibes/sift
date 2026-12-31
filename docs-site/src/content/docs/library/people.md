@@ -13,7 +13,7 @@ Sift recognizes faces using the InsightFace models, which run on the computer ru
 
 Each card shows a Person's cover, number of files and total size. Icons show how many Sites, Collections, Photo Sets and Tags their files have.
 
-Use **Search people** to find someone by their name or an alias. Click **Add person** to create a Person with a name and an optional picture.
+Use **Search People** to find someone by their name or an alias. Click **Add Person** to create a Person with a name and an optional picture.
 
 You can sort by **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total** use the combined size or length of a Person's files.
 
@@ -24,7 +24,7 @@ You can sort by **Newest first**, **Oldest first**, **Recently edited**, **Name 
 - **Created by**: how the Person got into your library, such as you, a stash-box, a folder name, a face, a download or a Swap.
 - **Sharing status** and **Stash-box disagreements**: who can see the Person, and People whose stash-boxes have conflicting details. Only admins can see these filters.
 
-## A person's menu on the wall
+## A Person's menu on the wall
 
 Right-click a card, or select several, to open the menu. Most options are the same as a file's menu, such as **Hide** or **Unhide** (see [A file's menu](/library/browse/#a-files-menu)). These need more explanation:
 
@@ -37,7 +37,7 @@ Right-click a card, or select several, to open the menu. Most options are the sa
 
 Tag, Merge, Rename, Don't swap, Share, Delete and the stash-box options are only for admins.
 
-## A person's page
+## A Person's page
 
 A Person's page shows their cover and details. Their aliases and links are under their name.
 
@@ -49,13 +49,13 @@ Point at the cover for **Change the picture**, **Reframe the cover** and **Remov
 
 Below the cover, you can see how well Sift recognizes this Person:
 
-- **Faces recognized as** this Person shows how many faces have their name, whether you or Sift named them. Click it to see the faces in Organize, along with who named each one and how confident Sift was.
+- **Faces recognized as** shows how many faces you or Sift named as this Person. Click it to see the faces in Organize, along with who named each one and how confident Sift was.
 - **Faces awaiting your input** shows how many faces Sift thinks belong to this Person. Click it to confirm them.
-- **Files from a folder have a face with no name yet** counts their files from a folder with an unnamed face. Click it to see those files on Browse.
+- **Files from a folder have an unnamed face** counts the files Sift added to this Person by folder name that have an unnamed face. Click it to see those files on Browse.
 
-A bar shows how well Sift can recognize this Person, such as **Sift now identifies Anouk effectively**.
+A bar shows how well Sift can recognize this Person, such as **Sift recognizes Anouk well**.
 
-To use facial recognition, turn on [Settings > Faces > Recognize faces in your library](/settings/faces#faces.enabled).
+To use facial recognition, turn on [Settings > Faces > Use facial recognition](/settings/faces#faces.enabled).
 
 ## Aliases and stash-box links
 

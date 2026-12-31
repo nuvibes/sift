@@ -11,7 +11,7 @@ Photo Sets don't move your files. Deleting a Photo Set doesn't delete its photos
 
 ## Where Photo Sets come from
 
-Sift automatically creates a Photo Set from a .zip file with 10 or more photos (see [Settings > Tasks and Activity > Import tasks > Create Photo Sets from ZIP files](/settings/tasks#photo_sets.from_archives)). Sift doesn't change .zip files, so you can't delete a photo inside one from disk. To remove the photo from your library, choose [Remove](/library/browse/#a-files-menu), then **Remove from Sift**. If you delete a .zip file's Photo Set, Sift doesn't create it again automatically. To add it back, choose **Create a Photo Set** on the .zip file.
+Sift automatically creates a Photo Set from a .zip file with 10 or more photos (see [Settings > Tasks and Activity > Import tasks > Create Photo Sets from .zip files](/settings/tasks#photo_sets.from_archives)). Sift doesn't change .zip files, so you can't delete a photo inside one from disk. To remove the photo from your library, choose [Remove](/library/browse/#a-files-menu), then **Remove from Sift**. If you delete a .zip file's Photo Set, Sift doesn't create it again automatically. To add it back, choose **Create a Photo Set** on the .zip file.
 
 To create a Photo Set from a folder, right-click the folder on [Browse](/library/browse/#browse-by-folder) and choose **Create a Photo Set**. If you select several folders, Sift creates a Photo Set for each one. Sift names the Photo Set after the folder and uses its first photo as the cover. It doesn't include photos in subfolders. Click **Undo** to remove the new Photo Sets.
 

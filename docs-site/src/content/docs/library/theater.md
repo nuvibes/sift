@@ -42,7 +42,7 @@ To change what a cell plays, use **Filter** at the top, or **Choose what this ce
 
 ## What a cell's menu does
 
-Right-click a cell to open its menu, or press and hold it on a touch screen. The menu starts with **Randomize**, **Hear only this cell** and **Full screen**. Use **Choose what this cell plays** to change its filters, and **Shape** to change its aspect ratio, such as **Dynamic** or **Widescreen (16:9)**. For the file that's playing, you can use **Add to**, **Rating**, **Copy file name** and **Save to device**. **Add a cell** and **Duplicate cell** add another cell, up to four. **Remove this cell** removes it.
+Right-click a cell to open its menu, or press and hold it on a touch screen. The menu starts with **Randomize**, **Hear only this cell** and **Full screen**. Use **Choose what this cell plays** to change its filters, and **Shape** to change its aspect ratio, such as **Dynamic** or **Widescreen (16:9)**. For the file that's playing, you can use **Add to**, **Rating**, **Copy filename** and **Save to device**. **Add a cell** and **Duplicate cell** add another cell, up to four. **Remove this cell** removes it.
 
 ## Keep a wall to open again
 

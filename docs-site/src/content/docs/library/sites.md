@@ -27,7 +27,7 @@ Right-click a card, or select several, to open the menu. It has the same options
 
 ## A Site's page
 
-A Site's page shows its logo or cover, how many files and People it has, and **Created by**. For example, **Created by Sift, from a mirror folder** means Sift found the Site on a folder named after a username, such as `cassialynn (Instagram)`.
+A Site's page shows its logo or cover, how many files and People it has, and **Created by**. For example, **Created by Sift, from a folder named after a username** means Sift found the Site on a folder such as `cassialynn (Instagram)`.
 
 Click **More** to see all of its details, or **Edit** to change them. **Part of** shows the network the Site belongs to, and **Stash-boxes** shows the stash-box entries linked to it.
 

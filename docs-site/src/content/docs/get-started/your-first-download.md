@@ -45,6 +45,6 @@ The **Options** menu at the top right of Downloads has:
 
 - **Edit cookies**: add, check or replace the cookies for a Site. You can also see which Sites need new cookies and how many downloads are waiting for them.
 - **Open settings**: open [Settings > Downloads](/settings/downloads).
-- **Start or join a swap**: send files to or receive files from another person's Sift.
+- **Start or join a Swap**: send files to or receive files from another person's Sift.
 - **Skip links you already downloaded**: don't download a link again if it's in your download history.
 - **Download folder**: choose the folder for your next download.

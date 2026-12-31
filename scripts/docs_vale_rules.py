@@ -27,6 +27,8 @@ PATTERN_LISTS = {
     "contractions": "instead",
     "paths": "instead",
     "phrasing": "instead",
+    "plainer_words": "instead",
+    "capital_names": "instead",
     "spelling": "american",
     "typography": "instead",
     "lower_case_names": "instead",

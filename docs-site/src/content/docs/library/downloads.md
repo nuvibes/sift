@@ -35,7 +35,7 @@ Right-click a download, or click its three dots, to open its menu. The options d
 
 ## Options
 
-The **Options** menu has **Edit cookies**, **Open settings** and **Skip links you already downloaded**. Use **Download folder** to choose the folder for your next downloads. Admins can also use **Start or join a swap**.
+The **Options** menu has **Edit cookies**, **Open settings** and **Skip links you already downloaded**. Use **Download folder** to choose the folder for your next downloads. Admins can also use **Start or join a Swap**.
 
 ## Cookies
 
@@ -45,6 +45,6 @@ Some Sites only show their files when you sign in. To download from them, add yo
 
 Sift saves downloads to the folder in [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To use a different folder for your next downloads, choose one in **Options > Download folder**. If the folder is outside your library, Sift adds it to your library.
 
-Use [Settings > Downloads > Name template](/settings/downloads#downloads.name_template) to choose how Sift names downloaded files and which subfolder they go in.
+Use [Settings > Downloads > Filename template](/settings/downloads#downloads.name_template) to choose how Sift names downloaded files and which subfolder they go in.
 
 The **Connection** line under the paste box shows which Sites use a tunnel. Click **Edit** to change this in [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing).

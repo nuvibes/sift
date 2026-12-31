@@ -26,7 +26,7 @@ In the Sift app, the .zip file contains the logs for this device. If your librar
 
 If Sift crashes several times in a row, or crashes while starting, the Sift app shows the exit code and what usually causes it. You can then choose from these options:
 
-- **Start with those features off**: starts Sift with face recognition, Smart Search and watermark recognition turned off. This only applies once and doesn't change your settings.
+- **Start with those features off**: starts Sift with facial recognition, Smart Search and watermark recognition turned off. This only applies once and doesn't change your settings.
 - **Download log**: saves a redacted log without starting Sift and shows you where the file is. Attach it to your issue.
 - **Quit**: closes Sift.
 

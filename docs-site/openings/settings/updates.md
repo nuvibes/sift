@@ -10,7 +10,7 @@ At the top, you can see your version, turn **Check for new versions automaticall
 
 - <a id="updates.download_tools"></a>**Download tools**: see the version of each program Sift uses to download files: ffmpeg, yt-dlp, gallery-dl and the JavaScript engine.
 - <a id="updates.download_tools.yt-dlp"></a>**Check for a newer yt-dlp**: click **Check** to update yt-dlp. This often fixes Sites that stopped downloading.
-- <a id="updates.license"></a>**License and source code**: see Sift's license and source code. Click **Read the notices** for the licenses of the tools Sift includes.
+- <a id="updates.license"></a>**License and source code**: see Sift's license and source code. Under **Third-party notices**, click the link to see the licenses of the tools and code Sift includes.
 
 **Check now** shows whether a new version is available, or why Sift couldn't check.
 

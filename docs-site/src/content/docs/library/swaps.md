@@ -18,14 +18,14 @@ To choose which tunnel Sift selects for you, set your [Settings > Swaps > Defaul
 
 Use a different WireGuard configuration on each device. If two devices use the same one, they keep disconnecting each other.
 
-## Start a swap
+## Start a Swap
 
 1. Open **Swap**, then choose files, People, Sites, Tags, Collections, Photo Sets or Songs to send.
 2. Choose **Send**, or **Exchange** if you both want to send files.
 3. Choose a **Tunnel** and click **Start**.
 4. Send the token to the other person using a chat you trust. The token expires after a day.
 
-If you only want to receive files, choose **Receive**, then **Start the swap instead**. The other person joins with your token and chooses what to send.
+If you only want to receive files, choose **Receive**, then **Start the Swap instead**. The other person joins with your token and chooses what to send.
 
 ## Swap again
 
@@ -35,9 +35,9 @@ The [Swaps](/swap) page shows the devices you've swapped with, with the most rec
 
 Only that device can join the Swap. Sift checks the device before sharing anything about your library, and tells you if a different device tries to use the token. You still need to send a new token to the other person each time. If you forget a device, it can't join a Swap that's waiting for it.
 
-## Join a swap
+## Join a Swap
 
-If the other person started the Swap, open **Swap** and choose **Receive**. Paste their token, choose a folder for the files and a **Tunnel**, then click **Join the swap**. If you both want to send files, choose **Exchange**, then **Join an exchange instead**.
+If the other person started the Swap, open **Swap** and choose **Receive**. Paste their token, choose a folder for the files and a **Tunnel**, then click **Join the Swap**. If you both want to send files, choose **Exchange**, then **Join an exchange instead**.
 
 ## Compare the code
 
@@ -57,17 +57,17 @@ If either of you loses connection, the Swap continues from where it stopped afte
 
 The person sending can see how many files they sent and how many the other person's Sift added to its library. The Swap finishes after Sift adds every file.
 
-Either person can click **End the swap** at any time. Sift adds the files that finished transferring and stops the rest. If a file was partly transferred, it continues from where it stopped the next time you swap with that device. If Sift closes or your disk is full, Sift adds the remaining files later.
+Either person can click **End the Swap** at any time. Sift adds the files that finished transferring and stops the rest. If a file was partly transferred, it continues from where it stopped the next time you swap with that device. If Sift closes or your disk is full, Sift adds the remaining files later.
 
 You can only use a token once, so you need a new one for each Swap.
 
-## Read the receipt or undo a swap
+## Read the receipt or undo a Swap
 
-When a Swap ends, the receipt shows the files you received and any that failed. **Undo this swap** permanently deletes the files you received from your library and your disk. It also deletes the People, usernames and Sites that the Swap created, along with the Swap's folder if it's empty.
+When a Swap ends, the receipt shows the files you received and any that failed. **Undo this Swap** permanently deletes the files you received from your library and your disk. It also deletes the People, usernames and Sites that the Swap created, along with the Swap's folder if it's empty.
 
 Undo only deletes files from that Swap. It keeps files that were already in your library and files you added to the Swap's folder yourself. It also keeps files you moved or changed after the Swap. The receipt shows how many files it kept.
 
-To review previous Swaps, open **Past swaps** on the [Swaps](/swap) page. Click **Show receipt** to see what you received, or to use **Undo this swap**.
+To review previous Swaps, open **Past Swaps** on the [Swaps](/swap) page. Click **Show receipt** to see what you received, or to use **Undo this Swap**.
 
 ## What the other side learns
 

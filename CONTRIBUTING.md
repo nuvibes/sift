@@ -1,23 +1,23 @@
 # Contributing to Sift
 
-Thanks for your interest in Sift. It has one maintainer, so this page explains how to make a change
-that's quick to review: how to build Sift, which checks every change runs, and how to write the code,
-the text on screen and the commit.
+Thanks for your interest in Sift. This page explains how to build Sift, which checks every change
+runs, and how to write the code, the text on screen and the commit. Sift has one maintainer, and a
+change that follows this page is quicker to review.
 
 ## Before you start
 
-- **A bug**: open an issue with the steps that show it. A security problem goes through
-  [SECURITY.md](SECURITY.md), never a public issue.
-- **A feature, or anything larger than a fix**: open an issue first and say what you want to change
-  and why. A pull request that arrives with no discussion may not fit where Sift is going.
-- **The code**: [ARCHITECTURE.md](ARCHITECTURE.md) sets out how it's put together and which check
-  holds which rule.
+- **A bug**: open an issue with the steps to reproduce it. Never report a security problem in a public
+  issue. [SECURITY.md](SECURITY.md) explains how to report it privately.
+- **A feature, or anything larger than a fix**: open an issue first and explain what you want to
+  change and why. A pull request without an issue may not fit the plans for Sift.
+- **The code**: [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together and which
+  check enforces each rule.
 
 ## Build and run Sift
 
 You need Python 3.13, [uv](https://docs.astral.sh/uv/) and Node.js 22 (the exact version is in
-`.nvmrc`). Python 3.13 is the version the installer carries, and the first with the pre-shared-key
-TLS a swap uses between two devices. From a clone of the repository:
+`.nvmrc`). The installer includes Python 3.13, which is the first version with the pre-shared-key TLS
+that two devices use for a Swap. From a clone of the repository:
 
 ```sh
 uv sync --frozen --extra dev                 # the exact versions in uv.lock, with the checks
@@ -27,26 +27,25 @@ uv run sift                                  # the server, on http://127.0.0.1:5
 ```
 
 On Windows, `uv run python scripts/fetch_vendor.py` downloads ffmpeg, the libwebp tools, yt-dlp,
-gallery-dl and QuickJS, and checks each against a pinned SHA-256. It also checks the two things this
-repository builds itself, the tunnel client and the HEIF reader's wheel, and `--build-missing` builds
-one that isn't there. Anywhere but the computer that builds Sift's releases, add
-`--wheel-by-contents` as well. Your compiler's wheel won't match the release's digest, so the script
-checks the libraries inside it instead. On other operating systems, Sift uses the copies on your
+gallery-dl and QuickJS, and verifies each one using a pinned SHA-256. It also verifies the tunnel
+client and the HEIF reader's wheel, which this repository builds itself. Use `--build-missing` to build
+one you don't have. Also add `--wheel-by-contents`, unless you're on the computer that builds Sift's
+releases. A wheel you build yourself doesn't match the release's digest, so the script checks the
+libraries inside it instead. On other operating systems, Sift uses the copies on your
 `PATH`. The desktop app is in `desktop/`, with its own README, and `scripts/release.py` builds the
 installer.
 
 ### SQLite
 
-Sift uses the SQLite that comes with your Python, and checks at startup which options its build has.
+Sift uses the version of SQLite that comes with your Python, and checks its options at startup.
 
-- **FTS5** is necessary. Every search runs against it, so without it Sift stops at startup and logs
-  why.
-- **Extension loading** is optional. Sift starts without it and notes its absence in the startup
-  log.
+- Sift needs **FTS5** for every search. Without it, Sift stops at startup and logs the
+  reason.
+- **Extension loading** is optional. If it isn't available, Sift adds a line to the startup log.
 
-Both appear in the startup log with the version, and in `/health` when an admin asks for it. The
-database runs in WAL mode, so prefer a SQLite with the fix for the WAL checkpoint race (3.51.3,
-3.50.7 or 3.44.6) where your system offers one.
+The startup log shows both along with the version, and so does `/health` for admins. The database runs
+in WAL mode. If you can, use a version of SQLite with the fix for the WAL checkpoint race (3.51.3,
+3.50.7 or 3.44.6).
 
 ### Dependencies
 
@@ -58,7 +57,7 @@ uv run pip-audit            # known vulnerabilities in the locked versions
 ./scripts/sbom.sh           # writes sbom.cdx.json (CycloneDX)
 ```
 
-The tools the installer carries aren't Python packages; [NOTICE](NOTICE) lists them with their
+The tools the installer includes aren't Python packages. [NOTICE](NOTICE) lists them with their
 licenses.
 
 ### The documentation
@@ -80,8 +79,8 @@ commit hook runs them whenever a change touches the docs, the server or the clie
 
 ## The checks
 
-The hooks run at every commit, and some of them again before every push. To check the whole tree
-by hand, use `./scripts/ci-local.sh` (below).
+Hooks run on every commit, and some of them run again before every push. To check the whole tree
+yourself, use `./scripts/ci-local.sh` (see below).
 
 - **At every commit**: `gitleaks` on the changed files, `shellcheck`, the repository
   hygiene rules, the dash rule, the code-shape ratchet, `semgrep` with Sift's own rules, `ruff`
@@ -99,12 +98,11 @@ by hand, use `./scripts/ci-local.sh` (below).
 runs everything, coverage included.
 
 Every rule in `tests/gates/` and `semgrep/` has a test that plants the mistake and expects the rule
-to catch it, which proves the rule can fail. If you add a rule, add that test with it. A check that
-can't fail is worse than none, because its green result is what stops anyone looking.
+to catch it, which proves the rule can fail. If you add a rule, add a test like this with it.
 
 ### The tests
 
-The server's whole suite takes more than an hour, so while you work, run the tests beside what you
+The server's whole suite takes more than an hour. While you work, only run the tests for the code you
 changed:
 
 ```sh
@@ -113,8 +111,8 @@ cd frontend && npm run test:unit                                       # the bro
 cd frontend && npm run test:e2e                                        # the browser suite (slowest)
 ```
 
-The browser client's tests run on the Node.js version in `.nvmrc`, as the hosted checks do, and stop
-on any other. `UNIT_ANY_NODE=1` runs them anyway, with a result that can differ from the hosted one.
+The browser client's tests only run on the Node.js version in `.nvmrc`, the same as the hosted checks.
+Use `UNIT_ANY_NODE=1` to run them on another version. The result may be different from the hosted one.
 
 ## Writing the code
 
@@ -137,12 +135,14 @@ on any other. `UNIT_ANY_NODE=1` runs them anyway, with a result that can differ 
 
 ## Writing the words on screen
 
-- **Use Sift's words.** `tests/gates/data/vocabulary.json` lists the name of each thing (Site,
-  Username, People, User, Cookies, Loop, stash-box, Hidden), the words retired in their favor, and
-  the verbs a press may open with. The vocabulary gate reads every string a person sees. Search the
-  client for a word before you name a thing.
-- **Sentence case, American spelling and contractions**, at most 40 words a sentence and usually far fewer. A name keeps
-  its capital wherever it stands (Site, Photo Set, Tasks and Activity).
+- **Write the way the examples do.** `tests/gates/data/copy_pairs.json` shows sentences
+  before and after a rewrite. Read it before you write or change any text.
+- **Use Sift's words.** `tests/gates/data/vocabulary.json` lists the name of each thing (Site, Username,
+  Person, User, Cookies, Song, Swap, Tag, Loop, stash-box, Hidden), the words they replaced, and the
+  verbs a button can start with. A check reads all of the text on screen. Search the client for a word
+  before you name something.
+- **Sentence case, American spelling and contractions**, with at most 40 words in a sentence
+  and usually far fewer. A name always keeps its capital (Site, Photo Set, Tasks and Activity).
 - **Name a screen or setting by its breadcrumb**, the path the settings search takes pasted. On
   screen a setting is a `SettingLink`, which opens Settings at that row. In the documentation site
   the path links to the row on its page:
@@ -162,20 +162,20 @@ on any other. `UNIT_ANY_NODE=1` runs them anyway, with a result that can differ 
   hyphenated when it needs more, and absent when a change has none: `build: Sift 0.2.1`. A
   body, where a change needs one, is plain lines of fact. The commit-message hook checks all of it.
 
-- **One change a pull request, with its tests.** If it changes what's on screen, say what to click
-  to see it.
+- **Each pull request has one change, with its tests.** If it changes what's on screen, explain what to
+  click to see it.
 
 ## Contributions written with a language model
 
-A change written with a language model is welcome after a person has reviewed it. The person who
-opens the pull request has read every line, understands it, ran the checks, and can answer
-questions about it. The same goes for an issue or a review: check what it says before you post it.
+You can use a language model to write a change, but review it before you open a pull request. You need
+to read and understand every line, run the checks, and be able to answer questions about it. The same
+applies to issues and reviews.
 
 ## The HTTP API is internal
 
-The routes under `/api` serve Sift's own browser client and desktop app. They aren't a public API:
-they change between releases without notice, and `frontend/openapi.json` describes them for the
-client's own types.
+The routes under `/api` are for Sift's own browser client and desktop app. They aren't a public API,
+and they can change in any release without notice. `frontend/openapi.json` describes them for the
+client's types.
 
 ## License
 

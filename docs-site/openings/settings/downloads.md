@@ -7,14 +7,14 @@ Choose what Sift downloads, where it saves downloads to and how it names them. T
 - **What gets downloaded**: set the video quality, skip links you already downloaded, and add creators to People.
 - **Limits**: set the minimum and maximum file size, and how much free space to keep on your disk.
 - **When a download finishes**: choose whether Sift shows a notification or plays a sound.
-- **Folders and file names**: set your default download folder and filename template.
+- **Folders and filenames**: set your default download folder and filename template.
 - **Per-Site settings**: use different settings for a specific Site.
 
 ## Other options
 
 - <a id="downloads.default_folder"></a>**Download folder**: choose where Sift saves downloads to by default. Click **Choose a folder** to set it.
-- <a id="downloads.name_template"></a>**Name template for other addresses**: set the filename template for Sites that Sift doesn't officially support.
-- **Name presets**: choose a ready-made filename template.
+- <a id="downloads.name_template"></a>**Filename template for Sites that aren't officially supported by Sift**: set how Sift names files from these Sites.
+- **Filename templates**: choose a ready-made filename template.
 - **Give a Site its own settings**: click **Select a Site** to give it its own folder, filename template or downloader.
 - <a id="downloads.more"></a>**More settings**: click **Edit** to set how many files download at the same time, the speed limit, the wait between requests, retries and timeouts.
 

@@ -31,9 +31,9 @@ Right-click a Loop, or click its three dots, to open its menu. Most options appl
 
 These options apply to the Loop itself:
 
-- **Tag this loop**: add a Tag to the Loop instead of the whole video. Only admins can do this.
+- **Tag this Loop**: add a Tag to the Loop instead of the whole video. Only admins can do this.
 - **Save as a clip**: save the Loop as its own clip. This only appears for Loops that don't have one yet.
-- **Rename this loop**: change the Loop's name.
+- **Rename this Loop**: change the Loop's name.
 - **Delete this Loop**: delete the Loop but not the original video.
 
 To delete several Loops, select them first.

@@ -23,11 +23,11 @@ Choose when each task runs, and see what Sift is working on. To open this page, 
 - <a id="tasks.stages"></a>**Import tasks**: Scan, Generate, Fingerprint and Identify. Sift runs these on each file you import, in this order.
 - <a id="importing.scan-stage"></a>**Scan**: finds new, changed and deleted files in your library folders.
 - <a id="importing.generate-stage"></a>**Generate**: creates thumbnails, hover previews and scrubber strips. **Fingerprint** runs at the same time.
-- <a id="importing.identify-stage"></a>**Identify**: runs facial recognition, processes files for Smart Search and reads watermarks. You can turn each one on or off in its own settings.
+- <a id="importing.identify-stage"></a>**Identify**: runs facial recognition, watermark recognition, and processes files for Smart Search. You can turn each one on or off in its own settings.
 - <a id="tasks.others"></a>**Other tasks**: tasks for your whole library, such as finding duplicates and creating backups, along with downloads, video conversions and Swaps.
 - <a id="tasks.queue"></a>**Task Queue**: shows every run, with 20 on each page. Use the tabs to filter by status and **Type** to filter by task. The three dots let you retry failed runs, resume or clear canceled ones, and show more rows on screen.
 - <a id="tasks.quiet-hours"></a>**Quiet hours**: a time frame when you're not using the computer running Sift, so tasks can run without affecting you. Tasks set to run during quiet hours pause when they end. Click **Edit** to change the hours.
-- **Folder-specific import settings**: shows how many library folders have their own settings. Click **Open Folders** to change them.
+- **Folder-specific import settings**: shows how many library folders have their own settings. Click **Open** to change them.
 - **Other settings**: task settings that don't belong to a task above.
 
 ## On the App History tab
@@ -37,7 +37,7 @@ Choose when each task runs, and see what Sift is working on. To open this page, 
 - **Action**: filter by what happened.
 - **Undo** and **Undo all**: undo one decision, or every decision you made at the same time.
 - **Show report**: see how many files a task processed, how long it took and which device it used. Click **Copy report** to copy it.
-- <a id="activity.decisions"></a>**Decisions**: decisions you made on Organize, and files Sift added automatically.
+- <a id="activity.decisions"></a>**Decisions**: your decisions in Organize, and files Sift added automatically.
 - <a id="activity.saved"></a>**Saved to a device**: copies of files that someone saved to their own device.
 - <a id="activity.runs"></a>**How long tasks take**: how long each task took to process your library.
 

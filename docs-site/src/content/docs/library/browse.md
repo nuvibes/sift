@@ -23,11 +23,11 @@ To select several files, press and hold one tile, then click the others. You can
 
 Type in **Search** to find files that match your words. Sift also suggests filters, matches from your library and your recent searches as you type. Click **Clear** beside **Recent** to delete all of your recent searches, or the X beside one to delete only that search.
 
-You can also search a specific field. For example, `tags:Beach media:image` finds photos tagged Beach. Open the filter panel to see each part of your search as a chip, and click a chip to change it.
+You can also search a specific field. For example, `tags:Beach media:image` finds photos with the Tag Beach. Open the filter panel to see each part of your search as a chip, and click a chip to change it.
 
-Click the sparkle icon beside the search box to turn on **Smart Search**, which finds files using natural language descriptions. For example, `a red car at night` finds files that show one, whatever their filenames are. Click **Search for the words** to go back to a normal search.
+Click the sparkle icon beside the search box to turn on **Smart Search**, which finds files using natural language descriptions. For example, `a red car at night` finds files that show one, even if their filenames don't mention it. Click it again to go back to a normal search.
 
-Smart Search needs to download its models and process your files before you can use it. Turn it on in [Settings > Smart Search > Search by describing what you want](/settings/semantic#semantic.enabled).
+Smart Search needs to download its models and process your files before you can use it. Turn it on in [Settings > Smart Search > Use Smart Search](/settings/semantic#semantic.enabled).
 
 ## Filter the wall
 
@@ -54,7 +54,7 @@ Each filter you select appears as a chip on the bar. Click a chip to choose how 
 
 The filters bar shows while the filter panel is open. Click **Pin the filters bar** to always show it. The **Filter** button changes to your accent color while you're using filters. Point at it to see how many.
 
-The **Tags**, **People**, **Sites**, **Collections**, **Photo Sets** and **Music** columns each start with two options, such as **Has tags** and **No tags**. Click the chip to change from one to the other. The **Tags** column works the same way on the People, Sites, Collections and Photo Sets pages.
+The **Tags**, **People**, **Sites**, **Collections**, **Photo Sets** and **Music** columns each start with two options, such as **Has Tags** and **No Tags**. Click the chip to change from one to the other. The **Tags** column works the same way on the People, Sites, Collections and Photo Sets pages.
 
 ## Save a filter
 
@@ -95,7 +95,7 @@ Right-click a folder to open its menu. Most options are the same as a file's men
 - **Rename files in this folder**: rename every file in the folder using a filename template.
 - **Add to**: add every file in the folder to a **Person**, **Site**, Collection, Photo Set, Tag or Song.
 - **Auto-enrich this folder** and **Scan this folder**: look up the folder's files on your stash-boxes, or scan the folder again.
-- **Offer in a swap**: add the folder and every file in it to a Swap.
+- **Offer in a Swap**: add the folder and every file in it to a Swap.
 - **Properties**: details about the folder, including its size on disk.
 - **Delete**: permanently delete the folder and every file in it from your disk, after you confirm. The files don't go to the Recycle Bin, so you can't restore them.
 

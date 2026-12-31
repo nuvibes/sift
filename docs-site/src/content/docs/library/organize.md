@@ -17,11 +17,11 @@ You can undo your decisions at any time. Click **Decisions** beside the title to
 
 Folders whose names Sift thinks could be a Person, a Site or a username. Each one shows why Sift suggested it, such as **The same face appears throughout this folder**.
 
-- **Yes, a person** adds every file in the folder to that Person. Sift creates the Person if they're new.
+- **Yes, a Person** adds every file in the folder to that Person. Sift creates the Person if they're new.
 - **Yes, a Site** adds the folder to that Site. Sift uses each filename to find the Person.
 - **Yes, add to that username** adds the folder to that username on its Site, but not to a Person.
-- **No, not a person**, **No, not a Site** and **No, not that username** permanently discard the suggestion. This doesn't change your files.
-- **Someone else** adds the folder to a different Person. Use **No, it's one person** if Sift thinks the folder is a Site or username but it's a Person.
+- **No, not a Person**, **No, not a Site** and **No, not that username** permanently discard the suggestion. This doesn't change your files.
+- **Someone else** adds the folder to a different Person. Use **No, it's one Person** if Sift thinks the folder is a Site or username but it's a Person.
 
 Files that don't match the rest of the folder have their own list. Deselect any files you want to leave out before you answer.
 
@@ -31,11 +31,11 @@ Files that don't match the rest of the folder have their own list. Deselect any 
 
 Make decisions about files Sift has processed using facial recognition. Sift groups similar faces together, and gets better at recognizing someone each time you answer.
 
-**Needs your input** shows faces Sift thinks belong to People you've already named, with the best matches first. Click **Yes**, or click the arrow for **No**, **No, one at a time** or **Show these faces**. Use **Search people** to only see one Person.
+**Needs your input** shows faces Sift thinks belong to People you've already named, with the best matches first. Click **Yes**, or click the arrow for **No**, **No, one at a time** or **Show these faces**. Use **Search People** to only see one Person.
 
-**Unnamed faces** shows groups of similar faces that Sift doesn't recognize, with the largest first. Click **Add as person** to name everyone in the group. Click the arrow for **Discard**, which hides the group, or **Delete**, which permanently deletes the faces in it. Neither option changes your files. The number on the Faces card doesn't include these groups.
+**Unnamed faces** shows groups of similar faces that Sift doesn't recognize, with the largest first. Click **Add as Person** to name everyone in the group. Click the arrow for **Discard**, which hides the group, or **Delete**, which permanently deletes the faces in it. Neither option changes your files. The number on the Faces card doesn't include these groups.
 
-If a group matches someone from a facial fingerprints file you added in [Settings > Faces](/settings/faces), you can choose **Create a person**. This only appears while [Settings > Faces > Create people from these fingerprints as their faces are recognized](/settings/faces#faces.people_from_files) is off.
+If a group matches someone from a facial fingerprints file you added in [Settings > Faces](/settings/faces), you can choose **Create a Person**. This only appears while [Settings > Faces > Create People as faces are recognized](/settings/faces#faces.people_from_files) is off.
 
 Use **Small groups** to see groups with fewer than five faces, and **Discarded groups** to see the ones you discarded. **Restore** moves a discarded group back to the list.
 
@@ -49,11 +49,11 @@ Click **Keep this one instead** to choose a different copy, or **Keep all** to k
 
 **Exact duplicates** shows identical files that you have in more than one location. Click **Keep this one instead** to choose which copy to keep, then **Delete this copy**. The button at the top deletes every extra copy on the page. This permanently deletes the extra copies from your disk, and the copy you keep doesn't lose any details.
 
-You can also change these options in [Settings > Maintenance > Which copy to keep](/settings/maintenance#dedup.keep), [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level) and [Settings > Maintenance > Largest difference in length](/settings/maintenance#dedup.max_duration_gap_seconds).
+You can also change these options in [Settings > Maintenance > Which copy to keep](/settings/maintenance#dedup.keep), [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level) and [Settings > Maintenance > Maximum difference in length](/settings/maintenance#dedup.max_duration_gap_seconds).
 
 ## Usernames to assign
 
-Usernames that aren't assigned to a Person yet, either because two People share the name or because nobody has it. Click **Choose person** to assign one, or **Open the files** to look at its files first.
+Usernames that aren't assigned to a Person yet, either because two People share the name or because nobody has it. Click **Choose Person** to assign one, or **Open the files** to look at its files first.
 
 ## Music
 
