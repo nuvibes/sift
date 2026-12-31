@@ -206,6 +206,21 @@ _RECORD = (
 
 #: The receipt an act names as the one it was written under: there, and a receipt.
 _IS_A_RECEIPT = "SELECT 1 FROM workbench_decisions WHERE id = ? AND queue <> ?"
+#: A receipt this user wrote and nobody has taken back, how many rows it keeps for its Undo, and
+#: the act written under it.
+STANDING_RECEIPT = (
+    "SELECT d.payload AS payload, d.object_id AS thing_id,"
+    " (SELECT COUNT(*) FROM undo_rows u WHERE u.receipt_id = d.id) AS kept,"
+    " (SELECT a.id FROM workbench_decisions a WHERE a.under = d.id AND a.verb = 'linked'"
+    "   ORDER BY a.id LIMIT 1) AS act"
+    " FROM workbench_decisions d"
+    " WHERE d.id = ? AND d.queue = ? AND d.user_id = ? AND d.reversed_at IS NULL"
+)
+#: The files a receipt names, in the order it took them.
+FILES_OF_A_RECEIPT = (
+    "SELECT subject_id FROM workbench_decision_subjects"
+    " WHERE decision_id = ? AND kind = 'asset' ORDER BY rowid"
+)
 
 # `OR IGNORE`: a subject handed twice is the same true thing said twice.
 _RECORD_SUBJECT = (

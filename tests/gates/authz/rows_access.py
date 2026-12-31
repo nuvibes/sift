@@ -89,6 +89,10 @@ ROWS: dict[tuple[str, str], Case] = {
     ),
     # Names what the CALLER has hidden, and answers nothing while their Hidden is shut.
     ("GET", "/api/sharing/hidden-by"): Case(Policy.AUTHENTICATED),
+    # The grants on several things in one request: other users' access, as the read of one is.
+    ("POST", "/api/sharing/on"): Case(
+        Policy.ADMIN, body={"things": [{"object_type": "global", "object_id": None}]}
+    ),
     ("PUT", "/api/sharing"): Case(Policy.ADMIN),
     ("POST", "/api/sharing/revoke"): Case(Policy.ADMIN),
     ("PUT", "/api/sharing/selection"): Case(Policy.ADMIN),

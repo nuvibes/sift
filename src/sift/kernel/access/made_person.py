@@ -17,6 +17,8 @@ from sift.kernel.access.sentences import many
 from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, Database
 from sift.kernel.ledger import (
+    FILES_OF_A_RECEIPT,
+    STANDING_RECEIPT,
     Actor,
     Object,
     Reversal,
@@ -153,21 +155,6 @@ _PICTURED = 4
 
 _MADE = {"person": MADE_FOR_THIS, "tag": MADE_TAG}
 
-#: A receipt this user wrote and nobody has taken back, how many rows it keeps for its Undo, and
-#: the act written under it.
-_STANDING = (
-    "SELECT d.payload AS payload, d.object_id AS thing_id,"
-    " (SELECT COUNT(*) FROM undo_rows u WHERE u.receipt_id = d.id) AS kept,"
-    " (SELECT a.id FROM workbench_decisions a WHERE a.under = d.id AND a.verb = 'linked'"
-    "   ORDER BY a.id LIMIT 1) AS act"
-    " FROM workbench_decisions d"
-    " WHERE d.id = ? AND d.queue = ? AND d.user_id = ? AND d.reversed_at IS NULL"
-)
-_FILES_PUT_ON = (
-    "SELECT subject_id FROM workbench_decision_subjects"
-    " WHERE decision_id = ? AND kind = 'asset' ORDER BY rowid"
-)
-
 
 @dataclass(slots=True)
 class PutOn:
@@ -193,7 +180,7 @@ async def press_putting_on(
     """A new press, or the one whose receipts are `begun`: only this user's own, still standing."""
     press = PutOn(queue, int(time.time()), frozenset(made))
     for receipt_id in dict.fromkeys(begun):
-        row = await database.fetch_one(_STANDING, (receipt_id, queue, user_id))
+        row = await database.fetch_one(STANDING_RECEIPT, (receipt_id, queue, user_id))
         if row is not None:
             press.receipts[str(row["thing_id"])] = receipt_id
             press.at = int(payload_held(str(row["payload"]))["at"])
@@ -214,7 +201,7 @@ async def record_put_on(
     subjects = [Subject(kind="asset", id=one) for one in files]
     receipt = press.receipts.get(thing.id, "")
     standing = await (
-        await connection.execute(_STANDING, (receipt, press.queue, actor.id))
+        await connection.execute(STANDING_RECEIPT, (receipt, press.queue, actor.id))
     ).fetchone()
     if standing is not None:
         await extend_receipt(
@@ -262,5 +249,5 @@ def _put_on_title(thing: Object, files: int | None) -> str:
 
 async def files_put_on(database: Database, receipt_id: str) -> list[str]:
     """Every file the press put its person or tag on."""
-    rows = await database.fetch_all(_FILES_PUT_ON, (receipt_id,))
+    rows = await database.fetch_all(FILES_OF_A_RECEIPT, (receipt_id,))
     return [str(row["subject_id"]) for row in rows]
