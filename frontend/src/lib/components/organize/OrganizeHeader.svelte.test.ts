@@ -168,12 +168,14 @@ it('keeps the line of its sentence while the board is not read, and no tab line 
 	}
 });
 
-it('keeps the room of the tab line a queue had when this browser last read the board', async () => {
+it('keeps the room its tabs and its sentence took when this browser last read the board', async () => {
 	localStorage.clear();
 	drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
 	flushSync();
-	expect(localStorage.getItem('sift.organize.tabLine.faces')).toBe('yes');
+	// Two numbers of pixels and nothing else: how tall its tabs and its sentence stood.
+	expect(localStorage.getItem('sift.organize.headRoom.faces')).toMatch(/^\d+,\d+,\d+$/);
 	void unmount(drawn);
+	localStorage.setItem('sift.organize.headRoom.faces', `88,61,${window.innerWidth}`);
 
 	const board = await unreadBoard();
 	try {
@@ -181,11 +183,41 @@ it('keeps the room of the tab line a queue had when this browser last read the b
 		flushSync();
 		// Its room, and no tab of the last visit drawn from the hint.
 		expect(document.body.querySelector('.tab-line .strip')).not.toBeNull();
+		expect(document.body.querySelector<HTMLElement>('.tab-line')?.style.minBlockSize).toBe('88px');
+		expect(document.body.querySelector<HTMLElement>('p.lede')?.style.minBlockSize).toBe('61px');
 		expect(document.body.querySelector('[role="tablist"]')).toBeNull();
 		expect(document.body.textContent).not.toContain('People');
 
 		await board.answer();
 		expect(document.body.querySelector('.tab-line .strip')).toBeNull();
+	} finally {
+		board.restore();
+	}
+});
+
+it('holds one line and no tab line for a hint that is no pair of numbers', async () => {
+	localStorage.clear();
+	localStorage.setItem('sift.organize.headRoom.faces', 'yes');
+	const board = await unreadBoard();
+	try {
+		drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
+		flushSync();
+		expect(document.body.querySelector('.tab-line')).toBeNull();
+		expect(document.body.querySelector<HTMLElement>('p.lede')?.style.minBlockSize).toBe('');
+	} finally {
+		board.restore();
+	}
+});
+
+it('does not use a hint taken at another width', async () => {
+	localStorage.clear();
+	localStorage.setItem('sift.organize.headRoom.faces', `88,61,${window.innerWidth + 400}`);
+	const board = await unreadBoard();
+	try {
+		drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
+		flushSync();
+		expect(document.body.querySelector('.tab-line')).toBeNull();
+		expect(document.body.querySelector<HTMLElement>('p.lede')?.style.minBlockSize).toBe('');
 	} finally {
 		board.restore();
 	}

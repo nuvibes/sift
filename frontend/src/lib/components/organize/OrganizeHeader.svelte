@@ -58,8 +58,15 @@
 	}: Props = $props();
 
 	/* A detail screen fetches the board too, or its middle crumb would read "Organize". */
-	/* Whether a queue had a line of tabs when this browser last read the board, by its name. */
-	const TAB_LINE = 'sift.organize.tabLine.';
+	/* How tall a queue's line of tabs and its sentence stood when this browser last read the
+	   board, by its name: two numbers of pixels and the window's width they were taken at, for
+	   the room they keep and nothing else. A height is true only near the width it was measured
+	   at, so one taken at another width is not used. */
+	const HEAD_ROOM = 'sift.organize.headRoom.';
+	const MOST_ROOM = 240;
+	const SAME_WIDTH = 40;
+	let tabLine = $state<HTMLElement>();
+	let ledeLine = $state<HTMLElement>();
 
 	let asked = $state(false);
 	$effect(() => {
@@ -72,7 +79,19 @@
 	const unread = $derived(
 		given === undefined && queue !== undefined && heldBoard.found === null && !asked
 	);
-	const hadTabs = $derived(unread && readStored(TAB_LINE + queue) === 'yes');
+	const room = $derived.by(() => {
+		if (!unread) return null;
+		const kept = (readStored(HEAD_ROOM + queue) ?? '').split(',').map(Number);
+		const [tabs, lede, wide] = kept;
+		if (kept.length !== 3 || kept.some((one) => !Number.isFinite(one))) return null;
+		if (Math.abs(window.innerWidth - wide) > SAME_WIDTH) return null;
+		return {
+			tabs: Math.min(Math.max(tabs, 0), MOST_ROOM),
+			lede: Math.min(Math.max(lede, 0), MOST_ROOM)
+		};
+	});
+
+	const heldTabs = $derived(room !== null && room.tabs > 0);
 
 	/* The board as last held, which every Organize screen already reads. */
 	const queues = $derived(heldBoard.found?.queues ?? []);
@@ -96,10 +115,14 @@
 			}))
 	);
 
-	/* Kept for the next visit by address, each time the board has answered. */
+	/* Kept for the next visit by address, each time the board has answered and at each width. */
 	$effect(() => {
-		if (given === undefined && queue !== undefined && heldBoard.found !== null)
-			writeStored(TAB_LINE + queue, tabs.length > 0 ? 'yes' : 'no');
+		if (given !== undefined || queue === undefined || heldBoard.found === null) return;
+		void [tabs.length, phoneWidth.yes];
+		writeStored(
+			HEAD_ROOM + queue,
+			`${tabLine?.offsetHeight ?? 0},${ledeLine?.offsetHeight ?? 0},${window.innerWidth}`
+		);
 	});
 
 	/* Which tab is lit. A screen supplying its own band says so; otherwise it is this queue. */
@@ -121,27 +144,44 @@
 <PageHeader
 	title={pageTitle}
 	icon={pageIcon}
-	controls={tabs.length > 0 ? undefined : controls}
-	lede={tabs.length > 0 ? undefined : lede}
+	controls={tabs.length > 0 || heldTabs ? undefined : controls}
+	lede={tabs.length > 0 || !lede ? undefined : measuredLede}
 />
+
+{#snippet measuredLede()}<span class="measured" bind:this={ledeLine}>
+		{@render lede?.()}
+	</span>{/snippet}
 
 {#if tabs.length > 0}
 	<!--
 	The tabs under the title, their controls at the line's end, then the lit tab's sentence.
 	-->
-	<div class="tab-line">
+	<div class="tab-line" bind:this={tabLine}>
 		<Tabs {tabs} {current} label={given ? 'What to show' : 'Sections on this page'} />
 		<div class="tools">{@render controls?.()}</div>
 	</div>
 	{#if lede}
-		<p class="lede">{@render lede()}</p>
+		<p class="lede" bind:this={ledeLine}>{@render lede()}</p>
 	{/if}
 {:else if unread}
-	{#if hadTabs}<div class="tab-line"><HeaderSkeleton look="tabs" tabs={2} /></div>{/if}
-	<p class="lede" aria-hidden="true"><Skeleton /></p>
+	{#if room && heldTabs}
+		<!-- The controls stand at this line's end, where they will be once the tabs are here. -->
+		<div class="tab-line" style:min-block-size="{room.tabs}px">
+			<HeaderSkeleton look="tabs" tabs={2} />
+			<div class="tools">{@render controls?.()}</div>
+		</div>
+	{/if}
+	<p class="lede" aria-hidden="true" style:min-block-size={room?.lede ? `${room.lede}px` : null}>
+		<Skeleton />
+	</p>
 {/if}
 
 <style>
+	/* The sentence in the header's own place, in a box this can measure. */
+	.measured {
+		display: block;
+	}
+
 	.tab-line {
 		display: flex;
 		flex-wrap: wrap;

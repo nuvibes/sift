@@ -18,6 +18,7 @@
 	import { SAVING, backup } from './backup-state.svelte';
 	import { rememberRows, rememberedRows } from '$lib/shell/remembered.svelte';
 	import Unread from './Unread.svelte';
+	import { FIRST_FEW } from '$lib/components/common/first-few';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import DatabaseSwitcher from './DatabaseSwitcher.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -126,8 +127,15 @@
 	const keptNow = $derived((view.keeping?.kept ?? []).filter((one) => one.reason !== 'by_hand'));
 	/* How many it listed, kept for the room its placeholder takes next time. */
 	const KEPT_ROWS = 'backup.kept';
+	const BESIDE_ROWS = 'backup.beside';
+	const UNMARKED_ROWS = 'backup.unmarked';
+	const keptRoom = rememberedRows(KEPT_ROWS, 0);
+	const unmarkedRoom = rememberedRows(UNMARKED_ROWS, 0);
 	$effect(() => {
-		if (view.loaded) rememberRows(KEPT_ROWS, keptNow.length);
+		if (!view.loaded) return;
+		rememberRows(KEPT_ROWS, keptNow.length);
+		rememberRows(BESIDE_ROWS, view.besideSiftData ? 1 : 0);
+		rememberRows(UNMARKED_ROWS, view.unmarked.length);
 	});
 
 	/* The backup a Delete was pressed on, while its confirm is open. */
@@ -296,11 +304,25 @@
 				</SettingGroup>
 			{/if}
 		</Loading>
-		<!-- The heading under them is known before the backups are: it keeps its place, over one line. -->
+		<!-- The heading under them is known before the backups are: it keeps its place, over as many
+		     rows as were listed when this browser last read them, or the one line that says none. -->
 		<SectionHeading>{COPY.kept.name}</SectionHeading>
-		<p class="hint" aria-hidden="true">
-			<Skeleton lines={Math.max(1, rememberedRows(KEPT_ROWS, 1))} />
-		</p>
+		{#if keptRoom > 0}
+			<Loading scope="part">
+				<RowSkeleton look="setting" rows={Math.min(keptRoom, FIRST_FEW)} />
+			</Loading>
+		{:else}
+			<p class="hint" aria-hidden="true"><Skeleton /></p>
+		{/if}
+		<!-- What stood under the list last time keeps its room, and none of its words. -->
+		{#if rememberedRows(BESIDE_ROWS, 0) > 0}
+			<p class="hint" aria-hidden="true"><Skeleton lines={2} /></p>
+		{/if}
+		{#if unmarkedRoom > 0}
+			<Loading scope="part">
+				<RowSkeleton look="setting" rows={Math.min(unmarkedRoom, FIRST_FEW) + 1} />
+			</Loading>
+		{/if}
 	{:else if !view.loaded}
 		<!-- Deliberately not "automatic backups are off". -->
 		<Problem failure={view.failure} message={COPY.notLoaded} />
