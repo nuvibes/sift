@@ -99,6 +99,7 @@ NOT_AN_ACT: dict[str, str] = {
     "kernel.content.user_state.record_watch_time": "time watched and where somebody got to: the same measurement as the view beside it, minus the view",
     "kernel.access.alias_sources.start": "a one-time step of catalog 101 run by the schema: it adds the column and restates, from History, what each alias came from; nobody acts, and the merges it reads are already on the record",
     "kernel.access.lineage.inherit": "a derivative takes its source's concealment and rating; nobody decided it, the decision it copies is already on the record",
+    "kernel.access.held_follows.follow_again": "part of the Unhide or the lifted restrict of a folder, which records the act: the hides Sift gave its files as they left, taken back for the ones that stand under it again",
     "kernel.access.held_follows._before_delete": "a trigger's text: a copy, a folder or a library folder goes and the hide or the restrict that reached a file through it is given to the file; what it gave is written in held_carried, which History reads, and the removal is the act",
     "kernel.access.lineage._match_concealment": "the same inheritance, for the concealment half; it carries a decision forward rather than making one",
     "kernel.content.identity_store._upsert_asset": "a file as Sift read it off the disk, which is the family every other identity writer here is excused as",
