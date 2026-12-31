@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from sift.kernel.access.held_places import gone_file_said
@@ -32,6 +32,15 @@ from sift.kernel.access.history_events import (
 from sift.kernel.access.history_feed_pages import _IN_PRESS, page_of_presses
 from sift.kernel.access.history_guest_pages import page_for_guest
 from sift.kernel.access.history_held import Withheld, withheld
+from sift.kernel.access.history_held_lines import (
+    Less,
+    Listing,
+    Part,
+    less_by_press,
+    names_left,
+    settle,
+    settle_small,
+)
 from sift.kernel.access.history_presses import told_again
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause
@@ -120,6 +129,8 @@ SELECT t.press_id AS press_id, t.acts AS acts, t.untold AS untold, t.standing AS
 # things of each kind it was about, and where its files are paged, its first files by id. Each a seek
 # on its own order, so a line costs its pages and never the things it names. The things the vault
 # took an act from (`:objects` and `:subjects`, each `press kind id`) are left out: `_stored` has them.
+# So are the files in the Hidden of `:hiding`, where those are told by the press's own row and not
+# one by one (`_kept_lines`).
 _STORED_THINGS = """
 WITH kinds AS (
   SELECT json_extract(value, '$[0]') AS press_id, json_extract(value, '$[1]') AS kind,
@@ -135,6 +146,9 @@ SELECT 0 AS part, o.press_id AS press_id, o.object_kind AS kind, o.object_id AS 
                       AND x.object_id IS NOT NULL
                       AND x.press_id || ' ' || x.object_kind || ' ' || x.object_id
                           NOT IN (SELECT value FROM json_each(:objects))
+                      AND NOT (x.object_kind = 'asset' AND EXISTS (
+                               SELECT 1 FROM workbench_held_files h
+                                WHERE h.user_id = :hiding AND h.file_id = x.object_id))
                     ORDER BY x.acts DESC, x.object_kind, x.object_id LIMIT :shown)
 UNION ALL
 SELECT 1, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
@@ -145,6 +159,9 @@ SELECT 1, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
                          WHERE x.press_id = k.press_id AND x.kind = k.kind
                            AND x.press_id || ' ' || x.kind || ' ' || x.subject_id
                                NOT IN (SELECT value FROM json_each(:subjects))
+                           AND NOT (x.kind = 'asset' AND EXISTS (
+                                    SELECT 1 FROM workbench_held_files h
+                                     WHERE h.user_id = :hiding AND h.file_id = x.subject_id))
                          ORDER BY x.at DESC, x.latest DESC, x.subject_id DESC LIMIT :shown)
  WHERE k.by_id = 0
 UNION ALL
@@ -156,6 +173,9 @@ SELECT 2, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
                          WHERE x.press_id = k.press_id AND x.kind = k.kind
                            AND x.press_id || ' ' || x.kind || ' ' || x.subject_id
                                NOT IN (SELECT value FROM json_each(:subjects))
+                           AND NOT (x.kind = 'asset' AND EXISTS (
+                                    SELECT 1 FROM workbench_held_files h
+                                     WHERE h.user_id = :hiding AND h.file_id = x.subject_id))
                          ORDER BY x.subject_id LIMIT :shown)
  WHERE k.by_id = 1
 """
@@ -306,7 +326,10 @@ async def presses_recent(
         whole = spans if kind is None else await _all_of_kind(database, kind, spans)
         found = rows[0].get("near")
         near = None if found is None else str(found)
-        held = await _stored(database, values, whole, near=near)
+        if near is not None and rows[0].get("kept"):
+            held = await _kept_lines(database, values, whole, near)
+        else:
+            held = await _stored(database, values, whole, near=near)
     held |= await _held(database, values, [one for one in spans if one[0] not in held])
     # A line of one act that is a receipt may have acts written under it.
     alone = [key for row in rows if (key := str(row["id"])) not in firsts and key in events]
@@ -481,11 +504,118 @@ async def _stored(
             "objects": json.dumps(objects),
             "subjects": json.dumps(subjects),
             "shown": FEED_FOLD_SHOWN,
+            "hiding": None,
         },
     )
     for row in found:
         _take(held[str(row["press_id"])], row)
     return {tops[press]: parts for press, parts in held.items()}
+
+
+def _left(totals: Row, less: Less) -> _Held:
+    """A press's own totals less what is held back from it."""
+    counts = {
+        str(kind): left
+        for kind, n in json.loads(str(totals["kinds"])).items()
+        if (left := int(n) - less.gone[str(kind)]) > 0
+    }
+    return _Held(
+        acts=int(totals["acts"]) - less.acts,
+        untold=int(totals["untold"]) - less.untold,
+        standing=int(totals["standing"]) - less.standing,
+        objects_total=int(totals["objects"]) - less.objects_gone,
+        counts=counts,
+    )
+
+
+def _listed(press: str, left: _Held, less: Less) -> Iterator[Listing]:
+    """A listing for each kind of thing its line was about, with those left in part."""
+    for kind, n in (left.counts or {}).items():
+        parts = {thing: one for (of, thing), one in less.subjects.items() if one and of == kind}
+        yield Listing(press, kind, kind == "asset" and n > FEED_FOLD_SHOWN, parts)
+
+
+async def _kept_lines(
+    database: Database, values: dict[str, object], spans: Sequence[list[object]], near: str
+) -> dict[str, _Held]:
+    """`_stored` where what Hidden's files hold back is kept by press: `near` is what anything else
+    holds. A line costs its press's row, the things some of whose acts are held, and what it lists."""
+    if not spans:
+        return {}
+    tops = {str(one[1]): str(one[0]) for one in spans}
+    totals = await database.fetch_all(_STORED_TOTALS, {"presses": json.dumps(list(tops))})
+    if not totals:
+        return {}
+    presses = [str(row["press_id"]) for row in totals]
+    taken, others = await less_by_press(database, values, presses, near)
+    acts = {str(row["press_id"]): int(row["acts"]) for row in totals}
+    await settle_small(database, values["viewer"], others, taken, acts, FEED_FOLD_SHOWN)
+    held: dict[str, _Held] = {}
+    listings: dict[tuple[str, str], Listing] = {}
+    for row in totals:
+        press = str(row["press_id"])
+        less = taken.get(press, Less())
+        held[press] = _left(row, less)
+        for listing in _listed(press, held[press], less):
+            listings[press, listing.kind] = listing
+    found = await database.fetch_all(
+        _STORED_THINGS,
+        {
+            "presses": json.dumps(presses),
+            "kinds": json.dumps(
+                [[one.press, one.kind, int(one.by_id)] for one in listings.values()]
+            ),
+            "objects": json.dumps(
+                [f"{p} {k} {i}" for p, one in taken.items() for k, i in one.objects]
+            ),
+            "subjects": json.dumps(
+                [f"{p} {k} {i}" for p, one in taken.items() for k, i in one.subjects]
+            ),
+            "shown": FEED_FOLD_SHOWN,
+            "hiding": values["viewer"],
+        },
+    )
+    for row in found:
+        _take(held[str(row["press_id"])], row)
+        if row["part"]:
+            newest = (int(row["at"]), str(row["latest"]), str(row["id"]))
+            listings[str(row["press_id"]), str(row["kind"])].whole.append(newest)
+    viewer = values["viewer"]
+    await settle(database, viewer, others, list(listings.values()), FEED_FOLD_SHOWN)
+    for listing in listings.values():
+        for thing, one in listing.parts.items():
+            if one.settled:
+                _lists(held[listing.press], listing, Thing(listing.kind, thing, one.name), one)
+    await _done_with(database, viewer, others, taken, held)
+    return {tops[press]: parts for press, parts in held.items()}
+
+
+async def _done_with(
+    database: Database,
+    viewer: object,
+    others: str,
+    taken: Mapping[str, Less],
+    held: Mapping[str, _Held],
+) -> None:
+    """Adds the things in part each press was done with, those with the most acts left first."""
+    done_with = [
+        (press, key, one)
+        for press, less in taken.items()
+        for key, one in sorted(
+            ((key, one) for key, one in less.objects.items() if one is not None),
+            key=lambda each: (-each[1].acts, each[0]),
+        )[:FEED_FOLD_SHOWN]
+    ]
+    await names_left(database, viewer, others, done_with)
+    for press, (kind, thing), one in done_with:
+        held[press].objects.append(FoldedThing(kind=kind, id=thing, name=one.name, acts=one.acts))
+
+
+def _lists(parts: _Held, listing: Listing, thing: Thing, one: Part) -> None:
+    if listing.by_id:
+        parts.first_files.append(thing)
+    else:
+        parts.subjects.append((one.at, one.latest, thing))
 
 
 def _take_apart(parts: _Held, less: Withheld, *, paged: bool) -> None:

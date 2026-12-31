@@ -547,6 +547,14 @@ async def files_to_walk(database: Database, values: Mapping[str, object]) -> int
     return None if found["filing"] else int(found["files"])
 
 
+async def acts_withheld(
+    database: Database, values: Mapping[str, object], presses: Sequence[str], near: str
+) -> Sequence[Row]:
+    """What the acts `near` names come to for each of `presses`: see `_withheld_by`."""
+    bound = {**values, "presses": json.dumps(list(presses)), "near": near}
+    return await database.fetch_all(_WITHHELD_NEAR, bound)
+
+
 async def withheld(
     database: Database,
     values: Mapping[str, object],

@@ -5,24 +5,25 @@ read from Hidden itself, at a cost that does not grow with Hidden; a guest is to
 
 from __future__ import annotations
 
+import random
 from dataclasses import replace
 from typing import cast
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import history_feed_pages, history_held_presses, visibility_refill
 from sift.kernel.access.history_feed import Press, presses_recent
+from sift.kernel.access.history_held_differences import held_differences
 from sift.kernel.access.history_held_presses import (
     ANY_OWED,
     SETTLED_NOW,
     any_owed,
     fill_owed,
-    held_differences,
     keep_true,
 )
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database
+from sift.slices.workbench.schema import initialize_held
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.anyio
@@ -72,13 +73,14 @@ async def _act(
     verb: str = "tagged",
     object: tuple[str, str] = ("tag", "t1"),
     touched: int | None = None,
+    queue: str = "ledger",
 ) -> None:
     async with db.write() as connection:
         await connection.execute(
             "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb,"
             " actor_kind, actor_id, object_kind, object_id, object_name, touched)"
-            " VALUES (?, 'ledger', '', '', '{}', ?, ?, 'user', ?, ?, ?, 'x', ?)",
-            (_id(n), at, verb, ADMIN.id, *object, touched),
+            " VALUES (?, ?, '', '', '{}', ?, ?, 'user', ?, ?, ?, 'x', ?)",
+            (_id(n), queue, at, verb, ADMIN.id, *object, touched),
         )
         await connection.executemany(_NAME, [(_id(n), f"a{file:04d}") for file in files])
 
@@ -115,7 +117,7 @@ async def _right(db: Database) -> int:
     assert await held_differences(db) == []
     page = await presses_recent(db, ADMIN)
     assert page == await _from_hidden(db, ADMIN)
-    for narrowed in ({"verb": "tagged"}, {"kind": "asset"}, {"kind": "tag"}):
+    for narrowed in ({"verb": "tagged"}, {"kind": "asset"}, {"kind": "person"}):
         assert await presses_recent(db, ADMIN, **narrowed) == await _from_hidden(  # type: ignore[arg-type]
             db, ADMIN, **narrowed
         )
@@ -173,6 +175,97 @@ async def test_every_write_leaves_what_is_kept_the_record_summed_again(record: D
     ):
         await record.execute(change, named)
         await _right(record)
+
+
+async def test_a_line_tells_its_things_right_after_every_write(record: Database) -> None:
+    """Acts naming people, Sites and tags, on one file and on many, some held by a person besides:
+    recorded, undone, renamed, merged and deleted while files go in and out of Hidden."""
+    chance = random.Random(11)
+    async with record.write() as connection:
+        for n in range(70):
+            await connection.execute(
+                "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
+                (f"p{n:02d}", f"n{n}"),
+            )
+    about = (
+        "INSERT OR IGNORE INTO workbench_decision_subjects (decision_id, kind, subject_id, name)"
+        " VALUES (?, ?, ?, ?)"
+    )
+    acts = 0
+
+    async def acted(files: int, touched: int | None = None) -> None:
+        nonlocal acts
+        named = tuple(chance.sample(range(60), files))
+        done_with = chance.choice(
+            [("tag", f"t{chance.randrange(3)}"), ("asset", f"a{named[0]:04d}")]
+        )
+        at = AT + (acts // 3) * 2 + (acts // 90) * 90_000
+        queue = chance.choice(["ledger", "faces"])
+        await _act(record, acts, at, named, object=done_with, touched=touched, queue=queue)
+        for kind, most in (("person", 70), ("site", 3)):
+            if chance.random() < 0.6:
+                thing = f"{kind[0]}{chance.randrange(most):02d}"
+                name = chance.choice([None, "a", "b", thing])
+                await record.execute(about, (_id(acts), kind, thing, name))
+        acts += 1
+
+    async def changed(statement: str, *bound: object) -> None:
+        await record.execute(statement, bound)
+
+    for _ in range(180):
+        await acted(1)
+    for step in range(48):
+        one, other = _id(chance.randrange(acts)), f"p{chance.randrange(70):02d}"
+        files = chance.sample(range(60), 6)
+        match step % 8:
+            case 0 | 4:
+                await _hide(record, *files)
+            case 1:
+                await _hide(record, *files, hidden=0)
+            case 2:
+                await acted(3, touched=3)
+                await acted(2)
+            case 3:
+                undone = AT if chance.random() < 0.7 else None
+                await changed(
+                    "UPDATE workbench_decisions SET reversed_at = ?, actor_id = nullif(?, '') WHERE id = ?",
+                    undone,
+                    chance.choice(["", ADMIN.id]),
+                    one,
+                )
+            case 5:
+                await changed(
+                    "UPDATE OR IGNORE workbench_decision_subjects SET subject_id = 'p00'"
+                    " WHERE kind = 'person' AND subject_id = ?",
+                    other,
+                )
+                await changed(
+                    "UPDATE workbench_decisions SET object_id = 't0' WHERE object_id = 't1' AND id < ?",
+                    one,
+                )
+            case 6:
+                await changed(
+                    "INSERT INTO person_user_state (person_id, user_id, hidden, updated_at)"
+                    " VALUES (?, ?, 1, 0) ON CONFLICT DO UPDATE SET hidden = 1 - hidden",
+                    other,
+                    ADMIN.id,
+                )
+            case _:
+                await changed("DELETE FROM workbench_decisions WHERE id = ?", one)
+                await changed(
+                    "DELETE FROM workbench_decision_subjects WHERE decision_id = ? AND kind = 'site'",
+                    _id(chance.randrange(acts)),
+                )
+        await _right(record)
+    # Every file a line could name in Hidden, then none.
+    await _hide(record, *range(60))
+    await fill_owed(record)
+    await _right(record)
+    await _hide(record, *range(60), hidden=0)
+    await fill_owed(record)
+    await _right(record)
+    assert await record.fetch_all("SELECT 1 FROM workbench_held_presses") == []
+    assert await record.fetch_all("SELECT 1 FROM workbench_held_things") == []
 
 
 async def test_a_press_on_many_files_is_off_once_the_last_of_them_is_in_hidden(
@@ -350,6 +443,26 @@ async def test_a_start_counts_again_where_a_trigger_went_and_owes_what_was_misse
     async with record.write() as connection:
         await keep_true(connection)
         assert await connection.execute_fetchall(ANY_OWED, ()) == []
+
+
+async def test_the_rows_of_an_older_shape_are_counted_again_behind_the_start(
+    record: Database,
+) -> None:
+    for n in range(6):
+        await _act(record, n, AT + n * 200, (n, n + 1))
+    await _hide(record, 1, 4)
+    shown = await _right(record)
+    async with record.write() as connection:
+        for drop in history_held_presses.HELD_DROPS:
+            await connection.execute(drop)
+        await connection.execute("DROP TABLE workbench_held_things")
+        await connection.execute("ALTER TABLE workbench_held_presses DROP COLUMN untold")
+        await connection.execute("ALTER TABLE workbench_held_presses DROP COLUMN standing")
+        await connection.execute("ALTER TABLE workbench_held_presses DROP COLUMN objects")
+        await connection.execute("ALTER TABLE workbench_held_presses DROP COLUMN files")
+        await initialize_held(connection, 1)
+    await fill_owed(record)
+    assert await _right(record) == shown
 
 
 async def test_a_start_with_every_trigger_in_place_reads_nothing_of_hidden(

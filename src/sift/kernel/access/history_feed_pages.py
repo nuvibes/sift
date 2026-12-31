@@ -15,7 +15,7 @@ from sift.kernel.access.history_held import (
     files_to_walk,
     maybe_held,
 )
-from sift.kernel.access.history_held_presses import COUNTED, KEPT_ANSWERS, acts_counted
+from sift.kernel.access.history_held_presses import COUNTED, KEPT_ANSWERS
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
@@ -346,13 +346,17 @@ SELECT held.press_id, held.acts,
 )
 # Narrowed to one kind, the closings of those presses, and of the presses only some of whose acts are
 # held back, that leave no act naming the kind: `:sure` acts are held back for certain, `:asked` ones
-# the vault is asked of, and any other act not counted in is in sight.
+# the vault is asked of, and any other act not counted in is in sight. A press their files hold whole
+# is off by its own row, and taken off the count once.
 _KEPT_KIND_UNSHOWN = splice(
     """WITH about AS MATERIALIZED (
   SELECT t.id AS id, t.press_id AS press_id
     FROM (SELECT press_id FROM (
             SELECT press_id FROM workbench_held_presses WHERE user_id = :viewer AND whole = 0
-            UNION SELECT value FROM json_each(:presses)) c WHERE {{ABOUT}}) p
+            UNION SELECT value FROM json_each(:presses) WHERE NOT EXISTS (
+              SELECT 1 FROM workbench_held_presses k
+               WHERE k.press_id = value AND k.user_id = :viewer AND k.whole = 1)) c
+           WHERE {{ABOUT}}) p
    CROSS JOIN workbench_decisions t ON t.id = {{CLOSING}}
    WHERE {{ANSWERS}} AND {{KEPT}}
 )
@@ -472,10 +476,8 @@ async def _kept_rows(
     rows, count = await _read_page(database, page, total, {**bound, "unshown": json.dumps(unshown)})
     if rows:
         folded = [str(row["press_id"]) for row in rows if row["first"] != row["id"]]
-        near = await acts_counted(database, str(bound["viewer"]), folded)
-        for press in folded:
-            near |= acts.get(press, {})
-        rows[0]["near"] = json.dumps(list(near.items()))
+        near = [one for press in folded for one in acts.get(press, {}).items()]
+        rows[0] |= {"near": json.dumps(near), "kept": True}
     # A press shut away between the two reads has no act left to say.
     return [row for row in rows if row["id"] is not None], count
 

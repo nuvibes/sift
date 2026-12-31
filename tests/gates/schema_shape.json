@@ -50,7 +50,7 @@
     "viewer_words": 3,
     "watermarks": 9,
     "selections": 1,
-    "workbench_held": 1,
+    "workbench_held": 2,
     "workbench_seen": 1
   },
   "tables": {
@@ -3939,10 +3939,29 @@
         "whole": "integer not null default 0",
         "verb": "text",
         "queue": "text",
-        "under": "text"
+        "under": "text",
+        "untold": "integer not null default 0",
+        "standing": "integer not null default 0",
+        "objects": "integer not null default 0",
+        "files": "integer not null default 0"
       },
       "constraints": [
         "primary key ( press_id , user_id )"
+      ],
+      "options": "without rowid"
+    },
+    "workbench_held_things": {
+      "columns": {
+        "press_id": "text not null",
+        "user_id": "text not null",
+        "about": "integer not null",
+        "kind": "text not null",
+        "thing": "text not null",
+        "acts": "integer not null"
+      },
+      "constraints": [
+        "foreign key ( press_id , user_id ) references workbench_held_presses ( press_id , user_id ) on delete cascade",
+        "primary key ( press_id , user_id , about , kind , thing )"
       ],
       "options": "without rowid"
     },
@@ -4934,6 +4953,7 @@
     "vis_wall_totals_update": "viewer_entity_counts",
     "workbench_held_act_changes": "workbench_decisions",
     "workbench_held_act_goes": "workbench_decisions",
+    "workbench_held_act_stands": "workbench_decisions",
     "workbench_held_file_changes": "workbench_decision_subjects",
     "workbench_held_file_comes": "assets",
     "workbench_held_file_goes": "assets",
@@ -4946,12 +4966,21 @@
     "workbench_held_many_changes": "workbench_held_many",
     "workbench_held_many_in": "workbench_held_many",
     "workbench_held_many_out": "workbench_held_many",
+    "workbench_held_object_moves": "workbench_decisions",
+    "workbench_held_press_about": "workbench_press_subjects",
     "workbench_held_press_changes": "workbench_held_presses",
     "workbench_held_press_grows": "workbench_press_totals",
     "workbench_held_press_in": "workbench_held_presses",
+    "workbench_held_press_not_about": "workbench_press_subjects",
+    "workbench_held_press_with": "workbench_press_objects",
+    "workbench_held_press_without": "workbench_press_objects",
     "workbench_held_row_in": "viewer_assets",
     "workbench_held_row_out": "viewer_assets",
     "workbench_held_row_turns": "viewer_assets",
+    "workbench_held_thing_moves": "workbench_decision_subjects",
+    "workbench_held_thing_named": "workbench_decision_subjects",
+    "workbench_held_thing_spent": "workbench_held_things",
+    "workbench_held_thing_unnamed": "workbench_decision_subjects",
     "workbench_press_arrives": "workbench_decisions",
     "workbench_press_goes": "workbench_decisions",
     "workbench_press_moves": "workbench_decisions",

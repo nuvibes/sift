@@ -178,14 +178,15 @@ register_schema_invariant("workbench_presses", keep_presses)
 async def initialize_held(connection: Connection, on_disk: int) -> None:
     """What each User's Hidden holds back from each press: owed whole, and counted behind the
     start a page per write (`history_held_presses.fill_owed`)."""
-    if on_disk < 1:
+    if on_disk < 2:
+        await history_held_presses.drop_older(connection)
         await history_held_presses.keep_true(connection)
 
 
 # A part of its own: it is kept from other parts' tables, which come up after the record.
 register_schema_initializer(
     "workbench_held",
-    1,
+    2,
     initialize_held,
     depends_on=[COMPONENT, "visibility", "gone_from_hidden"],
     baseline=1,

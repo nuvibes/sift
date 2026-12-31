@@ -19,7 +19,7 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.history_events import _FILTERED, DEFAULT_LIMIT, NOTHING_HIDDEN
 from sift.kernel.access.history_feed import Press, presses_recent
-from sift.kernel.access.history_held_presses import held_differences
+from sift.kernel.access.history_held_differences import held_differences
 from sift.kernel.access.history_press_totals import totals_differences
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database, statement_budget
