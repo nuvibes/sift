@@ -695,6 +695,79 @@ BUILT: dict[str, Builder] = {
 }
 
 
+#: Whether a card has anything to say with these figures, without its words.
+Asked = Callable[[Figures, Recipe, Period, date], bool]
+
+
+def _any_of(figures: Figures, *names: str) -> bool:
+    return any(figures.get(name, 0) > 0 for name in names)
+
+
+def _any_when(figures: Figures, recipe: Recipe, period: Period, today: date) -> bool:
+    if not _any_of(figures, *_HOUR_FIGURES):
+        return False
+    return period.kind is PeriodKind.DAY or (
+        _any_of(figures, source("viewed_ms")) and _any_of(figures, *_WEEKDAY_FIGURES)
+    )
+
+
+def _any_compared(figures: Figures, recipe: Recipe, period: Period, today: date) -> bool:
+    if not recipe.compares or not _any_of(figures, source("viewed_ms")):
+        return False
+    if period.kind is PeriodKind.DAY:
+        days = figures.get(source("days", scope=USUAL), 0)
+        return figures.get(source("viewed_ms", scope=USUAL), 0) >= max(days, 1)
+    before = period.previous()
+    return (
+        _any_of(figures, source("viewed_ms", before=True))
+        and not period.first <= today <= period.last
+        and not before.first <= today <= before.last
+    )
+
+
+def _names_a(kind: str, least: int = 1) -> Asked:
+    def names(figures: Figures, recipe: Recipe, period: Period, today: date) -> bool:
+        return sum(1 for one in recipe.named if one.kind == kind) >= least
+
+    return names
+
+
+def _any_figure(*metrics: str) -> Asked:
+    names = tuple(source(metric) for metric in metrics)
+
+    def counted(figures: Figures, recipe: Recipe, period: Period, today: date) -> bool:
+        return _any_of(figures, *names)
+
+    return counted
+
+
+_HOUR_FIGURES = tuple(source("viewed_ms:hour", hour) for hour in _HOURS)
+_WEEKDAY_FIGURES = tuple(source("viewed_ms:weekday", day) for day in _WEEKDAYS)
+
+#: The cards most recaps hold, each with its builder's own yes or no.
+SAYS: dict[str, Asked] = {
+    "headline": _any_figure("viewed_ms"),
+    "compared": _any_compared,
+    "top_person": _names_a("person"),
+    "top_five": _names_a("person", 2),
+    "top_site": _names_a("site"),
+    "top_tag": _names_a("tag"),
+    "top_song": _names_a("song"),
+    "when": _any_when,
+    "sift_did": _any_figure("files_added", "faces_named", "files_filed", "decided"),
+    "rated": _any_figure("rated", "starred"),
+    "closing": lambda *_: True,
+}
+
+
+def says(kind: str, figures: Figures, recipe: Recipe, period: Period, today: date) -> bool:
+    """Whether this card has anything true to say, asked of its builder where it is a rare one."""
+    asked = SAYS.get(kind)
+    if asked is None:
+        return BUILT[kind](figures, recipe, period, today) is not None
+    return asked(figures, recipe, period, today)
+
+
 BUILDERS: dict[str, Builder] = {kind: _voiced(kind, build) for kind, build in BUILT.items()}
 
 

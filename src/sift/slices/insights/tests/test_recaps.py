@@ -10,6 +10,7 @@ with 6 of them hers, and the recap is opened in the three vault states.
 from __future__ import annotations
 
 import json
+import random
 from datetime import date, timedelta
 
 import pytest
@@ -18,7 +19,15 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.access.sentences import text_of
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.wire import HistoryPiece
-from sift.slices.insights import path, recaps, recaps_draw, recaps_periods, recaps_recipes, store
+from sift.slices.insights import (
+    path,
+    recaps,
+    recaps_cards,
+    recaps_draw,
+    recaps_periods,
+    recaps_recipes,
+    store,
+)
 from sift.slices.insights.metrics import METRICS_VERSION
 from sift.slices.insights.recaps import PeriodKind, due, period_of
 from sift.slices.insights.recaps_models import NamedThing, Recap, RecapCard, RecapHead, Recipe
@@ -497,6 +506,46 @@ async def test_the_list_counts_its_cards_without_saying_them(
     listed = [await recaps.heads(world.db, one, today=OCTOBER_FIRST) for one in readers]
     assert [heads[0].cards for heads, _ in listed] == shown
     assert len(set(shown)) > 1
+
+
+@pytest.mark.parametrize("kind", sorted(recaps_cards.SAYS))
+def test_a_counted_card_is_there_exactly_when_its_builder_says_something(kind: str) -> None:
+    chance = random.Random(kind)
+    figures_of = [
+        recaps.source(metric, key)
+        for metric, keys in {
+            "viewed_ms": ("",),
+            "viewed_ms:hour": ("00", "13", "23"),
+            "viewed_ms:weekday": ("0", "6"),
+            "files_added": ("",),
+            "faces_named": ("",),
+            "files_filed": ("",),
+            "decided": ("",),
+            "rated": ("",),
+            "starred": ("",),
+        }.items()
+        for key in keys
+    ]
+    figures_of += [
+        recaps.source("viewed_ms", before=True),
+        recaps.source("viewed_ms", scope=recaps.USUAL),
+        recaps.source("days", scope=recaps.USUAL),
+    ]
+    answers = set()
+    for _ in range(2_000):
+        figures = {name: chance.choice((0, 0, 1, 30, 90_000)) for name in figures_of}
+        named = [
+            NamedThing(kind=chance.choice(("person", "site", "tag", "song")), id=str(n), name="Ava")
+            for n in range(chance.randrange(4))
+        ]
+        recipe = Recipe(sources=figures, named=named, compares=chance.random() < 0.8)
+        first = recaps.period_of(chance.choice(list(recaps.PeriodKind)), OCTOBER_FIRST)
+        period = chance.choice((first, first.previous(), first.previous().previous()))
+        asked = (figures, recipe, period, OCTOBER_FIRST)
+        there = recaps_cards.SAYS[kind](*asked)
+        assert there == (recaps_cards.BUILT[kind](*asked) is not None), (figures, recipe, period)
+        answers.add(there)
+    assert answers == ({True} if kind == "closing" else {True, False})
 
 
 async def test_a_source_is_read_apart_once_however_many_recaps_keep_it(

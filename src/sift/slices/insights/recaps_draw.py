@@ -61,12 +61,12 @@ from sift.slices.insights.models import Bar, BarPart, Chart, NamedRow, cover_of
 from sift.slices.insights.path import achievement_head
 from sift.slices.insights.recaps_cards import (
     BUILDERS,
-    BUILT,
     FILE_METRICS,
     Said,
     _figure_names,
     _said,
     _spans,
+    says,
     span_of,
 )
 from sift.slices.insights.recaps_models import (
@@ -214,11 +214,9 @@ def _draw_cards(
             figures = {name: _without_hidden(hidden, name, n) for name, n in figures.items()}
         if taken:
             figures = {**figures, **dict.fromkeys(taken, 0)}
-        if counting:
-            words = BUILT[card.kind](figures, recipe, period, today)
-            drawn = None if words is None else _stub(card.kind)
-        else:
-            drawn = _spoken(card.kind, figures, recipe, period, today, {} if locked else hidden)
+        shown = {} if locked else hidden
+        say = _counted if counting else _spoken
+        drawn = say(card.kind, figures, recipe, period, today, shown)
         if drawn is None:
             # Nothing true left to say once the hidden part is out. The O card is absent in both
             # modes; any other card is a locked tile in placeholder mode, so that mode's gap is
@@ -250,6 +248,18 @@ def _top_picture(cards: list[RecapCard]) -> None:
     top = next((shown[kind] for kind in _TOP_FILE if kind in shown), None)
     if closing is not None and top is not None:
         closing.cover = top.rows[0].cover if top.rows else top.cover
+
+
+def _counted(
+    kind: str,
+    figures: Mapping[str, int],
+    recipe: Recipe,
+    period: Period,
+    today: date,
+    _hidden: Mapping[str, int],
+) -> RecapCard | None:
+    """The card `_spoken` answers, blank."""
+    return _stub(kind) if says(kind, figures, recipe, period, today) else None
 
 
 def _spoken(
