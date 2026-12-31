@@ -341,14 +341,6 @@
     "80000": 0
    }
   },
-  "create:-#21ceb0d2": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 32,
-    "80000": 32
-   },
-   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
-  },
   "create:-#289d6645": {
    "stage": "db.write",
    "steps": {
@@ -412,6 +404,13 @@
     "80000": 0
    }
   },
+  "create:-#50faefea": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
   "create:-#534a44c8": {
    "stage": "db.write",
    "steps": {
@@ -420,13 +419,6 @@
    }
   },
   "create:-#53a1da4b": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 0,
-    "80000": 0
-   }
-  },
-  "create:-#5ad614be": {
    "stage": "db.write",
    "steps": {
     "20000": 0,
@@ -453,6 +445,14 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "create:-#7cda2fd1": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the connection's own table for one batch, made where it is not there yet"
   },
   "create:-#81a2cc66": {
    "stage": "db.write",
@@ -525,6 +525,20 @@
    }
   },
   "create:-#d2555e96": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
+  "create:-#e074b3b5": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
+  "create:-#e30eb332": {
    "stage": "db.write",
    "steps": {
     "20000": 0,
@@ -650,7 +664,7 @@
    "stage": "db.write",
    "steps": {
     "20000": 111424,
-    "80000": 174048
+    "80000": 151648
    },
    "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: the file's own delete, with the triggers that keep the counts; and nothing indexes the file a song was carried over from, so each deleted file reads song_files whole: a debt, not a decision; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 10,752 steps more; and nothing indexes the file a save is of, so each deleted file reads every save, which the made library now has: most of 24,416 steps more: a debt, not a decision"
   },
@@ -1313,6 +1327,22 @@
     "80000": 16
    }
   },
+  "delete:workbench_held_again#59bb42fa": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "as a write ends, what Hidden holds back of each press it named to be summed again is summed whole; the walk's hide names none: the list of them emptied"
+  },
+  "delete:workbench_held_asked#d50d2e50": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "as a write ends, the answers kept for that write alone are emptied"
+  },
   "delete:workbench_held_files#83889804": {
    "stage": "db.write",
    "steps": {
@@ -1321,11 +1351,19 @@
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, counted out"
   },
+  "delete:workbench_held_many#4c13ddb9": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "as a write ends, what Hidden holds back of each press it named to be summed again is summed whole; the walk's hide names none: the old rows of its acts on many files taken away"
+  },
   "delete:workbench_held_many#a8c6df50": {
    "stage": "db.write",
    "steps": {
-    "20000": 15664,
-    "80000": 16320
+    "20000": 1472,
+    "80000": 1696
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, the acts on many files none of them is left in"
   },
@@ -1336,6 +1374,30 @@
     "80000": 20032
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, paid"
+  },
+  "delete:workbench_held_presses#5ac71788": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "as a write ends, what Hidden holds back of each press it named to be summed again is summed whole; the walk's hide names none: its old sums taken away"
+  },
+  "delete:workbench_held_things#0f23fccd": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "as a write ends, what Hidden holds back of each press it named to be summed again is summed whole; the walk's hide names none: the things' old rows taken away"
+  },
+  "delete:workbench_held_things#4b0731d8": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 1328,
+    "80000": 1408
+   },
+   "why": "what a User's hidden files hold back of each press in App History, kept with the press: the files' own rows, taken away as they go into Hidden: by the acts on one page of files"
   },
   "delete:workbench_seen_acts#1ea01f29": {
    "stage": "db.write",
@@ -1755,6 +1817,13 @@
    },
    "why": "scanning a folder: a page or a row at a time; each copy written also asks which large moves wait for its file, about 1,800 of the 3,600 steps more; the rest came with the changes since the last record, not traced to one"
   },
+  "insert:asset_probes#6f50b50a@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32
+   },
+   "why": "a reading kept for one file, a row a write: only the smaller library has files on the disk among the oldest 250"
+  },
   "insert:asset_tags#6687227f": {
    "stage": "db.write",
    "steps": {
@@ -1875,6 +1944,22 @@
     "80000": 278704
    },
    "why": "rebuilding the search index and scanning a folder: a page or a row at a time"
+  },
+  "insert:backlog_counts#b82517d2": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 320,
+    "80000": 320
+   },
+   "why": "the sums of one page of files for a kept count, a row a kind and a term"
+  },
+  "insert:backlog_files#d9fa6ccb": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 15200,
+    "80000": 15200
+   },
+   "why": "what each file of one page is still owed, kept a row a file, 500 a page"
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -2220,6 +2305,22 @@
    },
    "why": "surveying what can be tidied: a page or a row at a time"
   },
+  "insert:viewer_entity_counts#f6381c59": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 595360
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the sums of one batch of files gained, added to the counts of each thing those files are under",
+   "per": "library"
+  },
+  "insert:viewer_pair_counts#c5152cbf": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 95616
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the sums of one batch of files gained, added to the counts of each two things those files are under",
+   "per": "library"
+  },
   "insert:viewer_stats#0731ca64": {
    "stage": "db.write",
    "steps": {
@@ -2252,6 +2353,13 @@
     "80000": 32
    },
    "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "insert:viewer_stats#12b189de": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 48
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the sums of one batch of files gained, added to the User's own totals: one row"
   },
   "insert:viewer_stats#da05262c": {
    "stage": "db.write",
@@ -2355,8 +2463,8 @@
   "insert:visibility_step_fold#006827f2": {
    "stage": "db.write",
    "steps": {
-    "20000": 1704912,
-    "80000": 1070352
+    "20000": 306752,
+    "80000": 293456
    },
    "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again"
   },
@@ -2451,11 +2559,11 @@
    "why": "what a large hide or share still owes the counts, added up by thing: the sums of one batch kept in one write, 5,000 files at most and fewer where a write runs long",
    "per": "library"
   },
-  "insert:visibility_summing#ff8cb006": {
+  "insert:visibility_summing#f6cadd5f": {
    "stage": "db.write",
    "steps": {
-    "20000": 140112,
-    "80000": 165008
+    "20000": 148608,
+    "80000": 175008
    },
    "why": "what a large hide or share still owes the counts, added up by thing: one batch listed for its write, 5,000 files at most"
   },
@@ -2493,18 +2601,18 @@
   "insert:workbench_decision_subjects#f50f81e1": {
    "stage": "db.write",
    "steps": {
-    "20000": 2128,
-    "80000": 2128
+    "20000": 3872,
+    "80000": 3872
    },
-   "why": "each thing an act is about, one row a write; a file is also counted to its press for whoever has it in Hidden, the same few seeks however many files are hidden"
+   "why": "each thing an act is about, one row a write: some 390 steps a file, however many the act is on, as what Hidden holds back of its press is kept with it"
   },
   "insert:workbench_decision_subjects#f50f81e1@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 5296,
-    "80000": 8896
+    "20000": 10384,
+    "80000": 25296
    },
-   "why": "each thing an act is about, one row a write; a file is also counted to its press for whoever has it in Hidden, a few seeks a file: by how many of the files named are hidden",
+   "why": "each thing an act is about, one row a write, 25 files a page here: some 360 steps a file and 510 once a file of the press is in Hidden, however many the press is on; the dearest page is the one with two such files, which only the larger library has",
    "per": "library"
   },
   "insert:workbench_decisions#414ed260": {
@@ -2518,10 +2626,10 @@
   "insert:workbench_decisions#414ed260@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 2304,
-    "80000": 2304
+    "20000": 2832,
+    "80000": 2832
    },
-   "why": "deleting face data: a page or a row at a time; several large moves can wait together, and each row written now asks which wait for its files: 480 steps more"
+   "why": "each act a pass writes, a row at a time: it also asks which large moves wait for its files, and an act given its press keeps what Hidden holds back of it, 528 steps of the 2,832"
   },
   "insert:workbench_held_files#69b56e31": {
    "stage": "db.write",
@@ -2531,37 +2639,85 @@
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, counted in"
   },
+  "insert:workbench_held_many#9c9f7609": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 128,
+    "80000": 128
+   },
+   "why": "as a write ends, what Hidden holds back of each press it named to be summed again is summed whole; the walk's hide names none: its acts on many files, by the file they were done with"
+  },
   "insert:workbench_held_many#ac967985": {
    "stage": "db.write",
    "steps": {
-    "20000": 5024,
-    "80000": 5024
+    "20000": 384,
+    "80000": 368
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, the acts on many files done with one of them"
   },
   "insert:workbench_held_many#cdf7182b": {
    "stage": "db.write",
    "steps": {
-    "20000": 8496,
-    "80000": 9008
+    "20000": 1584,
+    "80000": 1904
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, the acts on many files that name them"
   },
-  "insert:workbench_held_presses#88dc4910": {
+  "insert:workbench_held_many#ce058343": {
    "stage": "db.write",
    "steps": {
-    "20000": 41392,
-    "80000": 45936
+    "20000": 48,
+    "80000": 48
    },
-   "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, their acts added to or taken from each press"
+   "why": "as a write ends, what Hidden holds back of each press it named to be summed again is summed whole; the walk's hide names none: its acts on many files, by the files they name"
   },
-  "insert:workbench_held_presses#a8abdf17": {
+  "insert:workbench_held_presses#dccfdb09": {
    "stage": "db.write",
    "steps": {
-    "20000": 41392,
-    "80000": 45056
+    "20000": 1088,
+    "80000": 1120
    },
-   "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, their acts added to or taken from each press"
+   "why": "what a User's hidden files hold back of each press in App History, kept with the press: the sums of one page of files that go into Hidden or come out, one row a press"
+  },
+  "insert:workbench_held_presses#e32002b0": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 128,
+    "80000": 128
+   },
+   "why": "as a write ends, what Hidden holds back of each press it named to be summed again is summed whole; the walk's hide names none: its sums, a row a User"
+  },
+  "insert:workbench_held_things#4ca32cb8": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 2048,
+    "80000": 2192
+   },
+   "why": "what a User's hidden files hold back of each press in App History, kept with the press: the files' own rows, kept again as they come out of Hidden beside another still in it: by the acts on one page of files"
+  },
+  "insert:workbench_held_things#5c99c21e": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 192,
+    "80000": 192
+   },
+   "why": "as a write ends, what Hidden holds back of each press it named to be summed again is summed whole; the walk's hide names none: how many acts name each thing"
+  },
+  "insert:workbench_held_things#9e08565c": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 23648,
+    "80000": 30896
+   },
+   "why": "what a User's hidden files hold back of each press in App History, kept with the press: how many acts of one page of files name each other thing, as those files go into Hidden"
+  },
+  "insert:workbench_held_things#c7541bd7": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 36400,
+    "80000": 44752
+   },
+   "why": "what a User's hidden files hold back of each press in App History, kept with the press: how many acts of one page of files name each other thing, taken off as those files come out of Hidden"
   },
   "insert:workbench_seen_presses#75480052": {
    "stage": "db.write",
@@ -2867,10 +3023,10 @@
   "select:asset_locations#2a78ee47": {
    "stage": "db.write",
    "steps": {
-    "20000": 43040,
-    "80000": 43040
+    "20000": 242704,
+    "80000": 243440
    },
-   "why": "a count the Tasks page prints, built once a page of files at a time and kept as rows from then on"
+   "why": "a count the Tasks page prints, built once a page of files at a time and kept as rows from then on: every task's own terms for 500 files (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
   },
   "select:asset_locations#34646e2b": {
    "stage": "db.read",
@@ -2891,10 +3047,10 @@
   "select:asset_locations#4cef1b74": {
    "stage": "db.write",
    "steps": {
-    "20000": 7024,
-    "80000": 7024
+    "20000": 26624,
+    "80000": 26624
    },
-   "why": "the Smart Search pane's waiting count builds its kept term a page at a time, the files given up on left out by a seek each: priced by the page"
+   "why": "the Smart Search pane's waiting count builds its kept term a page at a time, a few seeks a file (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
   },
   "select:asset_locations#63c0aa2f": {
    "stage": "db.write",
@@ -2919,10 +3075,10 @@
   "select:asset_locations#8b6caba7": {
    "stage": "db.write",
    "steps": {
-    "20000": 7024,
-    "80000": 7024
+    "20000": 36912,
+    "80000": 36912
    },
-   "why": "a kept count being built behind Smart Search's status: the count's terms worked out for 500 files a write (kernel/content/backlog.py _build), in a task behind the answer; flat a page, and the pages are the library's, once for a count nobody had asked for"
+   "why": "the watermark count's terms worked out for 500 files a write, in a task behind the answer; flat a page (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
   },
   "select:asset_locations#8bfca67c@pass": {
    "stage": "db.write",
@@ -3026,10 +3182,10 @@
   "select:asset_locations#dd06ed2e": {
    "stage": "db.write",
    "steps": {
-    "20000": 6016,
-    "80000": 6016
+    "20000": 10912,
+    "80000": 10912
    },
-   "why": "the files with a copy that are read, built once a page of files at a time and kept as rows from then on"
+   "why": "the files with a copy that are read, built once a page of files at a time and kept as rows from then on (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
   },
   "select:asset_locations#de0245e3@pass": {
    "stage": "db.read",
@@ -3273,8 +3429,8 @@
   "select:assets#076a677d": {
    "stage": "db.read",
    "steps": {
-    "20000": 420000,
-    "80000": 1680000
+    "20000": 8000,
+    "80000": 32000
    },
    "scans": [
     "assets"
@@ -3382,13 +3538,13 @@
   "select:assets#82c03348": {
    "stage": "db.read",
    "steps": {
-    "20000": 60000,
-    "80000": 240000
+    "20000": 158000,
+    "80000": 632000
    },
    "scans": [
     "assets"
    ],
-   "why": "how many files have a copy and are read, out of which each pass says its share: reads every file, a debt, not a decision",
+   "why": "how many files have a copy and are read, out of which each pass says its share: reads every file (the walk's library now has its files read, as a real one has, so the terms after that are asked): a debt, not a decision",
    "per": "library"
   },
   "select:assets#925e3616@pass": {
@@ -3402,13 +3558,13 @@
   "select:assets#a524eaaf": {
    "stage": "db.read",
    "steps": {
-    "20000": 60000,
-    "80000": 240000
+    "20000": 79600,
+    "80000": 318400
    },
    "scans": [
     "assets"
    ],
-   "why": "how many files creating every thumbnail again would touch, asked once as Maintenance opens: every file is read, 17 ms at 80,000: a debt, not a decision",
+   "why": "how many files creating every thumbnail again would touch, asked once as Maintenance opens: every file is read (the walk's library now has its files read, as a real one has, so the terms after that are asked): a debt, not a decision",
    "per": "library"
   },
   "select:assets#b4810a9f": {
@@ -3449,13 +3605,13 @@
   "select:assets#cd2e4807@pass": {
    "stage": "db.read",
    "steps": {
-    "20000": 60016,
-    "80000": 240016
+    "20000": 377632,
+    "80000": 1499584
    },
    "scans": [
     "assets"
    ],
-   "why": "a start asks which files were never measured: with none, every file is read once, in the order they lie on the disk; it grows with the library: a debt, not a decision",
+   "why": "a start asks which read files have no kept reading: every file is looked at once and the oldest 250 are kept; it grows with the library (the walk's library now has its files read, as a real one has, so the terms after that are asked): a debt, not a decision",
    "per": "library"
   },
   "select:assets_fts_rows#77e4bd50@pass": {
@@ -3495,9 +3651,10 @@
   "select:backlog_files#234c6af5": {
    "stage": "db.write",
    "steps": {
-    "20000": 4016,
-    "80000": 4016
-   }
+    "20000": 5984,
+    "80000": 5984
+   },
+   "why": "what is kept of one page of files, read before it is counted anew: by index, 500 a page (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -4947,6 +5104,14 @@
    },
    "why": "new to the record, or written again since: asked by admin GET /api/jobs"
   },
+  "select:json_each#1ae3d3ed": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "what a User's hidden files hold back of each press in App History, kept with the press: read for the presses on one page of App History, one row a press"
+  },
   "select:json_each#39e1cd9a": {
    "stage": "db.read",
    "steps": {
@@ -4972,6 +5137,15 @@
     "80000": 112
    },
    "why": "first asked by GET /api/faces/groups: before, the walk did not"
+  },
+  "select:json_each#42489459": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 320,
+    "80000": 880
+   },
+   "why": "what a User's hidden files hold back of each press in App History, kept with the press: the things they name, read for the presses on one page of App History: by the things those presses name that a hidden file holds back",
+   "per": "library"
   },
   "select:json_each#495068dd": {
    "stage": "db.write",
@@ -5021,14 +5195,6 @@
     "80000": 96
    },
    "why": "the kind column for anybody but an admin, read from their own kept counts, led from them to each kind; flat with the library"
-  },
-  "select:json_each#68d5c65e": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 16,
-    "80000": 16
-   },
-   "why": "App History keeps how much of each press a User's hidden files hold back: which of the page's presses have an act held"
   },
   "select:json_each#70c5704c": {
    "stage": "db.read",
@@ -5190,9 +5356,10 @@
   "select:json_each#f0dd109c": {
    "stage": "db.write",
    "steps": {
-    "20000": 75984,
-    "80000": 75984
-   }
+    "20000": 84048,
+    "80000": 84048
+   },
+   "why": "which triggers a start finds out of their order, each looked up in the schema: ten more triggers than when this was recorded"
   },
   "select:json_each#f6b05176@pass": {
    "stage": "db.read",
@@ -5308,6 +5475,14 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:merging#ee14b889": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "whether a merge still moves files to this Person or Site, for the line beside its count: by the merges into it, by index"
   },
   "select:merging#f64c6275": {
    "stage": "db.read",
@@ -5822,14 +5997,13 @@
     "80000": 0
    }
   },
-  "select:save_log#e5a563d0": {
+  "select:save_log#1c200d4b": {
    "stage": "db.read",
    "steps": {
-    "20000": 15120,
-    "80000": 59520
+    "20000": 656,
+    "80000": 656
    },
-   "why": "a page of the Saves list with its total beside each row, so every save is read; one save for every 50 files of the made library, 5 ms at 1,600 of them: a debt, not a decision",
-   "per": "library"
+   "why": "a page of the Saves list read off its own index, newest first, with the total counted apart"
   },
   "select:saved_searches#3830d256": {
    "stage": "db.read",
@@ -6418,10 +6592,10 @@
   "select:sqlite_master#a6fc32d6": {
    "stage": "db.write",
    "steps": {
-    "20000": 7744,
-    "80000": 7744
+    "20000": 8800,
+    "80000": 8800
    },
-   "why": "the schema read at the start names two more tables, nine more triggers and 105 more views: the files a reader is owed after a share or a hide over many files, and the kept count by who enriched a file"
+   "why": "the schema read at the start: the tables, indexes, triggers and views a library has, the same at both sizes; ten more triggers and a table since, for what Hidden holds back of a press"
   },
   "select:sqlite_master#adff5704": {
    "stage": "db.read",
@@ -7880,7 +8054,7 @@
     "20000": 0,
     "80000": 0
    },
-   "why": "a write that lands while a page of the kept counts is read says which files it touched, so the page is dropped if it holds one: by the files that write touched",
+   "why": "a write that lands while a batch or a page of the kept counts is read says which files it touched, so what was read is dropped if it holds one: by the files that write touched",
    "per": "library"
   },
   "select:visibility_owed#5f4adeaa": {
@@ -7898,6 +8072,24 @@
     "80000": 9024
    },
    "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "select:visibility_owed#6dddd0d4": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 8240,
+    "80000": 129808
+   },
+   "why": "how many files a large share, hide or move still has to update, for its row on Activity: counted anew as its pages go, by the files left: a debt, not a decision",
+   "per": "library"
+  },
+  "select:visibility_owed#6dddd0d4@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 9392,
+    "80000": 9936
+   },
+   "why": "how many files a large share, hide or move still has to update, for its row on Activity: by the files left",
+   "per": "library"
   },
   "select:visibility_owed#8f89a5dc": {
    "stage": "db.write",
@@ -7918,8 +8110,8 @@
   "select:visibility_owed#ae3d2ee6": {
    "stage": "db.write",
    "steps": {
-    "20000": 7024,
-    "80000": 7024
+    "20000": 1776,
+    "80000": 1776
    },
    "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again",
    "per": "folder"
@@ -7927,8 +8119,8 @@
   "select:visibility_owed#ae3d2ee6@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 7024,
-    "80000": 7024
+    "20000": 1776,
+    "80000": 1776
    },
    "why": "deleting face data and scanning a folder: a page or a row at a time"
   },
@@ -8142,13 +8334,20 @@
    },
    "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
   },
-  "select:visibility_summing#8e3a6b30": {
+  "select:visibility_summing#0dd3f9c0": {
    "stage": "db.write",
    "steps": {
-    "20000": 42480,
-    "80000": 50016
+    "20000": 93424,
+    "80000": 110016
    },
-   "why": "what a large hide or share still owes the counts, added up by thing: whether every file of one batch is still owed as it was read"
+   "why": "what a large hide or share still owes the counts, added up by thing: whether every file of one batch is still owed as it was read, asked before its sums are written"
+  },
+  "select:visibility_summing#db42626c": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 126992
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: whether every file of one batch gained is still owed as it was read, asked before its sums are written"
   },
   "select:visibility_undecided#4dc2c78d": {
    "stage": "db.write",
@@ -8421,39 +8620,29 @@
    },
    "why": "How many rows of History name the one going, as what an act was done with and as what it was about: asked once as a merge starts, to choose its task and size its pages of acts. Two indexed counts"
   },
-  "select:workbench_held_again#e8a3928d": {
+  "select:workbench_held_again#60659dd2": {
    "stage": "db.write",
    "steps": {
     "20000": 16,
     "80000": 16
    },
-   "why": "App History keeps how much of each press a User's hidden files hold back: whether any press is to be summed again, asked as a write ends"
+   "why": "whether the write that ends leaves a press to sum again or an answer kept for that write: at most one row, asked of every write"
   },
-  "select:workbench_held_again#e8a3928d@pass": {
+  "select:workbench_held_again#60659dd2@pass": {
    "stage": "db.write",
    "steps": {
     "20000": 16,
     "80000": 16
    },
-   "why": "App History keeps how much of each press a User's hidden files hold back: whether any press is to be summed again, asked as a write ends"
+   "why": "whether the write that ends leaves a press to sum again or an answer kept for that write: at most one row, asked of every write"
   },
-  "select:workbench_held_files#79ca0bec": {
-   "stage": "db.read",
+  "select:workbench_held_files#fa4117c7": {
+   "stage": "db.write",
    "steps": {
-    "20000": 352,
-    "80000": 1376
+    "20000": 39472,
+    "80000": 43680
    },
-   "why": "App History keeps how much of each press a User's hidden files hold back: whether the viewer has fewer files counted in than a press of the page has acts; it stops at that many: a debt, not a decision",
-   "per": "library"
-  },
-  "select:workbench_held_files#df521935": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 2080,
-    "80000": 8016
-   },
-   "why": "App History keeps how much of each press a User's hidden files hold back: the acts held in the page's presses that have more acts than the viewer has hidden files, found from those files; by the hidden files, never more than those presses' acts: a debt, not a decision",
-   "per": "library"
+   "why": "what a User's hidden files hold back of each press in App History, kept with the press: the acts on one page of files that go into Hidden or come out, each read once"
   },
   "select:workbench_held_owed#48ec8a51": {
    "stage": "db.write",
@@ -8486,14 +8675,6 @@
     "80000": 128
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: whether a write left more than it counts itself"
-  },
-  "select:workbench_press_totals#03f4676c": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 16,
-    "80000": 16
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/ledger"
   },
   "select:workbench_press_totals#075d4a74": {
    "stage": "db.read",
@@ -8689,6 +8870,13 @@
     "80000": 16
    },
    "why": "scanning a folder: a page or a row at a time"
+  },
+  "update:assets#a99df940@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 6768
+   },
+   "why": "what a reading says of one file, a row a write, with the triggers of the columns it names; the same at both sizes"
   },
   "update:assets#b1507260@pass": {
    "stage": "db.write",
@@ -9293,6 +9481,13 @@
    },
    "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
   },
+  "update:viewer_entity_counts#0c83dd25": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 4048
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the newest file of each folder a batch of files gained is in, moved where the batch holds a newer one"
+  },
   "update:viewer_entity_counts#591c6b58": {
    "stage": "db.write",
    "steps": {
@@ -9318,6 +9513,13 @@
    },
    "why": "what a large hide or share still owes the counts, added up by thing: one page of sums moved into the counts, 1,000 at most",
    "per": "library"
+  },
+  "update:viewer_entity_counts#d8fbe40c": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 4048
+   },
+   "why": "what a large hide or share still owes the counts, added up by thing: the newest file shown of each folder a batch of files gained is in, moved where the batch holds a newer one"
   },
   "update:viewer_pair_counts#5551c15c": {
    "stage": "db.write",
@@ -9362,10 +9564,10 @@
   "update:visibility_owed#965fdc7c": {
    "stage": "db.write",
    "steps": {
-    "20000": 16,
-    "80000": 85248
+    "20000": 16992,
+    "80000": 20016
    },
-   "why": "what a large hide or share still owes the counts, added up by thing: the files of one batch that are still owed, 5,000 at most",
+   "why": "what a large hide or share still owes the counts, added up by thing: the files of one batch marked as counted, 5,000 at most; a batch is half full or so at one size and not at the other",
    "per": "library"
   },
   "update:visibility_owed#a2591d60": {
@@ -9388,10 +9590,10 @@
   "update:workbench_decision_subjects#fa04fe38": {
    "stage": "db.write",
    "steps": {
-    "20000": 7216,
-    "80000": 4848
+    "20000": 16912,
+    "80000": 11344
    },
-   "why": "The same write a merge already made as its last (the acts about the one going follow it to the one kept, the merge's own event apart); each act moved now carries its counts with it, so the press is no longer summed again after it"
+   "why": "the acts about the one a merge lets go follow it to the one kept, the merge's own event apart: each carries its counts with it, and what Hidden holds back of its press moves too, by the acts moved"
   },
   "update:workbench_decisions#102601af@pass": {
    "stage": "db.write",
@@ -9421,16 +9623,16 @@
   "update:workbench_held_many#1cbe028a": {
    "stage": "db.write",
    "steps": {
-    "20000": 8496,
-    "80000": 8912
+    "20000": 1184,
+    "80000": 1408
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, the acts on many files that name them"
   },
   "update:workbench_held_many#715808af": {
    "stage": "db.write",
    "steps": {
-    "20000": 5024,
-    "80000": 5024
+    "20000": 368,
+    "80000": 368
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, the acts on many files done with one of them"
   },
@@ -9983,8 +10185,8 @@
   "with:json_each#2e6195a2": {
    "stage": "db.read",
    "steps": {
-    "20000": 8320,
-    "80000": 20160
+    "20000": 4816,
+    "80000": 5024
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: what is held of each press on the page is taken off its totals; by the acts held in those presses: a debt, not a decision",
    "per": "library"
@@ -10682,14 +10884,6 @@
    },
    "why": "the Collections whose name holds what was typed: by the names of that list, the same at both sizes"
   },
-  "with:json_each#6df48066": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 10464,
-    "80000": 10976
-   },
-   "why": "what each press of the page was done with and about: one act done with each kind of thing is now in the made library"
-  },
   "with:json_each#70ae8bbe": {
    "stage": "db.read",
    "steps": {
@@ -11091,14 +11285,6 @@
    },
    "why": "the People whose name holds what was typed: every person is read with their counts for one page of them, so by the people: a debt, not a decision",
    "per": "library"
-  },
-  "with:json_each#a17cb8dd": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 2448,
-    "80000": 2784
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/ledger"
   },
   "with:json_each#a1d2e61a": {
    "stage": "db.read",
@@ -11954,6 +12140,14 @@
    },
    "why": "The panel page with Sharing status on it, asked by the ledger for the first time; the columns beside Sharing status are as they were."
   },
+  "with:json_each#fb9a674b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 12016,
+    "80000": 12096
+   },
+   "why": "the few things each press on a page of App History lists, off the press's own totals: by the lines of the page"
+  },
   "with:json_each#fc4171bc": {
    "stage": "db.read",
    "steps": {
@@ -11962,6 +12156,14 @@
    },
    "why": "the View status column's part-way count reads the viewer's own positions once in place of a read per file; replaces a statement that also grew with what the viewer opened",
    "per": "viewer"
+  },
+  "with:json_each#fc55493d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1696,
+    "80000": 1712
+   },
+   "why": "whether the newest act of each thing a page of App History lists is still told with Hidden locked: by the things it lists"
   },
   "with:json_each#fe2c0325": {
    "stage": "db.read",
@@ -11991,15 +12193,6 @@
     "80000": 53776
    },
    "why": "the People in the order 'rating': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
-   "per": "library"
-  },
-  "with:json_each#fffededf": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 368,
-    "80000": 768
-   },
-   "why": "which names on a page of presses are still told: by the lines of those presses: a debt, not a decision",
    "per": "library"
   },
   "with:messages#28a987c1": {
@@ -12043,7 +12236,7 @@
    "why": "the pairs on a page of Site cards, their usernames and labels included: by the pairs under those Sites: a debt, not a decision",
    "per": "library"
   },
-  "with:viewer_assets#dc6ca426": {
+  "with:viewer_assets#e2d35620": {
    "stage": "db.read",
    "steps": {
     "20000": 1819904,
@@ -12053,7 +12246,7 @@
     "asset_tags",
     "assets"
    ],
-   "why": "the Sharing status column: the guests' lists stepped through beside the viewer's own, in one order; 26% fewer steps than the statement it takes the place of, by the files each is shown: a debt, not a decision",
+   "why": "the Sharing status column: the guests' lists stepped through beside the viewer's own, in one order, by the files each is shown: a debt, not a decision",
    "per": "library"
   },
   "with:viewer_entity_counts#034c9667": {
