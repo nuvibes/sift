@@ -23,7 +23,6 @@ from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead, LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
-from sift.kernel.jobs.task_state import Ends
 from sift.slices.media_jobs import activity_families, pooled
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.router import KindOfWork
@@ -139,15 +138,6 @@ class Said:
     at_least: bool = False
     #: Why the row is not running, where it says.
     reason: str | None = None
-    #: The files with a task now, and the range said of them alone.
-    queued: int = 0
-    queued_ends: tuple[int, int] | None = None
-
-
-def _range_of(ends: Ends | None) -> tuple[int, int] | None:
-    if ends is None or ends.quick is None or ends.slow is None:
-        return None
-    return ends.quick, ends.slow
 
 
 async def _nothing(_context: object) -> None:
@@ -201,7 +191,6 @@ async def replay(
         one["time"] = clock
     # A fresh hold on the shown figures: one left by an earlier play would hold this one's.
     steady, pooled._STEADY = pooled._STEADY, time_left.Steady()
-    queued, pooled._QUEUED = pooled._QUEUED, time_left.Steady()
     try:
         await database.initialize_schema()
         book = Ledger(database, families_of=FAMILIES)
@@ -214,7 +203,7 @@ async def replay(
             record, book, clock, workers, pool_bound, kinds_counted=kinds_counted, named=named
         )
     finally:
-        pooled._STEADY, pooled._QUEUED = steady, queued
+        pooled._STEADY = steady
         for one, was in zip(timed, kept, strict=True):
             one["time"] = was
 
@@ -406,8 +395,6 @@ class _State:
                 row.waiting,
                 False,
                 row.reason,
-                row.record.left.queued,
-                _range_of(row.record.ends),
             )
             for key, row in answer.items()
             if row.waiting > 0

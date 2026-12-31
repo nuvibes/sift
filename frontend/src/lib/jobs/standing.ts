@@ -214,11 +214,6 @@ export function endSaid(ends: Ends | null | undefined, eco = false): string | nu
 	return said === NOT_ENOUGH_TO_SAY ? CALCULATING_FIRST_FILES : said;
 }
 
-/** When all of a task's work ends: with the files still coming, where there are any. */
-export function wholeEnd(record: TaskRecord): Ends | null {
-	return record.with_the_read ?? record.ends ?? null;
-}
-
 /** The far end of a range, in seconds, or null with none: which of several ends last. */
 export function farEnd(ends: Ends | null): number | null {
 	return ends && !ends.unknown ? (ends.slow ?? null) : null;

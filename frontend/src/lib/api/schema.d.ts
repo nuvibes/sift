@@ -27878,7 +27878,7 @@ export interface components {
              * @default 0
              */
             done: number;
-            /** @description When what is queued ends, or null where nothing counts down to an end. On an `idle` task only `counting`: what it has left is not known yet. */
+            /** @description When its work ends, with the files the scan has still to bring, or null where nothing counts down to an end. On an `idle` task only `counting`: what it has left is not known yet. */
             ends: components["schemas"]["Ends"] | null;
             failed: components["schemas"]["Failed"] | null;
             held: components["schemas"]["HeldWork"] | null;
@@ -27922,8 +27922,6 @@ export interface components {
              * @default 0
              */
             waiting: number;
-            /** @description While the scan has files still to bring, when the last of those is done too: never before the scan is. Null with none to come from it. */
-            with_the_read: components["schemas"]["Ends"] | null;
             /** @description On an `idle` task with files left, how long a run of it would take, or null where that is not known. */
             would_take: components["schemas"]["Ends"] | null;
         };

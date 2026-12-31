@@ -2,7 +2,7 @@
  * value to having words; these hold the words. */
 import { describe, expect, it } from 'vitest';
 import { chores, doneOf, passes, startsSaid, type JobsPage } from './family';
-import { endSaid, lastSaid, stateOf, UP_TO_DATE, wholeEnd, type TaskRecord } from './standing';
+import { endSaid, lastSaid, stateOf, UP_TO_DATE, type TaskRecord } from './standing';
 import { choreOf, held, later, noEnd, passOf, range, record } from './testing-records';
 
 const NOW = 1_700_000_000;
@@ -96,12 +96,6 @@ describe('when a task ends', () => {
 		expect(endSaid(noEnd('stalled'))).toBe('Waiting for other work');
 		expect(endSaid(noEnd('a_person'))).toBe('Waiting for the other person');
 		expect(endSaid(noEnd('not_priced'))).toBe('');
-	});
-
-	it('is the end of the files still coming, where there are any', () => {
-		const one = record({ ends: range(5, 30), with_the_read: range(1200, 2400) });
-		expect(wholeEnd(one)).toEqual(range(1200, 2400));
-		expect(wholeEnd(record({ ends: range(5, 30) }))).toEqual(range(5, 30));
 	});
 });
 

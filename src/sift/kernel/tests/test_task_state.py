@@ -75,21 +75,18 @@ def test_a_reason_is_said_with_its_state_alone() -> None:
         left=Left(queued=4, coming=5, on_request=6),
         done=10,
         ends=ENDS,
-        with_the_read=ENDS,
         failed=FAILED,
     )
     working = record_of(facts)
     assert (working.held, working.later, working.problem, working.failed) == (None,) * 4
-    assert (working.ends, working.with_the_read, working.on) == (ENDS, ENDS, ["faces"])
+    assert (working.ends, working.on) == (ENDS, ["faces"])
     assert (working.total, working.left.total) == (25, 15), "done and what is left are the whole"
 
     from dataclasses import replace
 
     held = record_of(replace(facts, running=0))
-    assert (held.held, held.ends, held.with_the_read, held.on) == (QUIET, None, None, [])
+    assert (held.held, held.ends, held.on) == (QUIET, None, [])
     assert held.failed == FAILED
-    due = record_of(Facts(waiting=1, ends=ENDS, with_the_read=ENDS))
-    assert due.with_the_read is None, "nothing is coming, so nothing ends with the read"
 
 
 def test_a_task_at_rest_is_not_up_to_date_before_its_files_are_counted() -> None:

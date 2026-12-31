@@ -16,7 +16,7 @@
 	import { exactly, sayAgo, sayWhen } from '$lib/shell/when';
 	import { doneOf, inEcoMode, nowState, takesSaid } from '$lib/jobs/family';
 	import { standingOf, type RowOfTask } from '$lib/jobs/rows-of-task';
-	import { endSaid, stateOf, wholeEnd } from '$lib/jobs/standing';
+	import { endSaid, stateOf } from '$lib/jobs/standing';
 	import { imports } from '$lib/library/imports.svelte';
 	import { sayDuration } from '$lib/shell/duration';
 	import { COPY } from './ScheduledTasks.search';
@@ -110,7 +110,7 @@
 	/** When it ends, why nothing can say, or what a run of it would take. */
 	function timeSaid({ record }: RowOfTask): string | null {
 		if (record.problem) return record.problem;
-		return endSaid(wholeEnd(record), eco) || takesSaid(record, eco);
+		return endSaid(record.ends, eco) || takesSaid(record, eco);
 	}
 
 	function factOf({ state, held }: RowOfTask['record']): string {

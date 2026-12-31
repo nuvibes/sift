@@ -221,18 +221,14 @@ class TaskRecord(Wire):
     )
     ends: Ends | None = Field(
         default=None,
-        description="When what is queued ends, or null where nothing counts down to an end. On an "
-        "`idle` task only `counting`: what it has left is not known yet.",
+        description="When its work ends, with the files the scan has still to bring, or null where "
+        "nothing counts down to an end. On an `idle` task only `counting`: what it has left is not "
+        "known yet.",
     )
     would_take: Ends | None = Field(
         default=None,
         description="On an `idle` task with files left, how long a run of it would take, or null "
         "where that is not known.",
-    )
-    with_the_read: Ends | None = Field(
-        default=None,
-        description="While the scan has files still to bring, when the last of those is done too: "
-        "never before the scan is. Null with none to come from it.",
     )
     last: LastRun | None = None
     failed: Failed | None = None
@@ -257,7 +253,6 @@ class Facts:
     left: Left = field(default_factory=Left)
     done: int = 0
     ends: Ends | None = None
-    with_the_read: Ends | None = None
     last: LastRun | None = None
     failed: Failed | None = None
 
@@ -312,7 +307,6 @@ def record_of(facts: Facts) -> TaskRecord:
         total=facts.done + facts.left.total,
         ends=facts.ends if (timed and begun) or (counting and state is Doing.IDLE) else None,
         would_take=facts.ends if state is Doing.IDLE and facts.left.total and priced else None,
-        with_the_read=facts.with_the_read if timed and facts.left.coming else None,
         last=facts.last,
         failed=facts.failed if not timed else None,
     )

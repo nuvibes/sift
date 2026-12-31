@@ -35508,7 +35508,7 @@
                 "type": "null"
               }
             ],
-            "description": "When what is queued ends, or null where nothing counts down to an end. On an `idle` task only `counting`: what it has left is not known yet."
+            "description": "When its work ends, with the files the scan has still to bring, or null where nothing counts down to an end. On an `idle` task only `counting`: what it has left is not known yet."
           },
           "failed": {
             "anyOf": [
@@ -35603,17 +35603,6 @@
             "title": "Waiting",
             "type": "integer"
           },
-          "with_the_read": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Ends"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "While the scan has files still to bring, when the last of those is done too: never before the scan is. Null with none to come from it."
-          },
           "would_take": {
             "anyOf": [
               {
@@ -35640,7 +35629,6 @@
           "refused",
           "ends",
           "would_take",
-          "with_the_read",
           "last",
           "failed"
         ],

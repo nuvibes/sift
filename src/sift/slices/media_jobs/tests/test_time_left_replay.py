@@ -395,36 +395,3 @@ async def test_a_pass_fed_a_file_at_a_time_keeps_its_time_between_them(temp_db: 
 
 #: The share of the minutes with a file left that say a time.
 SHOWN = 0.7
-
-
-async def test_the_files_with_a_task_have_a_time_of_their_own(temp_db: Database) -> None:
-    """Of an import, the time beside the few files queued is theirs, not the whole read's."""
-    record = replay.load("import-share-medium.csv.gz")
-    said = await replay.replay(record, temp_db, workers=8, pool_bound=lambda at: at < 60)
-    # As often as the whole pass's range does, which on this import ends minutes later.
-    assert _queued_scored(record, said, "generate") == (17, 21)
-
-
-def _queued_scored(
-    record: replay.Recording, said: list[replay.Said], family: str
-) -> tuple[int, int]:
-    """Of the minutes with a range for the files with a task now, how many held their end."""
-    types = {one for one, whose in replay.FAMILIES.items() if whose.value == family}
-    held = both = 0
-    for one in replay._per_minute(said):
-        if one.family != family or one.queued_ends is None or not one.queued:
-            continue
-        ends = [
-            job.ended
-            for job in record.jobs
-            if job.type in types
-            and (job.queued is None or job.queued <= one.at)
-            and job.ended is not None
-            and job.ended > one.at
-        ]
-        if not ends:
-            continue
-        low, high = time_left.window_of(*one.queued_ends)
-        both += 1
-        held += low - time_left.TOLERANCE <= max(ends) - one.at <= high + time_left.TOLERANCE
-    return held, both

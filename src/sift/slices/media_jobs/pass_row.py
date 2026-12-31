@@ -8,7 +8,6 @@ from pydantic import Field
 
 from sift.kernel.jobs.task_state import (
     Doing,
-    Ends,
     HeldWork,
     Later,
     NamedFolder,
@@ -56,8 +55,6 @@ class FamilyOfWork(Wire):
     sample: int = 0
     at_once: int = 0
     no_end: NoEnd | None = None
-    #: The range of the files with a task now, where others are still coming.
-    queued_ends: Ends | None = None
     pace: str | None = None
     #: Why it is not running and why it has no time, in the words the log says them in.
     reason: str | None = None

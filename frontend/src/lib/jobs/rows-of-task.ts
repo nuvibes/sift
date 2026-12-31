@@ -73,7 +73,7 @@ function partOf(
 			...(paused ? { state: 'held', held: PAUSED } : {}),
 			// The rest of the pass is another task's: with nothing of its own left it is at rest.
 			...(rests ? { state: 'idle', failed: null } : {}),
-			...(rests || paused ? { ends: null, with_the_read: null } : {}),
+			...(rests || paused ? { ends: null } : {}),
 			left:
 				left === leftOf(record) && !pressed
 					? record.left
@@ -87,7 +87,7 @@ function partOf(
 
 const NOTHING: Partial<TaskRecord> = {
 	...{ state: 'idle', done: 0, total: 0, running: 0, waiting: 0, held: null, later: null },
-	...{ ends: null, with_the_read: null, would_take: null, failed: null },
+	...{ ends: null, would_take: null, failed: null },
 	left: { queued: 0, coming: 0, on_request: 0 }
 };
 

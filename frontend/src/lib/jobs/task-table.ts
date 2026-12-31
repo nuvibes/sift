@@ -15,7 +15,6 @@ import {
 	heldSaid,
 	laterSaid,
 	TURNED_OFF,
-	wholeEnd,
 	type Chip,
 	type TaskRecord
 } from './standing';
@@ -387,7 +386,7 @@ function countOf({ pass, key, record }: RowOfTask): Count | null {
 		const waiting = record.left.queued;
 		return waiting > 1 ? { said: COPY.runsQueued(waiting) } : null;
 	}
-	if (key === 'scan' && record.done > 0 && wholeEnd(record)?.unknown === 'counting')
+	if (key === 'scan' && record.done > 0 && record.ends?.unknown === 'counting')
 		return { said: COPY.reading(record.done, 0), share: null };
 	if (record.total === 0) return null;
 	return {
@@ -405,7 +404,7 @@ const WAITS: ReadonlySet<string> = new Set([
 /* The cell holds a time or that one is being worked out; every other answer is a sentence, and the
    opened row's (`reasonsOf`). */
 function leftSaid(lines: readonly RowOfTask[], now: number): string {
-	const ends = lines.map(({ record }) => wholeEnd(record)).filter((one) => one !== null);
+	const ends = lines.map(({ record }) => record.ends).filter((one) => one !== null);
 	const said = ends
 		.sort((a, b) => (farEnd(b) ?? Infinity) - (farEnd(a) ?? Infinity))
 		.map((one) => endSaid(one) ?? '');
@@ -448,7 +447,7 @@ function reasonsOf(
 	const { later } = record;
 	// The folders themselves are said as the way to each (`waitingFor`).
 	const waits = later && later.folders.length === 0 && ['settling', 'put_off'].includes(later.why);
-	const end = endSaid(wholeEnd(record)) ?? '';
+	const end = endSaid(record.ends) ?? '';
 	return [
 		record.problem,
 		paused && record.running > 0 ? pausing : null,

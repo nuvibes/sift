@@ -220,7 +220,7 @@ async def test_only_a_run_over_the_library_reaches_the_files_no_task_is_about(
     )
     found = rows["identify"].record
     assert (found.left.queued, found.left.coming, found.left.on_request) == left
-    assert (found.done, found.total, found.with_the_read) == (10, 100, None)
+    assert (found.done, found.total) == (10, 100)
 
 
 @pytest.mark.parametrize(

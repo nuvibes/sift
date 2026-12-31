@@ -20,7 +20,6 @@ const NOTHING: TaskRecord = {
 	refused: {},
 	ends: null,
 	would_take: null,
-	with_the_read: null,
 	last: null,
 	failed: null
 };

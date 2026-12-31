@@ -94,24 +94,6 @@ def _on_the_way(
     return max(read, default=0), walked
 
 
-def queued_share(
-    rows: Mapping[str, FamilyOfWork], coming: Mapping[str, int], unread: FilesToRead | None
-) -> dict[Family, float]:
-    """Of each pass's files left, the share with a task now, where the read has more to bring."""
-    unread_by = {} if unread is None else _unread_by(unread)
-    found: dict[Family, float] = {}
-    for key, row in rows.items():
-        on_the_way = sum(
-            coming.get(part.type, 0) + unread_by.get(part.type, 0)
-            for part in row.parts
-            if part.on and part.type in _MADE
-        )
-        left = row.waiting - row.waiting_for_task
-        if Family(key) is not Family.SCAN and on_the_way > 0 and left > 0:
-            found[Family(key)] = max(0.0, 1 - on_the_way / left)
-    return found
-
-
 def _unread_by(unread: FilesToRead) -> dict[str, int]:
     """The walks' files not taken in yet by the type of each product that will want them."""
     found = {}
@@ -147,14 +129,6 @@ def _facts(
     if row.on_the_way and total > 0 and (files or later):
         # An arriving file's own tasks make it, with no run of the pass begun.
         going_on = True
-    ends = _ends(row)
-    if unread and row.queued_ends is not None:
-        now = row.queued_ends
-    elif unread and row.no_end is NoEnd.COUNTING:
-        # Files not counted yet are coming, and say nothing of the ones with a task.
-        now = Ends(unknown=NoEnd.MEASURING)
-    else:
-        now = ends
     return Facts(
         on=row.on,
         ready=row.ready,
@@ -168,8 +142,7 @@ def _facts(
         making=_making(reads, row.types),
         left=Left(queued=total - on_request - files, coming=files, on_request=on_request),
         done=row.done,
-        ends=now,
-        with_the_read=ends if unread else None,
+        ends=_ends(row),
         last=reads.lasts.get(family.value),
         failed=reads.failed.get(family.value),
     )

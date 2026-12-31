@@ -14,12 +14,12 @@ const WIDTHS = [2286, 1100, 420];
 const heldBy = (by: string, over: object = {}) => ({
 	state: 'held',
 	held: { by, opens: null, tasks: [], room: null, ...over },
-	...{ later: null, ends: null, with_the_read: null }
+	...{ later: null, ends: null }
 });
 const working = (quick: number | null, slow: number | null, unknown: string | null = null) => ({
 	...{ state: 'working', held: null, later: null, running: 1 },
 	left: { queued: 123_456, coming: 0, on_request: 9000 },
-	...{ ends: { quick, slow, unknown }, with_the_read: null, done: 123_456, total: 255_912 }
+	...{ ends: { quick, slow, unknown }, done: 123_456, total: 255_912 }
 });
 const SETTLING = {
 	at: 4_000_000_000,

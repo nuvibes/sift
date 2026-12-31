@@ -17,7 +17,7 @@ from sift.kernel.jobs import registered_product_carriers, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead
-from sift.kernel.jobs.task_state import Ends, NoEnd
+from sift.kernel.jobs.task_state import NoEnd
 from sift.kernel.jobs.time_left import ANY_KIND, Import, Key
 from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.elsewhere import Elsewhere, last_of, less, with_time
@@ -31,7 +31,6 @@ FIRST_FILES = "Calculating: waiting for the first files to finish"
 
 _STEADY = time_left.Steady()
 #: The same for the range of the files with a task now.
-_QUEUED = time_left.Steady()
 #: The rows `say` may be handed, by their keys.
 _FAMILY_KEYS = frozenset(one.value for one in LONG_PASSES)
 #: When `say` last ran (`time.monotonic`): the clock that says the rows unasked waits on a screen's.
@@ -827,12 +826,10 @@ async def _priced_each(
     figures: dict[str, Priced] | None = None,
     unread: FilesToRead | None = None,
     recount: float | None = None,
-    queued: Mapping[Family, float] | None = None,
 ) -> dict[str, FamilyOfWork]:
     """Each row at its own pace measured across its runs, else "Measuring."; `alone` rows keep their
     own. The time of a row still `counting` is the least the files counted so far take. What each
-    row was priced from goes in `figures`, for `say`. `recount` is given while the count is older than a run's end: a row then keeps what it showed.
-    `queued` is each pass's share of its files left that has a task now."""
+    row was priced from goes in `figures`, for `say`. `recount` is given while the count is older than a run's end: a row then keeps what it showed."""
     figures = {} if figures is None else figures
     rows = {one: answer[one.value] for one in LONG_PASSES if one.value in answer}
     stopped = _all_stopped(rows, ledger)
@@ -891,8 +888,6 @@ async def _priced_each(
         if family is not Family.SCAN and family not in settled:
             said = said._replace(seconds=None)
         _shown(answer, family, row, said, now, ledger, bounds.get(family))
-        share, longest = (queued or {}).get(family), _longest(own.get(family, {}), prices)
-        _shown_queued(answer, family, said, now, share, longest)
         figures[family.value] = said
     return answer
 
@@ -918,47 +913,6 @@ def _between(
 
 def _forget(family: Family) -> None:
     _STEADY.forget(family)
-    _QUEUED.forget(family)
-
-
-def _longest(left: Mapping[Key, float], prices: Mapping[Key, float]) -> float:
-    """The seconds one task of the dearest kind left takes a worker."""
-    found = [
-        prices.get((job_type, kind), prices.get((job_type, ANY_KIND), 0.0))
-        for (job_type, kind), n in left.items()
-        if n > 0
-    ]
-    return max(found, default=0.0)
-
-
-def _shown_queued(
-    answer: dict[str, FamilyOfWork],
-    family: Family,
-    priced: Priced,
-    now: float,
-    share: float | None,
-    longest: float,
-) -> None:
-    """The range of the files with a task now, where the read has more to bring: their share of
-    the pass's work, at the pace it goes at beside the read until the read ends, and then the last
-    of them, which takes as long as the `longest` kind does. A folder not counted yet says nothing
-    of them."""
-    if share is None or priced.seconds is None:
-        return
-    seconds = priced.seconds * share
-    if priced.work and priced.pace:
-        work, read = priced.work * share, priced.read
-        # With no read left to end, its pace now is the pace of all of it.
-        freed = priced.freed or 0.0
-        beside = time_left.after_the_read(work, priced.pace, read or math.inf, freed)
-        seconds = beside or 0.0
-    seconds = min(priced.seconds, seconds + longest)
-    swing = _missed(family, priced, now, 0.0)
-    quick, slow = _QUEUED.show(family, now, seconds / swing, seconds * swing)
-    row = answer[family.value]
-    answer[family.value] = row.model_copy(
-        update={"queued_ends": Ends(quick=int(quick), slow=int(slow))}
-    )
 
 
 def files_left(row: FamilyOfWork, work: Mapping[str, KindOfWork]) -> int:

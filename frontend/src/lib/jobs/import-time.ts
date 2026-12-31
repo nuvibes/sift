@@ -3,7 +3,7 @@
  * `chores`, so the line over a wall never says another time than they do. */
 import { CALCULATING } from './calculating';
 import { chores, passes, sayLeft, type ChoreView, type JobsPage, type Pass } from './family';
-import { farEnd, wholeEnd } from './standing';
+import { farEnd } from './standing';
 
 /* The passes a file goes through on its way in, first to last. */
 const ON_THE_WAY_IN = ['scan', 'generate'];
@@ -17,7 +17,7 @@ interface Row {
 
 /* A row's time and its far end, or in its own words why it has none. */
 function rowOf(one: Pass | ChoreView): Row {
-	const ends = one.when === '' ? null : farEnd(wholeEnd(one.record));
+	const ends = one.when === '' ? null : farEnd(one.record.ends);
 	if (ends !== null) return { said: one.when, ends };
 	const pace = 'pace' in one ? one.pace : null;
 	if (one.when.startsWith(CALCULATING))

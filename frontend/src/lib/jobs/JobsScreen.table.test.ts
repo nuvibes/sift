@@ -223,7 +223,7 @@ describe('a row of the table', () => {
 	it('says of a run the benchmark holds that it is paused and why, and resumes a paused one with its pass', async () => {
 		const steps = {
 			...{ count: 9, by_state: { queued: 9 }, state: 'running' as const, subject: null },
-			...{ failure: null, at_least: false, cap: 1000 }
+			...{ subject_id: null, failure: null, at_least: false, cap: 1000 }
 		};
 		const walk = run('w1', { type: 'scan', name: 'Scanning folder', state: 'done', steps });
 		const scanned = { ...FAMILIES.scan, types: ['scan'] };

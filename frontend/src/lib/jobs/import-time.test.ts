@@ -55,11 +55,6 @@ describe('the time left of an import', () => {
 		);
 	});
 
-	it('is the end of the files still coming, not of the few queued now', () => {
-		const one = record({ state: 'working', ends: range(5, 30), with_the_read: range(900, 2100) });
-		expect(importTime(page({ generate: one }))).toBe('About 15 to 35 minutes left');
-	});
-
 	it.each([
 		[
 			'nothing has finished yet',

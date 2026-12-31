@@ -1,15 +1,7 @@
 import type { components } from '$lib/api/schema';
 import { SLOWER_IN_ECO } from '$lib/shell/when';
 import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './calculating';
-import {
-	endSaid,
-	joined,
-	stateOf,
-	UP_TO_DATE,
-	wholeEnd,
-	type TaskRecord,
-	type Tone
-} from './standing';
+import { endSaid, joined, stateOf, UP_TO_DATE, type TaskRecord, type Tone } from './standing';
 import { leftOf } from './left';
 import type { HistoryPiece } from '$lib/components/common/history';
 import { pieceOf, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
@@ -155,7 +147,7 @@ export function passes(page: JobsPage | null, now = 0): Pass[] {
 		const declared = page?.families?.[id];
 		if (!declared) return [];
 		const { record, label: title } = declared;
-		const time = endSaid(wholeEnd(record), eco) ?? '';
+		const time = endSaid(record.ends, eco) ?? '';
 		const long = time === CALCULATING_FIRST_FILES || time === COUNTING_THE_LIBRARY;
 		return [
 			{
@@ -199,7 +191,7 @@ export function partsTake(record: TaskRecord, parts: readonly string[]): string 
  * before the page is read and while nothing counts down. */
 export function passTime(page: JobsPage | null, family: string): string | null {
 	const record = page?.families?.[family]?.record;
-	return record ? endSaid(wholeEnd(record), inEcoMode(page)) || null : null;
+	return record ? endSaid(record.ends, inEcoMode(page)) || null : null;
 }
 
 /** Whether Sift keeps to a share of the device now (eco mode), so every time it says is slower on
@@ -221,7 +213,7 @@ export function sayLeft(said: string): string {
  * no whole to be done of, so what is read and what is left are said apart: a total that is not
  * known yet falls and rises as folders are listed. */
 export function doneOf(family: string, record: TaskRecord): string {
-	const counting = wholeEnd(record)?.unknown === 'counting';
+	const counting = record.ends?.unknown === 'counting';
 	if (family === 'scan' && counting && record.done > 0)
 		return COPY.reading(record.done, leftOf(record));
 	if (record.total > 0) return `${grouped(record.done)} of ${filesSaid(record.total)}`;
