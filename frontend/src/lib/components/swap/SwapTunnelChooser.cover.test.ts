@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
 import { pressWithMouse } from '../../../test-setup';
 import SwapTunnelChooser from './SwapTunnelChooser.svelte';
+import type { SwapTunnel } from './swap';
 
 const mocks = vi.hoisted(() => ({
 	save: vi.fn(),
@@ -59,7 +60,7 @@ beforeEach(() => {
 });
 
 async function draw(side: 'host' | 'guest', first = 't1', more: Record<string, unknown> = {}) {
-	const props = reactiveProps({ side, value: '', tunnels: null as unknown[] | null, ...more });
+	const props = reactiveProps({ side, value: '', tunnels: null as SwapTunnel[] | null, ...more });
 	drawn = mount(SwapTunnelChooser, { target: document.body, props }) as Record<string, unknown>;
 	await settle();
 	expect(props.value).toBe(first);
