@@ -16,7 +16,12 @@
 	} from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import { SAVING, backup } from './backup-state.svelte';
-	import { rememberRows, rememberedRows } from '$lib/shell/remembered.svelte';
+	import {
+		rememberRoom,
+		rememberRows,
+		rememberedRoom,
+		rememberedRows
+	} from '$lib/shell/remembered.svelte';
 	import Unread from './Unread.svelte';
 	import { FIRST_FEW } from '$lib/components/common/first-few';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -127,15 +132,15 @@
 	const keptNow = $derived((view.keeping?.kept ?? []).filter((one) => one.reason !== 'by_hand'));
 	/* How many it listed, kept for the room its placeholder takes next time. */
 	const KEPT_ROWS = 'backup.kept';
-	const BESIDE_ROWS = 'backup.beside';
-	const UNMARKED_ROWS = 'backup.unmarked';
+	const UNDER_ROOM = 'backup.under';
 	const keptRoom = rememberedRows(KEPT_ROWS, 0);
-	const unmarkedRoom = rememberedRows(UNMARKED_ROWS, 0);
+	const underRoom = rememberedRoom(UNDER_ROOM)?.[0] ?? null;
+	let underBox = $state<HTMLElement>();
 	$effect(() => {
 		if (!view.loaded) return;
 		rememberRows(KEPT_ROWS, keptNow.length);
-		rememberRows(BESIDE_ROWS, view.besideSiftData ? 1 : 0);
-		rememberRows(UNMARKED_ROWS, view.unmarked.length);
+		void [view.besideSiftData, view.unmarked.length];
+		if (underBox && underBox.offsetHeight > 0) rememberRoom(UNDER_ROOM, underBox.offsetHeight);
 	});
 
 	/* The backup a Delete was pressed on, while its confirm is open. */
@@ -305,24 +310,20 @@
 			{/if}
 		</Loading>
 		<!-- The heading under them is known before the backups are: it keeps its place, over as many
-		     rows as were listed when this browser last read them, or the one line that says none. -->
-		<SectionHeading>{COPY.kept.name}</SectionHeading>
-		{#if keptRoom > 0}
-			<Loading scope="part">
-				<RowSkeleton look="setting" rows={Math.min(keptRoom, FIRST_FEW)} />
-			</Loading>
-		{:else}
-			<p class="hint" aria-hidden="true"><Skeleton /></p>
-		{/if}
-		<!-- What stood under the list last time keeps its room, and none of its words. -->
-		{#if rememberedRows(BESIDE_ROWS, 0) > 0}
-			<p class="hint" aria-hidden="true"><Skeleton lines={2} /></p>
-		{/if}
-		{#if unmarkedRoom > 0}
-			<Loading scope="part">
-				<RowSkeleton look="setting" rows={Math.min(unmarkedRoom, FIRST_FEW) + 1} />
-			</Loading>
-		{/if}
+		     rows as were listed when this browser last read them, or the one line that says none.
+		     Everything from it down to Restore stands as tall as it did then: the list, the advice
+		     about the disk and the backups Sift leaves alone come or not with the read, so their
+		     room is held and none of their words are drawn. -->
+		<div style:min-block-size={underRoom === null ? null : `${underRoom}px`}>
+			<SectionHeading>{COPY.kept.name}</SectionHeading>
+			{#if keptRoom > 0}
+				<Loading scope="part">
+					<RowSkeleton look="setting" rows={Math.min(keptRoom, FIRST_FEW)} />
+				</Loading>
+			{:else}
+				<p class="hint" aria-hidden="true"><Skeleton /></p>
+			{/if}
+		</div>
 	{:else if !view.loaded}
 		<!-- Deliberately not "automatic backups are off". -->
 		<Problem failure={view.failure} message={COPY.notLoaded} />
@@ -399,43 +400,45 @@
 			</div>
 		{/if}
 
-		<SectionHeading id="backup.kept">{COPY.kept.name}</SectionHeading>
-		{#if keptNow.length === 0}
-			<p class="hint">{COPY.kept.none}</p>
-		{:else}
-			<KeptBackupList backups={keptNow} label={COPY.kept.name} />
-		{/if}
+		<div bind:this={underBox}>
+			<SectionHeading id="backup.kept">{COPY.kept.name}</SectionHeading>
+			{#if keptNow.length === 0}
+				<p class="hint">{COPY.kept.none}</p>
+			{:else}
+				<KeptBackupList backups={keptNow} label={COPY.kept.name} />
+			{/if}
 
-		{#if view.besideSiftData}
-			<!-- True only because a chosen folder is confined to the folders Sift has been given, and
+			{#if view.besideSiftData}
+				<!-- True only because a chosen folder is confined to the folders Sift has been given, and
 			     kept out of the libraries in them (`BackupService.resolve_folder`). So the advice names
 			     where a folder is given, rather than suggesting one the save would refuse. -->
-			<p class="hint">
-				{COPY.besideData}
-			</p>
-		{/if}
+				<p class="hint">
+					{COPY.besideData}
+				</p>
+			{/if}
 
-		{#if view.unmarked.length > 0}
-			<!-- The backups no rule takes: why the folder holds more than the number kept. -->
-			<SectionHeading id="backup.unmarked">{COPY.unmarked.name}</SectionHeading>
-			<p class="hint">{COPY.unmarked.says}</p>
-			<SettingGroup>
-				{#each view.unmarked as one (one.name)}
-					{@const day = onRecord(one.taken_at)}
-					<ActionRow
-						label={day}
-						help={one.name}
-						note={sayBytes(one.size_bytes)}
-						action={COPY.unmarked.action}
-						actionLabel={COPY.unmarked.actionLabel(day)}
-						destructive
-						busy={view.busy && deleting?.name === one.name}
-						disabled={momentary(view.busy)}
-						onclick={() => askToDelete(one)}
-					/>
-				{/each}
-			</SettingGroup>
-		{/if}
+			{#if view.unmarked.length > 0}
+				<!-- The backups no rule takes: why the folder holds more than the number kept. -->
+				<SectionHeading id="backup.unmarked">{COPY.unmarked.name}</SectionHeading>
+				<p class="hint">{COPY.unmarked.says}</p>
+				<SettingGroup>
+					{#each view.unmarked as one (one.name)}
+						{@const day = onRecord(one.taken_at)}
+						<ActionRow
+							label={day}
+							help={one.name}
+							note={sayBytes(one.size_bytes)}
+							action={COPY.unmarked.action}
+							actionLabel={COPY.unmarked.actionLabel(day)}
+							destructive
+							busy={view.busy && deleting?.name === one.name}
+							disabled={momentary(view.busy)}
+							onclick={() => askToDelete(one)}
+						/>
+					{/each}
+				</SettingGroup>
+			{/if}
+		</div>
 	{/if}
 
 	<!-- ---------------------------------------------------------------------- restore -->
