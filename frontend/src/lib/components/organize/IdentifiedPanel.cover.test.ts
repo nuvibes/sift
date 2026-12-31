@@ -113,6 +113,8 @@ function key(init: KeyboardEventInit): KeyboardEvent {
 
 describe('a Yes the server refuses', () => {
 	it('says the faces waiting were not confirmed, and may be pressed again', async () => {
+		// The task the second press starts is asked after every two seconds, past this test's end.
+		vi.useFakeTimers();
 		mocks.confirmLookAlikes.mockRejectedValueOnce(new Error('refused'));
 		mocks.confirmLookAlikes.mockResolvedValue({ changed: 3, running: true });
 		await shown(BRYN);
