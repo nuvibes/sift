@@ -137,6 +137,37 @@ describe('a row the pane pushes down as it goes on loading', () => {
 		expect(target.scrollIntoView).toHaveBeenCalledTimes(2);
 	});
 
+	it('is rung on the real row once that takes the place of one stood in for it', async () => {
+		const body = pane();
+		const standIn = row('tasks.backup.when');
+		body.append(standIn);
+		loading.now = true;
+		await revealSetting('tasks.backup.when');
+		expect(standIn.dataset.siftFound).toBe('');
+
+		const real = row('tasks.backup.when');
+		standIn.replaceWith(real);
+		await vi.advanceTimersByTimeAsync(100);
+
+		expect(real.dataset.siftFound).toBe('');
+		expect(real.scrollIntoView).toHaveBeenCalledTimes(1);
+	});
+
+	it('is let go when the row is taken away and nothing takes its place', async () => {
+		const body = pane();
+		const gone = row('tasks.backup.when');
+		body.append(gone);
+		loading.now = true;
+		await revealSetting('tasks.backup.when');
+		gone.remove();
+		await vi.advanceTimersByTimeAsync(100);
+
+		const later = row('tasks.backup.when');
+		body.append(later);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(later.dataset.siftFound).toBeUndefined();
+	});
+
 	it('is let go the moment the person scrolls for themselves', async () => {
 		const body = pane();
 		const { target, moveTo } = movable('performance.keeping_up');

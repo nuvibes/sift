@@ -211,6 +211,7 @@ function point(row: HTMLElement): void {
 function follow(row: HTMLElement): void {
 	const scroller = scrollerOf(row);
 	const pane = paneOnScreen();
+	const section = row.closest<HTMLElement>('.section-body')?.dataset.section;
 	let place = placeOf(row, scroller);
 	let height = row.getBoundingClientRect().height;
 	let drawn = 0;
@@ -231,7 +232,14 @@ function follow(row: HTMLElement): void {
 	};
 	const ticking = setInterval(() => {
 		const now = Date.now();
-		if (!row.isConnected || paneOnScreen() === null || now - began >= FOLLOW_MS) return stop();
+		if (paneOnScreen() === null || now - began >= FOLLOW_MS) return stop();
+		if (!row.isConnected) {
+			/* A pane stands a row in while it reads and draws the real one in its place. */
+			stop();
+			const real = row.id === '' ? null : rowOn(row.id, section);
+			if (real !== null) point(real);
+			return;
+		}
 		const moved = placeOf(row, scroller);
 		/* A row that fills in itself, as the log does once its lines are read, grows out of view. */
 		const tall = row.getBoundingClientRect().height;
