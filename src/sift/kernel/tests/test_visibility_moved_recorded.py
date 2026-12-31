@@ -709,6 +709,41 @@ async def test_the_folder_columns_check_waits_for_a_waiting_move(
     assert await _differences(database) == []
 
 
+async def test_a_move_that_lands_during_the_starts_check_is_no_fault(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _lib, database = library
+    assert await visibility_by_media.columns_whole(database)
+    refilled: list[Database] = []
+
+    async def refill(stale: Database) -> None:
+        refilled.append(stale)
+
+    monkeypatch.setattr(visibility_by_media, "fill_in_background", refill)
+    folder, _parent, top, _files = await _folder(database)
+    moved: list[str] = []
+
+    def then_a_move(name: str) -> None:
+        real = getattr(database, name)
+
+        async def asked(*args: Any, **named: Any) -> Any:
+            answer = await real(*args, **named)
+            if not moved:
+                moved.append(folder)
+                await database.execute(_MOVE_FOLDER, (top, folder))
+            return answer
+
+        monkeypatch.setattr(database, name, asked)
+
+    for name in ("fetch_all", "sweep_all"):
+        then_a_move(name)
+    check = asyncio.create_task(visibility_by_media.check_columns(database))
+    await asyncio.sleep(0.3)
+    await _to_the_end(database)
+    await asyncio.wait_for(check, 30)
+    assert moved and refilled == []
+
+
 @pytest.mark.parametrize("told", ["grant", "hide"])
 async def test_a_move_a_guest_is_told_of_takes_their_rows_and_files_them_again(
     library: Library, told: str

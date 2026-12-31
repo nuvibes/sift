@@ -18,10 +18,8 @@ set added later is filled while the others are read.
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 import weakref
-from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -654,11 +652,14 @@ before_commit(wake_columns)
 
 # --- the fourth set held to a recount after start-up --------------------------------------------
 
-# Its counts as the facts give them and as kept, in one read so both are of one moment.
-_SIDES = (
-    "SELECT 1 AS side, user_id, kind, object_id, permitted, concealed FROM (<<ROWS>>)"
-    " UNION ALL SELECT 0, user_id, kind, object_id, permitted, concealed FROM viewer_entity_counts"
-    " WHERE kind IN (SELECT value FROM json_each(:kinds))"
+# How many rows of one kind the facts give and the counts lack, or the other way round. No row while
+# a count is owed: asked in the same read, so a write that lands meanwhile is never taken for a fault.
+_APART = (
+    "SELECT (SELECT COALESCE(SUM(ABS(one.apart)), 0) FROM (SELECT SUM(side) AS apart FROM ("  # noqa: S608
+    "SELECT 1 AS side, user_id, object_id, permitted, concealed FROM (<<ROWS>>)"
+    " UNION ALL SELECT -1, user_id, object_id, permitted, concealed FROM viewer_entity_counts"
+    " WHERE kind = :kind) GROUP BY user_id, object_id, permitted, concealed) one) AS apart"
+    " WHERE NOT EXISTS (" + visibility_settled.ANY_OWED + ")"
 )
 
 
@@ -671,32 +672,42 @@ async def columns_whole(database: Database) -> bool:
     )
 
 
-async def check_columns(database: Database) -> None:
-    """After start-up, off the writer: the fourth set's counts against a recount from the facts
-    (a read of several seconds on a large library). Any row out of step makes the set stale: its
-    counts are dropped and filled again, and no column reads them meanwhile."""
-    from sift.kernel.access.visibility_kinds import _every_kind_joined, counted
+async def _rows_apart(database: Database, one: Counted) -> int:
+    """The rows of one kind out of step with a recount, asked once no count is owed."""
+    from sift.kernel.access.visibility_kinds import _every_kind_joined
     from sift.kernel.access.visibility_tables import _ENTITY_COUNT_ROWS_ONE
 
-    # Counts owed past a write, and a move's waiting, differ from a recount until their pages end.
+    rows = vt._filled(_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, [one]), SCOPE="")
+    asked = vt._filled(_APART, ROWS=rows)
     while True:
-        if not await database.fetch_all(visibility_settled.ANY_OWED):
-            break
+        # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
+        found = await database.sweep_all(
+            asked, {"kind": one.kind}, what="the Filter panel's counts"
+        )
+        if found:
+            return int(found[0]["apart"])
         await asyncio.sleep(OWED_PAUSE_SECONDS)
-    mine = [one for one in counted() if one.kind in BY_COLUMN_KINDS]
-    rows = vt._filled(_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, mine), SCOPE="")
-    kinds = json.dumps(list(BY_COLUMN_KINDS))
+
+
+async def check_columns(database: Database) -> None:
+    """After start-up, off the writer: the fourth set's counts against a recount from the facts, a
+    kind a read. A kind out of step makes the set stale: its counts are dropped and filled again,
+    and no column reads them meanwhile."""
+    from sift.kernel.access.visibility_kinds import counted
+
     began = time.monotonic()
-    sides: tuple[Counter[tuple[object, ...]], Counter[tuple[object, ...]]] = (Counter(), Counter())
-    # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
-    for row in await database.fetch_all(vt._filled(_SIDES, ROWS=rows), {"kinds": kinds}):
-        sides[int(row["side"])][tuple(row)[1:]] += 1
-    differing = sum((sides[0] - sides[1]).values()) + sum((sides[1] - sides[0]).values())
-    ms = round((time.monotonic() - began) * 1000)
-    if not differing:
-        log.info("visibility.by_column_checked", ms=ms)
+    longest = 0.0
+    for one in [one for one in counted() if one.kind in BY_COLUMN_KINDS]:
+        asked = time.monotonic()
+        differing = await _rows_apart(database, one)
+        longest = max(longest, time.monotonic() - asked)
+        if differing:
+            log.warning("visibility.by_column_out_of_step", kind=one.kind, rows=differing)
+            break
+    else:
+        ms = round((time.monotonic() - began) * 1000)
+        log.info("visibility.by_column_checked", ms=ms, longest_ms=round(longest * 1000))
         return
-    log.warning("visibility.by_column_out_of_step", rows=differing, ms=ms)
     async with database.write() as connection:
         # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
         await connection.execute(COLUMN_STALED)
