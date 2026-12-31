@@ -15,7 +15,7 @@ from sift.kernel.access import (
     clear_refusal_on,
     file_assets_under_site_on,
 )
-from sift.kernel.access.catalog import keep_for_undo_on
+from sift.kernel.access.catalog import files_still_here_on, keep_for_undo_on
 from sift.kernel.access.made_person import PutOn, record_put_on
 from sift.kernel.access.stamps import restricted_for
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
@@ -86,6 +86,9 @@ async def _assign_page(
     """One page of `assign`: the rows, the refusals cleared, the stamps, the files that moved added
     to each person's one act for the press (`acts`, by person) or to the receipt of a `press`; each
     moved row's file and who to tell."""
+    # One deleted since the press was checked takes nobody, and fails nothing.
+    here = await files_still_here_on(connection, asset_ids)
+    asset_ids = [one for one in asset_ids if one in here]
     refused = {} if press is None else await _refused_here(connection, asset_ids, person_ids)
     moved: set[str] = set()
     #: The pairs that really changed, which is what the record is written from. A drag that

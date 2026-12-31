@@ -436,3 +436,20 @@ async def test_a_press_of_many_pages_is_one_receipt_and_one_taken_back_between_i
     assert begun.receipts[ada] != receipt
     assert sorted(await files_put_on(temp_db, begun.receipts[ada])) == sorted(files[5:])
     assert len(await files_put_on(temp_db, receipt)) == 5
+
+
+def test_files_deleted_as_the_press_writes_fail_nothing_and_leave_nobody_created(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client)
+    put_on = PeopleService.assign
+
+    async def after_the_files_went(self: PeopleService, *asked: Any, **more: Any) -> Any:
+        await self._db.execute("DELETE FROM assets")
+        return await put_on(self, *asked, **more)
+
+    monkeypatch.setattr(PeopleService, "assign", after_the_files_went)
+    done = _put(client, [library.shared], new_name=ADA)
+
+    assert (done["person"], done["changed"], done["decision_ids"]) == (None, 0, [])
+    assert _people(client) == []
