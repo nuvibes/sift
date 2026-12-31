@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Lack, VerdictProduct
 from sift.kernel.db import Database, in_clause
