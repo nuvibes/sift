@@ -440,6 +440,19 @@ class TunnelStore:
         process = self._processes.get(tunnel_id)
         return None if process is None else await process.exit_address()
 
+    async def check_exit(self, tunnel_id: str) -> tuple[bool, str | None]:
+        """Whether this tunnel is running, and the public IPv4 it leaves from as asked through it
+        now, or None where nothing answered; for the caller alone, never kept past the run or
+        logged. A tunnel that is off is left off."""
+        hosted = self._hosted.get(tunnel_id)
+        if hosted is not None:
+            return True, hosted.hosting.public_ipv4
+        await self.ensure_started(tunnel_id)
+        process = self._processes.get(tunnel_id)
+        if process is None or not process.running():
+            return False, None
+        return True, await process.exit_address(again=True)
+
     async def server_address(self, tunnel_id: str) -> str | None:
         """The VPN server's address as the client reports it, or None; never logged."""
         await self.ensure_started(tunnel_id)

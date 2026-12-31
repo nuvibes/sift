@@ -354,6 +354,14 @@ class TunnelItem(Wire):
     can_host: bool | None = None
 
 
+class TunnelCheck(Wire):
+    """What asking through one tunnel found: whether it is running, and the public address a Site
+    sees through it, or none where nothing answered."""
+
+    connected: bool
+    address: str | None = None
+
+
 class RouteRequest(Wire):
     """Where one site's downloads go out: the word for the machine's own address, or a tunnel id."""
 

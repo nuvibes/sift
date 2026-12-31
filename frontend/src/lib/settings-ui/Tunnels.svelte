@@ -88,6 +88,11 @@
 		return 'queued';
 	}
 
+	/** Whether a check of this tunnel is out, so a second press waits for the first answer. */
+	function asking(tunnel: Tunnel): boolean {
+		return tunnels.checks[tunnel.id] === null;
+	}
+
 	async function report(work: Promise<string | undefined>): Promise<void> {
 		const refusal = await work;
 		if (refusal) toasts.show(refusal, { tone: 'error' });
@@ -170,6 +175,24 @@
 						<!-- A fact about the tunnel rather than about what it is doing, so it is shown in
 					     every state, locked and off included: it was measured, and it stays true. -->
 						<span class="detail hosting">{hosting(item)}</span>
+						{#if item.up && item.id in tunnels.checks}
+							{@const found = tunnels.checks[item.id]}
+							<!-- The answer of the last check, gone with the connection it was asked through. -->
+							<span class="detail" role="status">
+								{#if !found}
+									{COPY.check.asking}
+								{:else if 'refusal' in found}
+									{found.refusal}
+								{:else if !found.connected}
+									{COPY.check.off}
+								{:else if found.address}
+									{COPY.check.seen(item.name)}
+									<ExitAddress address={found.address} what={COPY.check.seenPhrase(item.name)} />
+								{:else}
+									{COPY.check.noAnswer}
+								{/if}
+							</span>
+						{/if}
 						{#snippet trailing()}
 							{@const address = addressOf(item)}
 							{#if address}
@@ -200,6 +223,16 @@
 							</Hint>
 						{/snippet}
 						{#snippet actions()}
+							<Hint onlyWhy heading={COPY.check.press} sentence={item.up ? '' : COPY.check.off}>
+								<Button
+									tone="ghost"
+									disabled={!item.up || asking(item)}
+									onclick={() => void tunnels.check(item)}
+									aria-label={COPY.check.pressFor(item.name)}
+								>
+									{COPY.check.press}
+								</Button>
+							</Hint>
 							<ChooseFile
 								tone="ghost"
 								icon="upload"

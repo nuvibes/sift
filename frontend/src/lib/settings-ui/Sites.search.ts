@@ -45,6 +45,18 @@ export const COPY = {
 		   "server" is the retired word for this device. */
 		hostingHelp:
 			'To start a Swap, you need a tunnel to a P2P VPN server with port forwarding turned on. Downloads through that tunnel pause for a moment when a Swap starts or ends.',
+		/* The press that asks, through the tunnel, which address a Site sees. The screen draws the
+		   address after `seen`, and `seenPhrase` names it for the control that uncovers it. */
+		check: {
+			press: 'Check',
+			pressFor: (name: string) => `Check the tunnel ${name}`,
+			asking: 'Checking the tunnel. This can take a few seconds.',
+			seen: (name: string) => `When Sift downloads through ${name}, a Site sees this IP address:`,
+			seenPhrase: (name: string) => `the IP address a Site sees through ${name}`,
+			noAnswer:
+				"Sift couldn't check the tunnel because api.ipify.org didn't respond. The tunnel may still be working, so try again in a few minutes.",
+			off: "The tunnel isn't connected. Connect the tunnel to check it."
+		},
 		imported: 'Tunnel imported. Turn the tunnel on to use it.',
 		use: (name: string) => `Use ${name}`,
 		replaceFor: (name: string) => `Replace the configuration for ${name}`,

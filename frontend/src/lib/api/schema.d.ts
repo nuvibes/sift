@@ -12418,6 +12418,26 @@ export interface paths {
         patch: operations["rename_tunnel_api_tunnels__tunnel_id__patch"];
         trace?: never;
     };
+    "/api/tunnels/{tunnel_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Tunnel
+         * @description Ask, through the tunnel alone, which address a Site sees; the answer is kept nowhere.
+         */
+        post: operations["check_tunnel_api_tunnels__tunnel_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tunnels/{tunnel_id}/config": {
         parameters: {
             query?: never;
@@ -28394,6 +28414,17 @@ export interface components {
              * @enum {string}
              */
             past: "filters" | "value";
+        };
+        /**
+         * TunnelCheck
+         * @description What asking through one tunnel found: whether it is running, and the public address a Site
+         *     sees through it, or none where nothing answered.
+         */
+        TunnelCheck: {
+            /** Address */
+            address: string | null;
+            /** Connected */
+            connected: boolean;
         };
         /**
          * TunnelItem
@@ -49756,6 +49787,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_tunnel_api_tunnels__tunnel_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TunnelCheck"];
+                };
             };
             /** @description Validation Error */
             422: {

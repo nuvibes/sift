@@ -15,6 +15,9 @@ export type Tunnel = components['schemas']['TunnelItem'];
 
 export type SiteChoice = components['schemas']['SiteChoice'];
 
+/** What asking through a tunnel found, for its row: nothing while it asks. */
+export type Found = components['schemas']['TunnelCheck'] | { refusal: string } | null;
+
 type Routes = components['schemas']['RoutesResponse'];
 
 /** The address to show beside a tunnel right now, or null when there is none worth showing. */
@@ -43,6 +46,8 @@ export class Tunnels {
 	problem = $state<string | null>(null);
 	importError = $state<string | undefined>(undefined);
 	busy = $state(false);
+	/** The last check of each tunnel on this screen, by its id. Kept here and nowhere else. */
+	checks = $state<Record<string, Found>>({});
 
 	async load(): Promise<void> {
 		try {
@@ -162,6 +167,18 @@ export class Tunnels {
 	}
 
 	/** Put a site back to following the default. */
+	/** Ask, through the tunnel, which address a Site sees. */
+	async check(tunnel: Tunnel): Promise<void> {
+		this.checks[tunnel.id] = null;
+		try {
+			this.checks[tunnel.id] = await api.post<components['schemas']['TunnelCheck']>(
+				`/tunnels/${tunnel.id}/check`
+			);
+		} catch (error) {
+			this.checks[tunnel.id] = { refusal: reason(error) };
+		}
+	}
+
 	async clearRoute(scope: string): Promise<string | undefined> {
 		return this.act(() => api.del(`/download-routes/${scope}`));
 	}

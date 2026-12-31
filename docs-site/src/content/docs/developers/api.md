@@ -205,6 +205,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/tunnels`: Import Tunnel
 - `PATCH /api/tunnels/{tunnel_id}`: Rename Tunnel
 - `DELETE /api/tunnels/{tunnel_id}`: Delete Tunnel
+- `POST /api/tunnels/{tunnel_id}/check`: Check Tunnel
 - `POST /api/tunnels/{tunnel_id}/config`: Replace Tunnel Config
 - `POST /api/tunnels/{tunnel_id}/start`: Start Tunnel
 - `POST /api/tunnels/{tunnel_id}/stop`: Stop Tunnel

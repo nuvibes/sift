@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import Tunnels from './Tunnels.svelte';
 import { Tunnels as TunnelsState, type Tunnel } from './tunnels-state.svelte';
 import { COPY } from './Sites.search';
+import { api } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 /* The address beside a tunnel in Settings is the SERVER it connects to, and it says so: the same
@@ -47,6 +48,7 @@ function show(items: Tunnel[]) {
 const words = (node: Element | null) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	if (showing) unmount(showing);
 	showing = null;
 	host?.remove();
@@ -121,6 +123,49 @@ describe('whether a tunnel can host a swap', () => {
 		expect(words(host)).toContain(
 			'To start a Swap, you need a tunnel to a P2P VPN server with port forwarding turned on'
 		);
+	});
+});
+
+describe('checking which address a Site sees', () => {
+	const press = () =>
+		host.querySelector<HTMLButtonElement>(
+			`button[aria-label="${COPY.tunnels.check.pressFor('Sweden')}"]`
+		);
+
+	async function pressed(answer: { connected: boolean; address: string | null }) {
+		const asked = vi.spyOn(api, 'post').mockResolvedValue(answer);
+		show([tunnel()]);
+		press()?.click();
+		flushSync();
+		expect(words(host.querySelector('.detail[role="status"]'))).toBe(COPY.tunnels.check.asking);
+		expect(press()?.disabled, 'a second press while it asks').toBe(true);
+		await vi.waitFor(() => expect(press()?.disabled).toBe(false));
+		expect(asked).toHaveBeenCalledExactlyOnceWith('/tunnels/t1/check');
+		return words(host.querySelector('.detail[role="status"]'));
+	}
+
+	it('says the address, most of it covered until asked for', async () => {
+		const said = await pressed({ connected: true, address: '203.0.113.9' });
+		expect(said).toContain(COPY.tunnels.check.seen('Sweden'));
+		expect(
+			host.querySelector(
+				`.detail[role="status"] button[aria-label="Show the whole of ${COPY.tunnels.check.seenPhrase('Sweden')}"]`
+			)
+		).not.toBeNull();
+	});
+
+	it('says that nothing answered, and that a tunnel went off, each in its own words', async () => {
+		expect(await pressed({ connected: true, address: null })).toBe(COPY.tunnels.check.noAnswer);
+		unmount(showing!);
+		host.remove();
+		vi.restoreAllMocks();
+		expect(await pressed({ connected: false, address: null })).toBe(COPY.tunnels.check.off);
+	});
+
+	it('is greyed for a tunnel that is not connected, and its old answer is gone', () => {
+		show([tunnel({ up: false, running: false })]);
+		expect(press()?.disabled).toBe(true);
+		expect(host.querySelector('.detail[role="status"]')).toBeNull();
 	});
 });
 

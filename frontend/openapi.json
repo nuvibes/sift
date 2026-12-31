@@ -36421,6 +36421,32 @@
         "title": "TooLongFilter",
         "type": "object"
       },
+      "TunnelCheck": {
+        "description": "What asking through one tunnel found: whether it is running, and the public address a Site\nsees through it, or none where nothing answered.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connected",
+          "address"
+        ],
+        "title": "TunnelCheck",
+        "type": "object"
+      },
       "TunnelItem": {
         "description": "One tunnel as the settings screen sees it; no public key, which names the account.",
         "properties": {
@@ -73607,6 +73633,49 @@
           }
         },
         "summary": "Rename Tunnel",
+        "tags": [
+          "download"
+        ]
+      }
+    },
+    "/api/tunnels/{tunnel_id}/check": {
+      "post": {
+        "description": "Ask, through the tunnel alone, which address a Site sees; the answer is kept nowhere.",
+        "operationId": "check_tunnel_api_tunnels__tunnel_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tunnel_id",
+            "required": true,
+            "schema": {
+              "title": "Tunnel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TunnelCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Tunnel",
         "tags": [
           "download"
         ]

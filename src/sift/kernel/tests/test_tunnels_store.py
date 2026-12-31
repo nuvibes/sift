@@ -1025,6 +1025,34 @@ async def test_a_tunnels_exit_is_its_hosting_address_else_read_through_it(
     assert await store.exit_address("no-such-tunnel") is None
 
 
+async def test_a_check_asks_through_a_running_tunnel_and_leaves_one_that_is_off_alone(
+    store: TunnelStore, master_key: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Running with an answer, running with none, hosting, and off: each told apart."""
+    tunnel_id = await store.add(name="Sweden", config=_CONFIG, master_key=master_key)
+    await store.start(tunnel_id, master_key)
+    answers: list[str | None] = ["8.8.4.4", None]
+    asked: list[bool] = []
+
+    async def read(_self: TunnelProcess, *, again: bool = False) -> str | None:
+        asked.append(again)
+        return answers.pop(0)
+
+    monkeypatch.setattr(TunnelProcess, "exit_address", read)
+    assert await store.check_exit(tunnel_id) == (True, "8.8.4.4")
+    assert await store.check_exit(tunnel_id) == (True, None)
+
+    hosted = SimpleNamespace(hosting=Hosting(_PUBLIC, 62000, 45000, 5351))
+    store._hosted[tunnel_id] = hosted  # type: ignore[assignment]
+    assert await store.check_exit(tunnel_id) == (True, _PUBLIC)
+    del store._hosted[tunnel_id]
+
+    await store.stop(tunnel_id, drain=False)
+    assert await store.check_exit(tunnel_id) == (False, None)
+    assert await store.check_exit("no-such-tunnel") == (False, None)
+    assert asked == [True, True], "nothing is asked for a tunnel that is off"
+
+
 async def test_a_tunnels_endpoint_is_the_server_its_client_reports(
     store: TunnelStore, master_key: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:

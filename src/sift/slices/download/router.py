@@ -76,6 +76,7 @@ from sift.slices.download.models import (
     SubmitDownloadRequest,
     SubmittedDownload,
     SupportedSite,
+    TunnelCheck,
     TunnelItem,
 )
 from sift.slices.download.router_parts import _egress, _policy, _refused, _service
@@ -739,6 +740,17 @@ async def stop_tunnel(
     except TunnelHosting as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     announce_now(EVERY_ADMIN, About.SETTINGS)
+
+
+@router.post("/tunnels/{tunnel_id}/check", dependencies=[Depends(csrf_protect)])
+async def check_tunnel(
+    tunnel_id: str,
+    store: Annotated[TunnelStore, Depends(_tunnels)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> TunnelCheck:
+    """Ask, through the tunnel alone, which address a Site sees; the answer is kept nowhere."""
+    connected, address = await store.check_exit(tunnel_id)
+    return TunnelCheck(connected=connected, address=address)
 
 
 @router.delete(

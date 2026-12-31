@@ -50,6 +50,7 @@ class _Store:
         self.calls: list[tuple[str, object]] = []
         self.views: list[TunnelView] = []
         self.route_rows: dict[str, str] = {}
+        self.exit: tuple[bool, str | None] = (True, "8.8.4.4")
 
     def _maybe_refuse(self) -> None:
         if self.refuse is not None:
@@ -88,6 +89,10 @@ class _Store:
 
     async def clear_route(self, scope: str) -> None:
         self.calls.append(("clear_route", scope))
+
+    async def check_exit(self, tunnel_id: str) -> tuple[bool, str | None]:
+        self.calls.append(("check_exit", tunnel_id))
+        return self.exit
 
     async def stop_all(self) -> None:
         # Shutdown calls this. A tunnel is a process, and leaving one running after the app has
@@ -275,6 +280,24 @@ def test_a_tunnel_hosting_a_swap_answers_its_switch_and_its_removal_with_the_wor
     ):
         assert answer.status_code == 409
         assert answer.json()["detail"] == "End the Swap first."
+
+
+def test_a_check_says_which_address_a_site_sees_or_that_nothing_answered(
+    client: TestClient,
+) -> None:
+    store = _store(client, _Store())
+    assert client.post("/api/tunnels/t1/check").status_code in (401, 403)
+    assert store.calls == []
+
+    _admin(client)
+    for exit_, said in (
+        ((True, "8.8.4.4"), {"connected": True, "address": "8.8.4.4"}),
+        ((True, None), {"connected": True, "address": None}),
+        ((False, None), {"connected": False, "address": None}),
+    ):
+        store.exit = exit_
+        answer = client.post("/api/tunnels/t1/check")
+        assert (answer.status_code, answer.json()) == (200, said)
 
 
 def test_the_routes_read_back_with_every_site_that_can_be_given_one(client: TestClient) -> None:

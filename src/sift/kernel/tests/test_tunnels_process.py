@@ -1096,17 +1096,19 @@ async def test_a_tunnels_exit_is_read_through_its_own_proxy_once_a_run(
         assert await tunnel.exit_address() == "8.8.4.4"
         assert await tunnel.exit_address() == "8.8.4.4"
         assert asked == [b"GET http://echo.example/ HTTP/1.1"], "once, through the tunnel's proxy"
+        assert await tunnel.exit_address(again=True) == "8.8.4.4"
+        assert len(asked) == 2, "a check asks, whatever was kept"
 
         tunnel._ports = ListenPorts(proxy=port, status=port + 1)
         answer[0] = "10.2.0.2"
         assert await tunnel.exit_address() is None, "a private address is not an exit"
         answer[0] = "not an address"
         assert await tunnel.exit_address() is None
-        assert len(asked) == 3, "a new run of the client asks again"
+        assert len(asked) == 4, "a new run of the client asks again"
 
         await tunnel.stop_now()
-        assert await tunnel.exit_address() is None
-        assert len(asked) == 3
+        assert await tunnel.exit_address(again=True) is None
+        assert len(asked) == 4
     finally:
         server.close()
 

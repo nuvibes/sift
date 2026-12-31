@@ -545,12 +545,13 @@ class TunnelProcess:
         """The server this tunnel is connected to now, read when a download takes it, or None."""
         return (await self._read_metrics())[1] if self.running() else None
 
-    async def exit_address(self) -> str | None:
-        """The public IPv4 address this tunnel leaves from, kept per run, never logged; or None."""
+    async def exit_address(self, *, again: bool = False) -> str | None:
+        """The public IPv4 address this tunnel leaves from, kept per run, never logged; or None.
+        `again` asks whatever was kept."""
         chosen = self._ports
         if chosen is None or not self.running():
             return None
-        if self._exit is not None and self._exit[0] is chosen:
+        if not again and self._exit is not None and self._exit[0] is chosen:
             return self._exit[1]
         timeout = aiohttp.ClientTimeout(total=_EXIT_TIMEOUT)
         try:
