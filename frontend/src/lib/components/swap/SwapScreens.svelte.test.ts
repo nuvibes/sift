@@ -17,6 +17,7 @@ import SwapToken from './SwapToken.svelte';
 import SwapLaunch from './SwapLaunch.svelte';
 import StartSwap from './StartSwap.svelte';
 import { settingChanges } from '$lib/library/changes.svelte';
+import * as settings from '$lib/settings-ui/settings';
 import { noServerAt } from '../../../test-setup';
 import { DIRECTION, SESSION } from './samples';
 
@@ -703,6 +704,8 @@ describe('the progress', () => {
 
 describe('Start the swap, the tunnel chooser', () => {
 	it('re-reads the tunnels when a setting moves, so one imported while the panel is open is offered', async () => {
+		// The default for swaps, which the selection waits for: none chosen.
+		vi.spyOn(settings, 'fetchSettingValues').mockResolvedValue(new Map());
 		/* A tunnel imported on the Sites pane while this panel stands open must appear in the
 		   chooser without a reload, not only the list read once on arrival. Every tunnel route
 		   rings the settings bell, and the chooser reads again on it. */

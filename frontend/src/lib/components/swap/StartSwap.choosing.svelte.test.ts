@@ -29,6 +29,7 @@ beforeEach(() => {
 	refuse = null;
 	vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
 		if (path === refuse) throw new Error('no');
+		if (path === '/swap/tunnels') return [];
 		const items = LISTS[path] ?? [];
 		return { items, total: items.length, shareable: 0 };
 	}) as never);

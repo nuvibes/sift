@@ -8,20 +8,18 @@ import SwapTunnelChooser from './SwapTunnelChooser.svelte';
 const mocks = vi.hoisted(() => ({
 	save: vi.fn(),
 	open: vi.fn(),
+	tunnels: vi.fn(),
+	settings: vi.fn(),
 	stored: new Map<string, unknown>()
 }));
 
 vi.mock('./swap', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./swap')>()),
-	swapTunnels: async () => [
-		{ id: 't1', name: 'harbor', can_host: true, endpoint: null },
-		{ id: 't2', name: 'ridge', can_host: true, endpoint: null },
-		{ id: 't3', name: 'quay', can_host: false, endpoint: null }
-	]
+	swapTunnels: mocks.tunnels
 }));
 vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/settings-ui/settings')>()),
-	fetchSettingValues: async () => mocks.stored,
+	fetchSettingValues: mocks.settings,
 	saveSettings: mocks.save
 }));
 vi.mock('$lib/settings-ui/settings-view', async (importOriginal) => ({
@@ -50,10 +48,18 @@ async function settle() {
 	flushSync();
 }
 
-beforeEach(() => void mocks.save.mockResolvedValue(undefined));
+beforeEach(() => {
+	mocks.save.mockResolvedValue(undefined);
+	mocks.settings.mockResolvedValue(mocks.stored);
+	mocks.tunnels.mockResolvedValue([
+		{ id: 't1', name: 'harbor', can_host: true, endpoint: null },
+		{ id: 't2', name: 'ridge', can_host: true, endpoint: null },
+		{ id: 't3', name: 'quay', can_host: false, endpoint: null }
+	]);
+});
 
-async function draw(side: 'host' | 'guest', first = 't1') {
-	const props = reactiveProps({ side, value: '' });
+async function draw(side: 'host' | 'guest', first = 't1', more: Record<string, unknown> = {}) {
+	const props = reactiveProps({ side, value: '', tunnels: null as unknown[] | null, ...more });
 	drawn = mount(SwapTunnelChooser, { target: document.body, props }) as Record<string, unknown>;
 	await settle();
 	expect(props.value).toBe(first);
@@ -112,6 +118,27 @@ it('is for this one swap where it hosts', async () => {
 	expect(props.value).toBe('t2');
 	expect(mocks.save).not.toHaveBeenCalled();
 });
+
+it('says which tunnels there are before the default is read, and selects one only then', async () => {
+	let answer: (stored: Map<string, unknown>) => void = () => {};
+	mocks.settings.mockReturnValue(new Promise((done) => (answer = done)));
+	const props = await draw('host', '');
+	expect(props.tunnels).toHaveLength(3);
+
+	answer(new Map([['swap.default_tunnel', 't2']]));
+	await settle();
+	expect(props.value).toBe('t2');
+});
+
+it.each(['host', 'guest'] as const)(
+	'offers the tunnels where the default could not be read (%s)',
+	async (side) => {
+		mocks.settings.mockRejectedValue(new Error('away'));
+		const problem = vi.fn();
+		await draw(side, 't1', { onproblem: problem });
+		expect(problem).not.toHaveBeenCalled();
+	}
+);
 
 it('leads to the tunnels in Settings', async () => {
 	await draw('host');

@@ -43,7 +43,11 @@ import { swapMode } from '$lib/swap/mode.svelte';
 import { dialogs } from '$lib/tips/dialogs.svelte';
 import { NOTICE_WORDS } from '$lib/tips/notice-words';
 import { notices } from '$lib/tips/notices.svelte';
+import { noServerAt } from '../../../test-setup';
 import NoticeHost from './NoticeHost.svelte';
+
+// The swap drawer reads the default tunnel, which nothing here waits for.
+noServerAt('/api/settings');
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;

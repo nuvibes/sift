@@ -71,22 +71,25 @@
 	);
 
 	async function read(): Promise<void> {
+		// Asked beside the tunnels. Not read, there is no default: the first that can is offered.
+		const defaults = fetchSettingValues().catch(() => new Map<string, unknown>());
+		let read: SwapTunnel[];
 		try {
-			const [read, stored] = await Promise.all([swapTunnels(), fetchSettingValues()]);
-			tunnels = read;
-			const remembered = String(stored.get(DEFAULT_TUNNEL_KEY) ?? '');
-			usual = read.find((one) => one.id === remembered) ?? null;
-			if (read.some((one) => one.id === value)) return;
-			const mine = usual && (side === 'guest' || usual.can_host !== false) ? usual : undefined;
-			const first =
-				mine ??
-				(side === 'host' ? read.find((one) => one.can_host === true) : undefined) ??
-				read[0];
-			value = first ? first.id : '';
+			read = await swapTunnels();
 		} catch {
 			tunnels = [];
 			onproblem?.("Your tunnels couldn't be loaded. Reload the page to try again.");
+			return;
 		}
+		// Which there are, or that there are none, waits for no setting; the selection does.
+		tunnels = read;
+		const remembered = String((await defaults).get(DEFAULT_TUNNEL_KEY) ?? '');
+		usual = read.find((one) => one.id === remembered) ?? null;
+		if (read.some((one) => one.id === value)) return;
+		const mine = usual && (side === 'guest' || usual.can_host !== false) ? usual : undefined;
+		const first =
+			mine ?? (side === 'host' ? read.find((one) => one.can_host === true) : undefined) ?? read[0];
+		value = first ? first.id : '';
 	}
 	onMount(() => void read());
 	whenChanged(settingChanges, () => void read());
