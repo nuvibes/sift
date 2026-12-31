@@ -28,6 +28,12 @@ MODELS_NOT_INSTALLED = (
     "Sift hasn't downloaded the facial recognition models yet. This task runs after"
     " the download finishes."
 )
+#: How a task's words begin where it waits for the models: today's, and those 0.2.8 stored on the
+#: tasks an update finds parked.
+WAITS_FOR_THE_MODELS = (
+    MODELS_NOT_INSTALLED,
+    "The recognition models haven't been downloaded yet.",
+)
 
 #: What a refused press says when the models are missing: it queued nothing, so it promises no run.
 MODELS_MISSING_REFUSAL = (

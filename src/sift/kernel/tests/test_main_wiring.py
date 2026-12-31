@@ -795,9 +795,9 @@ class _SettledQueue:
         self.priorities: list[int | None] = []
         self.let_go: list[str] = []
 
-    async def unblock(self, *, waiting_for: str) -> int:
+    async def unblock(self, *, waiting_for: str) -> list[str]:
         self.let_go.append(waiting_for)
-        return 0
+        return []
 
     async def enqueue_when_settled(self, job_type: str, *, priority: int | None = None) -> str:
         self.asked.append(job_type)
@@ -918,7 +918,7 @@ async def test_work_waiting_for_the_models_goes_at_boot_only_once_they_are_here(
         _Tiles(),  # type: ignore[arg-type]
     )
 
-    assert queue.let_go == ([faces.MODELS_NOT_INSTALLED] if missing is None else [])
+    assert queue.let_go == ([*faces.WAITS_FOR_THE_MODELS] if missing is None else [])
 
 
 async def test_every_kind_of_catching_up_is_asked_for_when_it_is_owed(tmp_path: Path) -> None:

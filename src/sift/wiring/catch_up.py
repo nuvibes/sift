@@ -71,7 +71,7 @@ async def _models_put_here(
     # as the end of their download does. Every such task waits in the recognition models' words, so
     # with those here all of them go; with others here, only where one of them would make more.
     if await recognition.weights_problem() is None:
-        await try_parked_again(queue, waiting_for=faces.MODELS_NOT_INSTALLED)
+        await try_parked_again(queue, waiting_for=faces.WAITS_FOR_THE_MODELS)
     elif parked is not None and await parked.can_make_more(queue):
         await try_parked_again(queue)
 

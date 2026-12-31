@@ -300,9 +300,9 @@ async def test_the_wait_reaches_the_job_s_line_and_the_minute(
     assert log_module.job_cost() is None
 
 
-@pytest.mark.parametrize("words", [None, "The models aren't here."])
+@pytest.mark.parametrize("words", [(), ("The models aren't here.", "No models.")])
 async def test_models_arriving_start_the_tasks_in_their_words_or_every_file_of_several_products(
-    monkeypatch: pytest.MonkeyPatch, words: str | None
+    monkeypatch: pytest.MonkeyPatch, words: tuple[str, ...]
 ) -> None:
     asked: list[dict[str, str]] = []
 
@@ -315,7 +315,7 @@ async def test_models_arriving_start_the_tasks_in_their_words_or_every_file_of_s
 
     started = await try_parked_again(Queue(), waiting_for=words)  # type: ignore[arg-type]
 
-    if words is None:
+    if not words:
         assert (asked, started) == ([{"job_type": "a"}, {"job_type": "b"}], ["job-1", "job-2"])
     else:
-        assert (asked, started) == ([{"waiting_for": words}], ["job-1"])
+        assert (asked, started) == ([{"waiting_for": one} for one in words], ["job-1", "job-2"])

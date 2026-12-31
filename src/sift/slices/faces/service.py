@@ -79,6 +79,7 @@ from sift.slices.faces.service_weights import (
     REMEASURE_PAGE_MAX,
     REMEASURE_PAGE_MIN,
     REMEASURE_TARGET_SECONDS,
+    WAITS_FOR_THE_MODELS,
     Remeasure,
     next_remeasure_page,
 )
@@ -116,6 +117,7 @@ __all__ = [
     "STARTERS_QUEUE",
     "STARTER_REASON",
     "STOPPED_ASKING",
+    "WAITS_FOR_THE_MODELS",
     "AliasClash",
     "AppearancesView",
     "Configured",
