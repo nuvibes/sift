@@ -211,13 +211,9 @@ SELECT COUNT(*) AS total FROM assets a
 
 def _bar_statement(template: str, product: str | None) -> str:
     """One end of a bar for this product, or for work every file wants (None)."""
-    made_for = _MADE_FOR_READ.get(product or "", _EVERY_READ_FILE)
     kinds = UNREAD_KINDS.get(product or "")
     unread = _EVERY_READ_FILE if kinds is None else _of_kinds(kinds)
-    fragments = {"PRESENT": HAS_A_PRESENT_COPY, "COMING": _COMING, "MADE_FOR_UNREAD": unread}
-    if "{{MADE_FOR}}" in template:
-        fragments["MADE_FOR"] = made_for
-    return splice(template, **fragments)
+    return splice(template, PRESENT=HAS_A_PRESENT_COPY, COMING=_COMING, MADE_FOR_UNREAD=unread)
 
 
 #: By the products a file's kind narrows, and None for the rest.

@@ -1226,3 +1226,16 @@ async def test_a_tool_that_gives_no_answer_refuses_nothing(
     monkeypatch.setattr(ingress, "run_tool", stalled)
     await verify_format(found, settings=settings)
     assert path.exists()
+
+
+def test_a_file_that_cannot_be_looked_at_is_not_called_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refused as what it is: only a file that is not there is no security event."""
+
+    def refused(_path: Path) -> str:
+        raise PermissionError
+
+    assert ingress._is_gone(tmp_path / "gone.jpg") is True
+    monkeypatch.setattr(ingress, "system_path", refused)
+    assert ingress._is_gone(tmp_path / "locked.jpg") is False

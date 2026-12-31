@@ -1623,3 +1623,21 @@ async def test_a_download_that_says_nothing_about_a_track_writes_nothing(
     await content_store.seed_music(held.asset.id, "   ")
 
     assert (await content_store.get(held.asset.id)).music is None
+
+
+@pytest.mark.integration
+async def test_every_song_of_a_name_is_found_by_it_and_none_by_a_blank_one(
+    content_store: Any, library_root: LibraryRoot, settings: Any
+) -> None:
+    held = await content_store.ingest(
+        checked(place("accepted.mp4", library_root, "clip.mp4"), settings),
+        root_id=library_root.id,
+        rel_path="clip.mp4",
+        folder_id=None,
+    )
+    await content_store.set_music(held.asset.id, "Plain Jane - Someone")
+    (song,) = await content_store.songs_called("  Plain Jane - Someone ")
+    assert song
+    assert await content_store.songs_called("Another Song - Someone") == []
+    assert await content_store.songs_called("  ") == []
+    assert await content_store.songs_called(None) == []

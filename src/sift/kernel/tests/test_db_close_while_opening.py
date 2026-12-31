@@ -88,6 +88,24 @@ async def test_work_held_until_close_is_stopped_by_it(tmp_path: Path) -> None:
     assert forever.cancelled()
 
 
+async def test_work_held_until_the_close_is_waited_for_with_what_it_started(tmp_path: Path) -> None:
+    database = Database(tmp_path / "held.sqlite3", readers=1)
+    done: list[str] = []
+
+    async def second() -> None:
+        await asyncio.sleep(0)
+        done.append("second")
+
+    async def first() -> None:
+        await asyncio.sleep(0)
+        database.stop_on_close(asyncio.create_task(second()))
+        done.append("first")
+
+    database.stop_on_close(asyncio.create_task(first()))
+    await database.left_behind()
+    assert done == ["first", "second"]
+
+
 async def test_a_database_opened_again_after_a_close_opens_connections(tmp_path: Path) -> None:
     database = Database(tmp_path / "again.sqlite3", readers=1)
     await database.connect()

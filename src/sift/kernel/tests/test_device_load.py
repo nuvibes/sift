@@ -643,6 +643,9 @@ class _Kernel32:
     def GetProcessTimes(self, *args: Any) -> int:
         return 0
 
+    def ProcessIdToSessionId(self, pid: int, session: Any) -> int:
+        return 0
+
     def GlobalMemoryStatusEx(self, status: Any) -> int:
         return 0
 
@@ -722,7 +725,37 @@ def test_each_windows_call_that_refuses_reads_as_nothing_rather_than_failing() -
     assert api.process_time(1) == 0
     assert api.memory_free() == 100.0
     assert api.memory_held([1]) == 0.0
+    assert api.programs() == {}
     assert ctypes.sizeof(device_load._structures()[1]) == (24 if sys.maxsize > 2**32 else 16)
+
+
+class _Refusing(_Kernel32):
+    """A device of 100 bytes: process 1 may not be opened, 2 says nothing, 3 holds ten."""
+
+    def __init__(self) -> None:
+        self.closed: list[int] = []
+
+    def GlobalMemoryStatusEx(self, status: Any) -> int:
+        status._obj.ullTotalPhys = 100
+        return 1
+
+    def OpenProcess(self, _asked: int, _inherit: bool, pid: int) -> int:
+        return 0 if pid == 1 else pid
+
+    def K32GetProcessMemoryInfo(self, handle: int, counters: Any, _size: int) -> int:
+        counters._obj.WorkingSetSize, counters._obj.PrivateUsage = 10, 40
+        return int(handle != 2)
+
+    def CloseHandle(self, handle: int) -> None:
+        self.closed.append(handle)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the structures are read with Windows' types")
+def test_a_process_that_may_not_be_asked_holds_nothing_and_the_rest_are_counted() -> None:
+    kernel = _Refusing()
+    api = device_load._Windows(kernel, None, _Ntdll())
+    assert api.memory_held([1, 2, 3]) == 10.0
+    assert kernel.closed == [2, 3], "every one opened is closed"
 
 
 def test_a_child_never_counted_is_not_ended_twice() -> None:

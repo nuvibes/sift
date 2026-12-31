@@ -220,7 +220,7 @@ def _started_by(key: tuple[int, int], own: set[int], parents: dict[int, tuple[in
     """Whether one of `own` stands above this process. An id used again names a younger process
     than the one it is said to have started, which ends the climb."""
     pid, created = key
-    while pid in parents:
+    while True:
         above = parents[pid][1]
         if above in parents and parents[above][0] > created:
             return False
@@ -229,7 +229,6 @@ def _started_by(key: tuple[int, int], own: set[int], parents: dict[int, tuple[in
         if above not in parents or above == pid:
             return False
         pid, created = above, parents[above][0]
-    return False
 
 
 # --- Sift's own processes besides the server and its tools ------------------------------------
