@@ -1449,4 +1449,4 @@ async def test_a_username_pointed_at_somebody_else_is_not_unlinked_by_an_undo(
                 connection, username_id=username_id, person_id=somebody_else
             )
             is False
-        ), "the username was unlinked from the person it really named"
+        ), "the username was unlinked from the Person it really named"

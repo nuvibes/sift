@@ -206,7 +206,7 @@ def fingerprinted_by(by: str, file: Piece, *, empty: bool) -> Line:
 #: for the answers that named nothing on the file. AcoustID is somebody else's service, said the
 #: way a stash-box is: Sift asked, the service answered.
 ACOUSTID_SAID: Mapping[str, str] = {
-    "nothing": "AcoustID didn't know the song",
+    "nothing": "AcoustID didn't know the Song",
     # The two answers the lookup keeps owed: a press of the task asks about the file again.
     "failed": "no answer came, so Sift will ask again",
     "refused": "AcoustID refused, so Sift will ask again",
@@ -221,7 +221,7 @@ def acoustid_answered(
     answer = ACOUSTID_SAID.get(status)
     if status == "named":
         song = (title or "").strip()
-        answer = f"AcoustID named the song {song}" if song else "AcoustID named a song"
+        answer = f"AcoustID named the Song {song}" if song else "AcoustID named a Song"
     if by is not None:
         return had_sift(by, said("ask AcoustID about ", file), answer)
     return said("Sift asked AcoustID about ", file, f" and {answer}" if answer else "")

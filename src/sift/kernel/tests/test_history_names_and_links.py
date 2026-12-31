@@ -169,8 +169,8 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
     )
     yield "The file is still here", "The file is still in your library"
     # A rename and a move of one file.
-    yield "Undo gives the file its old name back.", "Undo puts the old name back."
-    yield "Undo gives every file its old name back.", "Undo puts every old name back."
+    yield "Undo gives the file its old name back.", "Undo changes the filename back."
+    yield "Undo gives every file its old name back.", "Undo changes every filename back."
     yield (
         "Undo moves the file back to its old folder.",
         "Undo moves the file back to the old folder.",
@@ -187,10 +187,14 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
     yield "The next scan looks at them again.", "The next scan looks at the files again."
     # A username joined to a person.
     yield (
-        "The files under this username now belong to this person. Undo removes the username, "
-        "its files and the extra name from the person, who stays in your library.",
-        "The files under the username now belong to the person. Undo removes the username, "
-        "the username's files and the extra name from the person, who stays in your library.",
+        (
+            "The files under this username now belong to this person. Undo removes the "
+            "username, its files and the extra name from the person, but keeps the "
+            "Person in your library."
+        ),
+        (
+            "The username's files now belong to the Person. Undo removes the username, the username's files and the extra name from the Person, but keeps the Person in your library."
+        ),
     )
     # Faces a person or Sift named, and what Undo of each does.
     yield (
@@ -235,10 +239,15 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
     )
     yield (
         "pier.mp4 carries the same song. Undo takes the name off this file and keeps it off.",
-        "pier.mp4 carries the same song. Undo removes the song's name from the file, and Sift "
-        "won't add the name again.",
+        (
+            "pier.mp4 carries the same song. Undo removes the Song's name from the "
+            "file, and Sift won't add the name again."
+        ),
     )
-    yield "Undo puts every one of them back to the name it had.", "Undo puts every old name back."
+    yield (
+        "Undo puts every one of them back to the name it had.",
+        "Undo changes every filename back.",
+    )
     yield "Undo puts them all back.", "Undo restores all of these."
     yield "Undo puts the Site back with its files.", "Undo restores the Site with the files."
     yield "Undo asks about it again.", "Undo asks about the Site again."

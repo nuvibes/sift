@@ -175,7 +175,7 @@ def people(count: int) -> str:
 
 
 def tags(count: int) -> str:
-    return "1 tag" if count == 1 else f"{many(count)} tags"
+    return "1 Tag" if count == 1 else f"{many(count)} Tags"
 
 
 def usernames(count: int) -> str:

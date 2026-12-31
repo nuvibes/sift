@@ -77,7 +77,7 @@ def test_a_file_made_ready_with_nothing_named_is_prepared_to_play() -> None:
 
 def test_a_person_named_from_file_names_says_so() -> None:
     line = say.named_on("You", "filename", "3 files", whom=PERSON)
-    assert text_of(line) == "You named Jane Roe on 3 files from file names"
+    assert text_of(line) == "You named Jane Roe on 3 files from filenames"
 
 
 def test_a_box_asked_again_by_nobody_says_it_had_nothing_new() -> None:
@@ -291,20 +291,20 @@ def test_how_long_a_task_ran_is_said_in_the_short_units() -> None:
 
 def test_a_song_named_from_a_download_page_says_so() -> None:
     assert text_of(say._song_line("Sift", "Blue", None, None)) == (
-        "Sift named the song Blue on 1 file from the download page"
+        "Sift named the Song Blue on 1 file from the download page"
     )
     assert text_of(say._song_line("Sift", "Blue", FILE, None)) == (
-        "Sift named the song Blue on clip.mp4 from the download page"
+        "Sift named the Song Blue on clip.mp4 from the download page"
     )
 
 
 def test_a_song_that_came_with_a_swapped_file_says_it_came_from_a_swap() -> None:
     """Never "from the download page": the file was sent by another library, with its song."""
     assert text_of(say._song_line("Sift", "Blue", None, None, "swap")) == (
-        "Sift named the song Blue on 1 file from a swap"
+        "Sift named the Song Blue on 1 file from a Swap"
     )
     assert text_of(say._song_line("Sift", "Blue", FILE, None, "swap")) == (
-        "Sift named the song Blue on clip.mp4 from a swap"
+        "Sift named the Song Blue on clip.mp4 from a Swap"
     )
     said_line = say.event_said(
         "song_named",
@@ -314,7 +314,7 @@ def test_a_song_that_came_with_a_swapped_file_says_it_came_from_a_swap() -> None
         task="swap",
         payload={"song": "Blue", "source": "swap"},
     )
-    assert said_line.what == "Sift named the song Blue on clip.mp4 from a swap"
+    assert said_line.what == "Sift named the Song Blue on clip.mp4 from a Swap"
 
 
 def test_a_song_named_line_with_no_song_says_a_song_once() -> None:
@@ -323,7 +323,7 @@ def test_a_song_named_line_with_no_song_says_a_song_once() -> None:
         said_line = say.event_said(
             "song_named", by="Sift", here=say.VANTAGE_FILE, own=FILE, payload={"source": source}
         )
-        assert said_line is not None and "named a song" in said_line.what
+        assert said_line is not None and "named a Song" in said_line.what
         assert "the song a song" not in said_line.what
 
 
@@ -338,7 +338,7 @@ def test_a_song_a_swap_brought_names_the_device_it_came_from() -> None:
         payload={"song": "Blue", "source": "swap", "device": "ABCD-EFGH"},
     )
     assert (
-        said_line.what == "Sift named the song Blue on clip.mp4 from a swap with device ABCD-EFGH"
+        said_line.what == "Sift named the Song Blue on clip.mp4 from a Swap with device ABCD-EFGH"
     )
 
 
@@ -418,7 +418,7 @@ def test_a_song_named_on_a_file_the_record_kept_no_name_for() -> None:
         from_object=True,
         payload={"song": "Blue"},
     )
-    assert line.what == "Sift named the song Blue on 1 file from Another Studio's page"
+    assert line.what == "Sift named the Song Blue on 1 file from Another Studio's page"
 
 
 def test_a_download_away_from_its_file_names_and_links_it() -> None:
@@ -461,7 +461,7 @@ def test_a_failed_download_away_from_its_file_never_says_what_was_asked_for() ->
 
 
 def test_the_mark_of_an_act_from_a_newer_version_says_it_has_no_words() -> None:
-    assert say.means("a kind from later") == "This version of Sift can't show what happened here"
+    assert say.means("a kind from later") == "This version of Sift can't show this entry"
 
 
 def test_a_days_downloads_on_a_persons_page_are_counted_as_that_persons() -> None:
@@ -483,19 +483,19 @@ def test_a_status_with_no_standard_phrase_is_said_as_its_number() -> None:
 def test_a_download_that_failed_from_nowhere_named_says_why() -> None:
     line = say.download_line("You", "download_failed", None, None, payload={"code": "unsupported"})
     assert text_of(line) == (
-        "You couldn't download 1 file because Sift can't download from the Site yet"
+        "You couldn't download 1 file because Sift doesn't support the Site yet"
     )
 
 
 def test_a_swap_is_said_as_its_own_line_in_a_thread_and_in_the_feed() -> None:
     assert say.event_said("swap_started", by="You", here=say.VANTAGE_FILE, own=FILE).what == (
-        "You started a swap"
+        "You started a Swap"
     )
     assert say.event_said("swap_ended", by="Sift", here=say.VANTAGE_FILE, own=FILE).what == (
-        "The swap ended"
+        "The Swap ended"
     )
-    assert say.feed_folded("swap_started", by="You", acts=1).what == "You started a swap"
-    assert say.feed_folded("swap_ended", by="Sift", acts=1).what == "The swap ended"
+    assert say.feed_folded("swap_started", by="You", acts=1).what == "You started a Swap"
+    assert say.feed_folded("swap_ended", by="Sift", acts=1).what == "The Swap ended"
 
 
 def test_a_thing_with_no_name_still_has_words_in_its_line() -> None:
@@ -544,10 +544,10 @@ def test_what_a_decision_was_about_groups_only_things() -> None:
 def test_a_failed_download_is_worded_by_its_code_unless_the_site_said_more() -> None:
     assert say.download_failed("http-404", None, tier=3) is None
     assert say.download_failed("http-404", "Another Studio") == (
-        "Another Studio answered 404 Not Found: the post is not there"
+        "Another Studio returned 404 Not Found. The post doesn't exist"
     )
     assert say.download_failed("http-404", None) == (
-        "The Site answered 404 Not Found: the post is not there"
+        "The Site returned 404 Not Found. The post doesn't exist"
     )
     assert say.download_failed("a-code-nobody-wrote", None) is None
 
@@ -558,8 +558,8 @@ def test_a_stored_failure_in_retired_words_is_said_in_todays() -> None:
         " download again."
     )
     assert say.failure_today(stored) == (
-        "Another Studio wants cookies before showing the post. Add cookies for Another Studio,"
-        " then try the download again."
+        "Another Studio needs cookies to show this post. Add cookies for Another "
+        "Studio, then try the download again."
     )
     assert say.failure_today("Something today's writer says.") is None
     assert say.failure_today(None) is None
@@ -767,7 +767,7 @@ def test_a_lost_exchange_says_how_far_it_got_both_ways() -> None:
 
 def test_an_exchange_started_is_said_as_an_exchange_and_a_one_way_swap_as_a_swap() -> None:
     assert text_of(say.swap_started("You", {"two_way": True})) == "You started an exchange"
-    assert text_of(say.swap_started("You", {"two_way": "yes"})) == "You started a swap"
+    assert text_of(say.swap_started("You", {"two_way": "yes"})) == "You started a Swap"
 
 
 def test_a_take_back_names_its_boxes_and_on_one_file_only_the_boxes_that_spoke_about_it() -> None:
@@ -837,15 +837,15 @@ def test_a_take_back_in_the_feed_names_the_file_or_counts_many() -> None:
 @pytest.mark.parametrize(
     ("payload", "said_line"),
     [
-        ({"songs": 12}, "Sift created 12 songs from the songs named on 40 files"),
-        ({"credited": 3}, "Sift added the artists AcoustID named to 3 songs"),
+        ({"songs": 12}, "Sift created 12 Songs from the Songs named on 40 files"),
+        ({"credited": 3}, "Sift added the artists AcoustID named to 3 Songs"),
         (
             {"departures_kept": 13},
             "Sift kept the dates of the 13 files deleted before the update, for Insights",
         ),
         (
             {"boxes_recorded": 12},
-            "Sift recorded which stash-box added the people, tags and Sites on 12 files",
+            "Sift recorded which stash-box added the People, Tags and Sites on 12 files",
         ),
     ],
 )
@@ -927,8 +927,8 @@ def test_a_file_put_on_a_song_reads_on_the_songs_own_page_by_its_name() -> None:
         )
         return text_of(line.pieces)
 
-    assert on_song("linked") == "You named the song Blue on clip.mp4"
-    assert on_song("unlinked") == "You removed the song Blue from clip.mp4"
+    assert on_song("linked") == "You named the Song Blue on clip.mp4"
+    assert on_song("unlinked") == "You removed the Song Blue from clip.mp4"
 
 
 def test_a_pressed_pass_says_who_pressed_it_and_what_came_of_it() -> None:
@@ -936,7 +936,7 @@ def test_a_pressed_pass_says_who_pressed_it_and_what_came_of_it() -> None:
         "wren had Sift ask StashDB about clip.mp4 again, and nothing matched in 3 asks"
     )
     assert text_of(say.asked_and_waiting("StashDB", FILE, by="wren")) == (
-        "wren had Sift ask StashDB about clip.mp4, and the match is waiting to be checked"
+        "wren had Sift ask StashDB about clip.mp4, and the match needs your review"
     )
     assert text_of(say.looked_for_faces(FILE, 0, (), small=2, by="wren")) == (
         "wren had Sift look for faces in clip.mp4, and Sift found faces too small to recognize"
@@ -959,9 +959,9 @@ def test_a_pressed_pass_says_who_pressed_it_and_what_came_of_it() -> None:
         (
             "named",
             " Blue ",
-            "wren had Sift ask AcoustID about clip.mp4, and AcoustID named the song Blue",
+            "wren had Sift ask AcoustID about clip.mp4, and AcoustID named the Song Blue",
         ),
-        ("named", None, "wren had Sift ask AcoustID about clip.mp4, and AcoustID named a song"),
+        ("named", None, "wren had Sift ask AcoustID about clip.mp4, and AcoustID named a Song"),
         # A status this build has no words for says the press and claims no answer.
         ("unheard", None, "wren had Sift ask AcoustID about clip.mp4"),
     ],
@@ -1040,11 +1040,11 @@ def test_a_press_that_adds_several_kinds_puts_no_group_of_guests_in_the_library(
         ).what
 
     assert added(("tag", "poolside"), ("guest_group", "Friends"), guest_group=3) == (
-        "You added the tag poolside to the library and created 3 groups of guests"
+        "You added the Tag poolside to the library and created 3 groups of guests"
     )
     assert added(("login", "wren"), ("guest_group", "Friends"), ("tag", "poolside")) == (
-        "You added guest wren, created the group Friends and added the tag poolside to the library"
+        "You added guest wren, created the group Friends and added the Tag poolside to the library"
     )
     assert added(("tag", "poolside"), ("site", "Northlight")) == (
-        "You added the tag poolside and the Site Northlight to the library"
+        "You added the Tag poolside and the Site Northlight to the library"
     )

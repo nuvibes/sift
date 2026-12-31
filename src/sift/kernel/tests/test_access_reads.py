@@ -225,7 +225,7 @@ async def test_every_site_reveals_the_same_files_when_the_vault_is_open(
     assert counts[world.tag] == 1, "the tag count stayed at zero rather than being withheld"
 
     people_counts = {p.id: p.asset_count for p in (await access.suggest_people(unlocked)).items}
-    assert people_counts[world.person] == 1, "the person count was withheld rather than absent"
+    assert people_counts[world.person] == 1, "the Person count was withheld rather than absent"
 
     # The rows themselves come back too.
     assert world.tag in {tag.id for tag in await access.suggest_tags(unlocked)}

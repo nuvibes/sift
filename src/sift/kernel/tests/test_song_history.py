@@ -48,7 +48,7 @@ async def _shared(database: Database, world: World, song: str, *to: str) -> None
                 source=MUSIC_SHARED,
                 from_asset=Object(kind="asset", id=world.solo, name="solo.mp4"),
                 facts={"asset": asset_id},
-                receipt=Reversal(queue=NAMES_QUEUE, title=f"Sift named the song {song}", detail=""),
+                receipt=Reversal(queue=NAMES_QUEUE, title=f"Sift named the Song {song}", detail=""),
             )
 
 
@@ -77,7 +77,7 @@ async def test_one_settle_s_spread_is_one_line_that_says_the_song_and_where_it_c
     [item] = page.items
     assert (
         _words(item.pieces)
-        == "Sift named the song Blue on 2 files, from the same music as solo.mp4"
+        == "Sift named the Song Blue on 2 files, from the same music as solo.mp4"
     )
     assert [(one.kind, one.id) for one in item.pieces if one.kind is not None] == [
         ("asset", world.solo)
@@ -118,7 +118,7 @@ async def test_the_same_song_shared_from_another_file_is_another_line(
             "Blue",
             source=MUSIC_SHARED,
             from_asset=Object(kind="asset", id=world.twin, name="twin.mp4"),
-            receipt=Reversal(queue=NAMES_QUEUE, title="Sift named the song Blue", detail=""),
+            receipt=Reversal(queue=NAMES_QUEUE, title="Sift named the Song Blue", detail=""),
         )
     presses, _total = await presses_recent(temp_db, actors.admin)
     assert sorted(one.folded for one in presses) == [1, 1]
@@ -144,7 +144,7 @@ async def test_the_file_a_song_was_shared_from_says_each_song_s_spread_once(
         return [one for one in thread if _words(one.pieces).endswith("the same music as solo.mp4")]
 
     [spread] = given(await history_of_asset(temp_db, access, actors.admin, world.solo))
-    assert _words(spread.pieces).startswith("Sift named the song Blue on ")
+    assert _words(spread.pieces).startswith("Sift named the Song Blue on ")
     assert {link.id for link in spread.links} >= {world.twin, world.loose}
 
     await temp_db.execute("DELETE FROM song_files WHERE asset_id = ?", (world.loose,))
@@ -152,6 +152,6 @@ async def test_the_file_a_song_was_shared_from_says_each_song_s_spread_once(
     await _shared(temp_db, world, "Green", world.loose)
     lines = given(await history_of_asset(temp_db, access, actors.admin, world.solo))
     assert sorted(_words(one.pieces).split(" on ")[0] for one in lines) == [
-        "Sift named the song Blue",
-        "Sift named the song Green",
+        "Sift named the Song Blue",
+        "Sift named the Song Green",
     ]

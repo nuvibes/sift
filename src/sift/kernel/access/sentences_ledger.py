@@ -81,17 +81,17 @@ def filled_fields(fields: Sequence[FilledField]) -> Line:
 #: (`history_names.names_now`); these words are for what is left.
 A_THING: Mapping[str, str] = {
     "asset": A_FILE,
-    "person": "a person",
+    "person": "a Person",
     "folder": "a folder",
     "pile": "a group of faces",
     "username": "a username",
     "login": "a user",
     "guest_group": "a group",
-    "tag": "a tag",
+    "tag": "a Tag",
     "site": "a Site",
     "collection": "a Collection",
     "photo_set": "a Photo Set",
-    "song": "a song",
+    "song": "a Song",
     # Reads old rows: proposing shoots is retired.
     "shoot": "a shoot",
     "box": "a stash-box",
@@ -99,7 +99,7 @@ A_THING: Mapping[str, str] = {
     "setting": "a setting",
     "download": "a download",
     "run": "a task",
-    "swap": "a swap",
+    "swap": "a Swap",
     "database_file": "a database file",
     "computer": "the computer running Sift",
     "saved_filter": "a saved filter",
@@ -348,7 +348,7 @@ def brought_over(brought: Mapping[str, object], kind: str | None, survivor: str)
     if count := _counted(brought, "tags"):
         listed_now.append(
             _with_names(
-                named_by_kind, "1 tag" if count == 1 else f"{many(count)} tags", "tags", count
+                named_by_kind, "1 Tag" if count == 1 else f"{many(count)} Tags", "tags", count
             )
         )
     if count := _counted(brought, "faces"):

@@ -295,7 +295,7 @@ def test_a_folded_press_says_the_press() -> None:
         subjects=[("asset", say.thing("asset", "a1", "one.mp4"))],
         subject_counts={"asset": 4200},
     )
-    assert filed.what == "Sift filed 4,200 files under 2 usernames from file names"
+    assert filed.what == "Sift filed 4,200 files under 2 usernames from filenames"
     assert [group.words for group in filed.groups] == [
         "2 usernames",
         "The newest 1 of 4,200 files",

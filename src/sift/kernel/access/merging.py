@@ -92,7 +92,7 @@ def not_going(kind: str, column: str) -> str:
 
 
 #: Said to a press that names something a merge under way is still moving.
-STILL_MERGING = "One of these is still being merged. Try again once that merge is done."
+STILL_MERGING = "Sift is still merging one of these. Try again when it's done."
 
 
 @dataclass(frozen=True, slots=True)

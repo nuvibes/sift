@@ -167,7 +167,7 @@ def tagged_sentence(
     that is not an obvious tag still reads as one.
     """
     tail = "" if source in _BOX_WORDS else from_pass(source)
-    what = said("the tag ", tag) if count == 1 else said(tag)
+    what = said("the Tag ", tag) if count == 1 else said(tag)
     if by is None:
         return capitalized(said(what, f" {_were(count)} added to ", file))
     return said(by, " added ", what, " to ", file, tail)
@@ -246,7 +246,7 @@ def recognized(
     """
     sure = MATCH_GRADES.get(grade or "", "")
     if wrote is None:
-        did = said(" before Sift recorded what a match writes")
+        did = said(" before Sift recorded which details came from the match")
     elif not wrote:
         did = said(f" and changed nothing{_as_asked(pressed)}")
     else:
@@ -277,8 +277,8 @@ def asked_and_waiting(box: str, file: Piece, *, by: str | None = None) -> Line:
     pressed the ask, where somebody did."""
     if by is not None:
         asked = said(f"ask {box} about ", file)
-        return had_sift(by, asked, "the match is waiting to be checked")
-    return said(f"Sift asked {box} about ", file, " and the match is waiting to be checked")
+        return had_sift(by, asked, "the match needs your review")
+    return said(f"Sift asked {box} about ", file, " and the match needs your review")
 
 
 @dataclass(frozen=True, slots=True)

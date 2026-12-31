@@ -60,7 +60,7 @@ def named_on(
     elif source == "username":
         where = " from a username"
     elif source == "filename":
-        where = " from file names"
+        where = " from filenames"
     return said(by, " named ", whom, " on ", count, where)
 
 

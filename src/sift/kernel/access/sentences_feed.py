@@ -68,8 +68,8 @@ FEED: Mapping[str, Act] = {
     ),
     "kept_local": Act("{by} turned off stash-box lookups for {the subjects}"),
     "allowed": Act("{by} turned on stash-box lookups for {the subjects}"),
-    "kept_from_swaps": Act("{by} kept {the subjects} out of swaps"),
-    "allowed_in_swaps": Act("{by} let {the subjects} into swaps again"),
+    "kept_from_swaps": Act("{by} kept {the subjects} out of Swaps"),
+    "allowed_in_swaps": Act("{by} let {the subjects} into Swaps again"),
     "merged": Act("{by} merged {subjects} into {object}", "{by} merged {subjects}"),
     "edited": Act("{by} edited {subjects}"),
     "enriched": Act(
@@ -111,35 +111,35 @@ FEED: Mapping[str, Act] = {
     # another file with the same song. Said by `_song_line`, by the payload's `source`: the song is
     # the payload's, and the page (or the file it was shared from) is the object's.
     "song_named": Act(
-        "{by} named the song {song} on {subjects} from {object}'s page",
-        "{by} named the song {song} on {subjects} from the download page",
+        "{by} named the Song {song} on {subjects} from {object}'s page",
+        "{by} named the Song {song} on {subjects} from the download page",
         about_kind="asset",
     ),
     # A judgement taken on a queue says the words its receipt was written with. See `feed_line`.
     "decided": Act("{by} decided about {subjects}"),
     # A SWAP WITH ANOTHER SIFT: said from the payload by `swap_started` and `swap_ended`, before
     # either table is read: the session they are about has no name a line may say.
-    "swap_started": Act("{by} started a swap"),
-    "swap_ended": Act("The swap ended"),
-    "swap_waiting": Act("The swap lost the connection and is waiting for a new token"),
-    "swap_port": Act("The swap kept the same port or was given a new one"),
-    "swap_undone": Act("{by} undid a swap"),
+    "swap_started": Act("{by} started a Swap"),
+    "swap_ended": Act("The Swap ended"),
+    "swap_waiting": Act("The Swap lost the connection and is waiting for a new token"),
+    "swap_port": Act("The Swap kept the same port or was given a new one"),
+    "swap_undone": Act("{by} undid a Swap"),
     # A guest's request for a swap: the guest is the object, or the subject once nothing asked
     # for is left to name. The guest is the actor of the first two, so neither names them again.
-    "swap_asked": Act("{by} asked for a swap of {the subjects}", kinded=True),
+    "swap_asked": Act("{by} asked for a Swap of {the subjects}", kinded=True),
     "swap_withdrawn": Act(
-        "{by} withdrew a request for a swap of {the subjects}",
-        "{by} withdrew a request for a swap",
+        "{by} withdrew a request for a Swap of {the subjects}",
+        "{by} withdrew a request for a Swap",
         kinded=True,
     ),
     "swap_declined": Act(
-        "{by} declined a swap of {the subjects} that {the object} asked for",
-        "{by} declined a swap that {the subjects} asked for",
+        "{by} declined a Swap of {the subjects} that {the object} asked for",
+        "{by} declined a Swap that {the subjects} asked for",
         kinded=True,
     ),
     "swap_put_back": Act(
-        "{by} undid the decline of a swap of {the subjects} that {the object} asked for",
-        "{by} undid the decline of a swap that {the subjects} asked for",
+        "{by} undid the decline of a Swap of {the subjects} that {the object} asked for",
+        "{by} undid the decline of a Swap that {the subjects} asked for",
         kinded=True,
     ),
     # A BACKUP RESTORED as this library: the subject is the backup file, named by its day.

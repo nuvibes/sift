@@ -420,9 +420,9 @@ async def test_a_box_that_wrote_nothing_this_read_can_see_keeps_its_old_sentence
 
     box = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "enriched")
 
-    assert (
-        box.what
-        == "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, before Sift recorded what a match writes"
+    assert box.what == (
+        "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, "
+        "before Sift recorded which details came from the match"
     )
     assert box.detail == ()
 
@@ -457,8 +457,14 @@ async def test_two_applied_boxes_leave_the_rows_where_they_are(
         == "A stash-box named 2 people in 01HX0000000000000000000501.mp4"
     )
     assert [one.what for one in events if one.kind == "enriched"] == [
-        "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, before Sift recorded what a match writes",
-        "FansDB recognized 01HX0000000000000000000501.mp4, a certain match, before Sift recorded what a match writes",
+        (
+            "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, "
+            "before Sift recorded which details came from the match"
+        ),
+        (
+            "FansDB recognized 01HX0000000000000000000501.mp4, a certain match, before "
+            "Sift recorded which details came from the match"
+        ),
     ]
 
 

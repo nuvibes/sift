@@ -21,12 +21,12 @@ from sift.kernel.text import non_empty_str
 
 #: A delete on the page of what the file was on, after the file's name.
 DELETED_ON: Mapping[str, str] = {
-    "tag": ", which had the tag {on}",
+    "tag": ", which had the Tag {on}",
     "person": ", which {on} was in",
     "site": ", which was filed under {on}",
     "collection": ", which was in the Collection {on}",
     "photo_set": ", which was in the Photo Set {on}",
-    "song": ", which carried the song {on}",
+    "song": ", which carried the Song {on}",
 }
 
 #: WHERE A DELETE TOOK THE FILE, by its payload's `from`; an older delete says the plain act.
@@ -36,7 +36,7 @@ DELETED_FROM: Mapping[str, str] = {
 }
 
 #: A picture inside an archive, removed from Sift (`{"archive": true}`); the archive is unchanged.
-DELETED_FROM_ARCHIVE = " permanently from Sift only, and left the ZIP file unchanged"
+DELETED_FROM_ARCHIVE = " permanently from Sift only, and left the .zip file unchanged"
 
 #: WHY SIFT DELETED A PERSON OR A SITE, by the payload's `why`: the one reason there is today is a
 #: stash-box answer that was taken back after it had made the row, which left it on no file.
@@ -47,12 +47,12 @@ DELETED_WHY: Mapping[str, str] = {
 
 #: The thing a saved filter deleted with it had named, by the payload's `named`.
 NAMED_GONE: Mapping[str, str] = {
-    "tag": "the tag",
-    "person": "the person",
+    "tag": "the Tag",
+    "person": "the Person",
     "site": "the Site",
     "collection": "the Collection",
     "photo_set": "the Photo Set",
-    "song": "the song",
+    "song": "the Song",
     "folder": "the folder",
 }
 

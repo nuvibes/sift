@@ -615,7 +615,7 @@ async def test_a_file_that_is_nowhere_is_counted_by_nothing(
     assert counts[world.tag] == 0, "the tag counts a file the grid will not show"
 
     people = {p.id: p.asset_count for p in (await access.suggest_people(actors.admin)).items}
-    assert people[world.person] == 0, "the person counts a file the grid will not show"
+    assert people[world.person] == 0, "the Person counts a file the grid will not show"
 
     sites = {p.id: p for p in await access.suggest_sites(actors.admin)}
     assert sites[world.site].asset_count == 0, "the site counts a file the grid will not show"

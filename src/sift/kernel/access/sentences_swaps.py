@@ -41,7 +41,7 @@ SWAP_ENDED: Mapping[str, str] = {
     "wrong device": "{swap} ended with nothing sent, because a different device answered",
     # The host's token ran out, or the guest's was used: nothing connected, so nothing was lost.
     "expired": "{swap} ended with nothing sent, because nobody joined in time",
-    "used": "{swap} ended with nothing sent, because the swap had been joined already",
+    "used": "{swap} ended with nothing sent, because the Swap had been joined already",
     # Each joining is a guess at the code, so a token tried too often ends the swap.
     "tried": "{swap} ended with nothing sent, after too many tries to join",
     # A write on the receiving side found no room: the swap ends rather than dialling again.
@@ -55,7 +55,9 @@ SWAP_ENDED: Mapping[str, str] = {
     "not taken": "{swap} ended with nothing sent, because the other person's Sift didn't let this device join",
     # The guest's joining dial never got through: no connection was ever made.
     "not reached": "{swap} ended with nothing sent, because the other person's Sift couldn't be reached",
-    "tunnel down": "{swap} ended with nothing sent, because this device's tunnel couldn't carry the swap",
+    "tunnel down": (
+        "{swap} ended with nothing sent, because this device's tunnel couldn't carry the Swap"
+    ),
     # This device's own key would not open when the swap's task came to sign with it.
     "device key": "{swap} ended with nothing sent, because this device's key couldn't be opened",
     # Swap again: a device other than the one the swap was for tried its token, and was refused.
@@ -97,15 +99,15 @@ def swap_started(by: str | None, payload: Mapping[str, object]) -> Line:
     ABCD-EFGH-..." on the guest's."""
     if payload.get("role") == "guest":
         whence = _from_device(payload)
-        return _active(by, said("joined a swap", whence), said("a swap was joined", whence))
+        return _active(by, said("joined a Swap", whence), said("a Swap was joined", whence))
     if payload.get("two_way") is True:
         return _active(by, "started an exchange", "an exchange was started")
-    return _active(by, "started a swap", "a swap was started")
+    return _active(by, "started a Swap", "a Swap was started")
 
 
 def _the_swap(payload: Mapping[str, object]) -> str:
     device = non_empty_str(payload.get("device"))
-    return f"the swap with device {device}" if device else "the swap"
+    return f"the Swap with device {device}" if device else "the Swap"
 
 
 def swap_waiting(payload: Mapping[str, object]) -> Line:
@@ -144,7 +146,7 @@ def swap_ended(payload: Mapping[str, object]) -> Line:
     if back is not None:
         moved = _both_ways(back, count) if guest else _both_ways(count, back)
         after = f"with {moved}"
-    word = "swap" if back is None else "exchange"
+    word = "Swap" if back is None else "exchange"
     template = SWAP_ENDED.get(str(payload.get("reason")), "{swap} ended")
     return capitalized(
         said(
@@ -233,11 +235,11 @@ def swap_undone(by: str | None, payload: Mapping[str, object]) -> Line:
         )
         if n
     ]
-    tail = f", with the {and_then(made)} the swap created" if made else ""
+    tail = f", with the {and_then(made)} the Swap created" if made else ""
     return capitalized(
         said(
             by or "This device",
-            " undid the swap",
+            " undid the Swap",
             _from_device(payload),
             f": {files(count)} removed{tail}",
         )

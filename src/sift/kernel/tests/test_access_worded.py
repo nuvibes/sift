@@ -314,7 +314,7 @@ async def test_a_thing_said_with_its_kind_leads_the_line_with_its_link(
     lines = await lines_of(library, bench, actors.admin, [(receipt, 1)])
 
     # The line opens on a name, so no capital is forced on it.
-    assert lines[receipt.id].said == "the person Jane Roe was kept"
+    assert lines[receipt.id].said == "the Person Jane Roe was kept"
 
 
 @pytest.mark.parametrize(
@@ -453,7 +453,7 @@ async def test_a_line_takes_the_way_its_receipt_wrote_on_the_words_it_says_it_in
     link = {"kind": "asset", "id": FILE, "words": "pier.mp4", "href": f"/browse/{FILE}"}
     receipt = replace(stored, payload=json.dumps({"link": link}))
     bench = Workbench()
-    said = "Sift named the song on dusk.mp4, from the same music as pier.mp4"
+    said = "Sift named the Song on dusk.mp4, from the same music as pier.mp4"
     bench.register_reverser(Area("words", {receipt.id: says(said)}))
 
     line = (await lines_of(library, bench, actors.admin, [(receipt, 1)]))[receipt.id]

@@ -239,7 +239,7 @@ async def test_every_other_pressed_pass_says_who_in_its_own_words(
         f"{name} had Sift look for a watermark on solo.mp4, and Sift found none",
         f"{name} had Sift index solo.mp4 for Smart Search",
         f"{name} had Sift generate a music fingerprint for solo.mp4",
-        f"{name} had Sift ask AcoustID about solo.mp4, and AcoustID didn't know the song",
+        f"{name} had Sift ask AcoustID about solo.mp4, and AcoustID didn't know the Song",
         f"{name} had Sift generate a hover preview for solo.mp4, and Sift couldn't yet",
         f"{name} had Sift read the details of solo.mp4 again",
     ]

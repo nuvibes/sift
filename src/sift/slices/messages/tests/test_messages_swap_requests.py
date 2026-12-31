@@ -36,10 +36,10 @@ def _said(kind: Kind, name: str | None) -> str:
 
 
 def test_each_requests_sentence_and_presses() -> None:
-    assert _said(Kind.SWAP_ASKED, "oren") == "oren asked for a swap"
-    assert _said(Kind.SWAP_ASKED, None) == "A guest asked for a swap"
-    assert _said(Kind.SWAP_APPROVED, "oren") == "Your request for a swap was approved"
-    assert _said(Kind.SWAP_DECLINED, None) == "Your request for a swap was declined"
+    assert _said(Kind.SWAP_ASKED, "oren") == "oren asked for a Swap"
+    assert _said(Kind.SWAP_ASKED, None) == "A guest asked for a Swap"
+    assert _said(Kind.SWAP_APPROVED, "oren") == "Your request for a Swap was approved"
+    assert _said(Kind.SWAP_DECLINED, None) == "Your request for a Swap was declined"
     one = Stored(id="m", kind=Kind.SWAP_ASKED, about=Thing("swap_request", "r"), at=0, read_at=None)
     assert [piece.href for piece in sentence_of(one, "oren")] == [REQUESTS, None]
     assert sentence_of(Stored("m", Kind.SWAP_DECLINED, None, 0, None), None)[0].id is None
@@ -68,9 +68,9 @@ async def test_a_request_is_said_with_what_its_owner_says_it_holds(
     assert asked == [(actors.admin.id, ["r1", "r2"])], "asked once, for the kind that has an owner"
     assert set(held) == {"r1"}
     named, bare = (sentence_of(one, "oren", held.get(one.id, ())) for one in told)
-    assert text_of(named) == "oren asked for a swap of the tag poolside"
+    assert text_of(named) == "oren asked for a Swap of the tag poolside"
     assert [(piece.kind, piece.id) for piece in named][-1] == ("tag", "t1")
-    assert text_of(bare) == "oren asked for a swap"
+    assert text_of(bare) == "oren asked for a Swap"
 
 
 async def _request(database: Database, guest: Viewer, *, waits: bool = True) -> str:
@@ -101,7 +101,7 @@ async def test_admins_are_told_while_it_waits_and_the_guest_of_the_answer(
     async with temp_db.write() as connection:
         await messages.post_to_admins(connection, Kind.SWAP_ASKED, about)
 
-    asked = f"guest-{actors.guest.id} asked for a swap"
+    asked = f"guest-{actors.guest.id} asked for a Swap"
     assert await _words(temp_db, actors.admin) == [asked]
     assert await _words(temp_db, other_admin) == [asked]
     assert await _words(temp_db, other_guest) == []
@@ -109,7 +109,7 @@ async def test_admins_are_told_while_it_waits_and_the_guest_of_the_answer(
     await temp_db.execute("UPDATE swap_requests SET state = 'declined' WHERE id = ?", (request_id,))
     await messages.tell(temp_db, actors.guest.id, Kind.SWAP_DECLINED, about)
     assert await _words(temp_db, actors.admin) == [], "answered by one admin, gone for every one"
-    assert await _words(temp_db, actors.guest) == ["Your request for a swap was declined"]
+    assert await _words(temp_db, actors.guest) == ["Your request for a Swap was declined"]
 
     # A request that has run out, or whose guest is turned off, waits for nobody.
     late = await _request(temp_db, actors.guest)
@@ -120,8 +120,8 @@ async def test_admins_are_told_while_it_waits_and_the_guest_of_the_answer(
     assert await _words(temp_db, actors.admin) == []
     await messages.tell(temp_db, actors.guest.id, Kind.SWAP_APPROVED, Thing("swap_request", late))
     assert await _words(temp_db, actors.guest) == [
-        "Your request for a swap was approved",
-        "Your request for a swap was declined",
+        "Your request for a Swap was approved",
+        "Your request for a Swap was declined",
     ]
     await temp_db.execute("UPDATE users SET disabled = 1 WHERE id = ?", (actors.guest.id,))
     assert await _words(temp_db, actors.guest) == []

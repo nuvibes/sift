@@ -54,7 +54,7 @@ async def test_each_row_s_receipt_and_box_are_asked_once(
 @pytest.mark.parametrize(
     "statement",
     [history_person._RULED_OUT, history_folds._REMOVALS_ON_A_FILE],
-    ids=["the person's page", "the file's page"],
+    ids=["the Person's page", "the file's page"],
 )
 async def test_a_removal_s_files_are_read_from_its_receipt(
     temp_db: Database, statement: str

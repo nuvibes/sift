@@ -32,7 +32,7 @@ SONG_FROM_ACOUSTID = " from AcoustID"
 SONG_FROM_SAME_MUSIC = ", from the same music as "
 
 #: Where a song came with a file another library sent: the swap that brought the file in.
-SONG_FROM_SWAP = " from a swap"
+SONG_FROM_SWAP = " from a Swap"
 
 
 def departures_kept(by: str, payload: Mapping[str, object]) -> Line | None:
@@ -59,7 +59,7 @@ def boxes_recorded(by: str, payload: Mapping[str, object]) -> Line | None:
     boxed = payload.get(BOXES_RECORDED)
     if not isinstance(boxed, int) or isinstance(boxed, bool) or boxed < 1:
         return None
-    return said(by, f" recorded which stash-box added the people, tags and Sites on {files(boxed)}")
+    return said(by, f" recorded which stash-box added the People, Tags and Sites on {files(boxed)}")
 
 
 def songs_moved(by: str, payload: Mapping[str, object], count: int | None) -> Line | None:
@@ -71,20 +71,20 @@ def songs_moved(by: str, payload: Mapping[str, object], count: int | None) -> Li
         return said(
             by,
             f" added the artists AcoustID named to {many(credited)}"
-            f" {'song' if credited == 1 else 'songs'}",
+            f" {'Song' if credited == 1 else 'Songs'}",
         )
     made = payload.get("songs")
     if not isinstance(made, int) or isinstance(made, bool) or made < 1:
         return None
     on = files(count) if count is not None else "files"
     return said(
-        by, f" created {many(made)} {'song' if made == 1 else 'songs'} from the songs named on {on}"
+        by, f" created {many(made)} {'Song' if made == 1 else 'Songs'} from the Songs named on {on}"
     )
 
 
 def _named(song: str | None) -> str:
     """The act and its song; a payload that lost the song says "a song" once."""
-    return f" named the song {song}" if song else " named a song"
+    return f" named the Song {song}" if song else " named a Song"
 
 
 def _song_line(

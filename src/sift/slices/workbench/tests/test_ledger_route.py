@@ -351,7 +351,7 @@ def test_a_setting_is_named_by_what_it_is_called_now(client: TestClient) -> None
         subjects=(
             ("setting", key, key),
             ("setting", "gone.forever", "gone.forever"),
-            ("setting", "site_options.instagram.naming", "Instagram's name template"),
+            ("setting", "site_options.instagram.naming", "Instagram's filename template"),
         ),
     )
     sign_in(client, "admin")
@@ -359,7 +359,7 @@ def test_a_setting_is_named_by_what_it_is_called_now(client: TestClient) -> None
     one = ledger(client)["items"][0]
 
     assert sorted(thing["name"] for thing in one["subjects"]) == sorted(
-        [setting.label, "gone.forever", "Instagram's name template"]
+        [setting.label, "gone.forever", "Instagram's filename template"]
     )
 
 
@@ -716,7 +716,7 @@ def test_a_decision_recorded_under_another_verb_says_its_cards_words_and_its_fol
         for one in ledger(client)["items"]
     }
     assert feed[alone][0] == 1
-    assert feed[alone][1].endswith(" on Instagram from the file name")
+    assert feed[alone][1].endswith(" on Instagram from the filename")
     ((folded, line),) = [said for key, said in feed.items() if key != alone]
     assert folded == 2
     assert "2 times" not in line
@@ -1243,7 +1243,7 @@ def test_a_run_that_failed_for_more_reasons_than_are_kept_says_others_did(
     assert [(group["words"], len(group["entries"])) for group in line["detail"]] == [
         ("2 files: It couldn't be read.", 2),
         ("3 times: The disk ran out of room.", 0),
-        ("Others failed too, too many to list.", 0),
+        ("More files failed than Sift can list.", 0),
     ]
 
 
@@ -1254,7 +1254,7 @@ def test_a_run_with_no_reason_on_record_says_so(client: TestClient) -> None:
     line, _what = ran_line(client)
 
     assert [group["words"] for group in line["detail"]] == [
-        "The run is from before Sift kept why files failed."
+        "This run is from before Sift recorded why files failed."
     ]
 
 

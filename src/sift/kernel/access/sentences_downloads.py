@@ -45,11 +45,11 @@ def downloads_folded(by: str, what: Part, vantage: str, page: Piece) -> Line:
 #: `failed_because`, a code with no entry by the act.
 FAILED_BECAUSE: Mapping[str, str] = {
     "wall-login": "the Site needs cookies",
-    "login-failed": "the Site turned the saved cookies away",
-    "cookies-refused": "the Site turned the saved cookies away",
-    "wall-age": "the Site needs proof of age",
-    "wall-region": "the Site doesn't show the post in your region",
-    "unsupported": "Sift can't download from the Site yet",
+    "login-failed": "the Site rejected the saved cookies",
+    "cookies-refused": "the Site rejected the saved cookies",
+    "wall-age": "the Site requires age verification",
+    "wall-region": "the Site blocks this post in your region",
+    "unsupported": "Sift doesn't support the Site yet",
     "no-answer": "the Site stopped responding",
 }
 
@@ -110,36 +110,37 @@ A_SITE = "The Site"
 
 #: What a site says when cookies it was given come back refused: one sentence under two keys, for
 #: two ways the downloader learns one conclusion.
-_TURNED_THE_COOKIES_AWAY = "{site} turned the saved cookies away"
+_TURNED_THE_COOKIES_AWAY = "{site} rejected the saved cookies"
 
 #: The codes this build has better words for, and the line each one produces. `{site}` is the
 #: site's own name where the row knows it.
 DOWNLOAD_SAID: Mapping[str, str] = {
-    "no-answer": "{site} stopped responding, so Sift stopped waiting",
+    "no-answer": "{site} stopped responding",
     # The site will not serve without cookies; the stored sentences name a screen that is gone.
-    "wall-login": "{site} wants cookies before showing the post",
+    "wall-login": "{site} needs cookies to show this post",
     "login-failed": _TURNED_THE_COOKIES_AWAY,
     "cookies-refused": _TURNED_THE_COOKIES_AWAY,
     # A status says WHICH status, and nothing that is not true of a row that has given up.
-    "http-401": "{site} answered 401 Unauthorized: only a signed-in browser sees the post",
+    "http-401": "{site} returned 401 Unauthorized. You need to be signed in to see this post",
     # Two walls that want opposite things: an age gate is lifted by a jar from a signed-in browser,
     # a region block only by going out somewhere else. Each says which.
-    "wall-age": "{site} wants proof of age. Cookies from a signed-in browser help",
-    "wall-region": "{site} doesn't show the post in your region. A tunnel gets past the block",
+    "wall-age": "{site} requires age verification. Add cookies from a browser where you're signed"
+    " in",
+    "wall-region": "{site} blocks this post in your region. Use a tunnel to download the post",
     # A verdict about SIFT, not the site: a line saying the site refused would send somebody to
     # fix a site that is not broken.
-    "unsupported": "Sift can't download from {site} yet",
+    "unsupported": "Sift doesn't support {site} yet",
     # A site that has removed a post answers either; the difference is nothing a person can act on.
-    "http-404": "{site} answered 404 Not Found: the post is not there",
-    "http-410": "{site} answered 410 Gone: the post has been removed",
+    "http-404": "{site} returned 404 Not Found. The post doesn't exist",
+    "http-410": "{site} returned 410 Gone. The post was deleted",
     # Could not be reached: the site or the network in front of it, so the line says what happens
     # next. A network's own 52x statuses are not here: the downloader already says more.
-    "http-408": "{site} answered 408 Request Timeout: try again later",
-    "http-502": "{site} answered 502 Bad Gateway: try again later",
-    "http-503": "{site} answered 503 Service Unavailable: try again later",
-    "http-504": "{site} answered 504 Gateway Timeout: try again later",
+    "http-408": "{site} returned 408 Request Timeout. Try again later",
+    "http-502": "{site} returned 502 Bad Gateway. Try again later",
+    "http-503": "{site} returned 503 Service Unavailable. Try again later",
+    "http-504": "{site} returned 504 Gateway Timeout. Try again later",
     # Asked to slow down: nothing to do, and nothing wrong with the cookies.
-    "http-429": "{site} answered 429 Too Many Requests: try again in a while",
+    "http-429": "{site} returned 429 Too Many Requests. Try again later",
 }
 
 
@@ -166,13 +167,13 @@ STALE_FAILURES: Mapping[str, str] = {
         r"(?P<site>.+) needs you to be logged in\. Add a Platform Connection for it, then try the"
         r" download again\."
     ): (
-        "{site} wants cookies before showing the post. Add cookies for {site}, then try the download"
-        " again."
+        "{site} needs cookies to show this post. Add cookies for {site}, then try the"
+        " download again."
     ),
     (
         r"Sift cannot download from (?P<site>.+) -- it is not a site any of its downloaders"
         r" support\."
-    ): "Sift can't download from {site}. None of the downloaders Sift includes support {site}.",
+    ): "Sift doesn't support downloads from {site}.",
 }
 
 

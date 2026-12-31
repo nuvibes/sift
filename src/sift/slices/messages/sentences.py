@@ -132,29 +132,29 @@ def _request(message: Stored, words: str) -> Piece:
 def _swap_asked(message: Stored, name: str | None, held: Line) -> Line:
     """Who asked, and for what: the one thing by its kind and name, or how many of each."""
     return said(
-        _request(message, name or "A guest"), " asked for a swap", " of " if held else None, held
+        _request(message, name or "A guest"), " asked for a Swap", " of " if held else None, held
     )
 
 
 def _swap_approved(message: Stored, name: str | None, _held: Line) -> Line:
-    return said(_request(message, "Your request for a swap"), " was approved")
+    return said(_request(message, "Your request for a Swap"), " was approved")
 
 
 def _swap_declined(message: Stored, name: str | None, _held: Line) -> Line:
-    return said(_request(message, "Your request for a swap"), " was declined")
+    return said(_request(message, "Your request for a Swap"), " was declined")
 
 
 def _swap_waiting(message: Stored, name: str | None, _held: Line) -> Line:
     """The swap, by the other device as History says it, as a way to its page; a kind keeps the
     link."""
     about = message.about
-    words = f"The swap with device {name}" if name else "A swap"
+    words = f"The Swap with device {name}" if name else "A Swap"
     swap = (
         Piece(words, kind="swap", href=SWAPS)
         if about is None
         else Piece(words, kind="swap", id=about.id, href=f"{SWAPS}?session={about.id}")
     )
-    return said(swap, " lost the connection and is waiting for a new token")
+    return said(swap, " lost the connection and needs a new token")
 
 
 #: Every kind's sentence; a kind without one is refused by the feature's own test.
@@ -288,7 +288,7 @@ def sentence_of(message: Stored, name: str | None, held: Line = ()) -> Line:
     """The message in words; a kind this build has no words for says so plainly."""
     build = SENTENCES.get(message.kind)
     return (
-        said("This version of Sift can't show what happened here")
+        said("This version of Sift can't show this message")
         if build is None
         else build(message, name, held)
     )

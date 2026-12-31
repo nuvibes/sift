@@ -290,7 +290,7 @@ async def test_pressing_undo_twice_reverses_once(
     decision_id = await record(store, admin)
 
     assert (await service.undo(admin, decision_id)).put_back == 1
-    with pytest.raises(NotFound, match="already been undone"):
+    with pytest.raises(NotFound, match=r"You already undid that decision\."):
         await service.undo(admin, decision_id)
     assert len(queue.reversed_with) == 1
 
@@ -536,7 +536,7 @@ async def test_an_undone_row_from_an_area_with_no_sentence_says_only_that_it_was
 def test_the_duplicates_queue_says_the_pairs_can_come_up_again() -> None:
     from sift.slices.dedup.queue import DedupQueue
 
-    assert "show these files as duplicates again" in DedupQueue.taken_back
+    assert "Undone. Sift can suggest these files as duplicates again." in DedupQueue.taken_back
 
 
 # --- the picture a decision's line carries ----------------------------------------------------------

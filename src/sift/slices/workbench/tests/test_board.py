@@ -241,7 +241,7 @@ def test_a_card_reaches_the_wire_as_what_it_shows_and_nothing_it_does_not() -> N
     summary = Summary(
         name="folders",
         title="Folders to review",
-        decision="Say whether a folder is the person its name suggests.",
+        decision="Say whether a folder is the Person its name suggests.",
         verb="folders to name",
         verb_one="folder to name",
         icon="folder",

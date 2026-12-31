@@ -73,7 +73,7 @@ def test_a_setting_says_its_values_in_its_own_controls_words(
     cleared = _feed(
         "edited",
         by="Sift",
-        subjects=[("setting", say.Piece("Instagram's name template"))],
+        subjects=[("setting", say.Piece("Instagram's filename template"))],
         payload={
             "key": "site_options.instagram.naming",
             "before": '"{site}{creator}{name}"',
@@ -82,7 +82,7 @@ def test_a_setting_says_its_values_in_its_own_controls_words(
         },
     )
     assert say.text_of(cleared) == (
-        "Sift changed Instagram's name template from {site}{creator}{name} to the default"
+        "Sift changed Instagram's filename template from {site}{creator}{name} to the default"
     )
 
 
@@ -132,10 +132,10 @@ def test_a_sites_setting_given_and_removed_over_a_sitting_says_it_was_left_where
 
     naming = "site_options.tiktok.naming"
     assert folded(
-        "TikTok's name template",
+        "TikTok's filename template",
         {"key": naming, "before": None, "after": "{name}", "before_said": "Sift's name"},
         {"key": naming, "before": "{name}", "after": None, "after_said": "Sift's name"},
-    ) == ("You changed TikTok's name template 2 times, ending at Sift's name")
+    ) == ("You changed TikTok's filename template 2 times, ending at Sift's name")
     folder = "site_options.tiktok.dest_folder_id"
     unset = "the default downloads folder"
     assert folded(

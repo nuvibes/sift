@@ -240,9 +240,9 @@ def a_retired_setting(clean_settings_registry: None) -> Iterator[None]:
 
 
 def test_an_older_default_folder_line_is_called_by_its_row() -> None:
-    old = "The download folder for other addresses"
+    old = "The download folder for Sites that aren't officially supported"
     assert _setting_label("site_options.*default*.dest_folder_id", old) == "Download folder"
-    naming = "The name template for other addresses"
+    naming = "The filename template for Sites that aren't officially supported"
     assert _setting_label("site_options.*default*.naming", naming) == naming
 
 

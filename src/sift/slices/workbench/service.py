@@ -91,7 +91,7 @@ class WorkbenchService:
         """One reversal without its log line, so a fold of thousands writes one line."""
         decision = await self._store.decision(decision_id)
         if decision is None:
-            raise NotFound("That decision can't be undone.")
+            raise NotFound("You can't undo that decision.")
 
         queue = self._workbench.reverser(decision.queue)
         if queue is None:
@@ -99,7 +99,7 @@ class WorkbenchService:
             raise NotFound("This version of Sift can't undo that decision.")
 
         if not await self._store.mark_reversed(decision_id):
-            raise NotFound("That decision has already been undone.")
+            raise NotFound("You already undid that decision.")
 
         try:
             answered = await queue.reverse(viewer, decision.id, decision.payload)

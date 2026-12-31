@@ -195,7 +195,7 @@ async def test_a_thing_with_no_name_is_said_in_a_strangers_words(
     )
     await temp_db.execute("UPDATE people SET name = '' WHERE id = ?", (world.person,))
 
-    assert await words(temp_db, actors.guest) == ["You were given access to a person"]
+    assert await words(temp_db, actors.guest) == ["You were given access to a Person"]
 
 
 async def test_a_share_of_everything_is_said_without_a_name(

@@ -455,7 +455,7 @@ def _folded_from_template(
         several = None if counts.get("asset", 0) == 1 else TASK_TAIL_MANY.get(task or "")
         line = said(line, several or TASK_TAIL.get(task or "", ""))
     # ONE SWAP'S ARRIVALS FOLD APART FROM ANOTHER'S (the fold key holds the session), so the newest
-    # act's device is the whole press's: "Sift added 38 files to the library by swap from device".
+    # act's device is the whole press's: "Sift added 38 files to the library by Swap from device".
     line = _arrived_by_swap(line, by, verb, task, payload)
     return Said(line, groups=groups_of(kinds) + _files_of_each(payload))
 

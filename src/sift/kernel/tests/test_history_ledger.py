@@ -121,8 +121,8 @@ async def test_a_tag_that_has_been_taken_off_is_drawn_from_both_events(
     events = await history_of_asset(temp_db, access, actors.admin, world.solo)
 
     assert said(events)[-2:] == [
-        f"You added the tag {A_TAG} to solo.mp4",
-        f"You removed the tag {A_TAG} from solo.mp4",
+        f"You added the Tag {A_TAG} to solo.mp4",
+        f"You removed the Tag {A_TAG} from solo.mp4",
     ]
     assert [[link.name for link in one.links] for one in events[-2:]] == [[A_TAG, "solo.mp4"]] * 2
 
@@ -141,7 +141,7 @@ async def test_a_tag_that_was_deleted_is_named_in_words_with_nowhere_to_go(
 
     events = await history_of_asset(temp_db, access, actors.admin, world.solo)
 
-    assert said(events)[-1] == f"You removed the tag {A_TAG} (since deleted) from solo.mp4"
+    assert said(events)[-1] == f"You removed the Tag {A_TAG} (since deleted) from solo.mp4"
     assert [one.kind for one in events[-1].links] == ["asset"]
 
 
@@ -439,7 +439,7 @@ async def test_a_tag_says_it_in_its_own_words(
 
     events = await history_of_tag(temp_db, actors.admin, TAG)
 
-    assert said(events)[-1] == f"You deleted {A_FILE}, which had the tag poolside"
+    assert said(events)[-1] == f"You deleted {A_FILE}, which had the Tag poolside"
 
 
 async def test_a_delete_is_not_folded_away_by_the_rule_that_holds_the_link_verbs(

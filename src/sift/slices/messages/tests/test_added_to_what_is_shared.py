@@ -367,7 +367,7 @@ async def test_a_write_that_leaves_an_arrival_asks_for_the_pass_and_no_other_doe
     assert asked == []
 
     await _person(temp_db, "Juno Pellerin", world.twin)
-    assert len(asked) == 1, "the person's own row crosses nothing; their first file does"
+    assert len(asked) == 1, "the Person's own row crosses nothing; their first file does"
 
     # A later write that brings nothing does not ask again, though the first still waits: asked
     # by every write, the pass would be put off for as long as anything wrote.

@@ -49,7 +49,7 @@ FROM_PASS: Mapping[str, str] = {
     "metadata": "from file metadata",
     "watermark": "from a watermark",
     "username": "from a username",
-    "mirror": "from a mirror folder",
+    "mirror": "from a folder named after a username",
     "download": "from a download",
     "faces": "from a face",
     "stash": "from a stash-box answer",
@@ -60,7 +60,7 @@ FROM_PASS: Mapping[str, str] = {
     # A file that arrived from another install, and the People, Sites and Usernames it arrived
     # under (`vocabulary.VIA_SWAP`). "by", not "from": the phrase says how it came, and where it
     # came from is the other install's device id, which the line names itself.
-    "swap": "by swap",
+    "swap": "by Swap",
     # The People, Sites and Tags a Stash library imported (`vocabulary.VIA_STASH_LIBRARY`).
     "stash_library": "from a Stash library",
     # One Stash attached to nothing (`vocabulary.VIA_STASH_UNATTACHED`).
@@ -93,7 +93,7 @@ def from_answer_of(boxes: object) -> str | None:
 
 #: THE SAME TASKS' PHRASES WHEN ONE LINE COUNTS MANY FILES; a task with none reads its one phrase.
 FROM_PASS_MANY: Mapping[str, str] = {
-    "filename": "from file names",
+    "filename": "from filenames",
     "folder": "from folder names",
 }
 
@@ -132,7 +132,7 @@ SIFT_FROM: Mapping[str, str] = {
     "fingerprint": "Sift, generating fingerprints",
     "photo_set_floor": "Sift, deleting Photo Sets with too few photos",
     "update": "Sift, updating to a new version",
-    "music_lookup": "Sift, looking up songs",
+    "music_lookup": "Sift, looking up Songs",
     "backup": "Sift, from Backup and restore",
     "benchmark": "Sift, from the benchmark",
     "insights": "Sift, adding up Insights",

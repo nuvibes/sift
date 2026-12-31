@@ -264,7 +264,7 @@ async def test_a_song_name_taken_back_is_said_as_one(
     await decide(
         temp_db,
         queue="music_names",
-        title="Sift named the song Blue - Marla Quist, shared with a.mp4",
+        title="Sift named the Song Blue - Marla Quist, shared with a.mp4",
         by=None,
         reversed_at=REVERSED_AT,
         verb="song_named",
@@ -275,7 +275,7 @@ async def test_a_song_name_taken_back_is_said_as_one(
 
     # The receipt wears the song's own mark, never the Organize tray: nobody decided it there.
     assert [event.kind for event in events][-2:] == ["song_named", "undone"]
-    assert events[-1].what == "Undone: Sift named the song Blue - Marla Quist, shared with a.mp4"
+    assert events[-1].what == "Undone: Sift named the Song Blue - Marla Quist, shared with a.mp4"
 
 
 async def test_a_filing_and_the_receipt_that_restates_it_are_one_line(

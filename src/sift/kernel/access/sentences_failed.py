@@ -13,8 +13,8 @@ from sift.kernel.access.sentences_things import counted, heading
 #: The kind of a group of failures. The client heads a line's failures "Show which" by it.
 FAILED = "failed"
 
-NOT_KEPT = "The run is from before Sift kept why files failed."
-MORE_NOT_LISTED = "Others failed too, too many to list."
+NOT_KEPT = "This run is from before Sift recorded why files failed."
+MORE_NOT_LISTED = "More files failed than Sift can list."
 
 
 @dataclass(frozen=True, slots=True)

@@ -27,7 +27,7 @@ register_schedule(
     ScheduledTask(
         id="messages-prune",
         title="Delete old messages",
-        explain="Deletes read messages after 30 days, and any message after 180 days.",
+        explain="Deletes messages 30 days after you read them, and unread ones after 180 days.",
         job_type=MESSAGES_PRUNE,
         when_default=WHEN_QUIET,
         every=lambda _values: PRUNE_EVERY_SECONDS,

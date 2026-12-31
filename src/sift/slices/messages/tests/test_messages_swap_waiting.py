@@ -28,11 +28,11 @@ def test_the_sentence_leads_to_the_swap() -> None:
     one = Stored(id="m", kind=Kind.SWAP_WAITING, about=Thing("swap", SWAP), at=0, read_at=None)
     said = sentence_of(one, DEVICE)
     assert "".join(piece.text for piece in said) == (
-        f"The swap with device {DEVICE} lost the connection and is waiting for a new token"
+        f"The Swap with device {DEVICE} lost the connection and needs a new token"
     )
-    assert said[0].text == f"The swap with device {DEVICE}", "the swap is the link"
+    assert said[0].text == f"The Swap with device {DEVICE}", "the swap is the link"
     unnamed = "".join(piece.text for piece in sentence_of(one, None))
-    assert unnamed == "A swap lost the connection and is waiting for a new token"
+    assert unnamed == "A Swap lost the connection and needs a new token"
     assert [piece.href for piece in said] == [f"/swap?session={SWAP}", None]
     bare = sentence_of(Stored("m", Kind.SWAP_WAITING, None, 0, None), None)
     assert bare[0].href == "/swap"
@@ -60,7 +60,7 @@ async def test_admins_are_told_while_the_swap_is_cut_off_and_no_longer(
     await store.said(SWAP, "swap_waiting")
     await store.said("01HNOSUCHSWAP0000000000000", "swap_waiting")
 
-    waiting = [f"The swap with device {DEVICE} lost the connection and is waiting for a new token"]
+    waiting = [f"The Swap with device {DEVICE} lost the connection and needs a new token"]
     assert await _words(temp_db, actors.admin) == waiting
     assert await _words(temp_db, actors.guest) == [], "a swap is an admin's"
     # Said again for the same swap, it is one message.

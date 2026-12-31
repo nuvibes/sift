@@ -80,7 +80,7 @@ def _held(name: str, by: str, count: int) -> str:
         "face_references": f"{_one_or(count, '1 reference picture is', 'reference pictures are')}"
         f" kept for {name}",
         "pack_entries": f"facial fingerprints are kept for {name}",
-        "person_tags": f"{name} has {_one_or(count, '1 tag', 'tags')}",
+        "person_tags": f"{name} has {_one_or(count, '1 Tag', 'Tags')}",
         "person_user_state": f"{name} has a rating or is a favorite",
         "downloads": f"{_one_or(count, '1 download is', 'downloads are')} kept for {name}",
         "acl_grants": f"{name} is shared with or kept from a guest",
@@ -243,7 +243,7 @@ def _put_on_title(thing: Object, files: int | None) -> str:
     """The stored words, for a reader that can't word the line."""
     where = "the selected files" if files is None else _one_or(files, "1 file", "files")
     if thing.kind == "tag":
-        return f"You added the tag {thing.name} to {where}"
+        return f"You added the Tag {thing.name} to {where}"
     return f"You named {thing.name} in {where}"
 
 

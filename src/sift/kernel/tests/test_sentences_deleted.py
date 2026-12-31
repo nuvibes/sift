@@ -26,6 +26,6 @@ def test_a_picture_removed_out_of_an_archive_says_the_archive_was_left_alone() -
     """Saying only where the file went reads as a file still loose on the disk; this one is in a ZIP that
     Sift did not change, and the scan leaves it out from then on."""
     assert say.deleted_where({"from": "sift", "archive": True}) == (
-        " permanently from Sift only, and left the ZIP file unchanged"
+        " permanently from Sift only, and left the .zip file unchanged"
     )
     assert say.deleted_where({"from": "disk", "archive": True}) == " from the disk"

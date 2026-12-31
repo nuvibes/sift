@@ -403,7 +403,7 @@ When off, Sift ignores filenames, and Sites and usernames already added stay. It
 
 ### Delete old messages
 
-Deletes read messages after 30 days, and any message after 180 days.
+Deletes messages 30 days after you read them, and unread ones after 180 days.
 
 - **Path**: [Settings > Tasks and Activity > Delete old messages](/settings/tasks#tasks.quiet-hours)
 - **Default**: During quiet hours

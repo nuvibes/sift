@@ -74,7 +74,7 @@ async def test_a_person_on_one_file_names_the_file_as_a_link(
 
     said = await _line(temp_db, actors)
 
-    assert said.what == "You deleted the person Ada Lumen, who was on solo.mp4"
+    assert said.what == "You deleted the Person Ada Lumen, who was on solo.mp4"
     assert [(one.kind, one.id) for one in say.things_in(said.pieces)] == [("asset", world.solo)]
     assert said.groups == ()
 
@@ -87,7 +87,7 @@ async def test_a_person_on_several_files_opens_to_each(
 
     said = await _line(temp_db, actors)
 
-    assert said.what == "You deleted the person Ada Lumen, who was on 3 files"
+    assert said.what == "You deleted the Person Ada Lumen, who was on 3 files"
     assert _files(said) == [("2 of 3 files", files)]
 
 
@@ -111,7 +111,7 @@ async def test_a_delete_recorded_before_its_files_were_kept_reads_as_it_did(
 
     said = await _line(temp_db, actors)
 
-    assert said.what == "You deleted the person Ada Lumen, who was on 1 file"
+    assert said.what == "You deleted the Person Ada Lumen, who was on 1 file"
     assert said.groups == ()
 
 
@@ -128,11 +128,11 @@ async def test_each_thing_one_press_deleted_keeps_its_own_clause(
 
     said = await _line(temp_db, actors)
 
-    ada = "the person Ada Lumen, who was on 2 files"
+    ada = "the Person Ada Lumen, who was on 2 files"
     site = "the Site Mossfield, which had 2 files"
     assert said.what in (
-        f"You deleted the tag poolside, {ada}, and {site}",
-        f"You deleted the tag poolside, {site}, and {ada}",
+        f"You deleted the Tag poolside, {ada}, and {site}",
+        f"You deleted the Tag poolside, {site}, and {ada}",
     )
     assert _files(said) == [("2 files", [world.solo, world.twin])]
 
@@ -147,7 +147,7 @@ async def test_several_people_are_counted_with_no_one_s_clause(
     await _deleted(temp_db, actors, (TAG, None))
     assert (await _line(temp_db, actors)).what in (
         "You deleted 2 people and the tag poolside",
-        "You deleted the tag poolside and 2 people",
+        "You deleted the Tag poolside and 2 people",
     )
 
 
@@ -192,7 +192,7 @@ async def test_a_press_says_no_clause_of_the_same_thing_deleted_in_another(
 
     assert _said(newest).what == "You deleted the Site Mossfield, which had 5 files"
     assert _said(older).what == (
-        "You deleted the tag poolside and the Site Mossfield, which had 2 files"
+        "You deleted the Tag poolside and the Site Mossfield, which had 2 files"
     )
 
 

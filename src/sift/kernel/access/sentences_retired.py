@@ -109,7 +109,7 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
     (re.compile(r"\b(?:those faces|those appearances)\b"), "the faces"),
     (re.compile(r"\bas (?:it was|they were)\b"), "as before"),
     (re.compile(r"(?<=\bin )(?P<w>it|them)(?= are waiting\b| as )"), _GROUP),
-    (re.compile(r"\bone of that person's faces\b"), "a face of the person"),
+    (re.compile(r"\bone of that person's faces\b"), "a face of the Person"),
     (
         re.compile(r"\bmore of the faces it recognized than of the faces you confirmed\b"),
         "more recognized faces than faces you confirmed",
@@ -129,11 +129,11 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
     (re.compile(r"(?:(?<= more was )|(?<= more were ))carried with it\b"), "copied too"),
     (
         re.compile(r"\btakes the name off this file and keeps it off\b"),
-        "removes the song's name from the file, and Sift won't add the name again",
+        "removes the Song's name from the file, and Sift won't add the name again",
     ),
     (
         re.compile(r"\bputs every one of them back to the name it had\b"),
-        "puts every old name back",
+        "changes every filename back",
     ),
     (re.compile(r"\bUndo puts them all back\b"), "Undo restores all of these"),
     (re.compile(r"\bsuggest them as duplicates\b"), "suggest the files as duplicates"),
@@ -145,8 +145,8 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
     (re.compile(r"\bwon't add it again\b"), "won't add the name again"),
     (re.compile(r"\blooks at (?P<w>it|them) again\b"), _FILE),
     (re.compile(r"\bskips it again\b"), "skips the file again"),
-    (re.compile(r"\bgives every file its old name back\b"), "puts every old name back"),
-    (re.compile(r"\bgives the file its old name back\b"), "puts the old name back"),
+    (re.compile(r"\bgives every file its old name back\b"), "changes every filename back"),
+    (re.compile(r"\bgives the file its old name back\b"), "changes the filename back"),
     (re.compile(r"\bback to its old folder\b"), "back to the old folder"),
     (
         re.compile(r"\bwere kept, and these will not be raised again\b"),
@@ -182,16 +182,16 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
         re.compile(
             r"The files under this username are now theirs\. Undo takes the username and its files off this person, and the other name it gave them\."
         ),
-        "The files under the username are now the person's. Undo takes the username, the files"
-        " and the added name off the person.",
+        "The files under the username are now the Person's. Undo takes the username, the files"
+        " and the added name off the Person.",
     ),
     (
         re.compile(
             r"The files under this username now belong to this person\. Undo removes the"
             r" username, its files and the extra name from the person\b"
         ),
-        "The files under the username now belong to the person. Undo removes the username, the"
-        " username's files and the extra name from the person",
+        "The username's files now belong to the Person. Undo removes the username, the"
+        " username's files and the extra name from the Person",
     ),
 )
 

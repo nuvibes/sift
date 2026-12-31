@@ -155,13 +155,13 @@ def test_a_line_counting_many_files_says_whose_names_in_the_plural() -> None:
     many = say.thing("files", "p1", "4,000 files")
     one = say.thing("files", "p1", "1 file")
     assert say.text_of(say.filed_under("Sift", SITE, "filename", many, 4181)) == (
-        "Sift filed 4,000 files under Studio from file names"
+        "Sift filed 4,000 files under Studio from filenames"
     )
     assert say.text_of(say.filed_under("Sift", SITE, "filename", one, 1)) == (
         "Sift filed 1 file under Studio from the file's name"
     )
     assert say.text_of(say.put_on("Sift", TAG, "filename", many, 4181)) == (
-        "Sift added the tag poolside to 4,000 files from file names"
+        "Sift added the Tag poolside to 4,000 files from filenames"
     )
     # A task with no plural phrase reads its one phrase, which is true of each file.
     assert say.from_pass("watermark", 9) == " from a watermark"
@@ -385,7 +385,7 @@ def test_every_builder_is_in_the_table() -> None:
                 object_name="PMVHaven",
                 payload={"song": "Blue"},
             ),
-            "Sift named the song Blue on holiday.mp4 from PMVHaven's page",
+            "Sift named the Song Blue on holiday.mp4 from PMVHaven's page",
         ),
         (
             _page(
@@ -399,13 +399,13 @@ def test_every_builder_is_in_the_table() -> None:
                 subjects=[Subject(kind="asset", id="a", name="x.mp4")],
                 payload={"song": "Blue"},
             ),
-            "Sift named the song Blue on x.mp4 from PMVHaven's page",
+            "Sift named the Song Blue on x.mp4 from PMVHaven's page",
         ),
         (
             _page(
                 "song_named", FILE_PAGE, by="Sift", payload={"song": "Blue", "source": "acoustid"}
             ),
-            "Sift named the song Blue on holiday.mp4 from AcoustID",
+            "Sift named the Song Blue on holiday.mp4 from AcoustID",
         ),
         (
             _page(
@@ -417,7 +417,7 @@ def test_every_builder_is_in_the_table() -> None:
                 object_name="y.mp4",
                 payload={"song": "Blue", "source": "shared", "from": "b"},
             ),
-            "Sift named the song Blue on holiday.mp4, from the same music as y.mp4",
+            "Sift named the Song Blue on holiday.mp4, from the same music as y.mp4",
         ),
         (
             _page(
@@ -431,7 +431,7 @@ def test_every_builder_is_in_the_table() -> None:
                 subjects=[Subject(kind="asset", id="a", name="x.mp4")],
                 payload={"song": "Blue", "source": "shared", "from": "b"},
             ),
-            "Sift named the song Blue on x.mp4, from the same music as y.mp4",
+            "Sift named the Song Blue on x.mp4, from the same music as y.mp4",
         ),
         (
             _feed(
@@ -440,7 +440,7 @@ def test_every_builder_is_in_the_table() -> None:
                 subjects=[("asset", FILE)],
                 payload={"song": "Blue", "source": "acoustid"},
             ),
-            "Sift named the song Blue on holiday.mp4 from AcoustID",
+            "Sift named the Song Blue on holiday.mp4 from AcoustID",
         ),
         (
             _feed(
@@ -451,7 +451,7 @@ def test_every_builder_is_in_the_table() -> None:
                 object_piece=say.thing("asset", "a2", "longer.mp4"),
                 payload={"song": "Blue", "source": "shared", "from": "a2"},
             ),
-            "Sift named the song Blue on holiday.mp4, from the same music as longer.mp4",
+            "Sift named the Song Blue on holiday.mp4, from the same music as longer.mp4",
         ),
         (
             say.feed_folded(
@@ -465,7 +465,7 @@ def test_every_builder_is_in_the_table() -> None:
                 subject_counts={"asset": 11},
                 payload={"song": "Blue", "source": "shared", "from": "a2"},
             ).pieces,
-            "Sift named the song Blue on 11 files, from the same music as longer.mp4",
+            "Sift named the Song Blue on 11 files, from the same music as longer.mp4",
         ),
         (
             say.feed_folded(
@@ -477,7 +477,7 @@ def test_every_builder_is_in_the_table() -> None:
                 subject_counts={"asset": 2},
                 payload={"song": "Blue", "source": "acoustid"},
             ).pieces,
-            "Sift named the song Blue on 2 files from AcoustID",
+            "Sift named the Song Blue on 2 files from AcoustID",
         ),
         (
             say.feed_folded(
@@ -491,11 +491,11 @@ def test_every_builder_is_in_the_table() -> None:
                 subject_counts={"asset": 3},
                 payload={"song": "Blue"},
             ).pieces,
-            "Sift named the song Blue on 3 files from Studio's page",
+            "Sift named the Song Blue on 3 files from Studio's page",
         ),
         (
-            say.undone(say.said("Sift named the song Blue on ", FILE)),
-            "Undone: Sift named the song Blue on holiday.mp4",
+            say.undone(say.said("Sift named the Song Blue on ", FILE)),
+            "Undone: Sift named the Song Blue on holiday.mp4",
         ),
         (
             _feed("decided", title="Chose to fingerprint the music later"),
@@ -515,7 +515,7 @@ def test_every_builder_is_in_the_table() -> None:
         (say.shared_with("You", "fff", FILE), "You shared holiday.mp4 with guest fff"),
         (
             say.shared_with(None, "fff", say.with_its_kind("tag", TAG), share=False),
-            "The tag poolside was kept private from guest fff",
+            "The Tag poolside was kept private from guest fff",
         ),
         (
             say.asked_and_found_nothing(A_BOX, FILE),
@@ -630,7 +630,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
     (
         "a tag removed, on the tag's page",
         _on_its_page("unlinked", "tag", "poolside", "0f1e2d3c.mp4"),
-        "You removed the tag poolside from 0f1e2d3c.mp4",
+        "You removed the Tag poolside from 0f1e2d3c.mp4",
     ),
     (
         "downloaded",
@@ -692,7 +692,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             from_object=True,
             payload={"code": "unsupported"},
         ),
-        "Sift couldn't finish a download from Studio because Sift can't download from the Site yet",
+        "Sift couldn't finish a download from Studio because Sift doesn't support the Site yet",
     ),
     (
         "lookups turned off",
@@ -719,7 +719,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[Subject(kind="asset", id="a", name="9a8b7c6d.jpg")],
             payload={"from": "sift"},
         ),
-        "You deleted 9a8b7c6d.jpg, which had the tag poolside, from Sift only",
+        "You deleted 9a8b7c6d.jpg, which had the Tag poolside, from Sift only",
     ),
     (
         "shared with a guest",
@@ -734,7 +734,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
     (
         "kept private from a guest",
         say.shared_with(None, "fff", say.with_its_kind("tag", TAG), share=False),
-        "The tag poolside was kept private from guest fff",
+        "The Tag poolside was kept private from guest fff",
     ),
     (
         "a watermark filing undone",
@@ -848,15 +848,15 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
         _feed(
             "ran",
             by="Sift",
-            subjects=[("run", say.Piece("Delete copies nobody plays"))],
+            subjects=[("run", say.Piece("Delete unplayed copies"))],
             payload={
                 "task": "unplayed-copies",
                 "outcome": "done",
                 "seconds": 0,
-                "said": "Deleted 50 copies nobody had played for 7 days.",
+                "said": "Deleted 50 copies that nobody played for 7 days.",
             },
         ),
-        "Sift ran Delete copies nobody plays in 0 s: Deleted 50 copies nobody had played for 7 days.",
+        "Sift ran Delete unplayed copies in 0 s: Deleted 50 copies that nobody played for 7 days.",
     ),
     (
         "a task's run that failed says so, and never reads as one that finished",
