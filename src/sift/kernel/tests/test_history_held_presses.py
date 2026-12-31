@@ -448,10 +448,13 @@ async def test_a_start_counts_again_where_a_trigger_went_and_owes_what_was_misse
 async def test_the_rows_of_an_older_shape_are_counted_again_behind_the_start(
     record: Database,
 ) -> None:
-    for n in range(6):
+    """More files in Hidden than a write counts itself, so the page is read with none counted."""
+    for n in range(SETTLED_NOW + 6):
         await _act(record, n, AT + n * 200, (n, n + 1))
-    await _hide(record, 1, 4)
+    await _hide(record, *range(1, SETTLED_NOW + 4))
+    await fill_owed(record)
     shown = await _right(record)
+    page = await presses_recent(record, ADMIN)
     async with record.write() as connection:
         for drop in history_held_presses.HELD_DROPS:
             await connection.execute(drop)
@@ -461,6 +464,9 @@ async def test_the_rows_of_an_older_shape_are_counted_again_behind_the_start(
         await connection.execute("ALTER TABLE workbench_held_presses DROP COLUMN objects")
         await connection.execute("ALTER TABLE workbench_held_presses DROP COLUMN files")
         await initialize_held(connection, 1)
+    assert await any_owed(record)
+    assert not await record.fetch_all("SELECT 1 FROM workbench_held_presses LIMIT 1")
+    assert await presses_recent(record, ADMIN) == page
     await fill_owed(record)
     assert await _right(record) == shown
 
