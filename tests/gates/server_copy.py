@@ -484,6 +484,9 @@ _SQL = re.compile(
     r"^\s*(?:SELECT|INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|WITH|PRAGMA|REPLACE|FROM|WHERE|JOIN"
     r"|LEFT|AND|OR|ORDER|GROUP|CASE|WHEN|VALUES|SET|ON|IN|NOT|EXISTS|UNION|LIMIT)\b"
 )
+#: The values a column may hold, anywhere in a statement or a CHECK: a capital IN, then brackets with
+#: quoted values and nothing else. They are stored words, never read by a person.
+_STORED_VALUES = re.compile(r"\bIN\s*\(\s*'[^']*'(?:\s*,\s*'[^']*')*\s*\)")
 
 
 @dataclass(frozen=True)
@@ -501,10 +504,15 @@ class Copy:
 _PLACEHOLDER = re.compile(r"\{[\w ]*(?::,)?\}")
 
 
+def _statement_shaped(words: str) -> bool:
+    """Whether a string is code or part of a statement, by the marks and lists only those hold."""
+    return bool(_CODE.search(words) or _SQL.match(words) or _STORED_VALUES.search(words))
+
+
 def sentence_shaped(text: str) -> bool:
     """Whether a string reads as words for a person rather than as code, SQL or a path."""
     words = _PROSE_MARKS.sub(" ", _PLACEHOLDER.sub(" ", text))
-    return bool(_SENTENCE.match(words)) and not _CODE.search(words) and not _SQL.match(words)
+    return bool(_SENTENCE.match(words)) and not _statement_shaped(words)
 
 
 #: A letter, which is all a piece of a line needs to be words.
@@ -573,7 +581,7 @@ def word_shaped(text: str) -> bool:
     The test for a piece of a History line, which is often a single word; see `LINE_CALLS`.
     """
     words = _PROSE_MARKS.sub(" ", _PLACEHOLDER.sub(" ", text))
-    return bool(_A_LETTER.search(words)) and not _CODE.search(words) and not _SQL.match(words)
+    return bool(_A_LETTER.search(words)) and not _statement_shaped(words)
 
 
 def _line_words(call: ast.Call) -> Iterator[ast.expr]:

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.gates import server_copy
+from tests.gates import server_copy, vocabulary
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
@@ -180,3 +180,19 @@ def test_a_module_is_walked_once_however_many_rules_read_it(
     source = 'def note(job):\n    job.set_note("Still going through it")\n    return ("file", 1)\n'
     assert server_copy.copy_in(source, server_copy.HISTORY_MODULES[0])
     assert sum(isinstance(node, ast.Module) for node in walked) == 1
+
+
+#: The words a Photo Set's origin is stored as, one of them a word no sentence may say.
+_ORIGINS = "origin IN ('manual','folder','archive', 'stash_library')"
+_SENTENCE = "The picture is in an archive, so Sift skipped the picture."
+
+
+@pytest.mark.parametrize("held", [_ORIGINS, f"CHECK ({_ORIGINS})", f"label NOT {_ORIGINS[7:]}"])
+def test_the_values_a_column_may_hold_are_not_copy(held: str) -> None:
+    source = f'_WAS = "{held}"\nSAID = "{_SENTENCE}"'
+
+    said = {one.text for one in server_copy.copy_in(source, "src/sift/x.py")}
+
+    assert said == {_SENTENCE}, "the stored values are left out, and the sentence beside is read"
+    found = vocabulary.offences("plainer_words", _SENTENCE)
+    assert [word for word, _instead in found] == ["archive"], "and the sentence is refused"
