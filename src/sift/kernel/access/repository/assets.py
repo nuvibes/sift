@@ -1081,14 +1081,7 @@ SELECT * FROM derivatives
 
 # Hiding itself, on rows the caller has already resolved. An upsert, because most files have no
 # state row until somebody hides one. `hidden_at` is cleared on the way out so it means "since when".
-_SET_ASSET_VAULT = """
-INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)
-VALUES (:asset_id, :viewer, :hidden, :hidden_at, :now)
-ON CONFLICT(asset_id, user_id) DO UPDATE SET
-  hidden = excluded.hidden, hidden_at = excluded.hidden_at, updated_at = excluded.updated_at
-"""
-
-# The same write over a LIST of files, answering the ones it changed: a file already so is not
+# Over a LIST of files, answering the ones it changed: a file already so is not
 # written, and keeps the time it was hidden. The ids bind as one JSON array, so the text is fixed.
 _SET_ASSET_VAULT_MANY = """
 INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)

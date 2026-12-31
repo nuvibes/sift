@@ -18,7 +18,6 @@ from typing import cast
 
 from sift.kernel.access import folders_gone, groups, visibility_hiding, visibility_withdrawing
 from sift.kernel.access.repository.assets import (
-    _SET_ASSET_VAULT,
     _SET_ASSET_VAULT_MANY,
 )
 from sift.kernel.access.repository.folders import (
@@ -141,24 +140,26 @@ class Repository(
             self._log_denied(viewer, asset_id)
             return False
         now = self._now()
-        await self._write_for(
-            viewer.id,
-            _SET_ASSET_VAULT,
-            {
-                "asset_id": asset_id,
-                "viewer": viewer.id,
-                "hidden": 1 if vault else 0,
-                "hidden_at": now if vault else None,
-                "now": now,
-            },
-            events=[
-                Recording(
+        async with self._db.write() as connection:
+            changed = await connection.execute_fetchall(
+                _SET_ASSET_VAULT_MANY,
+                {
+                    "asset_ids": json.dumps([asset_id]),
+                    "viewer": viewer.id,
+                    "hidden": 1 if vault else 0,
+                    "hidden_at": now if vault else None,
+                    "now": now,
+                },
+            )
+            # One already so is neither written nor recorded, as in a press on several.
+            if list(changed):
+                event = Recording(
                     user_id=viewer.id,
                     verb="hidden" if vault else "revealed",
                     subjects=(Named("asset", asset_id),),
                 )
-            ],
-        )
+                await _record(connection, [event])
+                announce(await bump_cache_stamp(connection, viewer.id), About.LIBRARY)
         return True
 
     async def set_asset_vault_many(

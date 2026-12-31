@@ -180,6 +180,32 @@ def test_a_hidden_asset_is_absent_from_the_grid_and_the_count_for_the_admin(
     assert client.get(f"/api/assets/{library.first}/stream").status_code == 404
 
 
+def test_hiding_a_file_already_hidden_records_nothing_more(
+    client: TestClient, library: Library
+) -> None:
+    sign_in_with_pin(client)
+    assert unlock(client) == 200
+
+    async def acts() -> list[str]:
+        database = Database(db_path(client), readers=1)
+        await database.connect()
+        try:
+            rows = await database.fetch_all(
+                "SELECT verb FROM workbench_decisions WHERE verb IN ('hidden', 'revealed')"
+                " ORDER BY id"
+            )
+            return [str(row["verb"]) for row in rows]
+        finally:
+            await database.close()
+
+    for _ in range(2):
+        assert set_asset_vault(client, library.first, True).status_code == 204
+    assert asyncio.run(acts()) == ["hidden"]
+    for _ in range(2):
+        assert set_asset_vault(client, library.first, False).status_code == 204
+    assert asyncio.run(acts()) == ["hidden", "revealed"]
+
+
 def test_unlocking_brings_it_back_everywhere_and_locking_takes_it_away_again(
     client: TestClient, library: Library
 ) -> None:
