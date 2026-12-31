@@ -29047,9 +29047,13 @@ export interface components {
             /**
              * Importing
              * @description The files being imported: their reading and their pictures, and not a run of Generate somebody pressed.
-             * @default false
              */
-            importing: boolean;
+            importing?: boolean | null;
+            /**
+             * Run
+             * @description One run, by its id: the work of what it makes.
+             */
+            run?: string | null;
             /**
              * Type
              * @description One sub-task of a pass, by its job type.

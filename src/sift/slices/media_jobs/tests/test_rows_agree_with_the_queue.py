@@ -273,3 +273,31 @@ def test_an_import_goes_on_alone_with_its_files_pictures(app: FastAPI, client: T
         assert pause.holds("generate_file", (product,)), product
     assert pause.holds("generate", ("thumbnails",)) and pause.holds("fingerprint_file")
     assert client.post("/api/jobs/resume-all").json() == {"paused": False, "types": []}
+
+
+def test_a_run_of_fingerprints_alone_is_paused_and_resumed_as_what_it_makes(
+    app: FastAPI, client: TestClient
+) -> None:
+    """Its row named Generate, whose pause and Resume reach none of its tasks."""
+    one = "01HX0000000000000000000001"
+    seed_job(
+        app.state.database.path,
+        one,
+        state="blocked",
+        job_type="generate",
+        payload={"products": ["fingerprints"]},
+    )
+    sign_in(client, "admin")
+
+    def held() -> tuple[bool, bool]:
+        pause = app.state.pool.holding.pause
+        mine, theirs = ("fingerprints",), ("thumbnails",)
+        return pause.holds("generate_file", mine), pause.holds("generate_file", theirs)
+
+    client.post("/api/jobs/pause", json={"run": one})
+    assert held() == (True, False)
+    client.post("/api/jobs/pause", json={})
+    client.post("/api/jobs/resume", json={"run": one})
+    assert held() == (False, True)
+    client.post("/api/jobs/resume-all")
+    assert client.post("/api/jobs/pause", json={"run": "gone"}).status_code == 404

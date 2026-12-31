@@ -255,6 +255,22 @@ describe('a row of the table', () => {
 		);
 	});
 
+	it('resumes a run of a pass by its own id, for what it makes', async () => {
+		const steps = {
+			...{ count: 9, by_state: { queued: 9 }, state: 'paused' as const, subject: null },
+			...{ subject_id: null, failure: null, at_least: false, cap: 1000 }
+		};
+		const prints = { type: 'generate', name: 'Checking what to generate', steps };
+		const generate = { ...FAMILIES.generate, types: ['generate'] };
+		page = queuePage({
+			families: { ...FAMILIES, generate },
+			...{ jobs: [run('g1', prints)], total: 1, paused: true }
+		});
+		await open();
+		press('Resume: Checking what to generate').click();
+		await vi.waitFor(() => expect(posted).toEqual([{ path: '/jobs/resume', body: { run: 'g1' } }]));
+	});
+
 	it('says how far a delete got under a pause of everything, and resumes it alone', async () => {
 		const steps = {
 			...{ count: 0, by_state: {}, state: 'paused' as const, subject: null, subject_id: null },

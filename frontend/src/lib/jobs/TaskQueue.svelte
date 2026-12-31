@@ -33,8 +33,8 @@
 		now: number;
 		/** Whether the rows are drawn closer, here and in the table over it. */
 		compact?: boolean;
-		/** What a pause names for a run of this type, where the type is one task's whole work. */
-		pauses: (type: string, paused: boolean) => readonly Which[];
+		/** What a pause names for this run, where its type is one task's whole work. */
+		pauses: (job: Job, paused: boolean) => readonly Which[];
 	}
 
 	let { queue, now, compact = $bindable(false), pauses }: Props = $props();
@@ -316,7 +316,7 @@
 						onretry={(one) => void retry(one)}
 						oncancel={(one) => ([confirming, confirmOpen] = [one, true])}
 						held={heldNow(queue.page)}
-						which={pauses(job.type, shownState(job) === 'paused')}
+						which={pauses(job, shownState(job) === 'paused')}
 						onpause={(one, which, paused) => void pause(one, which, paused)}
 					/>
 				{/each}

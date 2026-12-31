@@ -20,11 +20,18 @@ from sift.kernel.jobs import (
     StepCounts,
     WorkerPool,
     counted_as,
+    family_of,
     registered_families,
+    registered_product_carriers,
 )
 from sift.kernel.jobs.families import CHECKS, PRODUCT_TYPES, Family, products_of
 from sift.kernel.jobs.holding import Pause
-from sift.kernel.jobs.registry import made_by, registered_handlers, watched_job_types
+from sift.kernel.jobs.registry import (
+    made_by,
+    products_of_job,
+    registered_handlers,
+    watched_job_types,
+)
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_or_none
@@ -159,10 +166,13 @@ class WhichWork(Wire):
     type: str | None = Field(
         default=None, max_length=64, description="One sub-task of a pass, by its job type."
     )
-    importing: bool = Field(
-        default=False,
+    importing: bool | None = Field(
+        default=None,
         description="The files being imported: their reading and their pictures, and not a run of "
         "Generate somebody pressed.",
+    )
+    run: str | None = Field(
+        default=None, max_length=64, description="One run, by its id: the work of what it makes."
     )
 
 
@@ -192,6 +202,22 @@ def types_of(which: WhichWork) -> tuple[list[str], list[str]] | None:
     return None
 
 
+async def _named(which: WhichWork, queue: JobQueue) -> tuple[list[str], list[str]] | None:
+    """`types_of`, and for a run the types that make what its products name: Fingerprint pressed
+    alone runs as Generate's tasks, and is not Generate to pause."""
+    if which.run is None:
+        return types_of(which)
+    job = await queue.get(which.run)
+    if job is None or job.type not in registered_families():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no task by that name.")
+    makes = await products_of_job(job.type, job.payload)
+    if not makes:
+        return types_of(WhichWork(type=job.type))
+    pass_ = family_of(job.type)
+    carriers = {one for one in registered_product_carriers() if family_of(one) is pass_}
+    return sorted(carriers | {PRODUCT_TYPES.get(one, job.type) for one in makes}), list(makes)
+
+
 def _running_pool(request: Request) -> WorkerPool:
     pool: WorkerPool | None = part_or_none(request, wiring.POOL)
     if pool is None:
@@ -205,11 +231,12 @@ def _running_pool(request: Request) -> WorkerPool:
 async def pause_work(
     which: WhichWork,
     pool: Annotated[WorkerPool, Depends(_running_pool)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Held:
     """Pause a pass, a sub-task or the whole queue: nothing new of it starts, and what is running
     finishes the step in its hand. Held until Resume, across a restart."""
-    named = types_of(which)
+    named = await _named(which, queue)
     pool.holding.hold(*(named or (None,)))
     return Held(paused=pool.holding.held_all, types=sorted(pool.holding.held))
 
@@ -218,11 +245,12 @@ async def pause_work(
 async def resume_work(
     which: WhichWork,
     pool: Annotated[WorkerPool, Depends(_running_pool)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Held:
     """Start again what a pause held, for the same pass, sub-task or whole queue. One named while
     the whole queue is paused goes on alone: every other type is held on its own from then."""
-    named = types_of(which)
+    named = await _named(which, queue)
     if named is not None and pool.holding.held_all:
         # Held before the whole is let go, so nothing else starts between the two.
         pool.holding.hold(set(registered_handlers()) - watched_job_types(), PRODUCT_TYPES)

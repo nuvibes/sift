@@ -38127,10 +38127,29 @@
             "description": "A pass on Activity, by its key."
           },
           "importing": {
-            "default": false,
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "description": "The files being imported: their reading and their pictures, and not a run of Generate somebody pressed.",
-            "title": "Importing",
-            "type": "boolean"
+            "title": "Importing"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One run, by its id: the work of what it makes.",
+            "title": "Run"
           },
           "type": {
             "anyOf": [
