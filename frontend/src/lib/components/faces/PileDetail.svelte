@@ -54,6 +54,8 @@
 		PickMenu,
 		Problem,
 		Selection,
+		CardSkeleton,
+		Loading,
 		Skeleton,
 		TILE_ID,
 		TileGesture,
@@ -533,7 +535,16 @@
 
 	<!-- Only while nothing is on screen: a reload keeps what is drawn. -->
 	{#if loading && faces.length === 0}
-		<Skeleton lines={3} />
+		<Loading>
+			<div aria-hidden="true" class="bar">
+				<span class="to-come"><Skeleton shape="block" fill /></span>
+			</div>
+			<ul aria-hidden="true" class="faces">
+				{#each Array.from({ length: 160 }, (_, at) => at) as at (at)}<li>
+						<CardSkeleton shape="face" />
+					</li>{/each}
+			</ul>
+		</Loading>
 	{:else if missing}
 		<Empty scope="block">
 			This group has been named, discarded or regrouped since this page was opened.
@@ -708,6 +719,12 @@
 		justify-content: space-between;
 		gap: var(--space-3);
 		margin-block-end: var(--space-3);
+	}
+
+	.to-come {
+		inline-size: calc(4 * var(--space-10));
+		block-size: var(--control-height);
+		margin-inline-start: auto;
 	}
 
 	.offer {

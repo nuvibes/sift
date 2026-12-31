@@ -36,7 +36,8 @@
 		PickMenu,
 		Problem,
 		Selection,
-		Skeleton,
+		CardSkeleton,
+		Loading,
 		TileGesture,
 		VerbButtons,
 		VerbMenuItems,
@@ -488,7 +489,13 @@
 
 <!-- Only while nothing is on screen: a reload keeps what is drawn. -->
 {#if !handed && loading && groups.length === 0}
-	<Skeleton lines={3} />
+	<Loading>
+		<CardWall>
+			{#each Array.from({ length: 24 }, (_, at) => at) as at (at)}<li>
+					<CardSkeleton shape="faces" />
+				</li>{/each}
+		</CardWall>
+	</Loading>
 {:else if failed}
 	<Problem message="Those groups couldn't be loaded." />
 {:else if groups.length === 0 && quiet}

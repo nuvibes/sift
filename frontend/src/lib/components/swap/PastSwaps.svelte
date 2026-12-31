@@ -13,7 +13,9 @@
 		DataRows,
 		Empty,
 		FirstFew,
+		Loading,
 		Problem,
+		RowSkeleton,
 		ShowMore,
 		Tooltip
 	} from '$lib/components/common';
@@ -104,7 +106,15 @@
 <SettingGroup id={SWAPS_SECTION.past} heading={COPY.heading} help={COPY.help}>
 	<Problem message={problem} />
 	{#if swaps === null}
-		{#if !problem}<Empty busy scope="block">{COPY.heading}</Empty>{/if}
+		{#if !problem}<Loading scope="part" label={COPY.heading}>
+				<RowSkeleton
+					edges
+					rows={4}
+					columns={phoneWidth.yes ? PHONE_COLUMNS : COLUMNS}
+					cells={{ when: 'figure', who: 'words', moved: 'figure', how: 'figure' }}
+					actions="8rem"
+				/>
+			</Loading>{/if}
 	{:else if swaps.length === 0}
 		<Empty icon="swap_horiz" scope="block">{COPY.none}</Empty>
 	{:else}

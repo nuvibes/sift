@@ -39,7 +39,9 @@
 		Button,
 		Empty,
 		LabelledRow,
+		Loading,
 		Problem,
+		RowSkeleton,
 		SectionHeading,
 		ShowMore
 	} from '$lib/components/common';
@@ -138,7 +140,9 @@
 		{/snippet}
 	</Problem>
 	{#if running === null}
-		{#if !problem}<Empty busy scope="block">{RUNNING_WORDS.heading}</Empty>{/if}
+		{#if !problem}<Loading scope="part" label={RUNNING_WORDS.heading}>
+				<RowSkeleton edges rows={2} ends={['press']} />
+			</Loading>{/if}
 	{:else if running.length === 0}
 		<Empty icon="swap_horiz" scope="block">{RUNNING_WORDS.none}</Empty>
 	{:else}

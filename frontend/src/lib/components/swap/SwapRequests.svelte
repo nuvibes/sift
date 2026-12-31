@@ -8,7 +8,16 @@
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
-	import { Button, Empty, Panel, Problem, SectionHeading, ShowMore } from '$lib/components/common';
+	import {
+		Button,
+		Empty,
+		Loading,
+		Panel,
+		Problem,
+		RowSkeleton,
+		SectionHeading,
+		ShowMore
+	} from '$lib/components/common';
 	import { FIRST_FEW } from '$lib/components/common/first-few';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { jobChanges, messageChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -173,7 +182,9 @@
 
 	{#if admin}
 		{#if every === null}
-			{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
+			{#if !problem}<Loading scope="part" label="Loading the requests">
+					<RowSkeleton edges rows={2} ends={['press']} />
+				</Loading>{/if}
 		{:else if every.total === 0}
 			<Empty icon="swap_horiz" scope="block">{REQUEST_WORDS.everyEmpty}</Empty>
 		{:else}
@@ -204,7 +215,9 @@
 		{/if}
 		<SentToGuests />
 	{:else if mine === null}
-		{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
+		{#if !problem}<Loading scope="part" label="Loading the requests">
+				<RowSkeleton edges rows={2} ends={['press']} />
+			</Loading>{/if}
 	{:else if mine.total === 0}
 		<Empty icon="swap_horiz" scope="block">{REQUEST_WORDS.mineEmpty}</Empty>
 	{:else}
