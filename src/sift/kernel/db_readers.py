@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import re
 import sqlite3
 import statistics
@@ -22,6 +21,9 @@ import aiosqlite
 from sift.kernel.db_base import PRAGMAS, DatabaseError, Params, Row
 from sift.kernel.db_damage import DamageWatch
 from sift.kernel.db_library import _read_only_uri
+from sift.kernel.log import get_logger
+
+log = get_logger(__name__)
 
 # The flat WARNING bar until a statement has a number of its own (`StatementBudget`).
 SLOW_QUERY_MS = 100.0
@@ -306,17 +308,22 @@ def _all_rows(connection: sqlite3.Connection, sql: str, params: Params) -> list[
 _STOP_AGAIN_SECONDS = 0.01
 
 
-async def read_stopped(connection: aiosqlite.Connection) -> None:
+async def read_stopped(connection: aiosqlite.Connection) -> bool:
     """Stop what this read connection still runs for an asker who has gone, and wait until it is
-    idle and holds no transaction, so whoever borrows it next meets nothing of that read."""
-    with contextlib.suppress(ValueError):  # Closed meanwhile: there is nothing left to stop.
-        idle = asyncio.ensure_future(connection._execute(lambda: None))  # type: ignore[no-untyped-call]
-        while not idle.done():
-            connection._conn.interrupt()
-            await asyncio.wait({idle}, timeout=_STOP_AGAIN_SECONDS)
-        idle.result()
-        if connection.in_transaction:
-            await connection.rollback()
+    idle and holds no transaction. False where a statement of that read is still open: SQLite then
+    interrupts whatever is asked on this connection next."""
+    idle = asyncio.ensure_future(connection._execute(lambda: None))  # type: ignore[no-untyped-call]
+    while not idle.done():
+        connection._conn.interrupt()
+        await asyncio.wait({idle}, timeout=_STOP_AGAIN_SECONDS)
+    idle.result()
+    if connection.in_transaction:
+        await connection.rollback()
+    try:
+        await connection.execute_fetchall(_PROBE_STATEMENT)
+    except sqlite3.OperationalError:
+        return False
+    return True
 
 
 class ReadPool:
@@ -332,6 +339,10 @@ class ReadPool:
     if TYPE_CHECKING:
 
         async def _open(self, *, writer: bool = False) -> aiosqlite.Connection: ...
+
+        async def _retire(self, connection: aiosqlite.Connection) -> None: ...
+
+        def stop_on_close(self, task: asyncio.Task[None]) -> None: ...
 
     async def _borrow(self) -> aiosqlite.Connection:
         """An idle read connection, or a new one while under the ceiling. New ones open one at a
@@ -361,13 +372,29 @@ class ReadPool:
         try:
             yield connection
         except asyncio.CancelledError:
-            await read_stopped(connection)
+            # A task of its own: an asker canceled again leaves it to finish.
+            stopping = asyncio.create_task(self._take_back(connection), name="db.read_stopped")
+            self.stop_on_close(stopping)
+            await asyncio.shield(stopping)
             raise
         except BaseException as failure:
+            self._read_pool.put_nowait(connection)
             self.damage.noticed(failure, source="read")
             raise
+        self._read_pool.put_nowait(connection)
+
+    async def _take_back(self, connection: aiosqlite.Connection) -> None:
+        """Give back the connection of a read given up once it is idle, or a new one in its place
+        where that read left a statement open."""
+        given_back = connection
+        try:
+            if not await read_stopped(connection):
+                given_back = await self._open()
+                await self._retire(connection)
+        except (sqlite3.Error, ValueError, DatabaseError) as failure:
+            log.info("db.read_not_stopped", detail=type(failure).__name__)
         finally:
-            self._read_pool.put_nowait(connection)
+            self._read_pool.put_nowait(given_back)
 
 
 def _refuse_writes(sql: str) -> None:

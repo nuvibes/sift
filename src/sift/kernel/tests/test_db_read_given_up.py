@@ -18,6 +18,9 @@ pytestmark = pytest.mark.anyio
 #: Counts for the better part of a minute when nothing stops it.
 _ENDLESS = "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 200000000) SELECT COUNT(*) FROM n"
 
+#: The same numbers, a row each.
+_ROWS = "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 200000000) SELECT x FROM n"
+
 #: The same as the rows a held read keeps.
 _HELD = HeldRead(
     name="given_up",
@@ -77,3 +80,43 @@ async def test_a_transaction_left_open_by_a_read_given_up_is_closed(one_reader: 
 
     async with one_reader.read() as connection:
         assert not connection.in_transaction
+
+
+async def test_a_read_given_up_between_two_rows_does_not_stop_the_next(
+    one_reader: Database,
+) -> None:
+    """Its cursor lives as long as whoever left it, and SQLite stops every statement beside it."""
+    left = []
+
+    async def one_row() -> None:
+        async with one_reader.read() as connection:
+            cursor = await connection.execute(_ROWS)
+            left.append(cursor)
+            await cursor.fetchone()
+            await asyncio.Event().wait()
+
+    await _given_up(asyncio.ensure_future(one_row()))
+
+    for _ in range(3):
+        assert [row["seven"] for row in await one_reader.fetch_all("SELECT 7 AS seven")] == [7]
+    await one_reader.execute("CREATE TABLE later (x)")
+    assert await one_reader.fetch_all("SELECT x FROM later") == []
+
+
+async def test_an_asker_canceled_again_leaves_the_connection_whole(one_reader: Database) -> None:
+    """As a task group cancels: on every turn of the loop until its task has ended."""
+
+    async def in_a_transaction() -> None:
+        async with one_reader.read() as connection:
+            await connection.execute("BEGIN")
+            await connection.execute_fetchall("SELECT COUNT(*) FROM sqlite_schema")
+            await connection.execute_fetchall(_ENDLESS)
+
+    read = asyncio.ensure_future(in_a_transaction())
+    await asyncio.sleep(0.2)
+    while not read.done():
+        read.cancel()
+        await asyncio.sleep(0)
+
+    async with asyncio.timeout(5), one_reader.read() as connection:
+        assert not connection.in_transaction, "the next reader is held to an older library"

@@ -497,10 +497,14 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         while self._opened > wanted:
             connection = await self._read_pool.get()
             self._opened -= 1
-            self._open_connections.remove(connection)
-            _STEP_CELLS.pop(id(connection), None)
-            await connection.close()
+            await self._retire(connection)
         return True
+
+    async def _retire(self, connection: aiosqlite.Connection) -> None:
+        """Close a read connection nobody holds."""
+        self._open_connections.remove(connection)
+        _STEP_CELLS.pop(id(connection), None)
+        await connection.close()
 
     @property
     def extensions(self) -> frozenset[str]:
