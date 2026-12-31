@@ -5,6 +5,8 @@ import { STILL_CHECKING } from './still-checking';
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
+import { sayLeft } from '$lib/jobs/family';
+import { endSaid, type TaskRecord } from '$lib/jobs/standing';
 import type { SemanticStatus, SemanticSwitch } from '$lib/search/semantic.svelte';
 import { size } from '$lib/library/facts';
 import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
@@ -132,18 +134,24 @@ function sentence(clauses: string[]): string {
 	return `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
 }
 
-/** How far a switch-over has got: described, of how many, and the time left where known. */
-export function switchProgress(going: SemanticSwitch): { fraction: number | null; line: string } {
-	if (going.waiting === null || going.waiting === undefined)
+/** How far a switch-over has got: described, of how many, and the time left, as the task's own
+ * record says them, which When to run draws on this pane; the figures alone until that is read. */
+export function switchProgress(
+	going: SemanticSwitch,
+	record: TaskRecord | null = null,
+	eco = false
+): { fraction: number | null; line: string } {
+	const whole = record !== null && record.total > 0;
+	if (!whole && (going.waiting === null || going.waiting === undefined))
 		return { fraction: null, line: `${COUNTING_THE_LIBRARY}.` };
-	const total = going.described + going.waiting;
-	const fraction = total > 0 ? going.described / total : 1;
-	const time = sayWindow(going.seconds_low, going.seconds_high);
-	const timed = !going.on_hold && going.waiting > 0 && time !== NOT_ENOUGH_TO_SAY;
-	const left = timed ? ` \u00b7 ${time} left` : '';
+	const done = whole ? record.done : going.described;
+	const total = whole ? record.total : going.described + (going.waiting ?? 0);
+	const fraction = total > 0 ? done / total : 1;
+	const time = whole && !going.on_hold && done < total ? endSaid(record.ends, eco) : null;
+	const left = time ? ` \u00b7 ${sayLeft(time)}` : '';
 	return {
 		fraction,
-		line: `${going.described.toLocaleString()} of ${total.toLocaleString()} \u00b7 ${Math.round(fraction * 100)}%${left}`
+		line: `${done.toLocaleString()} of ${total.toLocaleString()} \u00b7 ${Math.round(fraction * 100)}%${left}`
 	};
 }
 

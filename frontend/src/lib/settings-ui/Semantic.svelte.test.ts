@@ -11,6 +11,7 @@ import Semantic from './Semantic.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
 import { revealSetting } from './settings-anchor.svelte';
+import { imports } from '$lib/library/imports.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { noServerAt } from '../../test-setup';
 
@@ -251,6 +252,7 @@ afterEach(() => {
 	vi.useRealTimers();
 	for (const one of drawn) void unmount(one);
 	drawn = [];
+	imports.tasks = null;
 	host?.remove();
 	vi.clearAllMocks();
 	/* The open sub-page is MODULE state, so it outlives the host it was drawn in. */
@@ -668,7 +670,15 @@ it('offers the new models with what they gain and cost, and starts nothing until
 	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
 });
 
+/** The Tasks page as the app keeps it, saying this of Smart Search. */
+function tasksSay(done: number, total: number, quick: number, slow: number): void {
+	const record = { done, total, ends: { quick, slow, unknown: null } };
+	imports.tasks = { families: { semantic: { record } } } as never;
+}
+
 it('shows how far the pass has got, and Switch now and Stop and remove each ask first', async () => {
+	/* The count and the time are the Tasks row's, not the figures the switch came with. */
+	tasksSay(310, 1200, 600, 900);
 	await render(
 		status({
 			enabled: true,
@@ -686,8 +696,9 @@ it('shows how far the pass has got, and Switch now and Stop and remove each ask 
 	);
 
 	const words = switchRow()?.textContent ?? '';
-	expect(words).toContain(`300 of ${(1200).toLocaleString()} \u00b7 25%`);
-	expect(words).toContain('left');
+	expect(words).toContain(
+		`310 of ${(1200).toLocaleString()} \u00b7 26% \u00b7 About 10 to 15 minutes left`
+	);
 	expect(words).toContain('takes');
 
 	button('Switch now')?.click();

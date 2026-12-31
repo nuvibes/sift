@@ -46,7 +46,8 @@
 	// The two runs are followed OUTSIDE this component.
 	import { availability, describing, modelFetch } from '$lib/jobs/semantic-runs.svelte';
 	import { indexRemoval } from '$lib/jobs/watch-removal.svelte';
-	import { sayLeft } from '$lib/jobs/family';
+	import { inEcoMode, sayLeft } from '$lib/jobs/family';
+	import { imports } from '$lib/library/imports.svelte';
 	import { joinCounts } from '$lib/entity/entity-counts';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -221,7 +222,17 @@
 		}
 	}
 	const switchOver = $derived(enabled && status?.supported ? (status.switch ?? null) : null);
-	const switchGoing = $derived(switchOver?.under_way ? switchProgress(switchOver) : null);
+	/* What the Tasks row draws, kept read while this is on screen: one count and one time left. */
+	$effect(() => (switchOver?.under_way ? imports.drawsTasks().done : undefined));
+	const switchGoing = $derived(
+		switchOver?.under_way
+			? switchProgress(
+					switchOver,
+					imports.tasks?.families?.semantic?.record ?? null,
+					inEcoMode(imports.tasks)
+				)
+			: null
+	);
 	const leftBehind = $derived(
 		switchOver ? switchNotWaitedFor(switchOver.gone, switchOver.unreadable) : null
 	);

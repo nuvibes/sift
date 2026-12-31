@@ -948,7 +948,9 @@ def test_models_already_on_the_device_are_not_fetched_again_for_the_switch_over(
 
 async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
     """With files waiting and every kind priced, the time is the work spread over the workers
-    the describing pool runs, or the measured pace once there is one."""
+    the describing pool runs, or the measured pace once there is one. That is the offer's: once
+    under way, its task's record times it."""
+    from dataclasses import replace
     from importlib import import_module
     from types import SimpleNamespace
 
@@ -960,7 +962,7 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
     state = SwitchState(
         reading="compact",
         target="standard",
-        under_way=True,
+        under_way=False,
         described=1,
         waiting=10,
         download_bytes=0,
@@ -1023,6 +1025,9 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
     assert await timed(Ledger(4.0), request) == time_left.measured(60.0, 4.0, 2)
     # The kinds as this run's minutes priced them, not the live price alone.
     assert await timed(Ledger(4.0, moved=15.0), request) == time_left.measured(150.0, 4.0, 2)
+    # Under way, its task's record says when it ends, and nothing here says otherwise.
+    state = replace(state, under_way=True, held_back=0)
+    assert await timed(Ledger(4.0), request) == (None, None)
 
 
 def test_the_running_service_asks_the_folders_as_a_run_by_hand_does(client: TestClient) -> None:

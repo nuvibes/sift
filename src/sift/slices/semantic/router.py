@@ -128,7 +128,8 @@ async def _switch(
     request: Request,
     viewer: Viewer,
 ) -> SemanticSwitch | None:
-    """The switch-over's figures, its time from this device's own pace with the new models."""
+    """The switch-over's figures. Its time only before the press, from this device's own pace with
+    the new models: one under way is timed by its task's record (`media_jobs.activity_families`)."""
     state = await service.switch_state(viewer)
     if state is None:
         return None
@@ -145,7 +146,7 @@ async def _switch(
         {(SEMANTIC_DESCRIBE_BESIDE, kind): one.files for kind, one in left.items()},
         prices if found is None else found.prices,
     )
-    if work is not None and waiting:
+    if work is not None and waiting and not state.under_way:
         pool = wiring.part_or_none(request, wiring.POOL)
         workers = 1 if pool is None else pool.limits.get(SEMANTIC_DESCRIBE, 1)
         rate = ledger.realized(Family.SEMANTIC, prices, time_left.PACE_AT_LEAST)

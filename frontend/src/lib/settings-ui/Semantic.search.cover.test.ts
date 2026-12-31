@@ -14,3 +14,22 @@ it('says it is still counting, with no share done, until the files left are know
 	});
 	expect(switchProgress(going(90))).toEqual({ fraction: 0.25, line: '30 of 120 \u00b7 25%' });
 });
+
+type Record = NonNullable<Parameters<typeof switchProgress>[1]>;
+
+const record = (ends: Partial<Record['ends']> | null, done = 60): Record =>
+	({ done, total: 240, ends }) as Record;
+
+it("says the task's own count and time, whatever figures came with the switch", () => {
+	const ends = { quick: 1200, slow: 1800, unknown: null };
+	const { fraction, line } = switchProgress(going(90), record(ends));
+	expect(fraction).toBe(0.25);
+	expect(line).toMatch(/^60 of 240 \u00b7 25% \u00b7 About .* left$/);
+	expect(switchProgress(going(null), record(ends)).line).toBe(line);
+
+	expect(switchProgress(going(90), record(ends), true).line).toContain('slower in eco mode');
+	expect(switchProgress(going(90), record(null)).line).toBe('60 of 240 \u00b7 25%');
+	expect(switchProgress(going(90), record(ends, 240)).line).toBe('240 of 240 \u00b7 100%');
+	const held = { ...going(90), on_hold: true };
+	expect(switchProgress(held, record(ends)).line).toBe('60 of 240 \u00b7 25%');
+});
