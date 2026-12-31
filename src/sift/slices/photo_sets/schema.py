@@ -14,7 +14,7 @@ from sift.kernel.migrations import column_exists
 from sift.kernel.sql_splice import splice
 
 UNDO_COMPONENT = "photo_set_undo"
-UNDO_VERSION = 6
+UNDO_VERSION = 7
 
 #: Where each file taken out of a set stood, so Undo puts it back in its place.
 _CREATE_PLACES = """
@@ -80,18 +80,18 @@ CREATE TABLE IF NOT EXISTS photo_set_chosen (
 )
 """
 
-#: A ZIP file no scan creates a set from again (`kept_out`). It goes with its folder.
+#: A ZIP file no scan creates a set from again (`kept_out`). It outlives its folder, whose place it
+#: keeps, so `folder_id` can name a folder that has left Sift.
 _CREATE_KEPT_OUT = """
 CREATE TABLE IF NOT EXISTS photo_set_kept_out (
   zip_name  TEXT NOT NULL,
-  folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+  folder_id TEXT NOT NULL,
   kept_at   INTEGER NOT NULL,
+  -- Where the folder was, by its path; NULL until a scan next finds the ZIP file.
+  place     TEXT,
   PRIMARY KEY (zip_name, folder_id)
 )
 """
-_KEPT_OUT_INDEX = (
-    "CREATE INDEX IF NOT EXISTS ix_photo_set_kept_out_folder ON photo_set_kept_out(folder_id)"
-)
 
 #: The sets still filling, which a start hands back to the task.
 _FILLING_INDEX = (
@@ -130,13 +130,28 @@ async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> Non
             await connection.execute(_ADD_RECEIPT)
         # Outside the guard: a version 1 library has just been given the table whole.
         await _presses_before_on(connection)
-    await connection.execute(_CREATE_KEPT_OUT)
-    await connection.execute(_KEPT_OUT_INDEX)
+    await _keep_out_past_the_folder(connection)
     if 0 < on_disk < 6:
         from sift.slices.photo_sets.by_hand import QUEUE
 
         # nosemgrep: sift-no-string-built-sql (module constants)
         await connection.execute(NONE_LEFT_BEFORE, (QUEUE,))
+
+
+async def _keep_out_past_the_folder(connection: Connection) -> None:
+    """The ZIP files kept out: a new table, or version 7's in place of one whose rows went with
+    their folder, which SQLite takes no other way."""
+    await connection.execute(_CREATE_KEPT_OUT)
+    if await column_exists(connection, "photo_set_kept_out", "place"):
+        return
+    await connection.execute("ALTER TABLE photo_set_kept_out RENAME TO photo_set_kept_out_before")
+    await connection.execute("DROP INDEX IF EXISTS ix_photo_set_kept_out_folder")
+    await connection.execute(_CREATE_KEPT_OUT)
+    await connection.execute(
+        "INSERT INTO photo_set_kept_out (zip_name, folder_id, kept_at)"
+        " SELECT zip_name, folder_id, kept_at FROM photo_set_kept_out_before"
+    )
+    await connection.execute("DROP TABLE photo_set_kept_out_before")
 
 
 async def _presses_before_on(connection: Connection) -> None:

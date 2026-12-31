@@ -41,7 +41,7 @@ from sift.kernel.wiring import Part
 from sift.kernel.workbench import DOER, Named, Preview, Recorded, Recorder, Reversal, Worded
 from sift.slices.photo_sets import deleting
 from sift.slices.photo_sets.filling import Filling
-from sift.slices.photo_sets.kept_out import ZipFile, let_in_on, zip_of_set
+from sift.slices.photo_sets.kept_out import ZipFile, is_kept_out, let_in_on, zip_of_set
 from sift.slices.photo_sets.service import PhotoSetService
 from sift.slices.photo_sets.service_deleting import NONE_LEFT, delete_pacer
 
@@ -239,6 +239,9 @@ class SetsByHand:
         allowed = list((await self._access.actionable_of(viewer, stills)).allowed)
         if not allowed:
             return Left(folder_id, name, "no_photos", zip=name)
+        # Kept out before its folder left Sift, it is known by this folder's row from here on, which
+        # is what lets it in.
+        await is_kept_out(self._db, self._content, *archive)
         return _Chosen(folder_id, PurePosixPath(name).stem, allowed, archive=archive, zip=name)
 
     async def zips_in(self, viewer: Viewer, folder_id: str) -> list[tuple[str, str | None]]:

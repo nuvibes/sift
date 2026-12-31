@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -180,7 +181,39 @@ async def test_the_step_comes_to_a_library_from_before_it(temp_db: Database) -> 
             await initialize_photo_set_undo(connection, 4)
     rows = await temp_db.fetch_all("SELECT name FROM sqlite_master", ())
     names = {str(row["name"]) for row in rows}
-    assert {"photo_set_kept_out", "ix_photo_set_kept_out_folder"} <= names
+    assert "photo_set_kept_out" in names
+
+
+async def test_a_zip_kept_out_before_its_place_was_stored_stays_out(temp_db: Database) -> None:
+    """The step makes the table again, without the tie that took a row away with its folder."""
+    await temp_db.initialize_schema()
+    async with temp_db.write() as connection:
+        await connection.execute("DROP TABLE photo_set_kept_out")
+        await connection.execute(
+            "CREATE TABLE photo_set_kept_out (zip_name TEXT NOT NULL, folder_id TEXT NOT NULL"
+            " REFERENCES folders(id) ON DELETE CASCADE, kept_at INTEGER NOT NULL,"
+            " PRIMARY KEY (zip_name, folder_id))"
+        )
+        await connection.execute(
+            "CREATE INDEX ix_photo_set_kept_out_folder ON photo_set_kept_out(folder_id)"
+        )
+        await connection.execute("PRAGMA defer_foreign_keys = ON")
+        await connection.execute(
+            "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r', 'a', 'a', 0)"
+        )
+        await connection.execute(
+            "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+            " VALUES ('f', 'r', NULL, '', '')"
+        )
+        await connection.execute("INSERT INTO photo_set_kept_out VALUES ('beach.zip', 'f', 5)")
+        for _ in range(2):
+            await initialize_photo_set_undo(connection, 6)
+    kept = "SELECT zip_name, folder_id, kept_at, place FROM photo_set_kept_out"
+    assert [tuple(row) for row in await temp_db.fetch_all(kept, ())] == [
+        ("beach.zip", "f", 5, None)
+    ]
+    await temp_db.execute("DELETE FROM folders WHERE id = 'f'", ())
+    assert len(await temp_db.fetch_all(kept, ())) == 1
 
 
 def test_a_scan_never_ties_a_zip_to_a_set_being_deleted(client: TestClient, shoot: Shoot) -> None:
@@ -237,16 +270,21 @@ def test_an_undo_after_the_scan_asked_still_keeps_the_zip_out(
     assert read(db_path(client), "SELECT id, archive_rel_path FROM photo_sets") == before
 
 
-def test_a_library_folder_removed_forgets_its_zips_so_adding_it_again_starts_afresh(
-    client: TestClient, shoot: Shoot
+@pytest.mark.parametrize("back", [True, False], ids=["the same place", "another place"])
+def test_a_zip_kept_out_stays_out_when_its_library_folder_is_removed_and_added_again(
+    client: TestClient, shoot: Shoot, back: bool
 ) -> None:
-    """Added again, it is a new library folder: the scan offers its ZIP files as it offers any."""
+    """Added again it is a new library folder, known by its place: a ZIP file of that name in
+    another place is offered as any is."""
     me = sign_in(client, "admin")
     _zip(client, shoot, "beach.zip", MIN_PICTURES)
     pressed = _by_hand(client, shoot)
     client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo")
     kept = "SELECT zip_name FROM photo_set_kept_out"
     assert [row["zip_name"] for row in read(db_path(client), kept)] == ["beach.zip"]
+    where = "SELECT abs_path FROM library_roots WHERE id = ?"
+    (was,) = read(db_path(client), where, (shoot.root,))
+    place = str(was["abs_path"]) if back else str(Path(str(was["abs_path"])) / "elsewhere")
     app = client.app
     assert isinstance(app, FastAPI)
 
@@ -255,14 +293,15 @@ def test_a_library_folder_removed_forgets_its_zips_so_adding_it_again_starts_afr
 
     client.portal.call(removed)  # type: ignore[union-attr]
 
-    assert read(db_path(client), kept) == []
+    assert [row["zip_name"] for row in read(db_path(client), kept)] == ["beach.zip"]
     write(
         db_path(client),
         [
             ("UPDATE assets SET identity = 'was-' || id", ()),
             (
-                "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('again', 'a', 'a', 0)",
-                (),
+                "INSERT INTO library_roots (id, name, abs_path, created_at)"
+                " VALUES ('again', 'a', ?, 0)",
+                (place,),
             ),
             (
                 "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
@@ -273,7 +312,10 @@ def test_a_library_folder_removed_forgets_its_zips_so_adding_it_again_starts_afr
     )
     again = replace(shoot, root="again", folder="f-again")
     pictures = _zip(client, again, "beach.zip", MIN_PICTURES)
-    assert _scan(client, again, pictures) is not None
+    assert (_scan(client, again, pictures) is None) is back
+    if back:
+        folder = "SELECT folder_id FROM photo_set_kept_out"
+        assert [row["folder_id"] for row in read(db_path(client), folder)] == ["f-again"]
 
 
 def test_a_zip_whose_folder_left_the_library_has_its_set_deleted_and_nothing_kept_out(
