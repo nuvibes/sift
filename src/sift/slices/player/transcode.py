@@ -206,7 +206,7 @@ async def render(argv: list[str], destination: Path, *, stage: str) -> float:
     """
     await asyncio.to_thread(destination.parent.mkdir, parents=True, exist_ok=True)
     partial = destination.with_name(f".{destination.name}.partial")
-    argv = [*argv[:-1], str(partial)]
+    argv = [*argv[:-1], tool_path(partial)]
 
     started = time.monotonic()
     try:

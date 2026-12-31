@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sift.kernel import places
+from sift.kernel.long_paths import read_bytes, stat_whole
 from sift.kernel.places_pictures import _Splice
 
 #: How many files' answers are kept: the oldest go first.
@@ -75,7 +76,7 @@ def blanks_for(path: Path, stat: os.stat_result | None = None) -> Blanks | None:
 
     Raises `NeedsACopy`, or `places.CannotRemovePlaces` when nobody can say it carries none.
     """
-    key = _identity(path, path.stat() if stat is None else stat)
+    key = _identity(path, stat_whole(path) if stat is None else stat)
     with _KEEPING:
         known = key in _ANSWERS
         if known:
@@ -111,9 +112,9 @@ SENT_FROM_MEMORY_BYTES = 256 * 1024 * 1024
 
 
 def _whole(path: Path) -> bytes:
-    if path.stat().st_size > SENT_FROM_MEMORY_BYTES:
+    if stat_whole(path).st_size > SENT_FROM_MEMORY_BYTES:
         raise places.CannotRemovePlaces("too large to send without its location")
-    return path.read_bytes()
+    return read_bytes(path)
 
 
 def sent_instead(

@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import tempfile
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -29,6 +31,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import system_path
 from sift.kernel.media import (
     MissingAsset,
     NoReadableCopy,
@@ -596,7 +599,7 @@ async def _measured(
     if not isinstance(first, Unusable) or first.reason is Reason.FORMAT_NOT_PROCESSED:
         return first
     if source.asset.media_type in (_IMAGE, _GIF):
-        size = (await lanes.read(source.path, source.path.stat)).st_size
+        size = (await lanes.read(source.path, partial(os.stat, system_path(source.path)))).st_size
         await hashing.whole_digest_of(source.path, size)
     with media.prepared(media.PreparedFrames()):
         return await _looked_at(store, source, settings=settings)

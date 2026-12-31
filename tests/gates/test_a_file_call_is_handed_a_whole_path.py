@@ -83,7 +83,7 @@ _SCRATCH = frozenset({"NamedTemporaryFile", "TemporaryDirectory", "mkdtemp", "mk
 #: What a `Path` asks the disk by itself, which no seam can reach.
 _PATH_METHODS = frozenset(
     {
-        *("exists", "glob", "hardlink_to", "is_dir", "is_file", "is_junction", "is_mount"),
+        *("chmod", "exists", "glob", "hardlink_to", "is_dir", "is_file", "is_junction", "is_mount"),
         *("is_symlink", "iterdir", "lstat", "mkdir", "read_bytes", "read_text", "readlink"),
         *("rename", "resolve", "rglob", "rmdir", "samefile", "stat", "symlink_to", "touch"),
         *("unlink", "walk", "write_bytes", "write_text"),
@@ -102,7 +102,9 @@ _NOT_A_PATH = {
     ("ingress.py", "source_root.rglob"),
     ("mounts.py", "_MOUNTS.read_text"),
     ("mounts.py", "rotational.read_text"),
+    ("router.py", "held.stat"),
     ("router.py", "organizer.rename"),
+    ("service.py", "self._cache.touch"),
     ("transfer.py", "self._store.open"),
 }
 
@@ -161,6 +163,9 @@ def _asks_as_a_path(node: ast.Attribute, parent: ast.AST | None) -> bool:
         first = call.args[0] if call.args else None
         told = isinstance(first, ast.Constant) and _MODE.fullmatch(str(first.value))
         return bool(told) or not call.args
+    if node.attr == "replace":
+        # Of text and of a date it takes two, or names what it changes.
+        return call is not None and len(call.args) == 1 and not call.keywords
     if node.attr not in _PATH_METHODS or _dotted(node).startswith("ast."):
         return False
     # A path is renamed or resolved with one argument; a store's own method takes more.
@@ -340,6 +345,7 @@ def test_a_program_is_told_a_path_it_can_open() -> None:
         "adv.SetNamedSecurityInfoW(ctypes.create_unicode_buffer(str(path)), 1)",
         "path.open('rb')",
         "path.open()",
+        "made.replace(copy)",
         "FileResponse(path, media_type=kind)",
         "zipfile.ZipFile(archive)",
         "tempfile.mkdtemp(dir=folder)",
@@ -373,6 +379,7 @@ def test_a_bare_call_is_seen(bare: str) -> None:
         "def one() -> FileResponse: ...",
         "service.rename(collection_id, name)",
         "ast.walk(tree)",
+        "text.replace(one, other)",
     ],
 )
 def test_a_routed_call_is_not(routed: str) -> None:

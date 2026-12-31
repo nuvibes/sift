@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
+from functools import partial
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -12,6 +14,7 @@ from fastapi.responses import FileResponse
 from sift.kernel import lanes, places, places_kept, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.ingress import media_name
+from sift.kernel.long_paths import system_path
 from sift.kernel.reach import refuse_one
 from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.wiring import SETTINGS_HUB, part_of
@@ -68,7 +71,7 @@ async def save_to_device(
     # The bytes are asked for BEFORE the save is recorded, and that ordering is load-bearing rather
     # than a nicety.
     try:
-        there = await lanes.ask(path, path.is_file)
+        there = await lanes.ask(path, partial(os.path.isfile, system_path(path)))
     except lanes.StoppedAnswering:
         there = False
     if not there:
@@ -83,7 +86,7 @@ async def save_to_device(
             raise _cannot_take_the_place_out() from refusal
         except lanes.StoppedAnswering:
             raise _missing() from None
-        return FileResponse(path, media_type="application/octet-stream")
+        return FileResponse(system_path(path), media_type="application/octet-stream")
 
     # THE COPY THAT LEAVES CARRIES NO LOCATION: where a picture was taken never leaves in anything
     # Sift hands out.
@@ -103,7 +106,9 @@ async def save_to_device(
     # The name the file was imported under, not the name it happens to have on disk.
     asset = await access.open_asset(viewer, asset_id)
     filename = media_name((asset.original_filename if asset else None) or path.name, path)
-    return FileResponse(unplaced or path, filename=filename, media_type="application/octet-stream")
+    return FileResponse(
+        system_path(unplaced or path), filename=filename, media_type="application/octet-stream"
+    )
 
 
 def _cannot_take_the_place_out() -> HTTPException:

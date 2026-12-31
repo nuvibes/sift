@@ -17,10 +17,10 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from sift.kernel import lanes, subprocess
+from sift.kernel import lanes, long_paths, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import tool_path
+from sift.kernel.long_paths import read_bytes, stat_whole, system_path, tool_path, write_bytes
 from sift.kernel.media_buffers import file_pixels
 from sift.kernel.media_card import CARD_SMALLEST_SIDE as CARD_SMALLEST_SIDE
 from sift.kernel.media_card import ENCODER_PREFERENCE as ENCODER_PREFERENCE
@@ -262,7 +262,7 @@ async def _reading_of(
 ) -> _Reading:
     """This file's picture and moving stream, asked of ffprobe once per version of the file."""
     try:
-        found = await lanes.ask(source, source.stat)
+        found = await lanes.ask(source, lambda: stat_whole(source))
     except OSError:
         return _UNREAD
     key = (str(source), found.st_size, found.st_mtime_ns)
@@ -322,7 +322,7 @@ async def remember_reading(source: Path, said: dict[str, Any]) -> None:
     """Keep the reading in the whole ffprobe answer the probe kept for this file, so the frame
     readers do not ask the tool again. The answer must be of this very file."""
     try:
-        found = await lanes.ask(source, source.stat)
+        found = await lanes.ask(source, lambda: stat_whole(source))
     except OSError:
         return
     _keep((str(source), found.st_size, found.st_mtime_ns), _reading_from(said))
@@ -691,7 +691,7 @@ async def moments_to_files(
                 unless_the_format(error)
                 if raise_unread and read_failed(error):
                     raise
-    present = await asyncio.to_thread(lambda: [one.exists() for one in destinations])
+    present = await asyncio.to_thread(lambda: [long_paths.there(one) for one in destinations])
     return [one if there else None for one, there in zip(destinations, present, strict=True)]
 
 
@@ -801,8 +801,8 @@ def _collected(
     """What each moment's cut left on disk, as `moments_to_stills` answers. Blocking."""
     answer: list[CutStill | None] = []
     for still, level in zip(stills, levels, strict=True):
-        raw = level.read_bytes() if level.exists() else b""
-        fine = still.exists() and still.stat().st_size > 0 and len(raw) == level_bytes
+        raw = read_bytes(level) if long_paths.there(level) else b""
+        fine = long_paths.there(still) and stat_whole(still).st_size > 0 and len(raw) == level_bytes
         answer.append(CutStill(still=still, levels=raw) if fine else None)
     return answer
 
@@ -829,7 +829,7 @@ def _moved(prepared: Sequence[Path | None], destinations: Sequence[Path]) -> lis
             continue
         # Sift's own scratch both sides, never a library file.
         shutil.move(  # nosemgrep: sift-no-file-removal-outside-delete-trash
-            str(made), str(destination)
+            system_path(made), system_path(destination)
         )
         answer.append(destination)
     return answer
@@ -916,7 +916,7 @@ def _collect(source: Path, requests: Sequence[FrameRequest], workspace: Path) ->
             frames.put_files(
                 source,
                 request,
-                [made if made is not None and made.exists() else None for made in outputs],
+                [made if made is not None and long_paths.there(made) else None for made in outputs],
             )
     return frames
 
@@ -945,7 +945,7 @@ async def decode_once(
     )
     if not graph:
         return PreparedFrames()
-    await asyncio.to_thread(script.write_text, graph, encoding="ascii")
+    await asyncio.to_thread(write_bytes, script, graph.encode("ascii"))
     argv = decode_once_args(source, requests, script=script, workspace=workspace, settings=settings)
     if not decode_once_fits(argv):
         raise FFmpegError("too many moments for one command line")

@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import math
+import os
 import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -26,6 +28,7 @@ from sift.kernel.content import Asset
 from sift.kernel.content.opened import OpenedFile, open_path
 from sift.kernel.jobs import PRESSED_PRIORITY, JobQueue, JobState
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import read_bytes, real_path, system_path, write_bytes
 from sift.kernel.media import Accelerator, Encoder
 from sift.kernel.threads import on_serving_thread
 from sift.kernel.wiring import Part
@@ -430,7 +433,7 @@ class PlayerService:
             await self._produce(asset, index=index, plan=plan)
 
         path = self._cache.path_for(key)
-        if not await asyncio.to_thread(path.exists):
+        if not await asyncio.to_thread(os.path.exists, system_path(path)):
             raise SegmentUnavailable(f"segment {index} of {asset.id} couldn't be produced")
         # Refused by the cache for its size: served, then deleted.
         return Segment(path=path, cached=False, ephemeral=key not in self._cache)
@@ -498,7 +501,7 @@ class PlayerService:
         key = segment_key(asset.id, wanted, plan)
         scratch = self._cache.path_for(f".build-{key}")
         # Resolved once, here, off the loop: an argv builder does no I/O.
-        resolved = await lanes.ask(source, source.resolve)
+        resolved = await lanes.ask(source, partial(real_path, source))
 
         async def render_with(encoder: Encoder, decode: tuple[str, ...]) -> float:
             spec = self.spec_for(
@@ -524,19 +527,20 @@ class PlayerService:
         def place() -> tuple[int, int]:
             """Split the rendered fragment, write both halves, and report their sizes."""
             try:
-                init, media = split_fragment(scratch.read_bytes())
+                init, media = split_fragment(read_bytes(scratch))
             finally:
-                scratch.unlink(missing_ok=True)
+                with suppress(FileNotFoundError):
+                    os.unlink(system_path(scratch))
 
             # Written once: the header is the same for every segment of a stream.
             kept_header = 0
-            if init and not header.exists():
-                header.parent.mkdir(parents=True, exist_ok=True)
-                header.write_bytes(init)
+            if init and not os.path.exists(system_path(header)):
+                os.makedirs(system_path(header.parent), exist_ok=True)
+                write_bytes(header, init)
                 kept_header = len(init)
 
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(media or init)
+            os.makedirs(system_path(destination.parent), exist_ok=True)
+            write_bytes(destination, media or init)
             return kept_header, size_on_disk(destination)
 
         kept_header, size = await asyncio.to_thread(place)

@@ -5,6 +5,7 @@ A wide gap makes browsers storm on seeking; ffprobe would read the whole file.""
 
 from __future__ import annotations
 
+import os
 import struct
 from bisect import bisect_left
 from collections.abc import Callable, Iterator
@@ -14,6 +15,7 @@ from itertools import chain
 from pathlib import Path
 
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import open_whole, system_path
 
 log = get_logger(__name__)
 
@@ -116,7 +118,7 @@ def find(blob: bytes, start: int, end: int, kind: bytes) -> Box | None:
 
 def index_box(path: Path, size: int) -> tuple[bytes, Box] | None:
     """The file's `moov`, read by seeking past the media, relative to the blob; or None."""
-    with path.open("rb") as handle:
+    with open_whole(path, "rb") as handle:
         at = 0
         while at < size:
             handle.seek(at)
@@ -294,7 +296,7 @@ def worst_gap(path: Path) -> int | None:
     """The worst video-to-audio byte gap; zero with no audio, None when the file cannot be read."""
     # The whole walk is guarded, as the lazy tables raise only when walked.
     try:
-        size = path.stat().st_size
+        size = os.stat(system_path(path)).st_size
         held = index_box(path, size)
         if held is None:
             return None

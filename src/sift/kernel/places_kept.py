@@ -18,6 +18,7 @@ from pathlib import Path
 
 from sift.kernel import lanes, places
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import listed, real_path, stat_whole, system_path
 
 log = get_logger(__name__)
 
@@ -54,8 +55,8 @@ def _making_from(source: Path) -> _Making:
 
 def _version_of(source: Path) -> str:
     """A name for this file as it is now: its path, size and last change."""
-    stat = source.stat()
-    said = f"{source.resolve()}\0{stat.st_size}\0{stat.st_mtime_ns}".encode()
+    stat = stat_whole(source)
+    said = f"{real_path(source)}\0{stat.st_size}\0{stat.st_mtime_ns}".encode()
     return hashlib.blake2b(said, digest_size=16).hexdigest()
 
 
@@ -68,29 +69,37 @@ def kept_copy(source: Path, scratch: Path) -> Path | None:
     copy = folder / source.name
     making = _making_from(source)
     with making.versions[int(version[:8], 16) % len(making.versions)]:
-        if copy.is_file():
-            os.utime(copy)
+        if os.path.isfile(system_path(copy)):
+            os.utime(system_path(copy))
             return copy
         with making.at_once:
             made = places.remove_places(source, scratch)
         if made is None:
             return None
-        folder.mkdir(parents=True, exist_ok=True)
+        os.makedirs(system_path(folder), exist_ok=True)
         try:
-            made.replace(copy)
+            # nosemgrep: sift-no-file-removal-outside-delete-trash
+            os.replace(system_path(made), system_path(copy))
         finally:
             places.discard(made)
     keep_within(scratch)
     return copy
 
 
+def _kept_folders(scratch: Path) -> list[Path]:
+    try:
+        return [one for one, _entry in listed(scratch) if one.name.startswith(_KEPT_PREFIX)]
+    except OSError:
+        return []
+
+
 def _kept(scratch: Path) -> list[tuple[float, int, Path]]:
     found: list[tuple[float, int, Path]] = []
-    for folder in scratch.glob(f"{_KEPT_PREFIX}*"):
+    for folder in _kept_folders(scratch):
         # Another asker may be removing this one.
         with contextlib.suppress(OSError):
-            for one in folder.iterdir():
-                stat = one.stat()
+            for one, _entry in listed(folder):
+                stat = os.stat(system_path(one))
                 found.append((stat.st_mtime, stat.st_size, folder))
     return sorted(found)
 
@@ -107,16 +116,18 @@ def keep_within(scratch: Path, most: int | None = None) -> None:
         if now - used < _IN_USE_SECONDS:
             continue
         _remove(folder)
-        if not folder.exists():
+        if not os.path.exists(system_path(folder)):
             held -= size
 
 
 def sweep(scratch: Path) -> None:
     """Empty the folder the copies live in, at a start: whatever an earlier run left. Blocking."""
-    if not scratch.is_dir():
+    if not os.path.isdir(system_path(scratch)):
         return
-    for one in scratch.iterdir():
-        if one.is_dir() and one.name.startswith((_KEPT_PREFIX, places.COPY_PREFIX)):
+    for one, _entry in listed(scratch):
+        if os.path.isdir(system_path(one)) and one.name.startswith(
+            (_KEPT_PREFIX, places.COPY_PREFIX)
+        ):
             _remove(one)
     log.info("places.swept")
 
@@ -124,7 +135,7 @@ def sweep(scratch: Path) -> None:
 def _remove(folder: Path) -> None:
     # A folder of the door's own under Sift's own cache, by its name; one still open stays.
     shutil.rmtree(  # nosemgrep: sift-no-file-removal-outside-delete-trash
-        folder, ignore_errors=True
+        system_path(folder), ignore_errors=True
     )
 
 

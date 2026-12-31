@@ -350,12 +350,13 @@ def test_only_keep_rewrites_a_file_where_it_lies() -> None:
 def test_the_door_never_opens_what_it_reads_for_writing() -> None:
     """Every `open` in the door that is not the copy's own exclusive create reads."""
     tree = ast.parse((SOURCE / "kernel" / "places.py").read_text(encoding="utf-8"))
+    # `path.open(mode)` and the whole-path `open_whole(path, mode)`: the mode is the last argument.
     modes = [
-        call.args[0].value
+        call.args[-1].value
         for call in ast.walk(tree)
         if isinstance(call, ast.Call)
-        and _name(call) == "open"
+        and _name(call) in {"open", "open_whole"}
         and call.args
-        and isinstance(call.args[0], ast.Constant)
+        and isinstance(call.args[-1], ast.Constant)
     ]
-    assert modes and set(modes) <= {"rb", "xb"}, modes
+    assert len(modes) >= 3 and set(modes) <= {"rb", "xb"}, modes

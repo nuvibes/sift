@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import struct
 import tempfile
 from dataclasses import replace
@@ -37,6 +38,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import system_path, write_bytes
 from sift.kernel.media import (
     MissingAsset,
     NoReadableCopy,
@@ -214,7 +216,7 @@ async def _interleave_gap(source: Source, asset_id: str) -> int | None:
 def _index_of(path: Path) -> bytes | None:
     """The file's index, whole, or None where it has none that can be read; blocking."""
     try:
-        found = mp4.index_box(path, path.stat().st_size)
+        found = mp4.index_box(path, os.stat(system_path(path)).st_size)
     except (mp4.Malformed, OSError, struct.error, ValueError):
         log.debug("interleave.unreadable", path=str(path))
         return None
@@ -226,7 +228,7 @@ def _walked(index: bytes) -> int | None:
     holds nothing else, which reads as the file it came from does; blocking."""
     with tempfile.TemporaryDirectory(prefix="sift-index-") as scratch:
         held = Path(scratch) / "index"
-        held.write_bytes(index)
+        write_bytes(held, index)
         gap = steps.POOL.run(WORST_GAP, None, {"path": str(held)})["gap"]
     return None if gap is None else int(gap)
 

@@ -9,17 +9,20 @@ rewrite rather than a remux, which would rewrite the whole container.
 from __future__ import annotations
 
 import io
+import os
 import shutil
 import struct
 import tempfile
 import zlib
 from collections.abc import Callable
+from contextlib import suppress
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, BinaryIO
 
 from sift.kernel.ingress import MediaType, classify, read_ends
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import open_whole, plain_path, stat_whole, system_path
 from sift.kernel.places_pictures import (
     PLACE_WORDS as PLACE_WORDS,
 )
@@ -620,8 +623,8 @@ def _plan(path: Path) -> tuple[str, list[_Splice]]:
     media = _media(path)
     if media is None:
         return "", []
-    size = path.stat().st_size
-    with path.open("rb") as handle:
+    size = stat_whole(path).st_size
+    with open_whole(path, "rb") as handle:
         return media.family, _edits(media.family, handle, size)
 
 
@@ -697,11 +700,11 @@ def size_without_places(path: Path) -> int | None:
     _family, splices = _plan(path)
     if not splices:
         return None
-    return path.stat().st_size + sum(len(one.data) - (one.end - one.start) for one in splices)
+    return stat_whole(path).st_size + sum(len(one.data) - (one.end - one.start) for one in splices)
 
 
 def _write(source: Path, destination: Path, splices: list[_Splice]) -> None:
-    with source.open("rb") as reading, destination.open("xb") as writing:
+    with open_whole(source, "rb") as reading, open_whole(destination, "xb") as writing:
         at = 0
         for one in splices:
             _copy_range(reading, writing, at, one.start)
@@ -744,8 +747,8 @@ def remove_places(source: Path, scratch: Path) -> Path | None:
     family, splices = _plan(source)
     if not splices:
         return None
-    scratch.mkdir(parents=True, exist_ok=True)
-    folder = Path(tempfile.mkdtemp(prefix=COPY_PREFIX, dir=scratch))
+    os.makedirs(system_path(scratch), exist_ok=True)
+    folder = Path(plain_path(tempfile.mkdtemp(prefix=COPY_PREFIX, dir=system_path(scratch))))
     copy = folder / source.name
     try:
         _write(source, copy, splices)
@@ -775,9 +778,11 @@ def remove_places_from_own(built: Path) -> bool:
         _write(built, copy, splices)
         if _plan(copy)[1]:
             raise CannotRemovePlaces("a location is still in the file after Sift took it out")
-        copy.replace(built)
+        # nosemgrep: sift-no-file-removal-outside-delete-trash
+        os.replace(system_path(copy), system_path(built))
     except BaseException:
-        copy.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        with suppress(FileNotFoundError):
+            os.unlink(system_path(copy))  # nosemgrep: sift-no-file-removal-outside-delete-trash
         raise
     log.info("places.removed", family=family, edits=len(splices))
     return True
@@ -791,5 +796,5 @@ def discard(copy: Path) -> None:
         raise ValueError("not a copy this door made")
     # The door's own directory under Sift's own scratch folder, checked by name on the line above.
     shutil.rmtree(  # nosemgrep: sift-no-file-removal-outside-delete-trash
-        copy.parent, ignore_errors=True
+        system_path(copy.parent), ignore_errors=True
     )

@@ -7,7 +7,6 @@ import errno
 import os
 import re
 import sys
-from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
 from typing import BinaryIO, cast
@@ -47,7 +46,21 @@ def system_tree(path: str | os.PathLike[str]) -> str:
 
 def real_path(path: str | os.PathLike[str], *, strict: bool = False) -> Path:
     """The path with its links followed, in the ordinary form. Blocking."""
+    if isinstance(path, Path) and type(path).resolve is not Path.resolve:
+        return path.resolve(strict=strict)
     return Path(plain_path(os.path.realpath(system_path(path), strict=strict)))
+
+
+def stat_whole(path: Path) -> os.stat_result:
+    """What the disk says of `path`; a `HeardPath` asks for itself, so no question is left open."""
+    if type(path).stat is not Path.stat:
+        return path.stat()
+    return os.stat(system_path(path))
+
+
+def there(path: Path) -> bool:
+    """Whether the disk has something at `path`; a refusal to say reads as no. Blocking."""
+    return os.path.exists(system_path(path))
 
 
 def tool_path(path: str | os.PathLike[str]) -> str:
@@ -74,11 +87,10 @@ def write_bytes(path: Path, data: bytes) -> None:
         writing.write(data)
 
 
-def listed(folder: Path) -> Iterator[tuple[Path, os.DirEntry[str]]]:
+def listed(folder: Path) -> list[tuple[Path, os.DirEntry[str]]]:
     """Each entry of a folder with its ordinary path: its own `path` can be the extended one."""
     with os.scandir(system_path(folder)) as entries:
-        for entry in entries:
-            yield folder / entry.name, entry
+        return [(folder / entry.name, entry) for entry in entries]
 
 
 def extended(text: str) -> str:

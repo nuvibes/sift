@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from functools import partial
 from pathlib import Path
 
 from sift.kernel import lanes, media, subprocess
@@ -17,6 +20,7 @@ from sift.kernel.jobs import JobContext, JobFailedPermanently, JobLacksWhatItNee
 from sift.kernel.jobs.failure_words import format_refused
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path, tool_path
 from sift.kernel.media import FFmpegError
 from sift.kernel.media_refusals import refused_for_good, refused_format
 from sift.kernel.sizes import size_said
@@ -118,7 +122,7 @@ async def _read_to_its_end(context: JobContext) -> None:
     may be many gigabytes, and its second look reads it afresh."""
     source = await media.resolve(context.content, _asset_id(context))
     if source.asset.media_type in (_IMAGE, _GIF):
-        size = (await lanes.read(source.path, source.path.stat)).st_size
+        size = (await lanes.read(source.path, partial(os.stat, system_path(source.path)))).st_size
         await hashing.whole_digest_of(source.path, size)
 
 
@@ -156,6 +160,11 @@ def _made_for(kind: DerivativeKind, asset: Asset) -> bool:
     return made_for(kind, media_type=asset.media_type, duration_ms=asset.duration_ms)
 
 
+def _let_go(staging: Path) -> None:
+    with suppress(FileNotFoundError):
+        os.unlink(system_path(staging))  # nosemgrep: sift-no-file-removal-outside-delete-trash
+
+
 async def _render(argv: list[str], destination: Path, *, reads: Path | None = None) -> None:
     """Run an ffmpeg that writes a file, and leave nothing behind if it does not.
 
@@ -166,26 +175,26 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
     file; the staging name keeps the extension because ffmpeg picks its format from it.
     """
     staging = destination.with_name(f".{destination.stem}.partial{destination.suffix}")
-    argv = [*argv[:-1], str(staging)]
-    await asyncio.to_thread(destination.parent.mkdir, parents=True, exist_ok=True)
+    argv = [*argv[:-1], tool_path(staging)]
+    await asyncio.to_thread(os.makedirs, system_path(destination.parent), exist_ok=True)
     if await asyncio.to_thread(_free_bytes, destination.parent) < ROOM_FLOOR:
         raise WaitingForSpace(_NO_ROOM)
     try:
         await ffmpeg.run(argv, reads=reads)
         # ffmpeg can exit 0 having written nothing: a seek past the end of a file whose duration
         # reads as zero, or whose only frames are unreadable, leaves no frame to save.
-        if not await asyncio.to_thread(staging.exists):
+        if not await asyncio.to_thread(os.path.exists, system_path(staging)):
             raise Unusable(
                 "Sift couldn't decode a frame at that moment of the file. The file may be cut "
                 "short, or may not be the kind of media its name says."
             )
-        await asyncio.to_thread(shutil.move, staging, destination)
+        await asyncio.to_thread(shutil.move, system_path(staging), system_path(destination))
     except (OSError, FFmpegError) as error:
         if is_disk_full(error):
             raise WaitingForSpace(_NO_ROOM) from error
         raise
     finally:
-        await asyncio.to_thread(staging.unlink, True)
+        await asyncio.to_thread(_let_go, staging)
 
 
 #: The free space a picture is not written below: the database shares the disk and must keep room
@@ -200,11 +209,11 @@ _NO_ROOM = (
 
 def _free_bytes(folder: Path) -> int:
     """Bytes free on the disk `folder` is on; blocking."""
-    return shutil.disk_usage(folder).free
+    return shutil.disk_usage(system_path(folder)).free
 
 
 async def _size_of(path: Path) -> int:
-    return (await asyncio.to_thread(path.stat)).st_size
+    return (await asyncio.to_thread(os.stat, system_path(path))).st_size
 
 
 def _asset_id(context: JobContext) -> str:

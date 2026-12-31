@@ -15,6 +15,7 @@ less any place, since the copy is also what a browser that cannot draw the origi
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
 import struct
 import tempfile
@@ -25,6 +26,7 @@ from sift.kernel import lanes, places
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import open_whole, system_path, write_bytes
 
 if TYPE_CHECKING:
     from sift.kernel.media import Source
@@ -113,7 +115,7 @@ def turns(head: bytes) -> tuple[int, int]:
 
 def drawn_apart(path: Path) -> bool:
     """Whether a browser and ffmpeg draw this file at different turns. Blocking: reads its head."""
-    with path.open("rb") as source:
+    with open_whole(path, "rb") as source:
         return drawn_apart_in(source.read(HEAD_BYTES))
 
 
@@ -189,7 +191,7 @@ async def _read_in_lane(path: Path, limit: int = -1) -> bytes:
     place is let go before anything waits for the writer."""
 
     def read() -> bytes:
-        with path.open("rb") as source:
+        with open_whole(path, "rb") as source:
             return source.read(limit)
 
     # Already holding a place there, the read takes no second one (`lanes.read_moving`).
@@ -206,13 +208,13 @@ def _write(data: bytes, built: Path) -> int:
     except places.CannotRemovePlaces:
         # Kept for the decoders; `serving.serve_file` refuses to send it.
         log.info("jpeg_turn.place_kept", reason="unreadable")
-    built.write_bytes(copy)
+    write_bytes(built, copy)
     return len(copy)
 
 
 def _place(built: Path, destination: Path) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    os.makedirs(system_path(destination.parent), exist_ok=True)
     # Sift's own scratch to Sift's own cache: never a library file.
     shutil.move(  # nosemgrep: sift-no-file-removal-outside-delete-trash
-        str(built), str(destination)
+        system_path(built), system_path(destination)
     )

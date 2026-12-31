@@ -38,6 +38,7 @@ from sift.kernel.ingress import Reason, media_name
 from sift.kernel.jobs import PRESSED_PRIORITY, JobQueue, registered_families
 from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.jobs.families import Family
+from sift.kernel.long_paths import system_path
 from sift.kernel.media_sources import CopiesAway, MissingAsset, NoReadableCopy, resolve
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.kernel.reach import refuse_one
@@ -538,7 +539,7 @@ async def outgoing(
     await _may_take_it_out(request, viewer)
     path = await access.locate(viewer, asset.id)
     try:
-        if path is None or not await _heard(path, os.path.isfile):
+        if path is None or not await _heard(path, lambda one: os.path.isfile(system_path(one))):
             raise _missing()
         media_type = asset.mime or "application/octet-stream"
         if request.method == "HEAD":
@@ -548,7 +549,9 @@ async def outgoing(
     except lanes.StoppedAnswering:
         raise _missing() from None
     unplaced = None if request.method == "HEAD" else await _the_copy(request, path)
-    return FileResponse(unplaced or path, media_type=media_type, headers=dict(_CACHE_PRIVATE))
+    return FileResponse(
+        system_path(unplaced or path), media_type=media_type, headers=dict(_CACHE_PRIVATE)
+    )
 
 
 async def _heard[T](path: Path, work: Callable[[Path], T]) -> T:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -18,7 +19,7 @@ from sift.kernel import lanes, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import real_path, tool_path
+from sift.kernel.long_paths import real_path, system_path, tool_path
 
 log = get_logger(__name__)
 
@@ -127,7 +128,7 @@ async def readable_copy(
     with tempfile.TemporaryDirectory(prefix="sift-heif-") as workspace:
         async with lanes.reading(original):
             built = await decode(original, Path(workspace) / f"whole.{COPY_EXTENSION}")
-        size = await asyncio.to_thread(lambda: built.path.stat().st_size)
+        size = await asyncio.to_thread(lambda: os.stat(system_path(built.path)).st_size)
         derivative = await store.add_derivative(
             asset.id, DerivativeKind.RENDITION, extension=COPY_EXTENSION, size_bytes=size
         )
@@ -140,8 +141,8 @@ async def readable_copy(
 
 
 def _place(built: Path, destination: Path) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    os.makedirs(system_path(destination.parent), exist_ok=True)
     # Sift's own scratch to Sift's own cache: never a library file.
     shutil.move(  # nosemgrep: sift-no-file-removal-outside-delete-trash
-        str(built), str(destination)
+        system_path(built), system_path(destination)
     )

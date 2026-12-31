@@ -14,6 +14,7 @@ from starlette.responses import FileResponse, Response
 
 from sift.kernel import places, places_served
 from sift.kernel.content.hashing import fingerprint
+from sift.kernel.long_paths import read_bytes, system_path
 from sift.kernel.threads import on_serving_thread
 
 NOT_MODIFIED = 304
@@ -85,9 +86,9 @@ SMALL_FILE_BYTES = 512 * 1024
 
 def _measured(path: Path, limit: int) -> tuple[os.stat_result, bytes | None]:
     """The file's stat, and its bytes when it is small enough to carry back in one trip."""
-    found = path.stat()
+    found = os.stat(system_path(path))
     if found.st_size <= limit:
-        return found, path.read_bytes()
+        return found, read_bytes(path)
     return found, None
 
 
@@ -105,8 +106,10 @@ async def serve_file(
     except places.CannotRemovePlaces:
         return Response(status_code=NOT_FOUND, headers=dict(headers))
     except OSError:
-        return FileResponse(path, media_type=media_type, headers=dict(headers))
-    response = FileResponse(path, media_type=media_type, headers=dict(headers), stat_result=stat)
+        return FileResponse(system_path(path), media_type=media_type, headers=dict(headers))
+    response = FileResponse(
+        system_path(path), media_type=media_type, headers=dict(headers), stat_result=stat
+    )
     tag = response.headers["etag"]
     if instead is not None:
         # Not the file's own tag: what is sent is not the file's own bytes.

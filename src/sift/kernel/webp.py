@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shutil
 import tempfile
@@ -17,7 +18,7 @@ from sift.kernel import lanes, media, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import real_path, tool_path
+from sift.kernel.long_paths import listed, real_path, system_path, tool_path
 
 log = get_logger(__name__)
 
@@ -142,7 +143,7 @@ def _inspect_args(path: Path, settings: Settings) -> list[str]:
 
 
 def _dump_args(path: Path, into: Path, settings: Settings) -> list[str]:
-    into.mkdir(parents=True, exist_ok=True)
+    os.makedirs(system_path(into), exist_ok=True)
     return [
         settings.anim_dump_path,
         "-folder",
@@ -154,7 +155,11 @@ def _dump_args(path: Path, into: Path, settings: Settings) -> list[str]:
 
 
 def _written_frames(into: Path) -> list[Path]:
-    return sorted(into.glob(f"{_FRAME_PREFIX}*{_FRAME_SUFFIX}"))
+    return sorted(
+        one
+        for one, _entry in listed(into)
+        if one.name.startswith(_FRAME_PREFIX) and one.name.endswith(_FRAME_SUFFIX)
+    )
 
 
 def encode_args(frames_in: Path, destination: Path, *, fps: float, settings: Settings) -> list[str]:
@@ -209,7 +214,7 @@ async def readable_copy(
             time_limit=ENCODE_TIMEOUT_SECONDS,
             priority=subprocess.Priority.BACKGROUND,
         )
-        size = await asyncio.to_thread(lambda: built.stat().st_size)
+        size = await asyncio.to_thread(lambda: os.stat(system_path(built)).st_size)
         derivative = await store.add_derivative(
             asset.id, DerivativeKind.RENDITION, extension="mp4", size_bytes=size
         )
@@ -222,5 +227,5 @@ async def readable_copy(
 
 
 def _place(built: Path, destination: Path) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(built), str(destination))
+    os.makedirs(system_path(destination.parent), exist_ok=True)
+    shutil.move(system_path(built), system_path(destination))

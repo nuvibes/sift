@@ -36,6 +36,7 @@ import numpy as np
 from sift.kernel import lanes, media_share, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import read_bytes, system_path
 from sift.kernel.media_buffers import read_into
 from sift.kernel.media_frames import Pixels, PreparedFrames, RawFrames
 from sift.kernel.threads import in_turn
@@ -609,9 +610,9 @@ async def close() -> None:
 
 def _read(source: Path) -> bytes | None:
     try:
-        if source.stat().st_size > MOST_FILE_BYTES:
+        if os.stat(system_path(source)).st_size > MOST_FILE_BYTES:
             return None
-        return source.read_bytes()
+        return read_bytes(source)
     except OSError:
         return None
 

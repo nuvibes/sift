@@ -14,6 +14,8 @@ import time
 from pathlib import Path
 from typing import IO, cast
 
+from sift.kernel.long_paths import system_path, there
+
 #: Bytes of free buffers kept for the next pictures.
 KEPT_BYTES = 256 << 20
 
@@ -69,9 +71,9 @@ def read_into(pipe: IO[bytes], size: int) -> tuple[memoryview, int]:
 
 def file_pixels(made: Path | None, wanted: int) -> memoryview | None:
     """A file of `wanted` bytes, read into a `buffer_of`; None where it is missing or another size."""
-    if made is None or not made.exists():
+    if made is None or not there(made):
         return None
-    with made.open("rb", buffering=0) as handle:
+    with open(system_path(made), "rb", buffering=0) as handle:
         if os.fstat(handle.fileno()).st_size != wanted:
             return None
         pixels = buffer_of(wanted)
