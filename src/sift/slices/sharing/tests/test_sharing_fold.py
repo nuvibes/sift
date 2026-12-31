@@ -18,6 +18,7 @@ from sift.kernel.access import (
     Viewer,
     visibility,
     visibility_settled,
+    visibility_sums,
 )
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
@@ -91,7 +92,9 @@ async def test_a_fold_that_fails_leaves_the_counts_owed(
     async def refused(*_args: object) -> object:
         raise RuntimeError("the disk went away")
 
+    # Both ways a page settles them: how many a batch takes goes by how fast the last one was.
     monkeypatch.setattr(visibility_settled, "fold_owed", refused)
+    monkeypatch.setattr(visibility_sums, "write_batch", refused)
     root = await _unseen_root(database, lib.guests[-1])
     admin = Viewer(id=lib.admin, role=Role.ADMIN)
     await service.share(admin, ObjectType.ROOT, root, lib.guests[-1], Effect.SHARE)
