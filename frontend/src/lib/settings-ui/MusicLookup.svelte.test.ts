@@ -29,7 +29,7 @@ const SWITCH: SettingEntry = {
 	key: 'music.lookup',
 	value: false,
 	default: false,
-	label: 'Name songs with AcoustID',
+	label: 'Name Songs with AcoustID',
 	help: 'Sift asks AcoustID which song a full-length file uses.',
 	disclosure: DISCLOSURE
 };
@@ -250,7 +250,7 @@ it('draws the route on the pane, the last row under the switch, starting from yo
 	const row = host.querySelector('[id="music.lookup_route"]');
 	expect(row, 'the route row has no address a search can ring').not.toBeNull();
 	expect(row?.textContent).toContain('Connect to AcoustID through');
-	expect(row?.textContent).toContain('Direct (your own connection)');
+	expect(row?.textContent).toContain('Direct (your own IP address)');
 });
 
 it('writes the route through the ordinary settings write, direct as nothing', async () => {
@@ -282,7 +282,7 @@ it('asks AcoustID about nothing itself: the lookup is a task, pressed on Tasks',
 	await shown(OWED);
 
 	expect(words()).toContain(COPY.status.on);
-	expect(words()).toContain('When the task below runs');
+	expect(words()).toContain('Sift looks up your files on AcoustID when the task below runs');
 	expect(words()).not.toContain('Look up the files already fingerprinted');
 	expect([...host.querySelectorAll('button')].map((one) => wordsOn(one))).not.toContain('Run now');
 	expect(post).not.toHaveBeenCalled();

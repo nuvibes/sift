@@ -159,7 +159,7 @@ describe('Download log', () => {
 		pressDownload();
 		await vi.waitFor(() => expect(show).toHaveBeenCalled());
 		expect(show).toHaveBeenCalledWith(
-			"Couldn't create the log file: the log maker took too long.",
+			"Sift couldn't create the log file: the log maker took too long.",
 			{
 				tone: 'error'
 			}

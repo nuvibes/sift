@@ -55,7 +55,7 @@ it('names each thing with a way to it, and says how it stands or who would lose 
 	expect([...document.querySelectorAll('.thing')].map(words)).toEqual([
 		`thing p1 ${GROUPS.shared}`,
 		`thing p2 ${GROUPS.restricted}`,
-		`A person ${GROUPS.lostBy('wrenfield')}`
+		`A Person ${GROUPS.lostBy('wrenfield')}`
 	]);
 	expect([...document.querySelectorAll('a')].map((one) => one.getAttribute('href'))).toEqual([
 		'/people/p1',

@@ -209,5 +209,5 @@ it('puts a heading over every group of settings, the first two named for what th
 		'heading: COPY.converted'
 	]);
 	expect(blocks.match(/\{\s*(\/\*[^]*?\*\/\s*)?keys:/g) ?? []).toEqual([]);
-	expect([COPY.leftOff, COPY.converted]).toEqual(['Where you left off', 'Converted videos']);
+	expect([COPY.leftOff, COPY.converted]).toEqual(['Where you left off', 'Transcoded videos']);
 });

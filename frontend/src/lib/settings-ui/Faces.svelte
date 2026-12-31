@@ -228,7 +228,7 @@
 		try {
 			await stopScanning(sweep.jobId);
 		} catch {
-			toasts.show("Couldn't cancel the scan", { tone: 'error' });
+			toasts.show("Sift couldn't cancel the scan", { tone: 'error' });
 		} finally {
 			stopping = false;
 		}
@@ -316,7 +316,7 @@
 				onclick={() => void scanEverything(true)}
 			/>
 			{#if sweepFailed}
-				<Problem message="Couldn't start the scan." />
+				<Problem message="Sift couldn't start the scan." />
 			{/if}
 		{/if}
 	</SettingGroup>
@@ -339,7 +339,7 @@
 <PaneLede text={COPY.lede} />
 
 {#if loadFailed}
-	<Problem message="These settings couldn't be loaded. Reload the page to try again." />
+	<Problem message="Sift couldn't load these settings. Reload the page to try again." />
 {:else}
 	<RecognitionPane
 		id="faces.scan"
@@ -367,29 +367,27 @@
 						{filesSaid(feature.measured_by_another_model)} still {feature.measured_by_another_model ===
 						1
 							? 'has'
-							: 'have'} faces measured by the previous model. The task Measuring faces with the chosen
-						model measures those faces again from the face crops Sift kept, without opening your files.
+							: 'have'} faces from the previous model. Sift processes them again with the new model using
+						the face pictures it saved.
 					</p>
 				{/if}
 				{#if feature.references_without_pictures > 0}
 					<!-- THE ONE PLACE THE WORD "REFERENCE" IS STILL SAID TO A PERSON. -->
 					<p>
 						{#if feature.references_without_pictures === 1}
-							1 face from a file of facial fingerprints was imported without its picture. The chosen
-							model can't measure that face, so the face no longer helps recognize anyone.
+							1 imported face doesn't have a picture, so the new model can't use it.
 						{:else}
-							{feature.references_without_pictures.toLocaleString()} faces from a file of facial fingerprints
-							were imported without their pictures. The chosen model can't measure those faces, so they
-							no longer help recognize anyone.
+							{feature.references_without_pictures.toLocaleString()} imported faces don't have pictures,
+							so the new model can't use them.
 						{/if}
-						Import a facial fingerprints file created with the chosen model.
+						Import a facial fingerprints file that uses the new model.
 					</p>
 				{/if}
 				{#if feature.device_problem}
 					<!-- No scan at all. -->
 					<p>
-						Face recognition is paused, because Sift can't use the device you chose. Choose CPU or
-						another GPU in More settings > Run recognition on.
+						Facial recognition is paused because Sift can't use the device you chose. Choose CPU or
+						another GPU in More settings &gt; Run recognition on.
 					</p>
 				{/if}
 				{#if modelFetch.outcome && !modelFetch.running}
@@ -520,10 +518,10 @@
 <ConfirmDialog
 	bind:open={forgetOpen}
 	title="Delete all face data?"
-	consequence={'Every face Sift found, everything it learned from the ones you confirmed, and ' +
-		"every face crop is deleted. This can't be undone, and finding the faces again means " +
-		'scanning the library again.'}
-	more="Names you added by hand stay, and your files aren't touched."
+	consequence={'This permanently deletes every face Sift found, every facial fingerprint and every ' +
+		'face picture. To find the faces again, Sift needs to scan ' +
+		'your library again.'}
+	more="This keeps names you added yourself, and doesn't change your files."
 	confirmLabel="Delete face data"
 	onconfirm={() => void forget()}
 />

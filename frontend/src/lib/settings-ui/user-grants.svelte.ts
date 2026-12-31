@@ -25,12 +25,12 @@ export const GRANTED_KINDS: readonly {
 }[] = [
 	{ kind: 'root', one: 'library folder', many: 'Library folders' },
 	{ kind: 'folder', one: 'folder', many: 'Folders' },
-	{ kind: 'person', one: 'person', many: 'People' },
-	{ kind: 'tag', one: 'tag', many: 'Tags' },
+	{ kind: 'person', one: 'Person', many: 'People' },
+	{ kind: 'tag', one: 'Tag', many: 'Tags' },
 	{ kind: 'collection', one: 'Collection', many: 'Collections' },
 	{ kind: 'site', one: 'Site', many: 'Sites' },
 	{ kind: 'photo_set', one: 'Photo Set', many: 'Photo Sets' },
-	{ kind: 'song', one: 'song', many: 'Songs' },
+	{ kind: 'song', one: 'Song', many: 'Songs' },
 	{ kind: 'item', one: 'single file', many: 'Single files' }
 ];
 

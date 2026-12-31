@@ -60,7 +60,7 @@ function settings(on: { faces?: boolean; semantic?: boolean; watermarks?: boolea
 		{
 			name: 'Identify',
 			settings: [
-				entry('faces.enabled', { label: 'Recognize faces in your library', value: !!on.faces }),
+				entry('faces.enabled', { label: 'Use facial recognition', value: !!on.faces }),
 				entry('faces.device', { value: 'cpu', ...DEVICE })
 			]
 		},
@@ -177,11 +177,11 @@ it('says whether each feature is on, links to its own pane, and says where it st
 
 	expect(order()).toEqual([
 		'row:/settings/faces#faces.enabled:On',
-		'note:Ready. Running on the CPU. 12 files not scanned for faces yet.',
+		'note:Ready. Using the CPU. 12 files not scanned for faces yet.',
 		'row:/settings/semantic#semantic.enabled:Off',
 		'note:Turned off.',
 		'row:/settings/watermarks#watermarks.enabled:On',
-		'note:Ready. Running on the CPU. 4 files scanned, 1 with a watermark. Every file is scanned.'
+		'note:Ready. Using the CPU. 4 files scanned, 1 with a watermark. Sift scanned every file.'
 	]);
 	expect(host.textContent).toContain('Recognition');
 });
@@ -194,9 +194,7 @@ it('wears no ready mark while it is still checking, and says where each runs by 
 	const notes = () => [...host.querySelectorAll('.recognition-note')].slice(0, 2);
 	const marks = () => notes().map((one) => one.querySelector('[data-icon], .icon')?.outerHTML);
 	for (const one of notes())
-		expect(one.textContent).toContain(
-			'Sift is still checking whether the models run on the GPU or the CPU.'
-		);
+		expect(one.textContent).toContain('Sift is checking whether the models can use the GPU.');
 	const checking = marks();
 	expect(host.textContent).not.toContain('Download the models in');
 
@@ -204,7 +202,7 @@ it('wears no ready mark while it is still checking, and says where each runs by 
 	mocks.semanticStatus.mockResolvedValue(semantic());
 	await vi.waitFor(
 		() => {
-			for (const one of notes()) expect(one.textContent).toContain('Ready. Running on the CPU.');
+			for (const one of notes()) expect(one.textContent).toContain('Ready. Using the CPU.');
 		},
 		{ timeout: 9000 }
 	);
@@ -225,7 +223,7 @@ it('asks what Automatic settled on again once the check lands', async () => {
 	settled = 'GPU: harbor card';
 	mocks.faceSettings.mockResolvedValue(faces({ device: 'auto' }));
 	await vi.waitFor(
-		() => expect(host.textContent).toContain('Running on Automatic (GPU: harbor card).'),
+		() => expect(host.textContent).toContain('Using Automatic (GPU: harbor card).'),
 		{ timeout: 9000 }
 	);
 }, 15_000);
@@ -244,9 +242,9 @@ it('says what Automatic settled on, as each pane does', async () => {
 	);
 
 	const notes = order().filter((one) => one.startsWith('note:'));
-	expect(notes[0]).toBe('note:Ready. Running on Automatic (GPU: harbor card).');
-	expect(notes[1]).toContain('Ready. Running on Automatic (CPU). ');
-	expect(notes[2]).toContain('Ready. Running on Automatic. ');
+	expect(notes[0]).toBe('note:Ready. Using Automatic (GPU: harbor card).');
+	expect(notes[1]).toContain('Ready. Using Automatic (CPU). ');
+	expect(notes[2]).toContain('Ready. Using Automatic. ');
 });
 
 it("draws no switch: each is turned on or off on its feature's own pane", async () => {
@@ -266,7 +264,7 @@ it('says where to download the models, with the way to that row on its own secti
 	await draw({ semantic: true }, { semantic: { ready: false, problem: null } });
 
 	const note = [...host.querySelectorAll('.recognition-note')].find((one) =>
-		one.textContent?.includes("On, but the models aren't downloaded yet.")
+		one.textContent?.includes("On, but you haven't downloaded the models yet.")
 	);
 	const link = note?.querySelector('a');
 	expect(note?.textContent).toContain('Download the models in');

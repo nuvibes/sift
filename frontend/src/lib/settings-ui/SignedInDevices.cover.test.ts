@@ -43,7 +43,7 @@ it('says a device could not be signed out, and lists it still with its press bac
 	(await until(press)).click();
 
 	await vi.waitFor(() =>
-		expect(show).toHaveBeenCalledExactlyOnceWith("That device couldn't be signed out", {
+		expect(show).toHaveBeenCalledExactlyOnceWith("Sift couldn't sign out that device", {
 			tone: 'error',
 			failure: expect.anything()
 		})
@@ -57,6 +57,6 @@ it('says the devices could not be loaded', async () => {
 	vi.spyOn(api, 'get').mockRejectedValue(new Error('no answer'));
 	draw();
 
-	await until(() => document.body.textContent?.includes("These devices couldn't be loaded."));
+	await until(() => document.body.textContent?.includes("Sift couldn't load these devices."));
 	expect(document.querySelector('button[aria-label^="Sign out"]')).toBeNull();
 });

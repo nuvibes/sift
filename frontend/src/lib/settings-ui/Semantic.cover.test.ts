@@ -216,7 +216,7 @@ describe('the settings', () => {
 		await settle();
 
 		expect(host.textContent).toContain(
-			"These settings couldn't be loaded. Reload the page to try again."
+			"Sift couldn't load these settings. Reload the page to try again."
 		);
 		expect(host.querySelector('[role="switch"]')).toBeNull();
 	});
@@ -301,7 +301,7 @@ describe('moving to the new models', () => {
 
 		expect(mocks.now).toHaveBeenCalledOnce();
 		expect(row('semantic.switch')).toBeNull();
-		expect(host.textContent).toContain('Deleting the old descriptions: 2 files left.');
+		expect(host.textContent).toContain('Deleting the old index: 2 files left.');
 	});
 
 	it('follows the tasks while it goes', async () => {

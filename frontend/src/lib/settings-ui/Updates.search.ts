@@ -4,23 +4,23 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	/* Only an admin checks for updates, so a guest's sentence leaves that out. */
-	lede: 'See which version of Sift you run, check for a newer one, and read the license.',
-	ledeGuest: 'See which version of Sift you run, and read the license it comes under.',
+	lede: "See which version of Sift you're using, check for updates and read the license.",
+	ledeGuest: "See which version of Sift you're using, and read the license.",
 	thisCopy: 'This copy of Sift is',
 	elsewhere: 'The library you are looking at is on another device, running',
 	onlyHere:
-		"Updating here changes only this device. The library keeps its own version until it's updated on the computer running Sift.",
+		'Updating here only updates this device. You can update the other one on the computer running Sift.',
 	running: 'You are running',
 	fromSource: 'from source',
 	available: (version: string) => `Sift ${version} is available.`,
 	availableHere: (version: string) => `Sift ${version} is available for this copy.`,
-	unchecked: "Sift hasn't been able to check for a newer version. Everything else works as normal.",
+	unchecked: "Sift couldn't check for updates. Everything else still works.",
 	lastChecked: (when: string) => `Last checked ${when}.`,
 	/* The one switch over the update check, and its press. */
 	checking: {
 		label: 'Check for new versions automatically',
-		on: 'Hear about a new version within a few hours, because Sift checks a public list without sending anything about you.',
-		off: "Press Check now to look for a new version, because Sift isn't checking by itself.",
+		on: "Get a notification when a new version is available. This doesn't send anything about you.",
+		off: 'Automatic checks are off. Click Check now to check for updates.',
 		now: 'Check now'
 	},
 	notes: "What's new",
@@ -28,76 +28,74 @@ export const COPY = {
 		name: 'How to update',
 		help: 'Download and install a new version of Sift.'
 	},
-	app: 'Sift can download the new version, check that it came from Sift and open the installer, which asks you to confirm. Your files, tags, ratings and Collections stay as they are.',
+	app: "Sift downloads and verifies the new version, then opens the installer. This doesn't change your files, Tags, ratings or Collections.",
 	downloading: 'Downloading\u2026',
 	downloadInstall: (version: string) => `Download and install Sift ${version}`,
 	windowsWarns: {
 		before:
-			"Windows may warn you that it doesn't recognize the installer, because the installer isn't signed with a paid certificate. Choose",
+			"Windows may warn you that it doesn't recognize the installer, because Sift doesn't have a paid code signing certificate. Click",
 		moreInfo: 'More info',
 		and: 'and then',
 		runAnyway: 'Run anyway',
-		after:
-			'. Sift checks the download against its own signature before the installer opens, which proves the file came from Sift.'
+		after: '. Sift verifies the download with its own signature before it opens the installer.'
 	},
 	elsewhereInstall:
-		'Install the new version from the Sift app on the computer running Sift. Your files, tags, ratings and Collections stay as they are.',
+		"Install the new version in the Sift app on the computer running Sift. This doesn't change your files, Tags, ratings or Collections.",
 	/* Installing on the computer running Sift, from another computer, where the Sift app there
 	   answers through the server. */
 	there: {
 		says: (machine: string | null) =>
-			`Sift can download the new version on ${machine ?? 'the computer running Sift'}, check that it came from Sift, install it and start again. Your files, tags, ratings and Collections stay as they are.`,
+			`Sift downloads and verifies the new version on ${machine ?? 'the computer running Sift'}, installs it and restarts. This doesn't change your files, Tags, ratings or Collections.`,
 		action: (version: string, machine: string | null) =>
 			`Install Sift ${version} on ${machine ?? 'the computer running Sift'}`,
-		checking: 'Downloading and checking\u2026',
+		checking: 'Downloading and verifying\u2026',
 		/* The confirm before it starts: what happens, and what is lost meanwhile. */
 		confirm: {
 			title: (version: string, machine: string | null) =>
 				`Install Sift ${version} on ${machine ?? 'the computer running Sift'}?`,
 			consequence: (machine: string | null) =>
-				`Sift on ${machine ?? 'the computer running Sift'} closes, updates and starts again. This page can't reach your library for a few minutes while it does.`,
+				`Sift closes on ${machine ?? 'the computer running Sift'}, updates and starts again. You can't use your library for a few minutes.`,
 			confirm: 'Install'
 		},
 		updating: (machine: string | null) =>
-			`Sift is updating on ${machine ?? 'the computer running Sift'}. This page comes back once Sift has started again.`,
-		slow: "Sift hasn't come back yet. Open Sift on the computer running Sift and reload this page."
+			`Updating Sift on ${machine ?? 'the computer running Sift'}. This page reloads when it's done.`,
+		slow: 'Sift is still updating. Open Sift on the computer running it, then reload this page.'
 	},
 	releasePage: 'Read about this release',
-	hide: 'Hide this notice for this version',
-	hidden: 'You hid this notice. Unhide it below.',
+	hide: 'Dismiss for this version',
+	hidden: 'You dismissed this notification. You can show it again below.',
 	unavailable: "Sift couldn't load the update information. Reload the page to try again.",
 	/** The block holding the notice somebody hid, while there is one to bring back. */
 	notice: 'Update notice',
 	/* Said when a search or a link names the hidden notice's row while nothing is hidden. */
-	nothingHidden: "No update notice is hidden, so there's nothing to unhide.",
+	nothingHidden: "You haven't dismissed any update notifications.",
 	hiddenRow: {
-		label: 'Hidden update notice',
-		help: (version: string) =>
-			`Unhide the notice you hid about version ${version} to read it again.`,
+		label: 'Dismissed update notification',
+		help: (version: string) => `Show the notification for version ${version} again.`,
 		button: 'Unhide'
 	},
 	refusals: {
-		unreachable: "Sift couldn't reach the release page. Check your connection and try again.",
-		incomplete: 'That release has no installer yet. Try again shortly.',
+		unreachable: "Sift couldn't connect to the release page. Check your connection and try again.",
+		incomplete: "The installer for that release isn't available yet. Try again later.",
 		unverified:
-			"That release didn't match Sift's signature, so nothing was installed. Try again, and if it happens twice, don't install it by hand.",
-		none: "That release isn't newer than this copy of Sift, so nothing was installed.",
-		failed: "The installer downloaded but wouldn't open. Try again.",
-		busy: 'An update is already under way, so wait for it to finish.'
+			"Sift couldn't verify that release, so it didn't install it. Try again. If this happens twice, don't install it yourself.",
+		none: 'You already have this version or a newer one.',
+		failed: "Sift downloaded the installer but couldn't open it. Try again.",
+		busy: 'An update is already in progress.'
 	},
-	opening: 'The installer is opening. Follow its steps, and Sift restarts on the new version.',
+	opening: 'The installer is opening. Follow its steps to finish updating.',
 	/* The version, for whoever the check's answer is not drawn for, while it is being read. */
 	readingVersion: 'Checking\u2026',
 	license: {
 		heading: 'License and source code',
-		help: 'Run, study, change and share Sift, free software that gives anyone you run it for the same freedoms.',
+		help: 'Sift is free, open source software. You can use, study, change and share it.',
 		label: 'License',
 		name: 'GNU AGPL-3.0-or-later',
 		source: 'Source code',
 		notices: 'Third-party notices',
 		noticesHelp:
 			'The tools Sift comes with, and the code it builds on, each under its own license.',
-		noticesLink: 'Read the notices'
+		noticesLink: 'The licenses of the tools and code Sift includes.'
 	}
 } as const;
 

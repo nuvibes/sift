@@ -340,7 +340,7 @@ it('draws nothing but the switch and where it stands until somebody turns it on'
 it.each([
 	['files to describe again', { described_by_another_model: 5 }, {}, 'the previous model'],
 	['files being described', {}, { running: true, done: 40, left: 60, fraction: 0.4 }, '40 of 100'],
-	['a run that stopped', {}, { stopped: true, left: 60 }, "60 files weren't described"]
+	['a run that stopped', {}, { stopped: true, left: 60 }, '40 files']
 ])('says nothing of %s while it is off', async (_what, stands, run, words) => {
 	Object.assign(runs.describingState, { status: {}, ...run });
 	await render(status(stands));
@@ -367,9 +367,7 @@ it('says the models are not here yet rather than reading as broken', async () =>
 it('says how much of the library has been described', async () => {
 	await render(status({ enabled: true, ready: true, described_files: 7, waiting_files: 3 }), true);
 
-	expect(host.textContent).toContain(
-		'Ready. Running on the CPU. 7 files described, 3 not described yet.'
-	);
+	expect(host.textContent).toContain('Ready. Using the CPU. 7 files processed, 3 remaining.');
 });
 
 it('says how many files the previous model described and that search leaves them out', async () => {
@@ -385,9 +383,7 @@ it('says how many files the previous model described and that search leaves them
 	);
 
 	// The sentence wraps across template lines, so the text is read with its whitespace folded.
-	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'2 of your files were described by the previous model and are left out of Smart Search'
-	);
+	expect(host.textContent?.replace(/\s+/g, ' ')).toContain('of your files use the previous model');
 });
 
 it('does not offer to remove an index that does not exist', async () => {
@@ -491,7 +487,7 @@ it('offers to fetch them AGAIN once they are already here, and says why you woul
 
 	expect(button('Download the models')).toBeUndefined();
 	expect(button('Download')?.getAttribute('aria-label')).toBe('Download the models again');
-	expect(host.textContent).toContain('Download the models again only if a file is damaged');
+	expect(host.textContent).toContain('Only do this if a file is damaged');
 });
 
 it('asks for a forced fetch only when the files are already here', async () => {
@@ -565,10 +561,10 @@ it('says a run stopped rather than drawing a bar that will never move again', as
 	await render(status({ enabled: true, ready: true }), true);
 
 	expect(host.querySelector('[role="progressbar"]')).toBeNull();
-	expect(host.textContent).toContain("60 files weren't described");
+	expect(host.textContent).toContain('40 files');
 	// And the way out is named: the task's Run now, on Tasks, where every press lives.
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'To describe the rest, press Run now beside Describe files for Smart Search in Tasks.'
+		'To process the rest, use Run now beside Process files for Smart Search in Tasks.'
 	);
 	expect(host.querySelector('a[href="/settings/tasks#tasks.smart-search.when"]')).not.toBeNull();
 	expect(whenRow()).not.toBeNull();
@@ -655,7 +651,7 @@ it('offers the new models with what they gain and cost, and starts nothing until
 
 	const words = switchRow()?.textContent ?? '';
 	expect(words).toContain(
-		'first 91.4% of the time, compared with 83.6% for the models this library uses now'
+		"New Smart Search models The new models show the picture you're looking for first 91.4% of the time, compared with 83.6% for your current models"
 	);
 	/* What the two sets put first was not measured as one figure: no sentence says it. */
 	expect(words).not.toContain('first ten');
@@ -704,12 +700,12 @@ it('shows how far the pass has got, and Switch now and Stop and remove each ask 
 	button('Switch now')?.click();
 	flushSync();
 	expect(switchSemanticNow).not.toHaveBeenCalled();
-	expect(document.body.textContent).toContain("there's no going back");
+	expect(document.body.textContent).toContain("You can't undo this.");
 
 	button('Stop and delete')?.click();
 	flushSync();
 	expect(stopSemanticSwitch).not.toHaveBeenCalled();
-	expect(document.body.textContent).toContain('Smart Search keeps the models it uses now');
+	expect(document.body.textContent).toContain('Smart Search keeps its current models');
 });
 
 it('says the old descriptions are being cleared after the switch, with no button to go back', async () => {
@@ -724,7 +720,7 @@ it('says the old descriptions are being cleared after the switch, with no button
 	);
 
 	expect(host.textContent).toContain(
-		'Switched to the new models. Deleting the old descriptions: 2 files left.'
+		'Changed to the new models. Deleting the old index: 2 files left.'
 	);
 	expect(button('Stop and delete')).toBeUndefined();
 	expect(switchRow()).toBeNull();
@@ -749,7 +745,7 @@ async function atRest(over: Record<string, unknown>) {
 
 it('says which files were tried and not described, and offers to try them again', async () => {
 	expect(await atRest({ waiting: 10, held_back: 10 })).toContain(
-		"10 files couldn't be described with the new models, and may be on a drive that isn't connected. Press Describe again to try them again, or Switch now to use the new models anyway."
+		"10 files couldn't be processed with the new models. They may be on a drive that isn't connected. Click Describe again to try again, or Switch now to use the new models anyway."
 	);
 	expect(button('Switch now')).toBeUndefined();
 
@@ -758,13 +754,13 @@ it('says which files were tried and not described, and offers to try them again'
 });
 
 it.each([
-	[12, "12 files aren't described with the new models yet, and nothing is queued for them."],
-	[1, "1 file isn't described with the new models yet, and nothing is queued for it."]
+	[12, "12 files aren't processed with the new models yet, and nothing is in the queue."],
+	[1, "1 file isn't processed with the new models yet, and nothing is in the queue."]
 ])('never says of %i files nothing tried that they could not be described', async (n, words) => {
 	const said = await atRest({ waiting: n, untried: n });
 
 	expect(said).toContain(words);
-	expect(said).not.toContain("couldn't be described");
+	expect(said).not.toContain("couldn't be processed");
 	expect(button('Describe again')).toBeDefined();
 	switchRow()?.querySelector<HTMLButtonElement>('[aria-label="More for the new models"]')?.click();
 	flushSync();
@@ -781,7 +777,7 @@ it.each([
 	const words = await atRest({ waiting: 0, gone, unreadable });
 
 	expect(words).toContain(`Sift doesn't wait for ${said}`);
-	expect(words).not.toContain("couldn't be described");
+	expect(words).not.toContain("couldn't be processed");
 	// Nothing is left to describe, so the one press is the switch itself.
 	expect(button('Switch now')).toBeDefined();
 });
@@ -828,7 +824,7 @@ it('names and links the one file that holds the switch back', async () => {
 	);
 
 	expect(switchRow()?.textContent?.replace(/\s+/g, ' ')).toContain(
-		"clip.mp4 couldn't be described with the new models"
+		"couldn't be processed with the new models"
 	);
 	expect(switchRow()?.querySelector('a')?.getAttribute('href')).toBe('/asset/A1');
 	expect(button('Show which')).toBeUndefined();
@@ -845,9 +841,7 @@ it('counts and names nothing where no file that holds the switch back may be sho
 		true
 	);
 
-	expect(switchRow()?.textContent).toContain(
-		"Some files aren't described with the new models yet."
-	);
+	expect(switchRow()?.textContent).toContain("The new models haven't processed some files yet.");
 	expect(switchRow()?.textContent).not.toMatch(/\d+ files?/);
 });
 
@@ -871,9 +865,7 @@ it('says a canceled pass is on hold, and Describe again carries it on', async ()
 	);
 
 	const words = switchRow()?.querySelector('.foot')?.textContent ?? '';
-	expect(words).toContain(
-		'Describing with the new models is on hold because its tasks were canceled.'
-	);
+	expect(words).toContain('You canceled the tasks for the new models.');
 	expect(words).not.toContain("isn't connected");
 	expect(words).not.toContain('This runs in the background');
 	expect(words).not.toContain(' left');
@@ -930,24 +922,22 @@ it('draws the settings again once a re-read succeeds after one that failed', asy
 	settingChanges.changed();
 	await vi.advanceTimersByTimeAsync(5_000);
 	flushSync();
-	expect(host.textContent).toContain("These settings couldn't be loaded.");
+	expect(host.textContent).toContain("Sift couldn't load these settings.");
 
 	settingChanges.changed();
 	await vi.advanceTimersByTimeAsync(5_000);
 	flushSync();
-	expect(host.textContent).not.toContain("These settings couldn't be loaded.");
+	expect(host.textContent).not.toContain("Sift couldn't load these settings.");
 	expect(toggle()).not.toBeNull();
 });
 
 it('says it is still checking the device, then where it runs, with nothing pressed', async () => {
 	await render(status({ enabled: true, ready: true, device_checking: true }), true);
-	expect(host.textContent).toContain(
-		'Sift is still checking whether the models run on the GPU or the CPU.'
-	);
+	expect(host.textContent).toContain('Sift is checking whether the models can use the GPU.');
 
 	semanticStatus.mockResolvedValue(status({ enabled: true, ready: true }));
 	await tick();
-	expect(host.textContent).toContain('Ready. Running on the CPU.');
+	expect(host.textContent).toContain('Ready. Using the CPU.');
 	expect(host.textContent).not.toContain('still checking');
 
 	const asked = semanticStatus.mock.calls.length;

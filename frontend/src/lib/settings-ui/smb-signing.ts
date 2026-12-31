@@ -77,33 +77,33 @@ export function reminderOwed(report: SigningReport | null): boolean {
 
 export const COPY = {
 	heading: 'Signing on network shares',
-	help: 'Turn signing off if large files on a network share open slowly, and only on a network you trust.',
+	help: 'Turn off signing if large files on a network share open slowly. Only do this on a network you trust.',
 	/* In a window that cannot change it, in the row's place. */
 	inTheApp:
-		"Set this in the Sift app on the computer running Sift, where Windows shows its own prompt. You can't change signing from here.",
-	what: 'Windows asks every NAS or PC it opens files from to sign what it sends. Signing proves that nobody on the network changed your files on their way.',
+		'You can only change this in the Sift app on the computer running Sift, because Windows asks for permission there.',
+	what: 'Signing stops other people on your network from changing files while Windows transfers them. Windows currently requires it from every NAS or computer it opens files from.',
 	whole:
-		'Turning signing off applies to this whole PC and every NAS or PC it opens files from, not only Sift. Turn signing off only on a network you trust.',
+		'This applies to the whole computer and every NAS or computer it opens files from, not only Sift. Only do this on a network you trust.',
 	speed:
-		'Turning signing off may speed up large files, and copying to a slower NAS, but does little for opening photos.',
+		"This can make large files transfer faster, especially to a slow NAS. It doesn't make much difference for photos.",
 	reconnect:
-		'A connection already open keeps its signing until Windows connects again, so restart the computer running Sift to be sure.',
-	nas: 'A NAS that demands signing keeps it, whatever is set here.',
+		'This applies the next time Windows connects to a network share. Restart the computer running Sift to make sure.',
+	nas: "Some NAS devices always require signing, and this setting doesn't change that.",
 	state: {
 		required: 'Signing is required.',
 		not_required: "Signing isn't required.",
-		unknown: "Sift couldn't ask Windows whether signing is required."
+		unknown: "Sift couldn't check whether Windows requires signing."
 	} satisfies Record<SigningState, string>,
 	turnOff: 'Turn signing off',
 	turnOn: 'Turn signing on',
 	turnBackOn: 'Turn signing back on',
 	stillOff:
-		'Signing on network shares is off for this whole PC. Turn it back on when you are done.',
-	reminder: 'Signing on network shares is still off for this whole PC.',
+		"Signing on network shares is off for the whole computer. Turn it back on when you're done.",
+	reminder: 'Signing on network shares is still off for the whole computer.',
 	dismiss: 'Dismiss',
 	keepOff: 'Keep signing off',
-	passwordWhy: 'Turning signing off needs your password, every time.',
-	passwordSaid: 'Turning signing off needs your password just before it. Nothing was changed.',
+	passwordWhy: 'You need to enter your password each time you turn signing off.',
+	passwordSaid: 'You need to enter your password to turn signing off. Nothing was changed.',
 	nothingChanged: 'Nothing was changed.'
 } as const;
 
@@ -116,7 +116,7 @@ export function changeSaid(change: SigningChange): string {
 	}
 	if (change.outcome === 'not_held') {
 		const now = change.state === 'unknown' ? COPY.state.unknown : COPY.state[change.state];
-		return `${now} Windows didn't keep the change. A PC your organization manages can put it back.`;
+		return `${now} Windows didn't keep the change. If your organization manages this PC, it may have changed it back.`;
 	}
 	if (change.outcome === 'password') return COPY.passwordSaid;
 	return COPY.nothingChanged;

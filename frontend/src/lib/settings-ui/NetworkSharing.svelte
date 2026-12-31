@@ -60,8 +60,8 @@
 			firewallRefused = firewall.state !== 'open';
 			toasts.show(
 				firewall.state === 'open'
-					? 'Windows now lets your other devices reach Sift'
-					: "Nothing changed. Windows didn't get permission to open the port.",
+					? 'Other devices can now connect to Sift'
+					: "Windows didn't give permission to open the port, so nothing was changed",
 				{ tone: firewall.state === 'open' ? 'success' : 'error' }
 			);
 		} finally {
@@ -90,9 +90,9 @@
 			toasts.show(
 				live === on
 					? on
-						? 'Other devices on your network can now open this library'
-						: 'This library is no longer shared'
-					: "Couldn't change sharing. Who can reach this library hasn't changed.",
+						? 'Other devices on your network can now use this library'
+						: 'Network sharing is off'
+					: "Sift couldn't change network sharing",
 				{ tone: live === on ? 'success' : 'error' }
 			);
 			void readFirewall();
@@ -105,7 +105,7 @@
 	async function copyAddress() {
 		if (shared?.address == null) return;
 		const done = await copyText(shared.address);
-		toasts.show(done ? 'Address copied' : "Couldn't copy the address", {
+		toasts.show(done ? 'Address copied' : "Sift couldn't copy the address", {
 			tone: done ? 'success' : 'error'
 		});
 	}
@@ -116,13 +116,11 @@
 	open={sharingBusy}
 	held
 	title="Changing network sharing"
-	description="Sift is restarting on a different network address, which takes a few seconds. Nothing is lost, and this page comes back by itself."
+	description="Sift is restarting with a different network address, which takes a few seconds. This page reloads automatically."
 >
 	{#snippet children()}
 		<Empty scope="block" busy>
-			{sharingTo
-				? 'Sharing this library with other devices on your network\u2026'
-				: 'Stopping sharing, so only the computer running Sift can reach this library\u2026'}
+			{sharingTo ? 'Turning on network sharing\u2026' : 'Turning off network sharing\u2026'}
 		</Empty>
 	{/snippet}
 </Modal>
@@ -154,7 +152,7 @@
 				<!-- COVERED UNTIL IT IS ASKED FOR, and Copy is what makes that reasonable. -->
 				<LabelledRow
 					label="Address"
-					help="Install Sift on the other device, choose to connect to this library when it asks, and enter this address."
+					help="Install Sift on the other device, choose Another device during setup, and enter this address."
 					wide
 				>
 					<span class="address">
@@ -165,7 +163,7 @@
 			{:else if shared.enabled}
 				<FactRow
 					label="Address"
-					fact="Sift couldn't find the address of the computer running Sift. Check that it's connected to your network, then find the address in Windows network settings."
+					fact="Sift couldn't find the address of the computer running Sift. Check that it's connected to your network, then find its address in Windows network settings."
 				/>
 			{/if}
 		</SettingGroup>
@@ -179,11 +177,10 @@
 			-->
 			<p class="note" class:warn={!shared.enabled}>
 				{#if shared.enabled}
-					Sift couldn't start on its network address, so nothing is shared yet. Close Sift and open
-					it again to try again.
+					Sift couldn't turn on network sharing. Close Sift and open it again.
 				{:else}
-					<strong>This library is still shared.</strong> Sift couldn't restart to stop sharing, so other
-					devices can reach it until you close Sift and open it again.
+					<strong>This library is still shared.</strong> Sift couldn't restart, so other devices can still
+					connect until you close Sift and open it again.
 				{/if}
 			</p>
 		{:else if shared.enabled}
@@ -191,12 +188,12 @@
 			{#if blockedByCategory}
 				<!-- The rule is there and reads as open; the network is not one it reaches. -->
 				<p class="note">
-					Windows treats the network of the computer running Sift as <strong>public</strong>, so
-					Windows keeps port {shared.port} closed. If this is your own network, mark it as private in
-					Windows (Settings, Network &amp; internet, then the network's properties).
+					Windows has your network set to <strong>public</strong>, so it keeps port {shared.port} closed.
+					If this is your own network, change it to private in Windows (Settings, Network &amp; internet,
+					then the network's properties).
 				</p>
 				<LabelledRow
-					help="Opening the port on public networks lets any device on the same network try to reach Sift."
+					help="Opening the port on public networks lets any device on the same network try to connect to Sift."
 				>
 					<Button onclick={() => void openFirewall('any')} disabled={momentary(openingFirewall)}>
 						{openingFirewall ? 'Waiting\u2026' : 'Open port on public networks'}
@@ -210,18 +207,18 @@
 			{:else}
 				<p class="note">
 					{#if firewall.state === 'closed'}
-						Windows is blocking other devices from reaching Sift without any message. The other
-						device waits and gives up, which looks like a wrong address.
+						Windows Firewall is blocking other devices without showing a message, so they try to
+						connect until they time out.
 					{:else}
-						If the other device can't reach this one, Windows Firewall is almost always the reason.
-						Windows Firewall blocks without a message, so the other device waits and gives up.
+						If the other device can't connect, Windows Firewall is the most likely cause. It blocks
+						devices without showing a message.
 					{/if}
 				</p>
 				{#if firewall.state === 'closed'}
 					<LabelledRow>
 						{#snippet foot()}
-							Windows asks for your permission. Sift opens only port {shared?.port}, on private
-							networks only. The rule stays until you remove it, even if you uninstall Sift.
+							Windows asks for your permission. Sift only opens port {shared?.port}, and only on
+							private networks. Uninstalling Sift removes this rule.
 						{/snippet}
 						<Button onclick={() => void openFirewall()} disabled={momentary(openingFirewall)}>
 							{openingFirewall ? 'Waiting\u2026' : 'Open the firewall port'}
@@ -239,8 +236,8 @@
 						</Panel>
 					</div>
 					<p class="note">
-						The command lets other devices on your own network reach Sift, and nothing else. To
-						remove the rule later, run <code> Remove-NetFirewallRule -DisplayName "Sift" </code>.
+						This command only allows other devices on your own network to connect to Sift. To remove
+						the rule later, run <code> Remove-NetFirewallRule -DisplayName "Sift" </code>.
 					</p>
 				{/if}
 			{/if}

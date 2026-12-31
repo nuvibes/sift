@@ -260,7 +260,7 @@
 				<nav class="results" aria-label="Search results">
 					{#if results.length === 0}
 						<div class="no-match">
-							<Empty scope="block">No setting matches what you typed.</Empty>
+							<Empty scope="block">No matching settings.</Empty>
 						</div>
 					{:else}
 						<ul>

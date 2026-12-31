@@ -93,7 +93,7 @@
 	}
 
 	const ON_THIS_COMPUTER =
-		"You can change these settings from here only while the Sift app is open on the computer running Sift and you're on another device.";
+		'To change these settings from another device, the Sift app needs to be open on the computer running Sift.';
 	$effect(() =>
 		explainAbsentRows((key) => {
 			/* Asked from another computer, the switch and the restart are the ones in the group about

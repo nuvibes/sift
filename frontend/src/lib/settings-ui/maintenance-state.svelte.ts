@@ -452,7 +452,7 @@ export class Maintenance {
 			await this.loadCarry();
 			return { files: done.files };
 		} catch (error) {
-			return refusal(error) ?? "Couldn't copy details to those copies. Try again.";
+			return refusal(error) ?? "Sift couldn't copy details to those copies. Try again.";
 		} finally {
 			this.busy = false;
 		}
@@ -473,7 +473,7 @@ export class Maintenance {
 			// The page is read again by the panel, through its paging. See `fillReclaim`.
 			return done;
 		} catch (error) {
-			return refusal(error) ?? "Those copies couldn't be deleted.";
+			return refusal(error) ?? "Sift couldn't delete those copies.";
 		} finally {
 			this.busy = false;
 		}

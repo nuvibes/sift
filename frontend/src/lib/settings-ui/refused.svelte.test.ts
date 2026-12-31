@@ -131,7 +131,7 @@ describe('reading what was refused', () => {
 
 		await view.load();
 
-		expect(view.problem).toContain("Sift couldn't be reached");
+		expect(view.problem).toContain("Sift isn't responding");
 	});
 
 	it('is not loading once the attempt has finished, however it finished', async () => {
@@ -228,8 +228,8 @@ describe('saying why in words rather than in the name of a rule', () => {
 			"The file isn't a picture or a video"
 		);
 		expect(explain('empty', null, 'clips/nothing.mp4')).toBe('An empty file');
-		expect(explain('removed_from_sift', null, 'beach.zip/01.png')).toBe('Removed from Sift');
-		expect(explain('removed_from_sift', null, 'clips/clip.mp4')).toBe('Removed from Sift');
+		expect(explain('removed_from_sift', null, 'beach.zip/01.png')).toBe('You removed it from Sift');
+		expect(explain('removed_from_sift', null, 'clips/clip.mp4')).toBe('You removed it from Sift');
 		expect(explain('signature_not_allowed', 'text/html', 'clips/error.mov')).toBe(
 			'A web page saved as a video'
 		);
@@ -239,12 +239,12 @@ describe('saying why in words rather than in the name of a rule', () => {
 	});
 
 	it('leaves the sentence alone when nothing was worked out about the bytes', () => {
-		expect(explain('not_decodable', null)).toBe("The file wouldn't open");
+		expect(explain('not_decodable', null)).toBe("Sift couldn't open the file");
 	});
 
 	it('names the format this version does not process, where the format is known', () => {
 		expect(explain('format_not_processed', null)).toBe(
-			"This version of Sift doesn't process the file's format"
+			"This version of Sift doesn't support the file's format"
 		);
 		expect(explain('format_not_processed', 'CineForm')).toBe(
 			"This version of Sift doesn't process the CineForm format"
@@ -262,7 +262,7 @@ describe('saying why in words rather than in the name of a rule', () => {
 		   not record", which says the same thing twice and reads like a fault. */
 		const line = aboutQuarantined({ ...MOVED, explained: false }, 'last Tuesday');
 
-		expect(line).toBe("Sift didn't record why this file was quarantined. last Tuesday");
+		expect(line).toBe("Sift didn't record why it quarantined this file. last Tuesday");
 		expect(line).not.toContain('from somewhere');
 	});
 

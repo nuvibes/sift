@@ -63,7 +63,7 @@ test('it names who is signed in and offers a way out', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
 	await expect(page.getByText(ADMIN, { exact: true })).toBeVisible();
 	// What the account is, said as what it may do rather than as a bare role name.
-	await expect(page.getByText(/^An admin\./)).toBeVisible();
+	await expect(page.getByText(/^You're an admin\./)).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 });
 

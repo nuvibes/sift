@@ -38,7 +38,7 @@ const SAID_HERE = {
 	'general: This window': { admin: false, why: 'a heading that holds the name of the computer' },
 	'general: New library location': { admin: true, why: 'a row of Libraries, named in an object' },
 	'get-to-know: Learning paths': { admin: false, why: 'the pane itself' },
-	'playback: Converted videos': {
+	'playback: Transcoded videos': {
 		admin: true,
 		why: 'a block whose settings are all for the whole install, sent to an admin only'
 	},

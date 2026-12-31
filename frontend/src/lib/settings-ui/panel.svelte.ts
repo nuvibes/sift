@@ -99,7 +99,7 @@ export class SettingsPanel {
 			await saveSettings(updates);
 		} catch (error) {
 			this.#values = { ...this.#values, ...previous };
-			toasts.show("That setting couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save that setting", { tone: 'error', failure: error });
 		} finally {
 			this.#stamp += 1;
 			for (const key of keys) this.#written.set(key, this.#stamp);

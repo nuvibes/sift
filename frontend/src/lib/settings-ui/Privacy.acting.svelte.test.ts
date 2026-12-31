@@ -163,7 +163,7 @@ describe("the vault's switches", () => {
 		await settle();
 
 		expect(blurSwitch()?.getAttribute('aria-checked')).toBe('false');
-		expect(said()).toContain("That setting couldn't be saved");
+		expect(said()).toContain("Sift couldn't save that setting");
 	});
 
 	it('says the settings could not be loaded rather than drawing them empty', async () => {
@@ -171,7 +171,7 @@ describe("the vault's switches", () => {
 		await show();
 
 		expect(host.textContent).toContain(
-			"These settings couldn't be loaded. Reload the page to try again."
+			"Sift couldn't load these settings. Reload the page to try again."
 		);
 	});
 });

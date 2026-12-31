@@ -36,7 +36,7 @@
 	   two screens cannot come to offer different lists of the same tunnels. */
 	const tunnels = new Tunnels();
 	const ways = $derived([
-		{ value: DIRECT, label: 'Direct (your own connection)' },
+		{ value: DIRECT, label: 'Direct (your own IP address)' },
 		...tunnels.items.map((one) => ({ value: one.id, label: one.name }))
 	]);
 
@@ -115,7 +115,7 @@
 		} catch (error) {
 			lookProblem = faultOr(
 				error,
-				"Couldn't search the stash-boxes. Check that at least one is turned on."
+				"Sift couldn't search the stash-boxes. Check that at least one is turned on."
 			);
 			answers = null;
 		} finally {
@@ -166,7 +166,7 @@
 	<!-- The reassurance stays, because it is the question anybody connecting a public service asks
 	     first, and it is folded because it is read once. -->
 	<MoreAbout>
-		<p>Sift only reads from a stash-box, and never edits, votes or submits anything there.</p>
+		<p>Sift only reads from a stash-box. It never edits, votes on or submits anything.</p>
 	</MoreAbout>
 
 	<Problem message={boxes.problem} />
@@ -210,8 +210,7 @@
 					</div>
 					{#if box.has_key && !box.key_ready}
 						<Problem
-							message="This key is locked because Sift restarted, and nothing was lost. Enter your
-								password in Unlock at the top of this page to use it again."
+							message="Your key is locked because Sift restarted. Enter your password in Unlock at the top of this page to use it again."
 						/>
 					{/if}
 					<Problem message={checked[box.id]} />
@@ -233,7 +232,7 @@
 						     a stacked form field in the middle of a list. -->
 						<LabelledRow
 							label="Connect through"
-							help="Choose a tunnel so requests to this stash-box, which include your key, come from a different address."
+							help="Select a tunnel to hide your IP address from this stash-box."
 						>
 							<Select
 								label="Connect {box.name} through"
@@ -247,10 +246,7 @@
 
 					{#if replacing?.id === box.id}
 						<FormCard title="New key for {box.name}" onsubmit={replaceKey}>
-							<FieldRow
-								label="New key"
-								help="Enter a new key, which Sift encrypts and never shows again."
-							>
+							<FieldRow label="New key" help="Enter a new key. Sift encrypts it.">
 								{#snippet control({ id, describedBy })}
 									<TextInput
 										{id}
@@ -274,7 +270,7 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="lede">No stash-boxes yet. Add one below.</p>
+		<p class="lede">No stash-boxes yet.</p>
 	{/if}
 
 	<!-- Open while there is none; once there is one, a stash-box is added rarely, so the form is
@@ -287,11 +283,7 @@
 </section>
 
 {#snippet addForm()}
-	<FormCard
-		title="Add a stash-box"
-		help="Sift encrypts your key as soon as you save it and never shows it again."
-		onsubmit={add}
-	>
+	<FormCard title="Add a stash-box" help="Sift encrypts your key when you save it." onsubmit={add}>
 		<!-- A row like the fields under it: what it is on the left, the three answers on the right,
 		     ending where every box ends. -->
 		<div class="presets">
@@ -305,7 +297,7 @@
 			</span>
 		</div>
 
-		<FieldRow label="Name" help="Choose the name Sift shows for this stash-box.">
+		<FieldRow label="Name" help="Enter a name for this stash-box.">
 			{#snippet control({ id, describedBy })}
 				<TextInput {id} {describedBy} autocomplete="off" bind:value={name} />
 			{/snippet}
@@ -325,10 +317,7 @@
 			{/snippet}
 		</FieldRow>
 
-		<FieldRow
-			label="Key"
-			help="Enter your API key for this stash-box, which Sift encrypts and never shows again."
-		>
+		<FieldRow label="Key" help="Enter your API key for this stash-box. Sift encrypts it.">
 			{#snippet control({ id, describedBy })}
 				<TextInput {id} {describedBy} type="password" autocomplete="off" bind:value={key} />
 			{/snippet}
@@ -357,12 +346,12 @@
 <section>
 	<SectionHeading>Stash-box search</SectionHeading>
 	<p class="lede">
-		Search every stash-box that's turned on for a name. Nothing here is saved to your library, so
-		use it to check that a key works and what a stash-box has.
+		Search all of your stash-boxes by name. You can use this to check that your key works. It
+		doesn't save anything to your library.
 	</p>
 
 	<FormCard title="Search by name" onsubmit={look}>
-		<FieldRow label="Name" help="Enter a person's name the way a stash-box would list it.">
+		<FieldRow label="Name" help="Enter a Person's name as the stash-box lists it.">
 			{#snippet control({ id, describedBy })}
 				<TextInput {id} {describedBy} autocomplete="off" bind:value={term} />
 			{/snippet}
@@ -418,7 +407,7 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title="Delete {removing?.name ?? 'this stash-box'}?"
-	consequence="The stash-box's key and its saved answers are deleted. Nothing in your library changes."
+	consequence="This deletes the stash-box's key and saved results. It doesn't change anything in your library."
 	confirmLabel="Delete stash-box"
 	destructive={true}
 	onconfirm={async () => {

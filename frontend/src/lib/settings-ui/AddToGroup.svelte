@@ -23,14 +23,14 @@
 
 	const WORDS = {
 		title: (name: string): string => `Add ${name} to a group`,
-		help: 'Choose the groups this guest is in, and clear one to remove the guest from it.',
+		help: 'Choose which groups this guest is in. Deselect a group to remove them from it.',
 		find: 'Type a group name',
-		none: 'No groups yet. Type a name to create one.',
-		notLoaded: "The groups couldn't be loaded. Try again.",
+		none: 'No groups yet. Enter a name to create one.',
+		notLoaded: "Sift couldn't load the groups. Try again.",
 		joined: (name: string, groups: string): string => `${name} was added to ${groups}`,
 		left: (name: string, groups: string): string => `${name} was removed from ${groups}`,
-		notAdded: "That guest couldn't be added to the group",
-		notRemoved: "That guest couldn't be removed from the group"
+		notAdded: "Sift couldn't add that guest to the group",
+		notRemoved: "Sift couldn't remove that guest from the group"
 	};
 
 	/* The finishing press, for how many groups the guest joins and how many they leave. */

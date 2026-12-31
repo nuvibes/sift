@@ -192,7 +192,7 @@ it('draws the loading state until its first read answers, then the list', async 
 	flushSync();
 
 	expect(host.querySelectorAll('.bone').length).toBeGreaterThan(0);
-	expect(host.textContent).not.toContain('What you and Sift do appears here.');
+	expect(host.textContent).not.toContain('No history yet');
 
 	answer(page([event('one')]));
 	await tick();
@@ -206,7 +206,7 @@ it('draws the loading state until its first read answers, then the list', async 
 it('says nothing has happened yet in the words somebody can act on', async () => {
 	await draw();
 
-	expect(host.textContent).toContain('What you and Sift do appears here.');
+	expect(host.textContent).toContain('No history yet');
 });
 
 it("says each line in the server's words and its moment in the one form every record takes", async () => {
@@ -804,12 +804,12 @@ it("opens a swap's receipt under its line, and only on the line that ended a swa
 it('draws the list when something happens after a first read that failed', async () => {
 	mocks.readLedger.mockRejectedValueOnce(new Error('down'));
 	await draw();
-	expect(host.textContent).toContain("Couldn't load App History.");
+	expect(host.textContent).toContain("Sift couldn't load App History.");
 
 	mocks.readLedger.mockResolvedValue(page([event('e1')]));
 	libraryChanges.changed();
 	await vi.advanceTimersByTimeAsync(5_000);
 	await settle();
-	expect(host.textContent).not.toContain("Couldn't load App History.");
+	expect(host.textContent).not.toContain("Sift couldn't load App History.");
 	expect(lines()).toHaveLength(1);
 });

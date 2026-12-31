@@ -28,7 +28,7 @@
 	const COPY = {
 		choose: 'Choose\u2026',
 		title: (name: string) => `Choose the ${name.toLowerCase()}`,
-		help: "Press folders until you're in the one you want.",
+		help: "Select folders until you're in the one you want.",
 		use: 'Use this folder'
 	} as const;
 

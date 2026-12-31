@@ -191,10 +191,10 @@ describe('the models', () => {
 	});
 
 	it('says how the last download ended', async () => {
-		mocks.modelFetch.outcome = 'The models are downloaded.';
+		mocks.modelFetch.outcome = 'Sift downloaded the models.';
 		await draw(true);
 
-		expect(host.textContent).toContain('The models are downloaded.');
+		expect(host.textContent).toContain('Sift downloaded the models.');
 	});
 
 	it('downloads them again from More settings, forced', async () => {
@@ -261,7 +261,7 @@ describe('when the settings cannot be read', () => {
 		drawn.push(mount(Watermarks, { target: host }) as Record<string, unknown>);
 
 		await vi.waitFor(() =>
-			expect(host.textContent).toContain("These settings couldn't be loaded.")
+			expect(host.textContent).toContain("Sift couldn't load these settings.")
 		);
 	});
 });

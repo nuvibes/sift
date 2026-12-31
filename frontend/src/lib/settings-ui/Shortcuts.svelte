@@ -14,8 +14,7 @@
 <header>
 	<!-- The title is the frame's; the search result for the keys lands on this sentence. -->
 	<p class="lede" id="shortcuts.keys">
-		Each shortcut works only on the screen it's listed for, and none works while you're typing in a
-		box.
+		Shortcuts only work on the page they're for, and not while you're typing.
 	</p>
 </header>
 

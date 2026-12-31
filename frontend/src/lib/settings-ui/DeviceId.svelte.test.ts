@@ -68,7 +68,7 @@ it('says so when the device id could not be copied', async () => {
 	await draw();
 	[...host.querySelectorAll('button')].find((one) => one.textContent?.includes(COPY.copy))?.click();
 	await settle();
-	expect(mocks.show).toHaveBeenCalledWith("Couldn't copy the device id", { tone: 'error' });
+	expect(mocks.show).toHaveBeenCalledWith("Sift couldn't copy the device ID", { tone: 'error' });
 });
 
 it('takes a refused reset back once a reset goes through', async () => {

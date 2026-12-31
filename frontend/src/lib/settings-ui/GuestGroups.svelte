@@ -250,7 +250,7 @@
 			}
 			const said = GROUPS.removed(gone.name);
 			toasts.show(hasTask(answered) ? withTask([{ text: said }]) : said, { tone: 'success' });
-		}, "That group couldn't be deleted");
+		}, "Sift couldn't delete that group");
 	}
 </script>
 
@@ -337,7 +337,7 @@
 																		{ id: one.user_id, username: one.username },
 																		group
 																	),
-																"That guest couldn't be removed from the group"
+																"Sift couldn't remove that guest from the group"
 															)}
 													>
 														{GROUPS.takeOut}
@@ -370,7 +370,7 @@
 														onclick={() =>
 															void act(
 																() => followed(addToGroup(group.id, [one.id]), 'Added', one, group),
-																"That guest couldn't be added to the group"
+																"Sift couldn't add that guest to the group"
 															)}
 													>
 														{GROUPS.addOne}

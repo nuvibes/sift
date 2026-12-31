@@ -6,7 +6,7 @@ import type { Searchable } from './search';
 /** The row, by the words on the pane and in a search result alike. */
 export const LINKS_OPEN_IN = {
 	name: 'Open links in',
-	help: 'Choose which browser Sift opens links in.'
+	help: 'Choose which browser the Sift app opens links in.'
 };
 
 export const SEARCHABLE: Searchable[] = [

@@ -70,7 +70,7 @@
 
 	/* The backups no rule keeps are listed only while there are any. */
 	const NONE_UNMARKED =
-		"Your settings above decide how long every backup in the folder is kept, so there's none to list here.";
+		"The settings above keep every backup in the folder, so there's nothing to list here.";
 	$effect(() =>
 		explainAbsentRows((key) =>
 			key === 'backup.unmarked' && view.loaded && view.unmarked.length === 0

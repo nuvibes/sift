@@ -118,7 +118,9 @@ async function render(sites: unknown[] = []) {
 }
 
 /* By its accessible name, not by "the first one on the screen". */
-function templateBox(label = 'Name template for other addresses'): HTMLInputElement {
+function templateBox(
+	label = "Filename template for Sites that aren't officially supported by Sift"
+): HTMLInputElement {
 	const found = host.querySelector(`input[aria-label="${label}"]`);
 	if (!found) throw new Error(`no template box labelled ${label}`);
 	return found as HTMLInputElement;
@@ -139,7 +141,7 @@ describe('saving one Site', () => {
 	it('carries the folder and the downloader it did not touch', async () => {
 		await render(A_SITE_WITH_ITS_OWN);
 
-		const box = templateBox('Name template');
+		const box = templateBox('Filename template');
 		box.value = '{site}';
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		box.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
@@ -153,7 +155,7 @@ describe('saving one Site', () => {
 	it('sends an empty template as nothing rather than as an empty name', async () => {
 		await render(A_SITE_WITH_ITS_OWN);
 
-		const box = templateBox('Name template');
+		const box = templateBox('Filename template');
 		box.value = '   ';
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		box.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
@@ -171,7 +173,7 @@ describe('per site', () => {
 	it('says so when nothing has its own answer', async () => {
 		await render();
 
-		expect(host.textContent).toContain('No Site has its own settings yet');
+		expect(host.textContent).toContain('No Sites have their own settings yet');
 	});
 
 	it('lists a site that does, by name rather than by key', async () => {
@@ -182,14 +184,14 @@ describe('per site', () => {
 			one.textContent?.trim()
 		);
 		expect(named).toContain('YouTube');
-		expect(host.textContent).not.toContain('No Site has its own settings yet');
+		expect(host.textContent).not.toContain('No Sites have their own settings yet');
 	});
 
 	it('writes both fields when one of them is edited', async () => {
 		await render([{ scope: 'youtube', naming: '{name}', dest_folder_id: 'f2' }]);
 
 		// By its accessible name, not "the second one on the screen".
-		const box = templateBox('Name template');
+		const box = templateBox('Filename template');
 		box.value = '{site}';
 		// `input` before `blur`, which is what a browser does and what the two tests above model.
 		box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -218,7 +220,7 @@ describe('per site', () => {
 		await tick();
 		flushSync();
 
-		expect(host.textContent).toContain('No Site has its own settings yet');
+		expect(host.textContent).toContain('No Sites have their own settings yet');
 	});
 
 	it('says what each of the three answers follows, and never "default"', async () => {
@@ -226,7 +228,7 @@ describe('per site', () => {
 
 		const card = host.querySelector('.sites li');
 		expect(card?.textContent).toContain(
-			"uses the download folder above, Sift's default name and the downloader Sift chooses."
+			'will use your default download folder and filename template, and Sift chooses the downloader.'
 		);
 		expect(card?.textContent).not.toContain('Reset to default');
 	});
@@ -288,7 +290,7 @@ describe('the download folder, when the folders are not read', () => {
 	it('says it could not load them rather than offer only Not set', async () => {
 		await withFolders(() => Promise.reject(new ApiError(500, 'Internal Server Error')));
 		const row = host.querySelector('[id="downloads.default_folder"]');
-		expect(row?.textContent).toContain("Sift couldn't read your folders.");
+		expect(row?.textContent).toContain("Sift couldn't load your folders.");
 		expect(row?.querySelector('[aria-label="Download folder"]')).toBeNull();
 	});
 
@@ -310,7 +312,7 @@ describe('the default download folder', () => {
 		expect(host.textContent).toContain('Download folder');
 		expect(host.textContent).not.toContain('downloader above');
 		expect(host.textContent).toContain(
-			'Choose a different folder, file name or downloader for one Site.'
+			'Use a different folder, filename template or downloader for one Site.'
 		);
 	});
 
@@ -382,7 +384,7 @@ describe('the default download folder', () => {
 		});
 		await vi.waitFor(() =>
 			expect(toasts.items.map((one) => one.message)).toContain(
-				'Downloads will go to Grabs, which is now a library folder'
+				'Sift will save downloads to Grabs, which is now a library folder'
 			)
 		);
 		delete (window as { sift?: unknown }).sift;
@@ -412,7 +414,7 @@ for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCap
 
 /** Choose a ready-made name on a card's presets row: a choice on the row, like every setting. */
 function presetIn(within: HTMLElement, label: string): void {
-	const trigger = within.querySelector<HTMLElement>('.ui-select[aria-label^="Name presets"]');
+	const trigger = within.querySelector<HTMLElement>('.ui-select[aria-label^="Filename templates"]');
 	if (!trigger) throw new Error('no presets choice');
 	open(trigger);
 	const item = [...document.querySelectorAll('.ui-select-item-label')].find(
@@ -444,9 +446,9 @@ describe('the box for other addresses', () => {
 		const box = templateBox();
 		expect(box.value).toBe('{site} - {name}');
 		expect(host.textContent).toContain(
-			"Choose how Sift names files from links that don't belong to any Site"
+			"Choose how Sift names files from Sites that aren't in the list"
 		);
-		expect(host.textContent).toContain('A file would be called A file name.mp4');
+		expect(host.textContent).toContain('Example filename A file name.mp4');
 		expect(post).toHaveBeenCalledWith('/site-options/preview', {
 			body: { naming: '{site} - {name}', scope: null }
 		});
@@ -486,8 +488,8 @@ describe('the example while typing', () => {
 			flushSync();
 		}
 
-		expect(host.textContent).toContain('A file would be called Example x');
-		expect(host.textContent).not.toContain('A file would be called {');
+		expect(host.textContent).toContain('Example filename Example x');
+		expect(host.textContent).not.toContain('Example filename {');
 		expect(host.textContent).not.toContain('An older refusal');
 	});
 });
@@ -496,7 +498,7 @@ describe('a Site row', () => {
 	it('puts a separator between two words pressed one after the other', async () => {
 		await render([{ scope: 'youtube', naming: '{site}', dest_folder_id: null }]);
 		const youtube = card('YouTube');
-		const box = templateBox('Name template');
+		const box = templateBox('Filename template');
 		box.value = '';
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
@@ -530,13 +532,13 @@ describe('a Site row', () => {
 		expect(discord).toContain('{posted}');
 		// Nor a pattern built on it.
 		const trigger = card('Discord').querySelector<HTMLElement>(
-			'.ui-select[aria-label^="Name presets"]'
+			'.ui-select[aria-label^="Filename templates"]'
 		);
 		open(trigger);
 		const offeredPresets = [...document.querySelectorAll('.ui-select-item-label')].map((one) =>
 			one.textContent?.trim()
 		);
-		expect(offeredPresets).toContain("The Site's own file name");
+		expect(offeredPresets).toContain('The original filename');
 		expect(offeredPresets).not.toContain('Creator - name');
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
@@ -548,9 +550,9 @@ describe('a Site row', () => {
 		await render([{ scope: 'youtube', naming: null, dest_folder_id: null }]);
 
 		expect(card('YouTube').textContent).toContain(
-			'Sift names YouTube files {creator} - {name} unless you type a rule.'
+			'Sift names YouTube files {creator} - {name} by default.'
 		);
-		expect(templateBox('Name template').placeholder).toBe('{creator} - {name}');
+		expect(templateBox('Filename template').placeholder).toBe('{creator} - {name}');
 		expect(post).toHaveBeenCalledWith('/site-options/preview', {
 			body: { naming: '{creator} - {name}', scope: 'youtube' }
 		});
@@ -559,19 +561,17 @@ describe('a Site row', () => {
 	it('stores keep as an empty rule, apart from no rule, and says so', async () => {
 		await render([{ scope: 'youtube', naming: null, dest_folder_id: null }]);
 
-		presetIn(card('YouTube'), "The Site's own file name");
+		presetIn(card('YouTube'), 'The original filename');
 		await tick();
 		flushSync();
 
 		expect(put).toHaveBeenLastCalledWith('/site-options/youtube', {
 			body: { naming: '', dest_folder_id: null, downloader: null }
 		});
-		expect(card('YouTube').textContent).toContain(
-			'Keeps the name YouTube gave each file, as you chose.'
-		);
+		expect(card('YouTube').textContent).toContain('Keeps the original filename from YouTube.');
 
 		// And Sift's name is one press back, as no rule rather than as a copy of it.
-		presetIn(card('YouTube'), "Sift's default name");
+		presetIn(card('YouTube'), "Sift's default template");
 		await tick();
 		expect(put).toHaveBeenLastCalledWith('/site-options/youtube', {
 			body: { naming: null, dest_folder_id: null, downloader: null }
@@ -581,7 +581,7 @@ describe('a Site row', () => {
 	it('does not turn keep into no rule when the empty box is only visited', async () => {
 		await render([{ scope: 'youtube', naming: '', dest_folder_id: null }]);
 
-		templateBox('Name template').dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+		templateBox('Filename template').dispatchEvent(new FocusEvent('blur', { bubbles: true }));
 		await tick();
 
 		expect(put).not.toHaveBeenCalled();
@@ -593,7 +593,7 @@ describe('a Site row', () => {
 		put.mockRejectedValue(new ApiError(400, 'That request was not valid', refusal));
 		await render([{ scope: 'discord', naming: null, dest_folder_id: null }]);
 
-		const box = templateBox('Name template');
+		const box = templateBox('Filename template');
 		box.value = '{site} {creator}';
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		box.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
@@ -604,7 +604,7 @@ describe('a Site row', () => {
 
 		expect(toasts.items.map((one) => one.message).join(' ')).toContain('would always be empty');
 		expect(card('Discord').textContent).toContain(
-			'Sift keeps the name Discord gave each file unless you type a rule.'
+			'Sift keeps the original filename from Discord by default.'
 		);
 	});
 });
@@ -616,19 +616,21 @@ describe('the name presets', () => {
 		await render([{ scope: 'youtube', naming: '{site} - {name}', dest_folder_id: null }]);
 
 		const youtube = card('YouTube');
-		const trigger = youtube.querySelector<HTMLElement>('.ui-select[aria-label^="Name presets"]');
+		const trigger = youtube.querySelector<HTMLElement>(
+			'.ui-select[aria-label^="Filename templates"]'
+		);
 		expect(trigger?.closest('.row')).not.toBeNull();
 		expect(trigger?.textContent).toContain('Site - name');
-		expect(youtube.querySelector('[role="group"][aria-label="Name presets"]')).toBeNull();
+		expect(youtube.querySelector('[role="group"][aria-label="Filename templates"]')).toBeNull();
 	});
 
 	it("reads a typed rule as the person's own, which cannot be chosen", async () => {
 		await render([{ scope: 'youtube', naming: '{name} x', dest_folder_id: null }]);
 
 		const trigger = card('YouTube').querySelector<HTMLElement>(
-			'.ui-select[aria-label^="Name presets"]'
+			'.ui-select[aria-label^="Filename templates"]'
 		);
-		expect(trigger?.textContent).toContain('Your own rule');
+		expect(trigger?.textContent).toContain('Your own template');
 	});
 });
 

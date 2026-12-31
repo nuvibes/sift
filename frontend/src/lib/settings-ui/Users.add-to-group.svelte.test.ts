@@ -174,7 +174,7 @@ describe('adding a guest to a group from their row', () => {
 	it('creates a group by the name typed, with the guest in it', async () => {
 		held = {};
 		await ask();
-		expect(sheet()!.textContent).toContain('No groups yet. Type a name to create one.');
+		expect(sheet()!.textContent).toContain('No groups yet. Enter a name to create one.');
 		expect(sheet()!.querySelector('input')!.maxLength).toBe(60);
 		await type('Allotment');
 		sheet()!.querySelector<HTMLButtonElement>('.make')!.click();
@@ -192,7 +192,7 @@ describe('adding a guest to a group from their row', () => {
 		finish().click();
 		await settle();
 		expect(said()).toEqual([
-			"That guest couldn't be added to the group",
+			"Sift couldn't add that guest to the group",
 			'wren was added to Night swimmers'
 		]);
 	});
@@ -201,7 +201,7 @@ describe('adding a guest to a group from their row', () => {
 		mocks.fetchGroups.mockRejectedValue(new ApiError(500, 'down'));
 		await ask();
 		expect(sheet()).toBeNull();
-		expect(said()).toEqual(["The groups couldn't be loaded. Try again."]);
+		expect(said()).toEqual(["Sift couldn't load the groups. Try again."]);
 	});
 
 	it('opens on the guest asked about last', async () => {

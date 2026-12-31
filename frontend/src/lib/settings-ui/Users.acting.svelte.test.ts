@@ -174,7 +174,7 @@ describe('creating a guest by hand', () => {
 
 		await submitAround(field('Username'));
 
-		expect(said()).toContain("The guest couldn't be created");
+		expect(said()).toContain("Sift couldn't create the guest");
 	});
 });
 
@@ -222,7 +222,7 @@ describe('creating a guest at random', () => {
 			?.click();
 		await settle();
 
-		expect(said()).toContain("Couldn't copy the password. Write the password down instead.");
+		expect(said()).toContain("Sift couldn't copy the password. Write it down instead.");
 	});
 
 	it('says so when no guest could be created', async () => {
@@ -232,7 +232,7 @@ describe('creating a guest at random', () => {
 		createButton()?.click();
 		await settle();
 
-		expect(said()).toContain("Couldn't create a guest");
+		expect(said()).toContain("Sift couldn't create a guest");
 	});
 });
 
@@ -329,7 +329,7 @@ describe('turning sign-in off, and deleting', () => {
 
 		await press('Turn off sign-in');
 
-		expect(said()).toContain("That guest's sign-in couldn't be changed");
+		expect(said()).toContain("Sift couldn't change that guest's sign-in");
 	});
 
 	it('deletes after the question, and says it was deleted', async () => {
@@ -356,7 +356,7 @@ describe('turning sign-in off, and deleting', () => {
 			?.click();
 		await settle();
 
-		await vi.waitFor(() => expect(said()).toContain("Couldn't delete wren"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't delete wren"));
 	});
 });
 

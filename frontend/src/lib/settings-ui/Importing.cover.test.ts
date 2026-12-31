@@ -271,7 +271,7 @@ describe("a stage's Edit page", () => {
 
 		expect(isOn(ZIPS)).toBe('true');
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(
-			refusal instanceof ApiError ? refusal.detail : "That setting couldn't be saved.",
+			refusal instanceof ApiError ? refusal.detail : "Sift couldn't save that setting.",
 			{ tone: 'error', failure: expect.anything() }
 		);
 	});

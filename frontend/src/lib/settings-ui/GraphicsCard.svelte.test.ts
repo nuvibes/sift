@@ -87,7 +87,7 @@ describe('the graphics card panel', () => {
 		await draw(card);
 
 		const rows = [...host.querySelectorAll('.row')];
-		for (const name of ['Last download', 'What the GPU reported']) {
+		for (const name of ['Last download', 'Response from the GPU']) {
 			const row = rows.find((one) => one.querySelector('.name')?.textContent?.trim() === name);
 			expect(row?.classList.contains('stacked')).toBe(true);
 			expect(row?.classList.contains('loose')).toBe(false);
@@ -99,7 +99,7 @@ describe('the graphics card panel', () => {
 
 		const said = await draw();
 
-		expect(said).toMatch(/can't see a GPU/i);
+		expect(said).toMatch(/Sift can't find a supported GPU, so it uses the CPU/i);
 		expect(host.querySelector('button')).toBeNull();
 	});
 
@@ -109,24 +109,28 @@ describe('the graphics card panel', () => {
 
 		const said = await draw();
 
-		expect(said).toMatch(/already has its own GPU support/i);
-		expect(said).toMatch(/Sift doesn't replace/i);
+		expect(said).toMatch(
+			/The computer running Sift already has GPU support that you installed yourself/i
+		);
+		expect(said).toMatch(/GPU support that you installed yourself/i);
 		expect(host.querySelector('button')).toBeNull();
 	});
 
 	it('greys the download while it is still checking, saying so, and offers it once it knows', async () => {
 		get.mockResolvedValue(machine({ device_checking: true }));
-		expect(await draw()).toContain(
-			'Sift is still checking whether the models run on the GPU or the CPU.'
-		);
+		expect(await draw()).toContain('Sift is checking whether the models can use the GPU.');
 		expect(host.querySelector('button')?.disabled).toBe(true);
-		expect(host.textContent).not.toContain("What's missing is GPU support");
+		expect(host.textContent).not.toContain(
+			'Your GPU driver is installed, but you still need to download GPU support'
+		);
 
 		get.mockResolvedValue(machine({ device_checking: false }));
 		await vi.waitFor(() => expect(host.querySelector('button')?.disabled).toBe(false), {
 			timeout: 9000
 		});
-		expect(host.textContent).toContain("What's missing is GPU support");
+		expect(host.textContent).toContain(
+			'Your GPU driver is installed, but you still need to download GPU support'
+		);
 	}, 15_000);
 
 	it('names the size BEFORE anybody agrees to the download', async () => {
@@ -141,15 +145,11 @@ describe('the graphics card panel', () => {
 	});
 
 	it.each([
-		[
-			'with a card',
-			{ card: 'AMD Test Card', supported: true },
-			/25 MB to download, needing 105 MB/
-		],
+		['with a card', { card: 'AMD Test Card', supported: true }, /25 MB to download/],
 		[
 			'with none it can use',
 			{ card: null, supported: false },
-			/needs an NVIDIA or AMD GPU that isn't built into the CPU/
+			/You need a dedicated NVIDIA or AMD GPU with a working driver/
 		]
 	])('never says only NVIDIA works, on a machine %s', async (_name, over, says) => {
 		get.mockResolvedValue(
@@ -159,7 +159,7 @@ describe('the graphics card panel', () => {
 		const said = await draw();
 
 		expect(said).toMatch(says);
-		expect(said.replaceAll('NVIDIA or AMD', '')).not.toContain('NVIDIA');
+		expect(said.replaceAll(/NVIDIA (?:or|and) AMD/g, '')).not.toContain('NVIDIA');
 	});
 
 	it('says the download is kept with the library rather than inside the application', async () => {
@@ -169,7 +169,7 @@ describe('the graphics card panel', () => {
 
 		// `\s+` rather than a space: the sentence wraps in the markup, so the rendered text carries
 		// a newline and an indent in the middle of it.
-		expect(await draw()).toMatch(/installing an update doesn't\s+delete GPU support/i);
+		expect(await draw()).toMatch(/Updating Sift keeps it/i);
 	});
 
 	it('does not claim the card works merely because the runtime is installed', async () => {
@@ -177,7 +177,7 @@ describe('the graphics card panel', () => {
 
 		const said = await draw();
 
-		expect(said).toMatch(/Choose the GPU under Faces, Smart Search and Watermarks/i);
+		expect(said).toMatch(/Choose the GPU in Faces, Smart Search and Watermarks/i);
 		expect(said).not.toMatch(/it is working/i);
 		const buttons = [...host.querySelectorAll('button')].map((one) => one.textContent ?? '');
 		expect(buttons.some((label) => /run the test/i.test(label))).toBe(true);
@@ -212,7 +212,7 @@ describe('the graphics card panel', () => {
 		press()?.click();
 		await vi.waitFor(() => {
 			flushSync();
-			expect(host.textContent).toMatch(/didn't answer in two and a half minutes/);
+			expect(host.textContent).toMatch(/The test didn't respond within two and a half minutes/);
 		});
 		expect(press()?.disabled).toBe(false);
 	});

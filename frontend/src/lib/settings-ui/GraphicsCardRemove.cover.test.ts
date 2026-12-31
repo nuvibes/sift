@@ -55,7 +55,7 @@ it('asks first, saying what stops using the GPU and how large the download is', 
 	const said = words(dialog()!);
 	expect(said).toContain('Delete GPU support?');
 	expect(said).toContain(
-		'Smart Search, face recognition and watermark reading run on the CPU until you download ' +
+		'Facial recognition, Smart Search and watermark recognition use the CPU until you download ' +
 			'GPU support again. The download is about 1.3 GB.'
 	);
 	expect(words(dialog()!.querySelector('.confirm')!)).toBe('Delete GPU support');

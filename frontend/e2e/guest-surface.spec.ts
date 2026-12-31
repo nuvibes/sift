@@ -292,7 +292,11 @@ test('a guest sees no rule, no new place, no way in from outside, no guest rules
 		for (const where of ['/settings/library', '/settings/privacy', '/settings/users']) {
 			await guest.goto(where);
 			await expect(guest.locator('h1').first()).toBeVisible();
-			for (const words of ['Move finished files', 'Reaching Sift', 'What guests can do']) {
+			for (const words of [
+				'Move finished files to another storage location',
+				'Reaching Sift',
+				'What guests can do'
+			]) {
 				await expect(guest.getByText(words), `${where} shows a guest ${words}`).toHaveCount(0);
 			}
 		}

@@ -23,5 +23,5 @@ it('keeps the addresses the narrowed doors land on, and says each help on the ho
 		expect(bar).toContain(`<Tooltip label={COPY.${said}.help}>`);
 	}
 	// "Everything, or only the decisions, each with its Undo" still reaches the reader.
-	expect(COPY.show.help).toContain('each with its Undo');
+	expect(COPY.show.help).toContain('only decisions you can undo');
 });

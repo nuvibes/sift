@@ -24,22 +24,22 @@ const WHY: Record<string, string> = {
 	empty: 'an empty file',
 	unreadable: "Sift couldn't read the file",
 	signature_not_allowed: "the file isn't a picture or a video",
-	extension_contradicts_signature: 'the name and the contents disagree',
-	does_not_end_where_it_should: 'the file ends early, so it may be only partly downloaded',
-	not_decodable: "the file wouldn't open",
-	animated_webp_unreadable: "Sift couldn't read the GIF",
-	no_video_stream: 'the file has no video in it',
-	pixels_exceeded: 'the picture is too large to open safely',
-	format_not_processed: "this version of Sift doesn't process the file's format",
-	removed_from_sift: 'removed from Sift',
-	unknown: "Sift didn't record why"
+	extension_contradicts_signature: "the file's extension doesn't match its contents",
+	does_not_end_where_it_should: 'the file is incomplete',
+	not_decodable: "Sift couldn't open the file",
+	animated_webp_unreadable: "Sift couldn't open the GIF",
+	no_video_stream: "the file doesn't contain any video",
+	pixels_exceeded: 'the picture is too large to open',
+	format_not_processed: "this version of Sift doesn't support the file's format",
+	removed_from_sift: 'you removed it from Sift',
+	unknown: "Sift didn't record the reason"
 };
 
 /* What the refused bytes turned out to be, in words, for the kinds that are worth naming. */
 const LOOKS_LIKE: Record<string, string> = {
-	'application/zip': 'a ZIP archive',
+	'application/zip': 'a .zip file',
 	'application/pdf': 'a PDF',
-	'application/x-msdownload': 'a Windows program',
+	'application/x-msdownload': 'a Windows app',
 	'text/html': 'a web page'
 };
 
@@ -74,7 +74,7 @@ function sentence(words: string): string {
 
 /** The whole line under a quarantined file's name. */
 export function aboutQuarantined(one: Quarantined, when: string): string {
-	if (!one.explained) return `Sift didn't record why this file was quarantined. ${when}`;
+	if (!one.explained) return `Sift didn't record why it quarantined this file. ${when}`;
 	return `${explain(one.reason, one.detected, one.original_name)}, from ${cameFrom(one.origin)}. ${when}`;
 }
 

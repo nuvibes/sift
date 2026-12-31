@@ -60,7 +60,7 @@ describe('a setting that is saved', () => {
 		refuse(new Error('no answer'));
 		await saving;
 		expect(panel.value('player.resume')).toBe(false);
-		expect(show).toHaveBeenCalledExactlyOnceWith("That setting couldn't be saved", {
+		expect(show).toHaveBeenCalledExactlyOnceWith("Sift couldn't save that setting", {
 			tone: 'error',
 			failure: expect.anything()
 		});

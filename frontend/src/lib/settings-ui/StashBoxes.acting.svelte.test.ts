@@ -142,7 +142,7 @@ describe('adding a stash-box', () => {
 		await submit(adding);
 
 		expect(name.value).toBe('Box Two');
-		expect(adding.textContent).toContain("Sift couldn't be reached");
+		expect(adding.textContent).toContain("Sift isn't responding");
 	});
 
 	it('sends nothing without a name and an address', async () => {
@@ -281,7 +281,7 @@ describe('the search by name', () => {
 		await search();
 
 		expect(host.textContent).toContain(
-			"Couldn't search the stash-boxes. Check that at least one is turned on."
+			"Sift couldn't search the stash-boxes. Check that at least one is turned on."
 		);
 	});
 

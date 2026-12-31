@@ -3,12 +3,12 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'Choose which deletes you confirm first, and how the Sift app starts, closes and opens links.',
+	lede: 'Manage your libraries, confirmations, and how the Sift app starts, closes and opens links.',
 	/* A guest deletes nothing from disk and removes nothing from a file, so confirms neither. */
 	guestLede: 'Choose how the Sift app starts, closes and opens links.',
 	/* In a browser, the three device rows cannot be answered. */
 	inABrowser:
-		'Open the Sift app to choose which browser opens links, what the close button does and whether Sift starts with Windows.',
+		'Use the Sift app to choose which browser opens links, what closing the window does and whether Sift starts with Windows.',
 	/* Said when a search or a link lands on a row only the app draws, from a browser. */
 	setupInTheApp: 'Open the Sift app to run setup again or restart Sift.',
 	sharingInTheApp:
@@ -17,38 +17,38 @@ export const COPY = {
 	thisWindow: {
 		heading: (machine: string | null) =>
 			machine === null ? 'This window' : `This window, on ${machine}`,
-		help: 'Choose which browser opens links, what the close button does and whether Sift starts with Windows, for this device only.'
+		help: 'Choose which browser opens links, what closing the window does and whether Sift starts with Windows. This only applies to this device.'
 	},
 	startup: 'Starting up',
 	startWithWindows: {
 		name: 'Start Sift when Windows starts',
-		help: 'Start Sift each time you sign in to Windows, so scans, downloads and sharing run without opening it first.'
+		help: 'Automatically start Sift when you sign in to Windows, so it can scan, download and share in the background.'
 	},
 	confirmations: 'Confirmations',
 	askDelete: {
 		name: 'Ask before deleting from disk',
-		help: "Confirm each delete from disk first, so one wrong press doesn't cost you a file.",
-		more: "Ticking Don't ask me again when you delete a file turns this setting off. Turn the setting back on here."
+		help: 'Confirm before you delete files from disk.',
+		more: "Selecting Don't ask me again when you delete a file turns this off."
 	},
 	askRemove: {
 		name: 'Ask before removing from a file',
-		help: 'Confirm before you remove a person, Site, Collection, Photo Set or tag from a file, wherever you sign in.',
-		more: "Ticking Don't ask again before removing when you remove a person or a tag turns this setting off. Turn the setting back on here."
+		help: 'Confirm before you remove a Person, Site, Collection, Photo Set or Tag from a file.',
+		more: "Selecting Don't ask again before removing turns this off."
 	},
 	location: {
 		name: 'Library location',
-		help: 'Keep the library on this device or connect to another device that has it, without moving or deleting anything.'
+		help: "Choose whether your library is on this device or another one. This doesn't move or delete anything."
 	},
 	again: {
 		label: 'Run setup again',
-		help: 'Answer the setup questions again when Sift next opens, such as to connect to a library on another device.',
-		more: 'You choose again whether this device keeps the library or connects to another, not where your library is.',
+		help: 'See the setup questions again the next time Sift opens, for example to open a library on another device.',
+		more: "This changes whether you use a library on this device or another one. It doesn't move your library.",
 		action: 'Run setup',
-		done: 'Sift will ask how to set up the next time it opens'
+		done: "You'll see the setup questions the next time Sift opens"
 	},
 	restart: {
 		label: 'Restart Sift',
-		help: 'Close Sift and open it again, which shows the setup questions now if you chose Run setup again.',
+		help: 'Close Sift and open it again. If you chose Run setup again, this shows the setup questions.',
 		action: 'Restart',
 		byHand: 'To see the setup questions now, close Sift and open it again.',
 		failed: "Sift couldn't restart itself. Close it and open it again."
@@ -59,45 +59,44 @@ export const COPY = {
 		heading: 'The computer running Sift',
 		help: (machine: string | null) =>
 			machine === null
-				? "Change settings on the computer running Sift, not on the device you're using now."
-				: `Change settings on ${machine}, the computer running Sift, not on the device you're using now.`,
+				? "These settings apply to the computer running Sift, not the device you're using now."
+				: `These settings apply to ${machine}, the computer running Sift, not the device you're using now.`,
 		restartHelp:
-			'Restart Sift on the computer running it if something is stuck, which keeps everyone using it waiting a few seconds.',
+			"Restart Sift if it isn't working properly. Everyone using it has to wait a few seconds.",
 		restarting: (machine: string | null) =>
 			`Sift is restarting on ${machine ?? 'the computer running it'}\u2026`,
-		cannot: "Sift didn't get the request to restart. Check your connection, then try again.",
+		cannot: "Sift didn't receive the request to restart. Check your connection, then try again.",
 		cannotStart:
-			"Your change to Start Sift when Windows starts couldn't be saved, so check your connection and try again.",
-		slow: "Sift hasn't come back yet. Wait a moment, then reload this page.",
+			"Sift couldn't save your change to Start Sift when Windows starts. Check your connection, then try again.",
+		slow: 'Sift is still starting. Wait a moment, then reload this page.',
 		firewall: {
 			label: 'Firewall',
-			open: (port: number) => `Windows lets other devices reach Sift on port ${port}.`,
-			closed: 'Windows is blocking other devices from reaching Sift.',
-			unknown: "Sift couldn't ask Windows whether other devices can reach this library.",
+			open: (port: number) => `Windows allows other devices to connect to Sift on port ${port}.`,
+			closed: 'Windows is blocking other devices from connecting to Sift.',
+			unknown: "Sift couldn't check whether Windows allows other devices to connect.",
 			action: 'Open the firewall port',
 			waiting: (machine: string | null) =>
-				`Waiting for approval on ${machine ?? 'the computer running Sift'}\u2026`,
+				`Waiting for permission on ${machine ?? 'the computer running Sift'}\u2026`,
 			approveThere:
-				"Approve this on the computer running Sift, where Windows shows its own prompt. You can't approve the prompt from here.",
-			unchanged:
-				"Nothing changed. Windows on the computer running Sift didn't get permission to open the port."
+				"Click Yes in the Windows prompt on the computer running Sift. You can't do this from here.",
+			unchanged: "Windows didn't give permission to open the port, so nothing was changed."
 		},
 		/* The sharing switch of the computer running Sift, from another computer. */
 		sharing: {
 			help: (address: string | null) =>
 				address === null
-					? 'Let other devices on your network open Sift.'
+					? 'Allow other devices on your network to use Sift.'
 					: `Let other devices on your network open Sift at ${address}.`,
 			restarting: (machine: string | null) =>
-				`Sift is restarting on ${machine ?? 'the computer running it'} to change who can reach it\u2026`,
+				`Restarting Sift on ${machine ?? 'the computer running it'} to change network sharing\u2026`,
 			offTitle: 'Stop sharing this library?',
 			offSays: (machine: string | null) =>
-				`Sift restarts on ${machine ?? 'the computer running it'} and stops answering other devices, this window included. Turn sharing back on in the Sift app on ${machine ?? 'the computer running Sift'}.`,
+				`Sift restarts on ${machine ?? 'the computer running it'} and disconnects every other device, including this one. You can only turn sharing on again in the Sift app on ${machine ?? 'the computer running Sift'}.`,
 			offConfirm: 'Stop sharing',
 			cutOff: (machine: string | null) =>
-				`Sift has stopped sharing. To reach Sift from here again, turn sharing back on in the Sift app on ${machine ?? 'the computer running Sift'}.`,
+				`Network sharing is off. To use Sift from here again, turn it on in the Sift app on ${machine ?? 'the computer running Sift'}.`,
 			cannot:
-				"Sift didn't get the request to change sharing. Check your connection, then try again."
+				"Sift didn't receive the request to change sharing. Check your connection, then try again."
 		}
 	}
 } as const;

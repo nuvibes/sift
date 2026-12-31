@@ -351,7 +351,7 @@
 <PaneLede text={COPY.lede} />
 
 {#if loadFailed}
-	<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
+	<Problem {failure} message="Sift couldn't load these settings. Reload the page to try again." />
 {:else}
 	<!-- A device that cannot hold the index gets no switch: not a switch that is off, but a
 	     sentence saying no setting will change it. A control that cannot work is worse than an
@@ -402,7 +402,7 @@
 					queue and finishes in seconds, while the describing goes on for hours.
 				-->
 				{#if describing.running && describing.fraction !== null}
-					<ProgressBar value={describing.fraction * 100} label="Describing your library" />
+					<ProgressBar value={describing.fraction * 100} label="Processing your library" />
 					<p class="status">
 						<!-- The counts' own separator (`joinCounts`), and grouped like every other count. -->
 						{joinCounts(
@@ -517,7 +517,7 @@
 
 <ConfirmDialog
 	bind:open={stoppingSwitch}
-	title="Stop describing with the new models?"
+	title="Stop processing with the new models?"
 	consequence={COPY.switchOver.stopHelp}
 	confirmLabel={COPY.switchOver.stop}
 	onconfirm={() => void pressSwitch(stopSemanticSwitch, COPY.switchOver.couldNotStop)}
@@ -526,8 +526,8 @@
 <ConfirmDialog
 	bind:open={removing}
 	title="Delete the Smart Search index?"
-	consequence={'Every description Sift created is deleted, and nothing else in your library ' +
-		'changes. To use Smart Search again, Sift has to describe every file again.'}
+	consequence={"This doesn't change anything else in your library. Sift will need to process " +
+		'your files again before you can use Smart Search.'}
 	confirmLabel="Delete index"
 	onconfirm={() => void removeIndex()}
 />

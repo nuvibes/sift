@@ -1,9 +1,10 @@
 <script lang="ts" module>
 	/* A kept colour's name is its hex, which is what it was kept as. */
 	export function keptLabel(colour: string, worn: 'darker' | 'lighter' | 'softer' | null): string {
-		if (worn === 'darker') return `${colour}, shown darker on this background to stay legible`;
-		if (worn === 'lighter') return `${colour}, shown lighter on this background to stay legible`;
-		if (worn === 'softer') return `${colour}, shown softer on this background to stay legible`;
+		if (worn === 'darker') return `${colour}, shown darker so it's easy to see on this background`;
+		if (worn === 'lighter')
+			return `${colour}, shown lighter so it's easy to see on this background`;
+		if (worn === 'softer') return `${colour}, shown softer so it's easy to see on this background`;
 		return colour;
 	}
 </script>
@@ -62,10 +63,10 @@
 		chrome: 'Chrome'
 	};
 	const BASE_NOTES: Record<Base, string> = {
-		obsidian: 'True black, with every card a shade above it. The darkest of the four.',
-		midnight: 'Near-black, with a trace of blue.',
-		graphite: 'The same gray as Chrome, darker throughout. Neutral rather than blue.',
-		chrome: 'A neutral gray with a cool cast, a few steps lighter. Reads as metal.'
+		obsidian: 'Pure black, with slightly lighter cards. The darkest of the four.',
+		midnight: 'Almost black, with a hint of blue. The default.',
+		graphite: 'A neutral gray, darker than Chrome.',
+		chrome: 'A cool, neutral gray. The lightest of the four.'
 	};
 	const ACCENT_LABELS: Record<Accent, string> = {
 		blue: 'Blue',
@@ -99,13 +100,13 @@
 
 	/* One line under each pairing, keyed by the pairing: Space Grotesk heads two of them. */
 	const PAIRING_NOTES: Record<string, string> = {
-		'archivo+instrument-sans': 'Tight and editorial. The pairing Sift ships with.',
-		'space-grotesk+inter': 'A distinctive display face over the most legible small text there is.',
-		'geist-mono+geist': 'Headings set in a monospace. Reads as a machine room.',
-		'manrope+public-sans': 'Rounded and geometric, over a plain workhorse.',
+		'archivo+instrument-sans': 'Clean and compact. The default.',
+		'space-grotesk+inter': 'A distinctive heading font with an easy-to-read text font.',
+		'geist-mono+geist': 'Monospace headings with a technical look.',
+		'manrope+public-sans': 'Rounded, geometric headings with a simple text font.',
 		'space-grotesk+dm-sans':
-			'The same headings over a softer, rounder text. Numbers take the heading face.',
-		'jetbrains-mono+sora': 'Square monospace headings over a wide, open sans. Reads as a terminal.'
+			'The same headings with a softer, rounder text font. Numbers use the heading font.',
+		'jetbrains-mono+sora': 'Square monospace headings with a wide text font.'
 	};
 	const pairingName = (one: Pairing) =>
 		`${MAIN_LABELS[one.display]} and ${SECOND_LABELS[one.body]}`;
@@ -127,7 +128,7 @@
 		try {
 			await work;
 		} catch (error) {
-			toasts.show("That setting couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save that setting", { tone: 'error', failure: error });
 		}
 	}
 	const chooseBase = (value: Base) => void saved(theme.set('base', value));
@@ -164,15 +165,14 @@
 	/* The sentence at the limit names the way to make room, rather than only saying no, and
 	   names the act rather than a pointer: the menu is a right-click on a desk and the three
 	   dots on a phone. */
-	const FULL =
-		'Ten colors are saved, which is the most Sift keeps. To save another, remove a saved color from its menu.';
+	const FULL = 'You can save up to ten colors. Remove one to save another.';
 
 	async function keepIt(): Promise<void> {
 		try {
 			const came = await theme.keep();
 			keepSaid = came === 'full' ? FULL : '';
 		} catch (error) {
-			toasts.show("That color couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save that color", { tone: 'error', failure: error });
 		}
 	}
 
@@ -187,7 +187,7 @@
 				action: { label: 'Undo', run: () => void saved(theme.keepAt(colour, at)) }
 			});
 		} catch (error) {
-			toasts.show("That color couldn't be removed", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't remove that color", { tone: 'error', failure: error });
 		}
 	}
 
@@ -414,7 +414,7 @@
 	</ChoiceGroup>
 
 	<div>
-		<LabelledRow label="Main" help="Choose the font for headings, numbers and anything set large.">
+		<LabelledRow label="Main" help="Choose the font for headings, numbers and other large text.">
 			<Select
 				label="Main font"
 				value={theme.faceDisplay}
@@ -433,7 +433,7 @@
 		<LabelledRow
 			id="appearance.theme_face_body"
 			label="Secondary"
-			help="Choose the font for everything you read, such as rows, help and buttons."
+			help="Choose the font for all other text."
 		>
 			<Select
 				label="Secondary font"

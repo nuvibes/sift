@@ -49,5 +49,5 @@
 
 <!-- A section that does not exist is the one thing drawn here. -->
 {#if !known}
-	<Empty scope="page" icon="settings">That address isn't a settings page.</Empty>
+	<Empty scope="page" icon="settings">Sift couldn't find that settings page.</Empty>
 {/if}

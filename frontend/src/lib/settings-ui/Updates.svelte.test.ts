@@ -229,7 +229,7 @@ describe('when an update is available', () => {
 		show(AVAILABLE);
 
 		expect(text()).toContain(
-			'Install the new version from the Sift app on the computer running Sift'
+			'Install the new version in the Sift app on the computer running Sift'
 		);
 		const labels = [...host.querySelectorAll('button')].map((b) => b.textContent?.toLowerCase());
 		for (const forbidden of ['update now', 'install', 'apply', 'restart', 'upgrade', 'copy']) {
@@ -243,7 +243,9 @@ describe('when an update is available', () => {
 
 		const labels = [...host.querySelectorAll('button')].map((b) => b.textContent ?? '');
 		expect(labels.some((label) => label.includes('Download and install Sift 1.5.0'))).toBe(true);
-		expect(text()).not.toContain('Install the new version from the Sift app');
+		expect(text()).not.toContain(
+			'Install the new version in the Sift app on the computer running Sift'
+		);
 	});
 
 	/* From ANOTHER computer, where the Sift app on the computer running Sift answers through the
@@ -336,14 +338,14 @@ describe('when nothing is known', () => {
 		show({ ...NOTHING_KNOWN, last_checked: Math.floor(Date.now() / 1000) - 7200 });
 
 		expect(text()).toContain('Last checked');
-		expect(text()).not.toContain("hasn't been able to check");
+		expect(text()).not.toContain("Sift couldn't check for updates.");
 	});
 
 	it('says so calmly and does not read as a failure', () => {
 		show(NOTHING_KNOWN);
 
-		expect(text()).toContain("hasn't been able to check");
-		expect(text()).toContain('Everything else works as normal');
+		expect(text()).toContain("Sift couldn't check for updates.");
+		expect(text()).toContain('Everything else still works');
 		// Nothing to install: no install section at all.
 		expect(text()).not.toContain('How to update');
 	});
@@ -397,7 +399,7 @@ describe('when the application and the library are different computers', () => {
 		show(NOTHING_KNOWN);
 
 		await settled(answer);
-		expect(text()).toContain('only this device');
+		expect(text()).toContain('Updating here only updates this device');
 	});
 
 	/* BOTH NUMBERS EVEN WHEN THEY AGREE, the case a comparison would get wrong. */
@@ -645,9 +647,7 @@ describe('a link to a row that is not drawn', () => {
 		}
 		said.mockClear();
 		await expect(revealSetting('notes-heading')).resolves.toBe(false);
-		expect(said).toHaveBeenCalledWith(
-			'Sift has no release notes to show yet. Press Check now to read the public list of releases.'
-		);
+		expect(said).toHaveBeenCalledWith('No release notes yet. Click Check now to get them.');
 		expect(said).not.toHaveBeenCalledWith(ROW_NOT_FOUND);
 	});
 });

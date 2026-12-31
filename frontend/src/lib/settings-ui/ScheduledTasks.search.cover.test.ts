@@ -4,8 +4,8 @@ import { COPY } from './ScheduledTasks.search';
 
 it('says when a run failed or was canceled, each apart from one that finished', () => {
 	expect(COPY.when.lastDryFailed('today')).toBe('Dry run failed today');
-	expect(COPY.when.last.partly('today')).toBe('Last finished today, with some work left');
-	expect(COPY.when.last.nothing_to_do('today')).toBe('Last ran today, with nothing to do');
+	expect(COPY.when.last.partly('today')).toBe('Last finished today, with some files left');
+	expect(COPY.when.last.nothing_to_do('today')).toBe('Last ran today. Nothing to do');
 	expect(COPY.when.last.no_longer_applies('today')).toBe('Last run no longer needed today');
 	expect(COPY.when.last.canceled('today')).toBe('Last run canceled today');
 	expect(COPY.when.last.failed('today')).toBe('Last run failed today');

@@ -122,7 +122,7 @@ it('reads the file chosen in the desktop file dialog, with no box to type in', a
 	for (let turn = 0; turn < 4; turn++) await tick();
 	flushSync();
 	expect(host.querySelector('input#stash-path')).toBeNull();
-	expect(host.textContent).toContain('Nothing chosen yet');
+	expect(host.textContent).toContain('No file chosen yet');
 
 	const choose = [...host.querySelectorAll('button')].find((one) =>
 		one.textContent?.includes('Choose')
@@ -186,7 +186,7 @@ it('chooses the database file in the chooser, never a folder, and grants a folde
 	await settle();
 	press('Use this file');
 	await settle();
-	expect(document.body.textContent).toContain('Choose a file first');
+	expect(document.body.textContent).toContain('No file');
 	expect(calls.post).not.toHaveBeenCalled();
 
 	(document.querySelector('.file') as HTMLButtonElement).click();
@@ -497,7 +497,7 @@ it('offers the pictures with the press, and asks for the blobs folder only when 
 	flushSync();
 
 	expect(host.textContent).toContain(
-		'Use the pictures Stash kept on 1,200 People and 150 Sites as covers'
+		"Use Stash's pictures as covers for 1,200 People and 150 Sites that don't have one yet"
 	);
 	// Offered as the folder beside the database, shown chosen rather than in a box to type in.
 	const folder = host.querySelector('#stash-blobs') as HTMLElement;
@@ -528,7 +528,9 @@ it('links each kind Stash attached to nothing to its own wall, filtered to exact
 	for (let turn = 0; turn < 4; turn++) await tick();
 	flushSync();
 
-	expect(host.textContent).toContain('12 People and 40 Tags had no files in Stash.');
+	expect(host.textContent).toContain(
+		'Import your People, Sites, Tags, ratings and markers from Stash.'
+	);
 	const links = [...host.querySelectorAll('a[data-unattached]')].map((one) => [
 		one.textContent,
 		one.getAttribute('href')

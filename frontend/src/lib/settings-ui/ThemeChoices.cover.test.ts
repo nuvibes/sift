@@ -117,7 +117,7 @@ describe('an accent', () => {
 
 		expect(theme.accent).toBe(before);
 		expect(accent('Green').getAttribute('aria-checked')).toBe('false');
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("That setting couldn't be saved", {
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't save that setting", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -173,7 +173,7 @@ describe('saving a color', () => {
 
 		await pressButton('Save this color');
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("That color couldn't be saved", {
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't save that color", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -230,7 +230,7 @@ describe('a saved color', () => {
 		await settle();
 
 		expect(kept()).toEqual(ROW);
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("That color couldn't be removed", {
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't remove that color", {
 			tone: 'error',
 			failure: expect.anything()
 		});

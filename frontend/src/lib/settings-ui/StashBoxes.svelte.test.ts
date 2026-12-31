@@ -130,7 +130,7 @@ it('promises, in its own words, that nothing here is written to a stash-box', as
 	// separated by a newline and two tabs on screen and by one space to a reader.
 	const said = (screen.textContent ?? '').replace(/\s+/g, ' ');
 	expect(said).toContain('only reads from a stash-box');
-	expect(said).toContain('Nothing here is saved to your library');
+	expect(said).toContain("It doesn't save anything to your library");
 });
 
 it('folds Add a stash-box once there is one, and draws it open while there is none', async () => {
@@ -141,7 +141,7 @@ it('folds Add a stash-box once there is one, and draws it open while there is no
 	expect(fold, 'the form is folded under its name').toBeTruthy();
 	expect(fold?.hasAttribute('open')).toBe(false);
 	// The promise about the key stays with the form it is about.
-	expect(fold?.textContent).toContain('never shows it again');
+	expect(fold?.textContent).toContain('Sift encrypts it.');
 
 	screen.remove();
 	screen = await shown([]);

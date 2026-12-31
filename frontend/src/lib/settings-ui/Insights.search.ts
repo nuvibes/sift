@@ -14,16 +14,16 @@ export const COPY = {
 	lede: 'Look back on a day, week, month or year in a few cards.',
 	recaps: {
 		heading: 'Recaps',
-		help: 'Choose which recaps Sift creates, and keep the ones you already have when you turn one off.'
+		help: "Choose which recaps Sift creates. Turning one off doesn't delete your existing recaps."
 	},
 	history: {
 		label: 'Pause or clear your history',
-		help: 'Pause or clear the history that Insights and recaps are counted from.',
+		help: 'Pause or clear the history that Insights and recaps use.',
 		link: 'Privacy and Security'
 	},
 	pictures: {
 		label: 'Folder for saved recap cards',
-		help: 'Choose the folder your saved recap cards go to, which is also the folder for your screenshots.',
+		help: 'Choose where Sift saves recap cards. This is also your screenshots folder.',
 		link: 'Save screenshots to'
 	}
 } as const;

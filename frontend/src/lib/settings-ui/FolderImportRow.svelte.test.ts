@@ -254,7 +254,7 @@ it('cancels the task from the row, and says what a cancel keeps', async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
 	await chooseInTheApp(host);
-	expect(host.textContent).toContain('Canceling keeps every face already imported.');
+	expect(host.textContent).toContain('If you cancel it, Sift keeps the faces it already imported.');
 
 	pressOf(host).click();
 	await settle();
@@ -263,9 +263,7 @@ it('cancels the task from the row, and says what a cancel keeps', async () => {
 	rows = [row('canceled')];
 	await vi.advanceTimersByTimeAsync(2100);
 	await settle();
-	expect(host.textContent).toContain(
-		'Import canceled. The faces imported before it stopped are kept.'
-	);
+	expect(host.textContent).toContain('Import canceled. Sift keeps the faces it already imported.');
 });
 
 it("shows a refused folder in the server's words and follows nothing", async () => {
@@ -295,7 +293,9 @@ it('opens the folders Sift has in a browser, with a way to send a folder from th
 	expect(calls.post).not.toHaveBeenCalled();
 	expect(document.body.textContent).toContain('Folders already in Sift');
 	expect(document.body.querySelector('input[webkitdirectory]')).not.toBeNull();
-	expect(document.body.textContent).toContain('every photo is sent first');
+	expect(document.body.textContent).toContain(
+		'This takes longer, because Sift uploads every photo first'
+	);
 });
 
 it('sends a folder from this device as its files alone, each with its path under the folder', async () => {
@@ -318,8 +318,8 @@ it('sends a folder from this device as its files alone, each with its path under
 });
 
 it('says a failed task in its own words and a cap in the words the server chose', () => {
-	expect(endedWith({ state: 'failed', note: null, error: 'Import the folder in parts.' })).toBe(
-		'Import the folder in parts.'
+	expect(endedWith({ state: 'failed', note: null, error: 'Import it in smaller parts.' })).toBe(
+		'Import it in smaller parts.'
 	);
 	expect(endedWith({ state: 'done', note: 'Kept 1 face from 1 person.', error: null })).toBe(
 		'Kept 1 face from 1 person.'
@@ -397,10 +397,10 @@ it("says it is reading the folder once the device's dialog gives focus back, and
 	input.click();
 	window.dispatchEvent(new Event('focus'));
 	await settle();
-	expect(host.querySelector('p.status')?.textContent).toBe('Reading the folder\u2026');
+	expect(host.querySelector('p.status')?.textContent).toBe('Loading the folder\u2026');
 	// The list's own line, that Sift has no folders, stays with the list; the reading is said by
 	// the press that began it.
-	expect(sheetSays()).toEqual([NO_FOLDERS_YET, 'Reading the folder\u2026']);
+	expect(sheetSays()).toEqual([NO_FOLDERS_YET, 'Loading the folder\u2026']);
 
 	// A dialog closed with Cancel says so with a cancel event: nothing is being read any more.
 	input.click();
@@ -419,5 +419,5 @@ it('says a refused cancel in words that point to Activity', async () => {
 	pressOf(host).click();
 	await settle();
 
-	expect(host.textContent).toContain("Couldn't cancel the import. Cancel it in Activity.");
+	expect(host.textContent).toContain("Sift couldn't cancel the import. Cancel it in Activity.");
 });

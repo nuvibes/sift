@@ -5,40 +5,41 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	name: 'Download tools',
-	help: 'See which programs Sift downloads with, and the version of each one.',
+	help: 'See the version of each program Sift uses to download files.',
 	/** What each tool is for, keyed by the server's key so a tool added later still draws. */
 	purpose: {
-		ffmpeg: "Joins a video's picture and sound, and generates every preview.",
+		ffmpeg: "Combines a video's picture and sound, and generates previews.",
 		'yt-dlp': 'Downloads videos from most Sites.',
-		'gallery-dl': 'Downloads galleries of photos.',
+		'gallery-dl': 'Downloads photo galleries.',
 		'js-runtime':
-			"yt-dlp uses this engine to get through some Sites' checks. Without an engine, YouTube offers fewer formats."
+			'Helps yt-dlp download from Sites that check for bots. Without it, YouTube has fewer formats.'
 	} as Record<string, string>,
-	shipped: 'Shipped with Sift.',
+	shipped: 'Included with Sift.',
 	missing: 'Not found on the computer running Sift.',
 	devicesOwn:
-		"Sift didn't find its own copy, so it uses the one already on the computer running Sift.",
+		"Sift couldn't find its own copy, so it's using the one installed on the computer running Sift.",
 	engine: 'JavaScript engine',
 	noneFound: 'None found',
 	notResponding: 'Not responding',
 	check: 'Check',
 	checkLabel: 'Check for a newer yt-dlp',
 	checkHelp:
-		'See whether a newer yt-dlp is out, which is often what fixes downloads that stopped working.',
-	checkMore: 'Sift only looks when you choose Check.',
-	cannotAsk: "Couldn't check the tools.",
-	cannotCheck: "Couldn't check. Try again in a moment.",
-	unreachable: "Couldn't reach yt-dlp's release list. Try again later.",
+		'Check for a new version of yt-dlp. Updating it often fixes downloads that stopped working.',
+	checkMore: 'Sift only checks when you click Check.',
+	cannotAsk: "Sift couldn't check the tools.",
+	cannotCheck: "Sift couldn't check. Try again in a moment.",
+	unreachable: "Sift couldn't connect to yt-dlp's release list. Try again later.",
 	/** When the proxy is what kept the list out, by the server's reason. */
 	proxy: {
 		proxy_unreachable:
-			"Couldn't reach yt-dlp's release list, because the proxy the computer running Sift is set to use didn't answer. Check the proxy settings on the computer running Sift.",
+			"Sift couldn't connect to yt-dlp's release list because the proxy didn't respond. Check the proxy settings on the computer running Sift.",
 		proxy_sign_in:
-			"Couldn't reach yt-dlp's release list, because the proxy the computer running Sift is set to use asks for a sign-in. Write the name and password into the HTTPS_PROXY address, or ask whoever runs the network.",
+			"Sift couldn't connect to yt-dlp's release list because the proxy needs a sign-in. Add the username and password to the HTTPS_PROXY address, or ask whoever manages your network.",
 		proxy_refused:
-			"Couldn't reach yt-dlp's release list, because the proxy the computer running Sift is set to use didn't let the connection through. Check the proxy settings on the computer running Sift."
+			"Sift couldn't connect to yt-dlp's release list because the proxy blocked it. Check the proxy settings on the computer running Sift."
 	},
-	newer: (version: string) => `yt-dlp ${version} is out, and comes with the next Sift update.`,
+	newer: (version: string) =>
+		`yt-dlp ${version} is available, and comes with the next Sift update.`,
 	newest: (version: string) => `This is the newest yt-dlp (${version}).`
 } as const;
 

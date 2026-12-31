@@ -41,10 +41,9 @@
 	const MORE = {
 		pictures: 'Import pictures from Stash',
 		picturesHelp: (list: string) =>
-			`Use the pictures Stash kept on ${list} as covers, wherever there's no cover yet.`,
+			`Use Stash's pictures as covers for ${list} that don't have one yet.`,
 		blobs: "Stash's blobs folder",
-		blobsHelp:
-			'Choose the folder where Stash keeps some of its pictures as files, so Sift can import those pictures too.',
+		blobsHelp: 'Choose the folder where Stash saves pictures, so Sift can import them too.',
 		blobsPickerTitle: "Choose Stash's blobs folder",
 		blobsPickerHelp: 'Open the folder where Stash keeps its pictures, then press Use this folder.',
 		groups: (count: number) =>
@@ -56,7 +55,7 @@
 				? '1 file that remembers where you left off'
 				: `${counted(count)} files that remember where you left off`,
 		unattached: (list: string, one: boolean) =>
-			`${list} had no files in Stash. ${one ? 'It' : 'They'} came with favorites, ratings and stash-box links, so you can review the list and delete what you don't want:`,
+			`${list} ${one ? "doesn't" : "don't"} have any files in Stash. ${one ? 'It has' : 'They have'} Favorites, ratings or stash-box links, so review the list and delete what you don't want:`,
 		review: { people: 'People', sites: 'Sites', tags: 'Tags' },
 		/* One of each kind, for a count of one. */
 		reviewOne: { people: 'person', sites: 'Site', tags: 'Tag' }

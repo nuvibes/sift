@@ -84,11 +84,11 @@
 
 {#snippet page()}
 	{#if failed}
-		<Problem {failure} message="Couldn't load the list. Go back and open the list again." />
+		<Problem {failure} message="Sift couldn't load the list. Go back and open the list again." />
 	{:else if items === null}
 		<Loading><RowSkeleton edges ends={['press']} /></Loading>
 	{:else if items.length === 0}
-		<Empty scope="block">Nothing is left on this list.</Empty>
+		<Empty scope="block">This list is empty.</Empty>
 	{:else}
 		<DataRows items={few.of(items)} key={(one: ListedOne) => one.key} label={title} edges>
 			{#snippet row(one: ListedOne)}

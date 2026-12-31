@@ -102,7 +102,7 @@ for (const width of [2286, 420]) {
 }
 
 for (const [section, key, said] of [
-	['backup', 'backup.folder', "Sift's own folder"],
+	['backup', 'backup.folder', 'Default folder'],
 	['general', 'general.new_library_folder', 'In the libraries folder']
 ]) {
 	test(`with no folder chosen, the ${section} row says where it is, whole`, async ({ page }) => {

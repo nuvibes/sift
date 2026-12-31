@@ -38,7 +38,9 @@ it('asks for the password while the saved keys are locked, and tells the pane on
 	expect(document.querySelector('[id="sites.unlock"]')?.textContent).toContain(
 		'Unlock your saved keys, cookies and tunnels'
 	);
-	expect(document.querySelector('.lede')?.textContent).toContain('nothing was lost');
+	expect(document.querySelector('.lede')?.textContent).toContain(
+		'are locked because Sift restarted'
+	);
 
 	const box = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 	box.value = 'pebble-7';

@@ -2,13 +2,13 @@
 	/** The words this block writes itself. Each row is named by its switch's own label. */
 	export const COPY = {
 		heading: 'Recognition',
-		help: 'See whether face recognition, Smart Search and watermark reading are on, each linked to its own page.',
+		help: 'See whether facial recognition, Smart Search and watermark recognition are on.',
 		on: 'On',
 		off: 'Off',
 		open: (pane: string) => `Open ${pane} settings`,
 		models: 'Download the models in',
 		device: 'Choose another device in',
-		failed: "These switches couldn't be loaded. Reload the page to try again."
+		failed: "Sift couldn't load these switches. Reload the page to try again."
 	} as const;
 </script>
 

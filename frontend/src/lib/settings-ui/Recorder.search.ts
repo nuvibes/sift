@@ -7,22 +7,22 @@ const ran = (runs: number) => `${counted(runs)} ${runs === 1 ? 'run' : 'runs'}`;
 
 export const COPY = {
 	heading: 'Record something slow',
-	help: 'Press Start, do the slow thing anywhere in Sift, then press Stop to see what held it up.',
-	otherDevice: "If it was slow on another device, start the recording in that device's browser.",
+	help: 'Find out why something is slow. Click Start, do what was slow, then click Stop.',
+	otherDevice: "If it was slow on another device, record in that device's browser.",
 	startLabel: 'Start a recording',
 	start: 'Start',
 	stop: 'Stop',
 	recording: 'Recording',
 	/* The mark in the top bar while a recording runs, read as "Recording — Stop". */
 	markLabel: 'Stop the recording',
-	endsByItself: 'The recording ends by itself after 5 minutes.',
+	endsByItself: 'The recording stops automatically after 5 minutes.',
 	elsewhere:
-		'Another browser started this recording, so stopping here saves what Sift recorded but nothing from that browser.',
-	cannotLoad: "Couldn't load the recorder.",
-	cannotStart: "Couldn't start or stop the recording. Try again.",
+		"Another browser started this recording. If you stop it here, it won't include details from that browser.",
+	cannotLoad: "Sift couldn't load the recorder.",
+	cannotStart: "Sift couldn't start or stop the recording. Try again.",
 	verdict: 'What was slow',
-	explained: (percent: number) => `What was recorded explains ${percent}% of the wait.`,
-	share: (percent: number) => `${percent}% of the wait`,
+	explained: (percent: number) => `The recording explains ${percent}% of the delay.`,
+	share: (percent: number) => `${percent}% of the delay`,
 	sameTime: 'At the same time',
 	open: {
 		tasks: 'Open the task settings',
@@ -46,15 +46,15 @@ export const COPY = {
 	load: 'CPU while recording',
 	loadHelp: 'Each bar is a few seconds of the recording.',
 	sift: 'Sift',
-	others: 'Other programs',
+	others: 'Other apps',
 	system: 'The system',
 	kept: 'Earlier recordings',
 	/** One earlier recording's Show, named for a screen reader by when it was taken. */
 	showOne: (when: string) => `Show the recording of ${when}`,
 	save: 'Save as a file',
 	fileName: 'sift-recording.json',
-	saved: "Saved to your browser's downloads.",
-	cannotSave: "Couldn't save the recording. Try again."
+	saved: 'Saved to your downloads folder.',
+	cannotSave: "Sift couldn't save the recording. Try again."
 } as const;
 
 /** Where the verdict is drawn: what Stop in the top bar opens. */

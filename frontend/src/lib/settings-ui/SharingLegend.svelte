@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	/** Said once on Appearance: inside the legend's fold for an admin, on its own for a guest. */
 	export const TILE_SIZE_NOTE =
-		'At the smallest tile size, Sift leaves off the marks along the top whatever you choose, so small tiles stay readable.';
+		"The smallest tiles don't show the icons at the top, so they stay easy to read.";
 </script>
 
 <script lang="ts">
@@ -17,29 +17,29 @@
 	const CASES: { mark: Mark; note: string }[] = [
 		{
 			mark: markFor({ shared: true, shared_here: true }, ON_A_FILE)!,
-			note: 'Solid: set on this file only. Open Sharing on the file to change it.'
+			note: "Solid: shared on this file only. To change it, open the file's sharing."
 		},
 		{
 			mark: markFor({ restricted: true, restricted_here: true }, ON_A_FILE)!,
-			note: 'Solid: set on this file only. Restricting the file overrides sharing set on a folder, tag or Collection that holds the file.'
+			note: 'Solid: restricted on this file only. This overrides sharing on any folder, Tag or Collection the file is in.'
 		},
 		{
 			mark: markFor({ shared: true, restricted: true, shared_here: true }, ON_A_FILE)!,
-			note: 'Shared with one guest and restricted from another. Open Sharing to see which guest is which.'
+			note: "Shared with one guest and restricted for another. Open the file's sharing to see who."
 		},
 		{
 			mark: markFor({ shared: true }, ON_A_FILE)!,
-			note: 'Outlined: set on something the file is in, like a folder, tag or Collection. Change the sharing there, where a folder or tag shows the solid mark in its own row.'
+			note: 'Outlined: shared through something the file is in, such as a folder, Tag or Collection. Change the sharing there.'
 		},
 		{
 			mark: markFor({ restricted: true }, ON_A_FILE)!,
-			note: 'Outlined: something this file is in is restricted, not the file itself.'
+			note: 'Outlined: restricted through something the file is in, not on the file itself.'
 		}
 	];
 </script>
 
 <!-- Who sees the marks stays in view; what each means, and when they're left off, is folded. -->
-<p class="note foot">Only you see these marks. A guest never sees who anything is shared with.</p>
+<p class="note foot">Only you can see these icons. Guests can't see who anything is shared with.</p>
 
 <MoreAbout>
 	<p class="note tile-size">{TILE_SIZE_NOTE}</p>
@@ -70,8 +70,7 @@
 			<span class="words">
 				<span class="what">{HIDDEN_WORDS}</span>
 				<span class="note">
-					Appears only where a hidden file is shown, on the Hidden screen or anywhere once you
-					unlock Hidden.
+					Only shows on hidden files, on the Hidden page or after you unlock Hidden.
 				</span>
 			</span>
 		</li>

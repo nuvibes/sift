@@ -32,11 +32,11 @@
 	<SettingGroup
 		id="general.links_open_in"
 		heading="Links"
-		help="Open links to other websites in your own browser, with your extensions."
+		help="Links to other websites open in your own browser, with your extensions."
 	>
 		<LabelledRow
 			label={LINKS_OPEN_IN.name}
-			help="Choose a browser for Sift's links only, where Default browser is the one Windows opens links with."
+			help="Choose a browser for links from Sift. Default browser uses the one you chose in Windows."
 		>
 			<Select
 				label={LINKS_OPEN_IN.name}

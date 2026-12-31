@@ -4,18 +4,17 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	name: 'Supported Sites',
-	help: 'See which Sites Sift can download from, and which of those Sites need cookies.',
-	lede: 'Paste a link from any of these Sites, and Sift adds the file to its Site, and to the username when the link names one. Links from other Sites may still download.',
+	help: 'See which Sites you can download from, and which ones need cookies.',
+	lede: "When you download a file from any of these Sites, Sift automatically files it under its Site and creates one if it doesn't already exist. Links from other Sites may still work.",
 	supported: 'Supported',
 	supportedSays: 'Tested and working.',
 	routing: 'Routing only',
-	routingSays:
-		'Not officially supported, but usually works. Requests go through a tunnel you added, to get past regional blocks.',
+	routingSays: 'Not officially supported, but usually works using a tunnel.',
 	single: 'One link at a time',
-	singleSays: 'Partly supported. A single link works, but not a whole profile or channel.',
-	requiredSays: 'Nothing downloads until cookies are added.',
-	partialSays: 'Public files download without cookies, and other files need cookies.',
-	notNeededSays: 'Everything downloads without cookies.',
+	singleSays: 'You can download single links, but not a whole profile or channel.',
+	requiredSays: 'You need to add cookies to download anything.',
+	partialSays: 'You can download public files without cookies, but other files need them.',
+	notNeededSays: 'You can download everything without cookies.',
 	unreachable: "Couldn't reach Sift. Check that it's still running.",
 	/* What Show N more counts under the table. */
 	noun: 'Sites',

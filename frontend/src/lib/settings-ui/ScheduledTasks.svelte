@@ -121,7 +121,6 @@
 				id="tasks.quiet-hours"
 				label={COPY.quiet.heading}
 				help={COPY.quiet.help}
-				disclosure={COPY.quiet.more}
 				foot={quietNow || taskList.view?.awake_now ? quietState : undefined}
 			>
 				<div class="quiet-hours">

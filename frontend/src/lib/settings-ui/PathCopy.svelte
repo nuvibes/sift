@@ -30,7 +30,7 @@
 
 	async function copy(): Promise<void> {
 		if (await copyText(path())) toasts.show('Settings path copied');
-		else toasts.show("Couldn't copy the settings path", { tone: 'error' });
+		else toasts.show("Sift couldn't copy the settings path", { tone: 'error' });
 	}
 </script>
 

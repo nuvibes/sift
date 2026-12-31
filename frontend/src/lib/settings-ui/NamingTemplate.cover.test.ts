@@ -151,7 +151,7 @@ describe('the download folder', () => {
 		[
 			'when it was added and is still not in the library',
 			null,
-			"Sift added that folder but couldn't find it in your library. Choose the folder from the list instead."
+			"Sift added that folder but couldn't select it. Choose it from the list instead."
 		]
 	])('says why a chosen folder could not be used, %s', async (_when, refusal, sentence) => {
 		window.sift = { chooseFolder: async () => 'D:\\Grabs' } as unknown as typeof window.sift;

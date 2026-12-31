@@ -77,14 +77,14 @@
 		try {
 			const refused = await vault.setPin(newPin, pinPassword);
 			if (refused === 'wrong-password') pinError = "That password isn't correct.";
-			else if (refused === 'not-a-pin') pinError = 'A PIN is 6 digits.';
+			else if (refused === 'not-a-pin') pinError = 'A PIN needs 6 digits.';
 			else {
 				pinPassword = '';
 				newPin = '';
 				toasts.show('PIN saved', { tone: 'success' });
 			}
 		} catch (error) {
-			pinError = faultOr(error, "The PIN couldn't be saved.");
+			pinError = faultOr(error, "Sift couldn't save the PIN.");
 		} finally {
 			savingPin = false;
 		}
@@ -105,7 +105,7 @@
 			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && (error.status === 409 || error.status === 429))
 				nameError = error.detail ?? "That username can't be used.";
-			else nameError = faultOr(error, "The username couldn't be saved.");
+			else nameError = faultOr(error, "Sift couldn't save the username.");
 		} finally {
 			renaming = false;
 		}
@@ -139,7 +139,7 @@
 				// The policy sentence is written for the person to act on, so it is shown as-is.
 				newError = error.detail ?? "That password doesn't meet the requirements.";
 			} else {
-				toasts.show(saveProblem(error, "The password couldn't be changed"), {
+				toasts.show(saveProblem(error, "Sift couldn't change the password"), {
 					tone: 'error',
 					failure: error
 				});
@@ -254,7 +254,7 @@
 	<FormCard onsubmit={savePin}>
 		<FieldRow
 			label="Your password"
-			help="Enter your password, so no one can change your PIN from a screen you left signed in."
+			help="Enter your password, so nobody else can change your PIN if you leave Sift open."
 		>
 			{#snippet control({ id, describedBy })}
 				<TextInput

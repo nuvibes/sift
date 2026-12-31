@@ -5,16 +5,16 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	name: 'Sift data',
-	help: "Move Sift's own data, not your media, to a larger or faster drive, with Sift unavailable during the move.",
+	help: "Move Sift's own data, not your media, to a larger or faster drive. Sift becomes unavailable during the move.",
 	library: {
 		label: 'Your library',
 		help: (folder: string) =>
-			`Back up this folder, which holds the database and everything that can't be generated again. ${folder}`
+			`Sift's database. Back up this folder, because Sift can't generate its contents again. ${folder}`
 	},
 	generated: {
 		label: 'Generated files',
 		help: (folder: string) =>
-			`Thumbnails, hover previews and converted copies, which Sift generates again if they're deleted, losing no file. ${folder}`
+			`Thumbnails, hover previews and transcoded copies. If you delete this folder, Sift generates them again. ${folder}`
 	},
 	move: 'Move both folders',
 	/* In place of a size not measured yet. */
@@ -22,27 +22,29 @@ export const COPY = {
 	moving: 'Moving Sift data',
 	moved: 'Sift is using the new folder',
 	/* Said when a search or a link lands on either block from a browser, which draws neither. */
-	inTheApp: 'Set where Sift keeps its data and where saved files go in the Sift app.',
+	inTheApp: 'Use the Sift app to choose where Sift keeps its data and saves files to.',
 	/* The two folders of the computer running Sift, from another computer. */
 	server: {
 		help: (machine: string | null) =>
-			`Move Sift's own data, not your media, to another drive on ${machine ?? 'the computer running Sift'}, with Sift unavailable during the move.`,
+			`Move Sift's own data, not your media, to another drive on ${machine ?? 'the computer running Sift'}. Sift becomes unavailable during the move.`,
 		title: 'Move Sift data',
-		pickerHelp: 'Open an empty folder on the computer running Sift, then move both folders there.',
+		pickerHelp:
+			'Open an empty folder on the computer running Sift, then click Move both folders here.',
 		here: 'Move both folders here',
 		moving: (machine: string | null) =>
-			`Sift is moving its data on ${machine ?? 'the computer running it'}. Sift opens again once both folders are copied.`,
+			`Moving Sift's data on ${machine ?? 'the computer running it'}. Sift opens again when it's done.`,
 		lastFailed: (reason: string | null) =>
 			reason === null ? "The last move didn't finish." : `The last move didn't finish. ${reason}`,
-		cannot: "Sift didn't get the request to move its data. Check your connection, then try again.",
-		slow: "Sift hasn't come back yet. A large library takes a while to copy. Reload this page in a few minutes."
+		cannot:
+			"Sift didn't receive the request to move its data. Check your connection, then try again.",
+		slow: 'Sift is still moving its data, which can take a while for a large library. Reload this page in a few minutes.'
 	},
 	saveFolder: {
 		name: 'Saved files',
-		lede: "Choose where a file goes when you press Ctrl+S or Save to device, so Sift doesn't ask each time.",
+		lede: 'Choose where Sift saves files when you press Ctrl+S or use Save to device.',
 		label: 'Save files to',
-		help: 'Save to your Downloads folder unless you choose another, remembered on this device only.',
-		disclosure: 'If the folder no longer exists, files go to Downloads instead.',
+		help: 'The default is your Downloads folder. This only applies to this device.',
+		disclosure: "If this folder doesn't exist anymore, Sift uses your Downloads folder.",
 		choose: 'Choose',
 		reset: 'Reset to Downloads'
 	}

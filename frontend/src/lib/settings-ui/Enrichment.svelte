@@ -216,7 +216,7 @@
 	{#if loading}
 		<Loading><RowSkeleton look="setting" rows={12} /></Loading>
 	{:else if loadFailed}
-		<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="Sift couldn't load these settings. Reload the page to try again." />
 	{:else}
 		<RecognitionPane
 			id="stash-boxes.status"
@@ -256,9 +256,9 @@
 					-->
 					<PresetGroup
 						heading="Stash-box fields"
-						help="Choose what Sift does when a stash-box has a value for a field."
+						help="Choose what Sift does with each detail from a stash-box."
 						label="For every field"
-						masterHelp="Set every field below to the same choice."
+						masterHelp="Use the same setting for every detail."
 						options={strategies}
 						{shared}
 						onchoose={(next) => void saveAll(next)}

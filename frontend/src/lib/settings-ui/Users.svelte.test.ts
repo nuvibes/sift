@@ -117,7 +117,7 @@ describe('what the screen says about a new guest', () => {
 		await show([ADMIN]);
 
 		expect(text()).toContain('first password');
-		expect(text()).toContain('a guest can change the password later only if');
+		expect(text()).toContain('they can only');
 	});
 
 	it('says plainly that no email is involved', async () => {
@@ -125,7 +125,7 @@ describe('what the screen says about a new guest', () => {
 		// wait for the guest to receive one.
 		await show([ADMIN]);
 
-		expect(text()).toContain('no email');
+		expect(text()).toContain("sift doesn't send emails");
 	});
 
 	it('says a guest sees nothing until something is shared', async () => {
@@ -133,8 +133,7 @@ describe('what the screen says about a new guest', () => {
 		 * gives that person access to nothing whatsoever. */
 		await show([ADMIN]);
 
-		expect(text()).toContain('nothing');
-		expect(text()).toContain('share');
+		expect(text()).toContain("they can't see anything until you share it with them");
 	});
 
 	it('says, where a guest is created, what people using the same guest do to each other', async () => {
@@ -164,7 +163,7 @@ describe('the list', () => {
 		 * for. */
 		await show([ADMIN, GUEST]);
 
-		expect(text()).toContain('signs them out of every browser');
+		expect(text()).toContain('turning off sign-in also signs the guest out everywhere immediately');
 	});
 
 	it('keeps a blocked user visible rather than hiding it', async () => {
@@ -243,7 +242,7 @@ describe('when the users cannot be loaded', () => {
 		await tick();
 		flushSync();
 
-		expect(text()).toContain("couldn't be loaded");
+		expect(text()).toContain("couldn't load these users");
 		expect(text()).not.toContain('no guests yet');
 	});
 });
@@ -294,9 +293,11 @@ describe('signing a guest out, and inviting them', () => {
 		await until(() => text().includes('/invite#tok123'));
 
 		expect(text()).toContain(`${window.location.origin.toLowerCase()}/invite#tok123`);
-		expect(text()).toContain('works once, for a week');
+		expect(text().replace(/\s+/g, ' ')).toContain('it works once and expires after a week');
 		expect(text().replace(/\s+/g, ' ')).toContain('send it privately');
-		expect(text().replace(/\s+/g, ' ')).toContain('only opens on this network');
+		expect(text().replace(/\s+/g, ' ')).toContain(
+			"you haven't set a public address in privacy and security, so this link only works on your own network"
+		);
 		expect(mocks.post).toHaveBeenCalledWith('/auth/users/u2/invite');
 	});
 });

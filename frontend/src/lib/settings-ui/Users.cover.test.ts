@@ -144,7 +144,7 @@ describe('an act that does not go through', () => {
 		await settle();
 
 		expect(mocks.post).toHaveBeenCalledExactlyOnceWith('/auth/users/u2/sign-out');
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Couldn't sign wren out", {
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't sign wren out", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -156,7 +156,7 @@ describe('an act that does not go through', () => {
 
 		await choose('Create invite link');
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Couldn't create a link for wren", {
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't create a link for wren", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -173,7 +173,7 @@ describe('an act that does not go through', () => {
 		cancel?.click();
 		await settle();
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Couldn't cancel the link for wren", {
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't cancel the link for wren", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -197,7 +197,7 @@ describe('an act that does not go through', () => {
 		expect(mocks.post).toHaveBeenCalledExactlyOnceWith('/auth/users/u2/username', {
 			body: { username: 'marsh wren' }
 		});
-		expect(form.textContent).toContain("The username couldn't be saved.");
+		expect(form.textContent).toContain("Sift couldn't save the username.");
 		expect(box.value).toBe('marsh wren');
 	});
 
@@ -210,7 +210,7 @@ describe('an act that does not go through', () => {
 
 		await submit('New password');
 
-		expect(host.textContent).toContain("The new password couldn't be saved.");
+		expect(host.textContent).toContain("Sift couldn't save the new password.");
 		expect(field('New password').getAttribute('aria-invalid')).toBe('true');
 	});
 });
@@ -233,7 +233,7 @@ it('puts a password reset away with Cancel, sending nothing, and opens it empty 
 
 it.each([
 	[true, 'Link copied', 'success'],
-	[false, "Couldn't copy the link. Select the link and copy it yourself.", 'error']
+	[false, "Sift couldn't copy the link. Select it and copy it yourself.", 'error']
 ])('copies the whole invite link, copied: %s', async (copied, sentence, tone) => {
 	mocks.copyText.mockResolvedValue(copied);
 	mocks.post.mockResolvedValue({ token: 'tok123', expires_at: 0 });

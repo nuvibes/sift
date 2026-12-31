@@ -164,13 +164,15 @@ describe('the Optimize row', () => {
 
 	it('says what the database is now when a run freed nothing, a grown file included', async () => {
 		ran.optimized = { freed: 0, now: 1_062_264_784 };
-		expect(await note()).toMatch(/^Nothing freed\. The database is now 1\.\d+ GB\.$/);
+		expect(await note()).toMatch(
+			/^There wasn't any space to free up\. The database is 1\.\d+ GB\.$/
+		);
 	});
 
 	it('says what was freed and what the database is now', async () => {
 		ran.optimized = { freed: 59_000_000, now: 1_003_000_000 };
 		expect(await note()).toMatch(
-			/^Freed \d+(\.\d+)? MB\. The database is now \d+(\.\d+)? (MB|GB)\.$/
+			/^Freed up \d+(\.\d+)? MB\. The database is now \d+(\.\d+)? (MB|GB)\.$/
 		);
 	});
 });
@@ -209,7 +211,7 @@ describe('the rows that delete', () => {
 			(one) => one.querySelector('.name')?.textContent === 'Aged pictures'
 		);
 		expect(aged?.querySelector('.note')?.textContent?.trim()).toMatch(
-			/^7 pictures, as counted .+\. Count again to delete\.$/
+			/^7 pictures, counted .+\. Count again to delete\.$/
 		);
 		expect(aged?.querySelector('button')?.disabled).toBe(true);
 	});
@@ -266,8 +268,12 @@ describe('the rows that delete', () => {
 			'More about this'
 		]);
 		expect(folds[0].closest('[id="quarantine.keep_days"]')).not.toBeNull();
-		expect(folds[0].textContent).toContain('kept until you set a number of days. Once you choose');
-		expect(folds[0].textContent).toContain('once a day, during quiet hours.');
+		expect(folds[0].textContent).toContain(
+			'More about this Quarantined files are kept until you set a number of days'
+		);
+		expect(folds[0].textContent).toContain(
+			'After you choose a number of days, Sift deletes older quarantined files once a day during quiet hours.'
+		);
 		expect(document.body.textContent).not.toContain('Every copy saved to a device');
 	});
 });
@@ -305,7 +311,7 @@ describe('a row whose entries were in library folders', () => {
 		flushSync();
 		await vi.waitFor(() =>
 			expect(document.querySelector('[role="alertdialog"] .consequence')?.textContent).toBe(
-				'69,770 entries are deleted permanently. Their tags go with them.'
+				'This permanently deletes 69,770 entries. Their tags go with them.'
 			)
 		);
 		const folded = document.querySelector('[role="alertdialog"] details');
@@ -339,7 +345,7 @@ describe('a row whose entries were in library folders', () => {
 			'one.mp4',
 			'two.mp4'
 		]);
-		expect(wordsOn(dialog)).toContain('1 more is in Hidden and not named here.');
+		expect(wordsOn(dialog)).toContain("1 more is hidden, so its name doesn't");
 	});
 
 	it('says to unlock Hidden where no file can be named while Hidden is locked', async () => {
@@ -357,7 +363,7 @@ describe('a row whose entries were in library folders', () => {
 		row()?.querySelector<HTMLButtonElement>('button')?.click();
 		await vi.waitFor(() =>
 			expect(wordsOn(document.querySelector('[role="alertdialog"]')!)).toContain(
-				"Unlock Hidden to see the files' names here, because Sift can't tell what was in Hidden once its folder is gone."
+				"Unlock Hidden to see the files' names here. Sift can't tell what was hidden after its folder is gone."
 			)
 		);
 		expect(document.querySelector('[role="alertdialog"] details.each')).toBeNull();
@@ -377,7 +383,7 @@ describe('a row whose entries were in library folders', () => {
 		row()?.querySelector<HTMLButtonElement>('button')?.click();
 		await vi.waitFor(() =>
 			expect(document.querySelector('[role="alertdialog"] .consequence')?.textContent).toBe(
-				'The entry for one.mp4 is deleted permanently. Their tags go with them.'
+				'This permanently deletes the entry for one.mp4. Their tags go with them.'
 			)
 		);
 	});

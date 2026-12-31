@@ -104,7 +104,7 @@ describe('failed sign-ins', () => {
 		await draw(told([{ at: AN_HOUR, tries: 3 }]), '5');
 		const when = onRecord(AN_HOUR, { inline: true });
 		expect(host.textContent).toContain(
-			`3 came from outside your network in the hour starting ${when}.`
+			`3 came from outside your network in the hour after ${when}.`
 		);
 		expect(host.querySelector('details')).toBeNull();
 	});

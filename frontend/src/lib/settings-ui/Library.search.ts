@@ -4,34 +4,32 @@ import { allNamed, type ToastPiece } from '$lib/components/common/toast-pieces';
 import type { Searchable } from './search';
 
 /** The sentence under the Folders title. */
-export const FOLDERS_LEDE =
-	"Choose which folders of photos and videos Sift imports, and scan, change or remove the ones you've added.";
+export const FOLDERS_LEDE = 'Choose which folders containing your media Sift imports from.';
 
 export const COPY = {
 	name: 'Change location',
-	help: 'Tell Sift where your library folders are after you copy them to another drive, keeping your tags, ratings and People.',
-	lede: "Change a library folder's location when you move its files to another drive or NAS, so Sift keeps their tags, ratings and People. Copy the files to the new location yourself first, because Sift doesn't copy, move or delete any file.",
-	more: "Copy with any tool, keeping the files' dates if the tool can. Keep the old copy until Sift has scanned the new location.",
+	help: "Update a library folder's location after you copy it to another drive. Your files keep their Tags, ratings and People.",
+	lede: "Change a library folder's location when you move its files to another drive or NAS so Sift keeps their Tags, ratings and People. Copy the files to the new location first. Sift doesn't move them.",
+	more: 'You can use any app to copy the files. Keep their original dates if you can. Keep the old copy until Sift scans the new location.',
 	oldPlace: 'Old location',
 	oldHelp:
-		'Where Sift looks for the files now. To change several library folders together, choose the folder that holds them all.',
+		'The folder Sift uses now. To change several library folders at the same time, choose the folder that contains all of them.',
 	newPlace: 'New location',
-	newHelp:
-		'Where the copy of your library folders is. Every library folder keeps its own location inside this folder.',
+	newHelp: 'The folder that contains your copied library folders.',
 	choose: 'Choose\u2026',
 	notChosen: 'Not chosen yet',
-	pickNew: "Press folders until you're in the one that holds the copy of your files.",
+	pickNew: "Select folders until you're in the one that holds the copy of your files.",
 	useNew: 'Use this folder',
 	find: 'Show library folders',
-	none: "There's no library folder in the old location.",
+	none: "There aren't any library folders in the old location.",
 	check: 'Check the new location',
 	checking: 'Checking the new location',
 	listed: (folders: number, files: number) =>
 		`${folders.toLocaleString()} ${folders === 1 ? 'folder' : 'folders'} and ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} found so far`,
-	opening: "Opening a few files to check they're the same ones",
+	opening: 'Opening a few files to make sure they match',
 	cancel: 'Stop checking',
 	close: 'Cancel',
-	goOn: 'Go on without the missing files',
+	goOn: 'Continue without the missing files',
 	change: 'Change location',
 	/** Each folder by name, more than two folded behind the first. */
 	changed: (folders: readonly (string | ToastPiece)[]): ToastPiece[] => [

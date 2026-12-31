@@ -216,7 +216,7 @@ it('lists the server libraries with the open one marked and an older one said so
 
 	expect(get).toHaveBeenCalledWith('/libraries');
 	expect(said()).toContain('Work');
-	expect(said()).toContain('Created by an older Sift');
+	expect(said()).toContain('From an older version of Sift');
 	// The open library's own row: marked as open right now, its Open button off.
 	expect(button('Open', 0).disabled).toBe(true);
 });
@@ -280,7 +280,7 @@ it('opens a library by the id the server handed out, then follows the server to 
 	expect(post).toHaveBeenCalledWith('/libraries/open', {
 		body: { library: 'id-work', upgrade: false }
 	});
-	expect(said()).toContain('Sift is starting on Work');
+	expect(said()).toContain('Starting Sift on Work');
 	await vi.advanceTimersByTimeAsync(600);
 	await settle();
 	expect(wentTo).toEqual(['/']);
@@ -294,8 +294,8 @@ it('says the library is being checked first when the server says an update will 
 	button('Open', 1).click();
 	await settle();
 
-	expect(said()).toContain('Sift is checking Work after an update');
-	expect(said()).not.toContain('Sift is starting on Work');
+	expect(said()).toContain('Checking Work after an update\u2026');
+	expect(said()).not.toContain('Starting Sift on Work');
 });
 
 it('says it is still switching when no new run of the server answers within the limit', async () => {
@@ -306,7 +306,7 @@ it('says it is still switching when no new run of the server answers within the 
 
 	button('Open', 1).click();
 	await settle();
-	expect(said()).toContain('Sift is starting on Work');
+	expect(said()).toContain('Starting Sift on Work');
 
 	await vi.advanceTimersByTimeAsync(91_000);
 	await settle();
@@ -334,7 +334,9 @@ it('asks about an older library before anything is sent, and sends the agreement
 	button('Open', 2).click();
 	await settle();
 	expect(post).not.toHaveBeenCalled();
-	expect(said()).toContain('so opening it here upgrades the library');
+	expect(said()).toContain(
+		"Opening it here upgrades it permanently, so older versions can't open it"
+	);
 
 	button('Open and upgrade').click();
 	await settle();
@@ -418,7 +420,7 @@ it('turns everything off, and says why, where nothing would start the server aga
 	get.mockResolvedValue({ ...structuredClone(SERVER), can_switch: false });
 	await draw();
 
-	expect(said()).toContain('started by hand');
+	expect(said()).toContain("Sift can't restart itself");
 	expect(button('Open', 1).disabled).toBe(true);
 	expect(button('Create and open').disabled).toBe(true);
 });
@@ -513,9 +515,9 @@ it('duplicates by NAME, with the pictures as asked, and stays on this library', 
 	button('Duplicate\u2026').click();
 	await settle();
 	expect(said()).toContain(
-		'12 GB. Leave the pictures out to save space, and Sift generates them again'
+		'Leave these out to save space. Sift generates them again in the copy, which takes hours'
 	);
-	expect(said()).toContain('The copy uses the same folders of files.');
+	expect(said()).toContain('Both libraries use the same folders.');
 
 	type(host.querySelector<HTMLInputElement>('#switcher-duplicate-name')!, ' Trial ');
 	host.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
@@ -543,10 +545,8 @@ it('says the pictures are measuring until the server has their size, reading aga
 	await draw();
 	button('Duplicate\u{2026}').click();
 	await settle();
-	expect(said()).toContain(`(${PANE.measuring}). Leave the pictures out to save space`);
-	expect(said(), 'the room is read immediately').toContain(
-		'free on the drive your libraries are on'
-	);
+	expect(said()).toContain(`(${PANE.measuring}). Leave these out to save space`);
+	expect(said(), 'the room is read immediately').toContain('free on the drive with your libraries');
 	const asked = () => get.mock.calls.filter(([url]) => url === '/libraries/duplicate').length;
 	expect(asked()).toBe(1);
 
@@ -557,7 +557,7 @@ it('says the pictures are measuring until the server has their size, reading aga
 	plan = PLAN;
 	await vi.advanceTimersByTimeAsync(1_000);
 	await settle();
-	expect(said()).toContain('12 GB. Leave the pictures out');
+	expect(said()).toContain('Leave these out');
 	expect(said()).not.toContain(PANE.measuring);
 	await vi.advanceTimersByTimeAsync(3_000);
 	expect(asked(), 'measured: no more reads').toBe(3);

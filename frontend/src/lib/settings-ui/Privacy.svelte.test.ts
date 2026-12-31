@@ -132,7 +132,11 @@ describe('signing everyone out', () => {
 	});
 
 	it('says both things it does before it does them', () => {
-		expect(COPY.everyone.consequence).toContain('Everyone but this browser is signed out');
-		expect(COPY.everyone.consequence).toContain("invite links that haven't been used stop working");
+		expect(COPY.everyone.consequence).toContain(
+			'This signs out everyone except this browser, including you on your other devices'
+		);
+		expect(COPY.everyone.consequence).toContain(
+			'It also cancels unused invite links and locks Hidden everywhere'
+		);
 	});
 });

@@ -56,7 +56,7 @@ it('says a path that could not be copied', async () => {
 	press();
 
 	await vi.waitFor(() =>
-		expect(toasts.show).toHaveBeenCalledExactlyOnceWith("Couldn't copy the settings path", {
+		expect(toasts.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't copy the settings path", {
 			tone: 'error'
 		})
 	);

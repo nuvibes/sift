@@ -39,15 +39,17 @@ async function lineFor(saved: string[]): Promise<string> {
 	flushSync();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(words(host)).toContain('Cookies are saved for');
+		expect(words(host)).toContain('You have cookies saved for');
 	});
 	return words(host);
 }
 
 it('names the one Site with cookies', async () => {
-	expect(await lineFor(['sunhollow'])).toContain('Cookies are saved for Sunhollow.');
+	expect(await lineFor(['sunhollow'])).toContain('You have cookies saved for Sunhollow.');
 });
 
 it('counts the Sites when several have cookies', async () => {
-	expect(await lineFor(['sunhollow', 'tidewater'])).toContain('Cookies are saved for 2 Sites.');
+	expect(await lineFor(['sunhollow', 'tidewater'])).toContain(
+		'You have cookies saved for 2 Sites.'
+	);
 });

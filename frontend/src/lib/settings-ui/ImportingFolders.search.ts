@@ -6,17 +6,16 @@ import { allNamed, type ToastPiece } from '$lib/components/common/toast-pieces';
 
 export const COPY = {
 	name: 'Folder-specific import settings',
-	help: "Give one library folder its own import settings, such as no previews for a folder you'll soon empty.",
+	help: 'Assign folder specific import settings.',
 	heading: 'Folder-specific import settings',
-	intro:
-		'Give a library folder its own import settings when it needs something different from the rest. For example, skip previews in a scratch folder, or recognize faces in one folder and not in another.',
+	intro: 'Assign folder specific import settings.',
 	pageHelp:
-		'A setting left on Default uses your choice under Import tasks, in Settings > Tasks and Activity.',
+		'Folders set to Default use your settings from Import tasks in Settings > Tasks and Activity.',
 	follow: 'Default',
 	on: 'On',
 	off: 'Off',
 	follows: 'Default',
-	none: 'No library folders yet. Each folder you add is listed here, so you can give it its own settings.',
+	none: 'No library folders yet.',
 	/** The settings a folder answers for itself: "On: Hover previews. Off: Read songs." */
 	own: (on: readonly string[], off: readonly string[]) =>
 		[on.length ? `On: ${on.join(', ')}.` : '', off.length ? `Off: ${off.join(', ')}.` : '']
@@ -29,7 +28,7 @@ export const COPY = {
 		help: (n: number | null) =>
 			n === 0
 				? 'Every library folder uses the settings above.'
-				: 'Give one library folder its own import settings, in Settings > Folders.',
+				: 'Assign folder specific import settings in Settings > Folders.',
 		answering: (folders: readonly ToastPiece[]): ToastPiece[] => [
 			...allNamed(folders),
 			{ text: folders.length === 1 ? ' has its own settings.' : ' have their own settings.' }

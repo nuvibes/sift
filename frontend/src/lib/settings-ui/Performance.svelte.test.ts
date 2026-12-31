@@ -368,7 +368,7 @@ describe('is Sift keeping up', () => {
 		await show(QUIET);
 
 		expect(block()?.querySelector('h2')?.textContent).toContain('Is Sift keeping up?');
-		expect(verdict()).toBe('Yes. Sift has answered straight away since it started.');
+		expect(verdict()).toBe("Yes. Sift hasn't frozen or slowed down since it started.");
 		expect(block()?.querySelectorAll('.verdict.bad')).toHaveLength(0);
 	});
 
@@ -380,7 +380,7 @@ describe('is Sift keeping up', () => {
 		});
 
 		expect(verdict()).toBe(
-			'Not always. Since it started, Sift stopped responding 4 times, and the longest pause was 1.8 seconds.'
+			'Not always. Sift has frozen 4 times since it started, for up to 1.8 seconds.'
 		);
 		// History, not a fault happening now: the sentence is not marked.
 		expect(block()?.querySelectorAll('.verdict.bad')).toHaveLength(0);
@@ -389,11 +389,11 @@ describe('is Sift keeping up', () => {
 	it("leaves the benchmark's own stalls out of the count and says how many it caused", async () => {
 		fetchSelfTest.mockResolvedValue({ ...MEASURED, held_while_measuring: 21 });
 		await show({ ...QUIET, loop: { worstLagSeconds: 3.6, heldCount: 52 } });
-		await vi.waitFor(() => expect(verdict()).toContain("aren't counted"));
+		await vi.waitFor(() => expect(verdict()).toContain('during the benchmark on purpose'));
 
 		expect(verdict()).toBe(
-			'Not always. Since it started, Sift stopped responding 31 times, and the longest pause was 3.6 seconds. ' +
-				"Sift fell behind 21 times during the benchmark, which is how the benchmark measures, so those waits aren't counted."
+			'Not always. Sift has frozen 31 times since it started, for up to 3.6 seconds. ' +
+				"Sift slowed down 21 times during the benchmark on purpose, so this doesn't include it."
 		);
 	});
 
@@ -404,7 +404,9 @@ describe('is Sift keeping up', () => {
 			database: { ...QUIET.database!, worstWaitSeconds: 8.4, fullCount: 1 }
 		});
 
-		expect(verdict()).toContain('screens waited for the database 1 time');
+		expect(verdict()).toContain(
+			'Pages have had to wait for the database 1 time since Sift started, for up to 8.4 seconds'
+		);
 		expect(verdict()).toContain('8.4 seconds');
 	});
 
@@ -416,18 +418,18 @@ describe('is Sift keeping up', () => {
 		});
 
 		expect(verdict()).toBe(
-			'Not right now. Video and file work has been waiting 1.9 seconds for a free worker, so video may stutter.'
+			'Not right now. Video and file tasks have been waiting for 1.9 seconds, so videos may stutter.'
 		);
 		expect(block()?.querySelectorAll('.verdict.bad')).toHaveLength(1);
-		expect(block()?.textContent).toContain('lower the numbers under Concurrency.');
+		expect(block()?.textContent).toContain(
+			'To free up the computer running Sift, lower the numbers in Concurrency.'
+		);
 	});
 
 	it('says a backed-up queue is slow screens, right now', async () => {
 		await show({ ...QUIET, queue: { worstSeconds: 9.7, latestSeconds: 2.4, overCount: 51 } });
 
-		expect(verdict()).toBe(
-			'Not right now. Sift is 2.4 seconds behind with its work, so screens are slow to load.'
-		);
+		expect(verdict()).toBe('Not right now. Sift is 2.4 seconds behind, so pages load slowly.');
 	});
 
 	it('draws one row per reading behind Details, each with its longest, times and now', async () => {
@@ -440,7 +442,7 @@ describe('is Sift keeping up', () => {
 		expect(details?.tagName).toBe('DETAILS');
 		// The one fold, not a disclosure drawn by hand.
 		expect(details?.classList.contains('fold')).toBe(true);
-		expect(details?.querySelector('summary')?.textContent).toBe('The readings behind this answer');
+		expect(details?.querySelector('summary')?.textContent).toBe('See the details');
 		const cells = [...(row('threads')?.querySelectorAll('th, td') ?? [])].map((one) =>
 			one.textContent?.trim()
 		);
@@ -523,7 +525,7 @@ describe('is Sift keeping up', () => {
 		expect(host.querySelector('[data-testid="sweeping"]')?.textContent).toContain(
 			'duplicate fingerprints'
 		);
-		expect(block()?.textContent).toContain('Screens share 16 database connections');
+		expect(block()?.textContent).toContain('Screens reading the database');
 	});
 });
 
@@ -662,7 +664,7 @@ describe('testing this machine', () => {
 		});
 
 		expect(panel()?.querySelector('[data-testid="self-test-unmeasured"]')?.textContent).toContain(
-			"needs the benchmark's results"
+			'The benchmark runs when you add your first folder.'
 		);
 	});
 
@@ -876,7 +878,7 @@ describe('testing this machine', () => {
 
 		const said = panel()?.querySelector('[data-testid="self-test-rounds"]')?.textContent ?? '';
 		expect(said).not.toContain('Round 6');
-		expect(said).toContain('Encoding rounds done: 5 of up to 5');
+		expect(said).toContain('Finished 5 of up to 5 encoding rounds');
 		/* The bar is full and stays full: the ladder is over, not the run. */
 		const bar = panel()?.querySelector(
 			'[role="progressbar"][aria-label="Benchmarking the computer running Sift"]'
@@ -918,7 +920,7 @@ describe('testing this machine', () => {
 
 		const said = panel()?.querySelector('[data-testid="self-test-rounds"]')?.textContent ?? '';
 		expect(said).not.toContain('Round 4');
-		expect(said).toContain('Encoding rounds done: 3 of up to 5');
+		expect(said).toContain('Finished 3 of up to 5 encoding rounds');
 	});
 
 	/* The rounds' bar and count are the encoding stage's own: past it the run names the stage it is
@@ -944,7 +946,7 @@ describe('testing this machine', () => {
 		const at = (testid: string) =>
 			panel()?.querySelector(`[data-testid="${testid}"]`)?.textContent?.trim();
 		const left = () => panel()?.querySelector('[data-testid="benchmark-left"]')?.textContent;
-		expect(at('self-test-step')).toBe('Timing each installed model\u2026');
+		expect(at('self-test-step')).toBe('Testing the speed of each model\u2026');
 		expect(at('self-test-rounds'), 'the ended stage still counts its rounds').toBeUndefined();
 		expect(panel()?.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
 		expect(panel()?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe(
@@ -964,7 +966,7 @@ describe('testing this machine', () => {
 			progress: { ...progress, levels: [rung(1), rung(2), rung(4), rung(8), rung(16, false)] }
 		});
 		expect(at('self-test-rounds')).toBe(
-			'Encoding rounds done: 5 of up to 6. One more round tries a number between the two quickest.'
+			'Finished 5 of up to 6 encoding rounds. One more round tests a number between the two fastest.'
 		);
 		expect(at('self-test-step')).toBeUndefined();
 		expect(left()?.trim()).toBe('Under a minute left.');
@@ -1021,7 +1023,7 @@ describe('testing this machine', () => {
 
 		await withTest({ ...MEASURED, stands_from: 1_790_000_000 } as Said);
 		expect(stands()).toBe(
-			`The last benchmark didn't get enough usable readings, so Sift kept the result from ${dayOf(1_790_000_000)}. For a new result, close other programs and run the benchmark again.`
+			`The last benchmark's results weren't accurate enough, so Sift kept the ones from ${dayOf(1_790_000_000)}. Close your other apps and run it again.`
 		);
 		expect(panel()?.querySelector('[data-testid="self-test-suggested"]')).not.toBeNull();
 		await withTest({ ...MEASURED, stands_from: 1_790_000_000, running: true } as Said);
@@ -1039,7 +1041,7 @@ describe('testing this machine', () => {
 		await withTest({ ...MEASURED, whole_seconds: 224, whole_timed: true });
 		const about = panel()?.querySelector('[id="performance.benchmark"] details');
 		expect(about?.textContent).toContain(
-			'The last benchmark took 4 min, and a benchmark never takes more than 10 minutes.'
+			'The last benchmark took 4 min. It never takes more than 10 minutes, and uses most of the computer running Sift.'
 		);
 		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')?.textContent).toBe(
 			COPY.measure.quiet
@@ -1048,7 +1050,7 @@ describe('testing this machine', () => {
 		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')).toBeNull();
 		await withTest({ ...MEASURED, whole_seconds: 600, whole_timed: false });
 		expect(panel()?.textContent).toContain(
-			'The benchmark takes up to 10 minutes and keeps the computer running Sift busy'
+			'The benchmark takes up to 10 minutes, and uses most of the computer running Sift'
 		);
 	});
 
@@ -1180,12 +1182,8 @@ describe('testing this machine', () => {
 	});
 
 	it('counts the measured numbers in use beside one that is not', () => {
-		expect(COPY.measure.matched(1)).toBe(
-			'Sift already uses the other number the benchmark measured.'
-		);
-		expect(COPY.measure.matched(3)).toBe(
-			'Sift already uses the other 3 numbers the benchmark measured.'
-		);
+		expect(COPY.measure.matched(1)).toBe("Sift already uses the benchmark's other result.");
+		expect(COPY.measure.matched(3)).toBe("Sift already uses the benchmark's other 3 results.");
 	});
 
 	/* Every measured number in one of three places, by whose number is in use. */
@@ -1276,7 +1274,7 @@ describe('testing this machine', () => {
 		});
 
 		expect(panel()?.querySelector('[data-testid="self-test-failed"]')?.textContent).toContain(
-			'Sift keeps the numbers it was using'
+			'Sift keeps your current numbers'
 		);
 	});
 
@@ -1433,7 +1431,7 @@ describe('testing this machine', () => {
 		} as unknown as SelfTest);
 
 		const reads = said(panel()?.querySelector('[data-testid="self-test-share-reads"]'));
-		expect(reads).toContain('Sift uses 2 simultaneous reads on every share');
+		expect(reads).toContain('Sift reads 2 files at the same time from every network share');
 		expect(reads).toContain('reading is the slow part');
 		const [onShare, onDrive] = drives();
 		expect(said(onShare.querySelector('[data-testid="storage-glance"]'))).toContain(
@@ -1552,12 +1550,12 @@ describe('testing this machine', () => {
 		const line = panel()?.querySelector('[data-testid="self-test-disturbed"]');
 		expect(line?.closest('details')).toBeNull();
 		expect(line?.textContent).toBe(
-			'Faces at 4 at the same time was measured while other programs were busy. That reading may be off.'
+			'Faces at 4 at the same time was measured while other programs were busy. That result may be inaccurate.'
 		);
 
 		await withTest({ ...MEASURED, notes: [busy, `${busy} `], warnings: [busy, `${busy} `] });
 		expect(panel()?.querySelector('[data-testid="self-test-disturbed"]')?.textContent).toBe(
-			'2 readings may be off because other programs were busy. To see which, open What the benchmark measured.'
+			'2 results may be inaccurate because other apps were busy. Open What the benchmark measured to see which ones.'
 		);
 		expect(panel()?.querySelectorAll('details [data-testid="self-test-note"]')).toHaveLength(2);
 	});
@@ -1565,7 +1563,7 @@ describe('testing this machine', () => {
 	it.each([
 		[
 			true,
-			"runs by itself once Sift has nothing else to do and nobody's using the computer running Sift"
+			"The full benchmark runs automatically when Sift doesn't have other tasks and nobody is using the computer running Sift"
 		],
 		[false, "The full benchmark hasn't run yet."]
 	])(
@@ -1573,7 +1571,9 @@ describe('testing this machine', () => {
 		async (due, said) => {
 			const whole = () => panel()?.querySelector('[data-testid="self-test-whole"]')?.textContent;
 			await withTest({ ...MEASURED, whole_to_come: true, whole_due: due });
-			expect(whole()).toContain('This is a first measure');
+			expect(whole()).toContain(
+				'Sift ran a short benchmark so it could start importing your first folder'
+			);
 			expect(whole()).toContain(said);
 
 			await withTest({ ...MEASURED, running: true, whole_to_come: true });

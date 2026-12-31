@@ -4,7 +4,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'Choose how Sift looks to you, with every background and accent color checked for legibility.'
+	lede: 'Choose how Sift looks, including its colors, fonts and sidebar.'
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

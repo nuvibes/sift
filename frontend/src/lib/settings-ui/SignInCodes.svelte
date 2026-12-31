@@ -68,7 +68,7 @@
 		try {
 			offer = await api.post<CodeOffer>('/auth/codes/offer', { body: { password } });
 		} catch (error) {
-			passwordError = refusal(error, "Sign-in codes couldn't be set up.");
+			passwordError = refusal(error, "Sift couldn't set up sign-in codes.");
 		} finally {
 			working = false;
 		}
@@ -88,7 +88,7 @@
 			password = '';
 			code = '';
 		} catch (error) {
-			codeError = refusal(error, "Sign-in codes couldn't be turned on.");
+			codeError = refusal(error, "Sift couldn't turn on sign-in codes.");
 		} finally {
 			working = false;
 		}
@@ -112,7 +112,7 @@
 		toasts.show(
 			copied
 				? 'Backup codes copied'
-				: "Couldn't copy the backup codes. Write the codes down instead.",
+				: "Sift couldn't copy the backup codes. Write them down instead.",
 			{
 				tone: copied ? 'success' : 'error'
 			}
@@ -141,7 +141,7 @@
 			toasts.show('Sign-in codes turned off', { tone: 'success' });
 			await load();
 		} catch (error) {
-			passwordError = refusal(error, "Sign-in codes couldn't be turned off.");
+			passwordError = refusal(error, "Sift couldn't turn off sign-in codes.");
 		} finally {
 			working = false;
 		}
@@ -154,7 +154,7 @@
 
 <SettingGroup id="profile.codes" heading={CODES.name} help={backup ? CODES.backup : lede}>
 	{#if loadFailed}
-		<Problem {failure} message="Sign-in codes couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="Sift couldn't load sign-in codes. Reload the page to try again." />
 	{:else if backup}
 		<ol class="backup" aria-label="Backup codes">
 			{#each backup as one (one)}<li>{one}</li>{/each}
@@ -167,12 +167,12 @@
 	{:else if codes?.on}
 		<FactRow
 			label={CODES.left}
-			help="Use each backup code once, instead of a code from your app."
+			help="You can use each backup code once instead of a code from your app."
 			fact={String(codes.backup_codes_left)}
 		/>
 		{#if codes.backup_codes_left <= FEW_LEFT}
 			<Note tone="caution">
-				Few backup codes are left. Turn sign-in codes off and on again to get a new set.
+				You're running out of backup codes. Turn sign-in codes off and on again to get new ones.
 			</Note>
 		{/if}
 		<FormCard onsubmit={turnOff}>
@@ -204,9 +204,12 @@
 					icon="content_copy"
 					onclick={async () => {
 						const copied = await copyText(offer?.typed ?? '');
-						toasts.show(copied ? 'Key copied' : "Couldn't copy the key. Type the key instead.", {
-							tone: copied ? 'success' : 'error'
-						});
+						toasts.show(
+							copied ? 'Key copied' : "Sift couldn't copy the key. Type the key instead.",
+							{
+								tone: copied ? 'success' : 'error'
+							}
+						);
 					}}
 				>
 					Copy key

@@ -152,7 +152,9 @@ it('draws the table it is handed, then quiet hours as one row saying the range',
 	expect(quiet?.textContent).toContain('11 PM to 7 AM');
 	expect(quiet!.compareDocumentPosition(table!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
 	expect(quiet?.textContent).toContain('Quiet hours are on now');
-	expect(quiet?.textContent).toContain('The computer running Sift is being kept awake');
+	expect(quiet?.textContent).toContain(
+		'Sift is keeping the computer running it awake for tasks during quiet hours'
+	);
 	// The two times are the row's page, not rows on the pane.
 	expect(host.querySelector('[id="tasks.quiet_from"]')).toBeNull();
 });
@@ -217,7 +219,7 @@ it('says it could not read the tasks rather than that nothing runs', async () =>
 	const { default: ScheduledTasks } = await import('./ScheduledTasks.svelte');
 	drawn = svelte.mount(ScheduledTasks, { target: host }) as Record<string, unknown>;
 	svelte.flushSync();
-	await vi.waitFor(() => expect(host.textContent).toContain("Couldn't load the tasks"));
+	await vi.waitFor(() => expect(host.textContent).toContain("Sift couldn't load the tasks"));
 });
 
 it("never draws a task's When as a plain row, for upkeep the list leaves out", async () => {

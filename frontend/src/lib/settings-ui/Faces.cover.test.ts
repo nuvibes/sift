@@ -118,7 +118,7 @@ async function draw(enabled: boolean, state: Record<string, unknown> = {}): Prom
 		{
 			name: 'Identify',
 			settings: [
-				entry('faces.enabled', { label: 'Recognize faces in your library', value: enabled }),
+				entry('faces.enabled', { label: 'Use facial recognition', value: enabled }),
 				entry('faces.effort', {
 					label: 'How thorough',
 					value: 'balanced',
@@ -171,13 +171,13 @@ it('rings where the switch is instead while recognition is off', async () => {
 it('follows the jobs as they run, keeping what it shows when a read fails', async () => {
 	await draw(true);
 	const said = () => host.textContent?.replace(/\s+/g, ' ') ?? '';
-	expect(said()).not.toContain('measured by the previous model');
+	expect(said()).not.toContain('faces from the previous model');
 
 	mocks.faceSettings.mockResolvedValue(feature({ measured_by_another_model: 7 }));
 	jobChanges.changed();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(said()).toContain('7 files still have faces measured by the previous model');
+		expect(said()).toContain('7 files still have faces from the previous model');
 	});
 
 	const reads = mocks.faceSettings.mock.calls.length;
@@ -187,7 +187,7 @@ it('follows the jobs as they run, keeping what it shows when a read fails', asyn
 		timeout: 5000
 	});
 	await settle();
-	expect(said()).toContain('7 files still have faces measured by the previous model');
+	expect(said()).toContain('7 files still have faces from the previous model');
 });
 
 it('saves how thorough the scans are from the pane itself', async () => {

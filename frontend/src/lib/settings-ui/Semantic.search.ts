@@ -20,64 +20,63 @@ export const DELETE_INDEX = {
 /** The words the pane writes itself: the status line, the page one level in, and what the
  * download and a stopped run say. */
 export const COPY = {
-	lede: "Find files by describing what's in them, and choose how Sift describes your files.",
+	lede: 'Find files using natural language descriptions.',
 	status: {
 		off: 'Turned off.',
 		offKept:
-			'Turned off. The descriptions Sift created are kept, so you can turn Smart Search back on without waiting.',
-		notReady: "On, but the models aren't downloaded yet.",
-		ready: (device: string) => `Ready. Running on ${device}.`,
+			'Off. Sift keeps the files it already processed, so you can turn Smart Search on again at any time.',
+		notReady: "On, but you haven't downloaded the models yet.",
+		ready: (device: string) => `Ready. Using ${device}.`,
 		checking: STILL_CHECKING,
 		counts: (described: number, waiting: number, unread = 0) =>
-			`${described.toLocaleString()} ${described === 1 ? 'file' : 'files'} described, ${waiting.toLocaleString()} not described yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`
+			`${described.toLocaleString()} ${described === 1 ? 'file' : 'files'} processed, ${waiting.toLocaleString()} remaining${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`
 	},
 	more: {
 		label: 'More settings',
-		help: 'Choose what Smart Search runs on, or download the models again.',
+		help: 'Choose the device Smart Search uses, or download the models again.',
 		action: 'Edit'
 	},
 	models: {
 		heading: 'Models',
-		help: 'Download the models this feature needs, once, from their publisher.',
+		help: 'Download the Smart Search models. You only need to do this once.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
 		again: 'Download the models again',
 		/** The press beside that row: the row already names what it downloads. */
 		againPress: 'Download',
-		againHelp: 'Download the models again only if a file is damaged.',
-		size: 'The download is a few hundred megabytes. You can leave this screen and follow or cancel the download in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',
+		againHelp: 'Only do this if a file is damaged.',
+		size: 'The download is a few hundred megabytes. You can leave this page, and follow or cancel it in Activity. If you cancel it, it continues from where it stopped the next time.',
 		couldNotStart:
-			"Couldn't start the download. Check that the computer running Sift is connected to the internet."
+			"Sift couldn't start the download. Check that the computer running Sift is connected to the internet."
 	},
 	previous: (count: number) =>
-		`${count.toLocaleString()} of your files were described by the previous model and are left out of Smart Search until Sift describes them again.`,
+		`${count.toLocaleString()} of your files use the previous model. You can't find them with Smart Search until Sift processes them again.`,
 	stopped: (left: number) =>
-		`${filesSaid(left)} ${left === 1 ? "wasn't" : "weren't"} described. Turning Smart Search off cancels the queued work, and turning Smart Search back on doesn't resume the work.`,
-	stoppedHow: 'To describe the rest, press Run now beside Describe files for Smart Search in',
+		`${filesSaid(left)} ${left === 1 ? "wasn't" : "weren't"} processed. If you turn Smart Search off, Sift cancels the tasks in the queue. Turning it on again doesn't resume them.`,
+	stoppedHow: 'To process the rest, use Run now beside Process files for Smart Search in',
 	stoppedWhere: 'Tasks',
-	leave: 'Describing runs in the background, so you can leave this screen.',
+	leave: 'Sift processes your files in the background, so you can leave this page.',
 	switchOver: {
 		label: 'New Smart Search models',
 		start: 'Describe again',
 		now: 'Switch now',
 		more: 'More for the new models',
-		onHold:
-			'Describing with the new models is on hold because its tasks were canceled. Press Describe again to continue.',
+		onHold: 'You canceled the tasks for the new models. Click Describe again to continue.',
 		nowSays:
-			"Smart Search uses the new models from now on. The old descriptions are deleted, so there's no going back.",
-		nowMore:
-			"Smart Search can't find the files the new models haven't described yet, until Sift describes them.",
+			"Smart Search changes to the new models now and deletes the old index. You can't undo this.",
+		nowMore: "Smart Search can't find files that the new models haven't processed yet.",
 		stop: 'Stop and delete',
 		stopHelp:
-			'Sift stops describing and deletes the descriptions the new models created. Smart Search keeps the models it uses now.',
+			'Sift stops processing files with the new models and deletes their index. Smart Search keeps its current models.',
 		bar: 'Describing with the new models',
-		couldNotStart: "Couldn't start describing with the new models. Try again in a moment.",
-		couldNotSwitch: "Couldn't switch to the new models. Try again in a moment.",
-		couldNotStop: "Couldn't stop describing with the new models. Try again in a moment."
+		couldNotStart:
+			"Sift couldn't start processing files with the new models. Try again in a moment.",
+		couldNotSwitch: "Sift couldn't change to the new models. Try again in a moment.",
+		couldNotStop: "Sift couldn't stop processing files with the new models. Try again in a moment."
 	},
 	forget: {
-		help: 'Delete every description Sift created, which means every file has to be described again to use Smart Search.',
+		help: 'Delete the Smart Search index. Sift will need to process your files again before you can use Smart Search.',
 		action: 'Delete index'
 	}
 } as const;
@@ -110,10 +109,10 @@ export function semanticStatusLine(
  * where it has a pace to go by. */
 export function switchOffer(offer: SemanticSwitch): string {
 	const gain =
-		`The new models show the picture you mean first ${offer.found_first_after}% of the time, ` +
-		`compared with ${offer.found_first_now}% for the models this library uses now.`;
+		`The new models show the picture you're looking for first ${offer.found_first_after}% of the time, ` +
+		`compared with ${offer.found_first_now}% for your current models.`;
 	const how =
-		'Sift describes every file again in the background while Smart Search keeps working as it does now, then switches.';
+		"Sift processes your files again in the background. Smart Search keeps working, and changes to the new models when it's done.";
 	const costs: string[] = [];
 	const download = offer.download_bytes > 0 ? size(offer.download_bytes) : null;
 	if (download) costs.push(`It downloads ${download} of models`);
@@ -163,20 +162,20 @@ const OR_SWITCH = 'or Switch now to use the new models anyway.';
 
 /** Files tried with the new models and not described: Sift never switches past them by itself.
  * One file is named in front of it. */
-export const HELD_BACK_ONE = `couldn't be described with the new models, and may be on a drive that isn't connected. Press Describe again to try the file again, ${OR_SWITCH}`;
+export const HELD_BACK_ONE = `couldn't be processed with the new models. It may be on a drive that isn't connected. Click Describe again to try again, ${OR_SWITCH}`;
 
 export function switchHeldBack(files: number): string {
-	return `${filesSaid(files)} couldn't be described with the new models, and may be on a drive that isn't connected. Press Describe again to try them again, ${OR_SWITCH}`;
+	return `${filesSaid(files)} couldn't be processed with the new models. They may be on a drive that isn't connected. Click Describe again to try again, ${OR_SWITCH}`;
 }
 
 /** Files the new models have never tried, with no task queued for them. */
 export function switchUntried(files: number): string {
 	const [are, them] = files === 1 ? ["isn't", 'it'] : ["aren't", 'them'];
-	return `${filesSaid(files)} ${are} described with the new models yet, and nothing is queued for ${them}. Press Describe again to describe ${them}, ${OR_SWITCH}`;
+	return `${filesSaid(files)} ${are} processed with the new models yet, and nothing is in the queue. Click Describe again to process ${them}, ${OR_SWITCH}`;
 }
 
 /** Where no file it waits for can be shown to this user: no count and no name. */
-export const HELD_BACK_UNSEEN = `Some files aren't described with the new models yet. Press Describe again to describe them, ${OR_SWITCH}`;
+export const HELD_BACK_UNSEEN = `The new models haven't processed some files yet. Click Describe again to process them, ${OR_SWITCH}`;
 
 /** The files the switch leaves behind, by why, or null for none. */
 export function switchNotWaitedFor(gone: number, unreadable: number): string | null {
@@ -203,7 +202,7 @@ export const HELD_BACK_PAGE = {
 
 /** After the switch, while the old descriptions are cleared a little at a time. */
 export function switchClearing(files: number): string {
-	return `Switched to the new models. Deleting the old descriptions: ${counted(files)} ${files === 1 ? 'file' : 'files'} left.`;
+	return `Changed to the new models. Deleting the old index: ${counted(files)} ${files === 1 ? 'file' : 'files'} left.`;
 }
 
 export const SEARCHABLE: Searchable[] = [
@@ -235,7 +234,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.switchOver.label,
 		key: 'semantic.switch',
 		section: 'semantic',
-		help: 'Describe the library again with the newer, more accurate Smart Search models.',
+		help: 'Process your library again with newer, more accurate Smart Search models.',
 		keywords: 'smart search new models switch upgrade standard compact describe again accuracy'
 	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */

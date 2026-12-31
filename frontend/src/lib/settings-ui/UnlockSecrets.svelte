@@ -27,8 +27,8 @@
 					Unlock your saved keys, cookies and tunnels
 				</SectionHeading>
 				<p class="lede">
-					Sift restarted, so enter your password again to unlock your saved stash-box keys, Site
-					cookies and tunnels. You're still signed in, and nothing was lost.
+					Your saved stash-box keys, cookies and tunnels are locked because Sift restarted. Enter
+					your password to unlock them.
 				</p>
 
 				<UnlockField {onunlocked} />

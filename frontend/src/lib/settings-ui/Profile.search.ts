@@ -6,44 +6,42 @@ import type { Searchable } from './search';
 /** The sentence under the title: a guest several people share changes no sign-in here, only
  * the PIN of their own Hidden. */
 export const PROFILE = {
-	lede: "Change your username, password and PIN, and see where you're signed in.",
-	ledeLookedAfter: "See who you're signed in as, change your PIN, and sign out of this browser."
+	lede: "Change your username, password or PIN, and see where you're signed in.",
+	ledeLookedAfter: 'See your username, change your PIN or sign out.'
 };
 
 /** The three blocks of the pane, by the words on their headings and in a search result alike. */
 export const USERNAME = {
 	name: 'Username',
 	help: 'Change the username you sign in with.',
-	lede: 'Change the name you sign in with. A new username signs nobody out, and your saved cookies keep working.'
+	lede: "Change your username. This doesn't sign you out or affect your saved cookies."
 };
 export const PASSWORD = {
 	name: 'Password',
 	help: 'Change the password you sign in with.',
-	ledeAdmin:
-		'Changing your password signs you out everywhere else and keeps you signed in here. Your saved cookies are kept.',
-	ledeGuest: 'Changing your password keeps you signed in here.'
+	ledeAdmin: 'This signs you out everywhere except here. Your saved cookies still work.',
+	ledeGuest: "This doesn't sign you out here."
 };
 export const PIN = {
 	name: 'PIN',
 	help: 'Create or change the PIN that unlocks Hidden.',
-	ledeSet: 'Your PIN unlocks Hidden. Enter a new PIN to replace the one you have.',
-	ledeUnset:
-		'No PIN yet. You need one before you can hide anything, because the PIN is what unlocks Hidden.',
+	ledeSet: 'You need your PIN to unlock Hidden. Enter a new one to replace it.',
+	ledeUnset: 'No PIN yet. Create one before you hide anything.',
 	after:
-		'The PIN unlocks Sift only while you are signed in. After Sift restarts or you sign out, you need your password.'
+		"Your PIN only unlocks Sift while you're signed in. After you sign out or Sift restarts, you need your password."
 };
 /* Who is signed in, as the pane's first row: the name, and what that kind of user can do. */
 export const WHO = {
 	label: 'Signed in as',
-	admin: 'An admin. You can change every setting and add guests.',
-	guest: 'A guest. You see what has been shared with you.'
+	admin: "You're an admin. You can change every setting and add guests.",
+	guest: "You're a guest. You can see what an admin shared with you."
 };
 /* "Other devices" is only a fact for somebody who could have any: for a guest it names sessions
    they do not have and cannot see, which reads as a warning about something. */
 export const SIGN_OUT = {
 	name: 'Sign out',
 	row: 'Sign out of this browser',
-	help: 'Sign out of this browser only, staying signed in everywhere else.',
+	help: 'Sign out of this browser only.',
 	helpGuest: 'Sign out of this browser.',
 	action: 'Sign out'
 };
@@ -51,25 +49,25 @@ export const SIGN_OUT = {
 /* A code from an authenticator app, asked as well as the password from outside the network. */
 export const CODES = {
 	name: 'Sign-in codes',
-	help: 'Ask for a code from an authenticator app as well as your password.',
+	help: 'Use a code from an authenticator app as well as your password.',
 	ledeOff:
-		"Enter a code from an authenticator app as well as your password when you sign in from outside your network. The code changes every 30 seconds, so a password alone isn't enough.",
+		"When you sign in from outside your network, you also need a code from your authenticator app. The code changes every 30 seconds, so your password alone isn't enough.",
 	ledeOffAdmin:
-		"Enter a code from an authenticator app as well as your password when you sign in from outside your network. Until you turn this on, you can't sign in from outside your network at all.",
+		"When you sign in from outside your network, you also need a code from your authenticator app. You can't sign in from outside your network until you turn this on.",
 	ledeOn:
 		'Signing in from outside your network asks for a code from your authenticator app as well as your password.',
-	scan: 'Scan the picture with your authenticator app, or type the key into the app. Then type the code the app shows.',
+	scan: 'Scan the QR code with your authenticator app, or enter the key in the app. Then enter the code from the app here.',
 	left: 'Backup codes left',
 	password: 'Your password',
 	code: 'Code from the app',
 	backup:
-		'If you lose your phone, each backup code signs you in once. Save the codes somewhere safe now, because Sift shows them only once.'
+		'If you lose your phone, you can use each backup code once to sign in. Save them somewhere safe now, because Sift only shows them once.'
 };
 
 /* Every session of yours that is still signed in. */
 export const DEVICES = {
 	name: "Where you're signed in",
-	help: "See every device signed in as you, and sign out any you don't recognize.",
+	help: "See every device you're signed in on, and sign out any you don't recognize.",
 	kinds: {
 		app: 'Sift app',
 		computer: 'Computer',
@@ -87,7 +85,7 @@ export const DEVICES = {
 
 /* A guest whose admin keeps one sign-in for several people. */
 export const LOOKED_AFTER =
-	'Your admin manages this sign-in, so ask your admin to change the username or password.';
+	'An admin manages how you sign in. Ask them to change your username or password.';
 
 export const SEARCHABLE: Searchable[] = [
 	{

@@ -102,7 +102,9 @@ test('the screen says a guest sees nothing until something is shared', async ({ 
 	// Default-deny: adding an account grants access to nothing.
 	await openUsers(page);
 
-	await expect(page.getByText(/see nothing until you use Share/i)).toBeVisible();
+	await expect(
+		page.getByText(/They can't see anything until you share it with them/i)
+	).toBeVisible();
 });
 
 test('blocking a guest changes what the row says, and can be lifted from the same row', async ({

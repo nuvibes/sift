@@ -117,7 +117,7 @@ it('says where reading stands in one line, every number from the server', async 
 	await draw(true, { read_files: 40, marks_found: 21, waiting_files: 500 });
 
 	expect(line()).toBe(
-		'Ready. Running on the CPU. 40 files scanned, 21 with a watermark. 500 files not scanned yet.'
+		'Ready. Using the CPU. 40 files scanned, 21 with a watermark. 500 files not scanned yet.'
 	);
 });
 
@@ -133,7 +133,7 @@ it("reads the library through the task's own When row, with no button of its own
 it('says it is off as its status, and keeps what it found', async () => {
 	await draw(false, { enabled: false, read_files: 3 });
 
-	expect(line()).toBe('Turned off. The watermark results are kept.');
+	expect(line()).toBe('Off. Sift keeps its existing results.');
 	expect(host.querySelector('[id="tasks.watermarks.when"]')).toBeNull();
 	// The way out stays: switching it off is not deleting what it found.
 	expect(host.querySelector('[id="watermarks.forget"]')).not.toBeNull();
@@ -163,12 +163,12 @@ it('draws the settings again once a re-read succeeds after one that failed', asy
 	settingChanges.changed();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(host.textContent).toContain("These settings couldn't be loaded.");
+		expect(host.textContent).toContain("Sift couldn't load these settings.");
 	});
 	settingChanges.changed();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(host.textContent).not.toContain("These settings couldn't be loaded.");
+		expect(host.textContent).not.toContain("Sift couldn't load these settings.");
 	});
 	expect(host.textContent).toContain('Scan files for Site watermarks');
 });

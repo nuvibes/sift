@@ -29,25 +29,25 @@ function feature(over: Partial<Feature> = {}): Feature {
 
 it('says the files not read yet after the files not scanned', () => {
 	expect(facesStatus(feature({ never_scanned: 308, unread_files: 51793 }), true, 'the GPU')).toBe(
-		`Ready. Running on the GPU. 308 files not scanned for faces yet, and ${(51793).toLocaleString()} more waiting for the Scan task.`
+		`Ready. Using the GPU. 308 files not scanned for faces yet, and ${(51793).toLocaleString()} more waiting for the Scan task.`
 	);
 });
 
 it('says the files not read yet alone when every read file is scanned', () => {
 	expect(facesStatus(feature({ unread_files: 1 }), true, 'the GPU')).toBe(
-		'Ready. Running on the GPU. 1 file waiting for the Scan task.'
+		'Ready. Using the GPU. 1 file waiting for the Scan task.'
 	);
 });
 
 it('says what it said before when nothing is unread', () => {
 	expect(facesStatus(feature({ never_scanned: 1, unread_files: 0 }), true, 'the CPU')).toBe(
-		'Ready. Running on the CPU. 1 file not scanned for faces yet.'
+		'Ready. Using the CPU. 1 file not scanned for faces yet.'
 	);
-	expect(facesStatus(feature(), true, 'the CPU')).toBe('Ready. Running on the CPU.');
+	expect(facesStatus(feature(), true, 'the CPU')).toBe('Ready. Using the CPU.');
 });
 
 it('says it is counting before the first count, never a nought', () => {
 	expect(facesStatus(feature({ counted: false, never_scanned: 0 }), true, 'the CPU')).toBe(
-		'Ready. Running on the CPU. Calculating: counting the files in your library.'
+		'Ready. Using the CPU. Calculating: counting the files in your library.'
 	);
 });

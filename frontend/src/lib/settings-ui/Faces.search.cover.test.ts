@@ -5,8 +5,8 @@ import { COPY } from './Faces.search';
 it('names the row that is waiting for the models, and the press that brings them', () => {
 	const said = COPY.models.notReady('Accuracy');
 
-	expect(said).toMatch(/^\u201cAccuracy\u201d is shown once the models are on/);
-	expect(said).toContain(`press \u201c${COPY.models.download}\u201d`);
+	expect(said).toMatch(/^\u201cAccuracy\u201d appears after you download the models/);
+	expect(said).toContain(`with \u201c${COPY.models.download}\u201d`);
 });
 
 it('counts the people an update of a subscription brought, one or many', () => {
@@ -23,8 +23,8 @@ it('counts the people an update of a subscription brought, one or many', () => {
 it('says a failed check kept what the last file held, and nothing where it held nobody', () => {
 	const { checking, kept } = COPY.subscriptions;
 
-	expect(kept(1)).toBe("Sift kept the 1 person from this subscription's last file.");
-	expect(kept(12)).toContain('the 12 people');
+	expect(kept(1)).toBe("Sift kept the 1 Person from this subscription's last file.");
+	expect(kept(12)).toContain("Sift kept the 12 People from this subscription's last file");
 	expect(kept(0)).toBe('');
 	expect(checking('harbor')).toBe('Checking harbor.');
 });

@@ -25,7 +25,7 @@ void EVERY_LEVEL;
 
 export const COPY = {
 	heading: 'Logs',
-	help: 'Read the record of what Sift did, so you can find out why something went wrong.',
+	help: 'See a detailed record of what Sift did, to help you find out what went wrong.',
 	/* Over the settings that decide what goes into the log, last on the tab. */
 	settings: 'Log settings',
 	library: 'Library',
@@ -33,11 +33,11 @@ export const COPY = {
 	/* The app's own log on the computer running Sift, read from another computer through the server. */
 	appThere: 'Sift app',
 	bothCovers:
-		"Each line names the log it's from. Library lines record what the library did, such as scans, downloads, tasks and requests. This app lines record what the app on this device did, such as dragging a file out, updating or moving the library.",
+		'Library lines are about scans, downloads, tasks and requests. This app lines are about the Sift app on this device, such as saving files or updating.',
 	bothThereCovers: (machine: string | null) =>
-		`Each line names the log it's from. Library lines record what the library did, such as scans, downloads, tasks and requests. Sift app lines record what the Sift app on ${machine ?? 'the computer running Sift'} did, such as starting Sift, updating it or moving its data.`,
+		`Library lines are about scans, downloads, tasks and requests. Sift app lines are about the Sift app on ${machine ?? 'the computer running Sift'}, such as starting, updating or moving its data.`,
 	level: 'Show',
-	levelHelp: 'Choose how much of the log to show. Each level also shows everything more serious.',
+	levelHelp: 'Choose how much of the log to show. Each level also includes more serious ones.',
 	/* Python's own level names, one for each of `LOG_LEVELS`. */
 	levels: {
 		critical: 'Critical',
@@ -55,22 +55,21 @@ export const COPY = {
 	downloadTrailer: 'Download redacted log',
 	fileName: (stamp: string) => `sift-log ${stamp}.zip`,
 	savedTo: (folder: string) => `Saved to ${folder}`,
-	savedInBrowser: "Saved to your browser's downloads.",
-	cannotDownload: "Couldn't download the log. Try again.",
-	cannotCreate: (reason: string) => `Couldn't create the log file: ${reason}.`,
-	blocked: 'Your browser blocked copying. Select the lines and copy them by hand.',
-	cannotLoad: "Couldn't load the log.",
+	savedInBrowser: 'Saved to your downloads folder.',
+	cannotDownload: "Sift couldn't download the log. Try again.",
+	cannotCreate: (reason: string) => `Sift couldn't create the log file: ${reason}.`,
+	blocked: 'Your browser blocked copying. Select the lines and copy them yourself.',
+	cannotLoad: "Sift couldn't load the log.",
 	emptyTitle: 'Nothing written yet',
-	empty: 'The log is empty. Lines appear here as Sift works.',
+	empty: 'The log is empty.',
 	noMatchTitle: 'Nothing matches',
-	noMatch: 'No line in the log matches. Choose Debug or change the words in the box.',
+	noMatch: 'No matching lines. Choose Debug or change your search.',
 	/* A narrowed read stops looking after the newest part of the log (see `SEARCH_BUDGET` on the
 	   server), and says so rather than letting "no errors" stand for "not looked". */
-	partly: (searched: string) =>
-		`Only the newest ${searched} of the log was searched. Older lines were not.`,
+	partly: (searched: string) => `Sift only searched the most recent ${searched} of the log.`,
 	olderLeftOut: (log: string) =>
-		`Older ${log} lines are left out, so both logs cover the same period. Filter the log to see the older lines.`,
-	appNarrowed: (app: string) => `The filter searched only the newest 500 lines of the ${app} log.`,
+		`This only shows ${log} lines from the same period in both logs. Filter the log to see older ones.`,
+	appNarrowed: (app: string) => `Sift only searched the most recent 500 lines of the ${app} log.`,
 	where: (log: string, size: string, path: string) => `${log}: ${size} at ${path}`
 } as const;
 

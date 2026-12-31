@@ -87,6 +87,6 @@ it('says so when they cannot be read', async () => {
 	open();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(host.textContent).toContain("Couldn't load the files that failed.");
+		expect(host.textContent).toContain("Sift couldn't load the files that failed.");
 	});
 });

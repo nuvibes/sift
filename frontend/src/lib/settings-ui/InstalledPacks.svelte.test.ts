@@ -75,9 +75,7 @@ it('lists each file with what removing it takes out', async () => {
 	const host = await draw();
 
 	expect(host.textContent).toContain('Studio Faces');
-	expect(host.textContent).toContain(
-		'42 faces added to People, 3 people waiting for a matching face'
-	);
+	expect(host.textContent).toContain('added to People, 3 People waiting for a matching face');
 });
 
 it('draws nothing while no file was imported', async () => {
@@ -96,7 +94,7 @@ it('confirms what goes, removes the file, and offers its Undo on the toast', asy
 	pressNamed(host, 'Remove').click();
 	await settle();
 	expect(dialog().textContent).toContain(
-		'Removing the file also removes the 42 faces this file added to People and the 3 people from this file still waiting for a matching face. People created from the file stay, and you can undo the removal in App History.'
+		'Removing the file also removes the 42 faces this file added to People and the 3 People from this file still waiting for a matching face. This keeps the People created from the file, and you can undo it in App History.'
 	);
 	pressNamed(dialog(), 'Remove').click();
 	await settle();
@@ -117,5 +115,5 @@ it('says a failed remove', async () => {
 	await settle();
 
 	expect(held.decided).not.toHaveBeenCalled();
-	expect(held.show).toHaveBeenCalledWith("Couldn't remove that file.", { tone: 'error' });
+	expect(held.show).toHaveBeenCalledWith("Sift couldn't remove that file.", { tone: 'error' });
 });

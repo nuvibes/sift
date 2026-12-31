@@ -118,7 +118,7 @@ describe('groups of guests on the Users pane', () => {
 		const text = (host.textContent ?? '').replace(/\s+/g, ' ');
 		expect(text).toContain('Friends 3 things shared or restricted');
 		expect(text).toContain('2 guests');
-		expect(text).toContain('Family Nothing is shared with this group yet');
+		expect(text).toContain("Family You haven't shared anything with this group yet");
 		expect(text).toContain('1 guest');
 		expect(text.indexOf('Friends')).toBeLessThan(text.indexOf('Family'));
 	});
@@ -142,7 +142,7 @@ describe('groups of guests on the Users pane', () => {
 		const rows = [...host.querySelectorAll('.thing')].map((one) =>
 			(one.textContent ?? '').replace(/\s+/g, ' ').trim()
 		);
-		expect(rows).toEqual(['evening swim Shared', 'A person Restricted']);
+		expect(rows).toEqual(['evening swim Shared', 'A Person Restricted']);
 		expect(host.querySelectorAll('.thing a')).toHaveLength(1);
 	});
 
@@ -208,9 +208,7 @@ describe('groups of guests on the Users pane', () => {
 		await settle();
 		const text = (document.body.textContent ?? '').replace(/\s+/g, ' ');
 		expect(text).toContain('Delete Friends?');
-		expect(text).toContain(
-			'2 guests lose 3 shared things immediately. What you shared with a guest directly stays.'
-		);
+		expect(text).toContain('Its guests lose access to anything you only shared with the group.');
 		expect(mocks.removeGroup).not.toHaveBeenCalled();
 	});
 
@@ -249,14 +247,14 @@ describe('groups of guests on the Users pane', () => {
 		button('Create group')?.click();
 		await settle();
 		expect(mocks.createGroup).toHaveBeenCalledWith('Friends');
-		expect(host.textContent).toContain('A group already has that name.');
+		expect(host.textContent).toContain('You already have a group with that name.');
 		// Another name typed: what the last one was refused for is no longer said.
 		if (field) {
 			field.value = 'Family';
 			field.dispatchEvent(new Event('input', { bubbles: true }));
 		}
 		await settle();
-		expect(host.textContent).not.toContain('A group already has that name.');
+		expect(host.textContent).not.toContain('You already have a group with that name.');
 	});
 
 	it('says the counts in words a person reads', () => {
@@ -265,10 +263,10 @@ describe('groups of guests on the Users pane', () => {
 		expect(groupsSaid(['Friends'])).toBe('Friends');
 		expect(groupsSaid(['Friends', 'Family', 'Work'])).toBe('Friends, Family and Work');
 		expect(removalSaid({ losing_guests: 1, losing_things: 1 })).toBe(
-			'1 guest loses 1 shared thing immediately. What you shared with a guest directly stays.'
+			"1 guest loses access to 1 shared thing immediately. This doesn't affect anything you shared with a guest directly."
 		);
 		expect(removalSaid({ losing_guests: 0, losing_things: 0 })).toBe(
-			'No guest loses anything they can see now. What you shared with a guest directly stays.'
+			"No guests lose access to anything. This doesn't affect anything you shared with a guest directly."
 		);
 	});
 });

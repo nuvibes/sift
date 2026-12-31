@@ -132,7 +132,7 @@
 			// Snapped back, deliberately. Leaving the control showing a setting that did not save
 			// is how somebody comes to believe the vault locks on a timer that was never stored.
 			if (prefs) prefs = { ...prefs, [key]: previous } as VaultPreferences;
-			toasts.show("That setting couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save that setting", { tone: 'error', failure: error });
 		}
 	}
 
@@ -159,7 +159,7 @@
 	</header>
 
 	{#if loadFailed}
-		<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="Sift couldn't load these settings. Reload the page to try again." />
 	{:else if prefs}
 		<!--
 			Not about Hidden at all: it is how long the BROWSER stays signed in, which is the outer
@@ -230,8 +230,8 @@
 		     rather than four headings with a paragraph each. -->
 		<SettingGroup
 			heading="Auto-lock"
-			help="Press Ctrl + H to lock Hidden right away, or Ctrl + L to lock Sift."
-			more="Both keys work from anywhere in Sift. Restarting Sift always locks Hidden, whatever these settings say."
+			help="Press Ctrl + H to lock Hidden immediately, or Ctrl + L to lock Sift."
+			more="You can use these shortcuts anywhere in Sift. Restarting Sift always locks Hidden."
 		>
 			{#each [LOCK_AFTER_IDLE_KEY, LOCK_ON_BLUR_KEY, LOCK_ON_LAUNCH_KEY, LOCK_ON_CLOSE_KEY] as key (key)}
 				{@const entry = declarations.entry(key)}

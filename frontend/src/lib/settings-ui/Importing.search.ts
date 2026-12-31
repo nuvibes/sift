@@ -9,7 +9,7 @@ export const COPY = {
 	/* The benchmark not run yet, and the row it runs from, drawn as a settings link after the
 	   sentence. */
 	notMeasured: {
-		said: "Sift hasn't benchmarked the computer running it yet, which takes up to 10 minutes and finds the fastest way to process your files. Adding your first folder runs the benchmark, or run it from",
+		said: "Sift hasn't benchmarked the computer running it yet. The benchmark finds the fastest way to process your files, and takes up to 10 minutes. It runs when you add your first folder, or you can start it in",
 		link: `Settings > Performance > ${PERFORMANCE.measure.row}`,
 		section: 'performance',
 		setting: MEASURE_ANCHOR
@@ -22,7 +22,7 @@ export const COPY = {
 		pageTitle: 'Scan settings',
 		/** The library folders a scan can't read: no file in them was looked at. */
 		outOfReach: (folders: readonly ToastPiece[]): ToastPiece[] => [
-			{ text: "Sift can't reach " },
+			{ text: "Sift can't connect to " },
 			...allNamed(folders),
 			{ text: '.' }
 		]
@@ -39,7 +39,7 @@ export const COPY = {
 	leftOutPage: (what: string) => `Failed: ${what}`,
 	leftOutDoor: 'Failed',
 	leftOutAll: (n: number) => `Show all ${counted(n)} in Browse`,
-	leftOutCannotLoad: "Couldn't load the files that failed.",
+	leftOutCannotLoad: "Sift couldn't load the files that failed.",
 	aFile: 'A file',
 	noReason: 'Failed with no reason recorded.'
 } as const;

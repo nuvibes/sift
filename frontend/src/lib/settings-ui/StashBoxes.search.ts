@@ -6,16 +6,16 @@ import type { Searchable } from './search';
 /** The list of stash-boxes and their keys. */
 export const STASH_BOX_KEYS = {
 	name: 'Stash-box API keys',
-	help: 'Add a stash-box and your API key for it, so Sift can look up your files.'
+	help: 'Add a stash-box and your API key, so Sift can look up your files.'
 };
 
 /** The words the section writes itself: the status line and the page one level in. */
 export const COPY = {
-	lede: "Add a stash-box, a shared database of who is in what, and Sift fills in your files' details.",
+	lede: 'Add stash-boxes, which are online databases that identify the People and details in your files.',
 	status: {
-		off: "Turned off. Sift doesn't look up your files on any stash-box.",
-		allOff: 'On, but every stash-box is turned off.',
-		noKey: 'On, but no stash-box has a key Sift can use.',
+		off: "Off. Sift doesn't look up your files on any stash-box.",
+		allOff: 'On, but all of your stash-boxes are off.',
+		noKey: 'On, but none of your stash-boxes have a working key.',
 		/** One by its name; more are counted, over the list that shows each. */
 		ready: (names: readonly string[]) =>
 			names.length === 1
@@ -24,7 +24,7 @@ export const COPY = {
 	},
 	more: {
 		label: 'More settings',
-		help: 'Choose which stash-box lookups use, how far lengths may differ, whether exact matches confirm automatically and what lookups create.',
+		help: 'Choose the default stash-box, the maximum difference in length, whether Sift confirms exact matches automatically and what it can create.',
 		action: 'Edit'
 	}
 } as const;

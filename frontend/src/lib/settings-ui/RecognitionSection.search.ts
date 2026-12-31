@@ -7,7 +7,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: 'Recognition',
 		key: 'importing.recognition',
 		section: 'importing',
-		help: 'See whether face recognition, Smart Search and watermark reading are on, each linked to its own page.',
+		help: 'See whether facial recognition, Smart Search and watermark recognition are on.',
 		keywords:
 			'recognize recognition faces face smart search natural language similarity describe watermarks watermark site on off switch identify'
 	}

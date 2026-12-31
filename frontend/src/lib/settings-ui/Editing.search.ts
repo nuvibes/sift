@@ -3,12 +3,11 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'Choose how Sift saves GIFs you create, and the sizes Sift aims for when you compress a file.',
-	cannotLoad: "Couldn't load these settings. Reload the page to try again.",
+	lede: 'Choose the format for GIFs you create and the size Sift aims for when you compress a file.',
+	cannotLoad: "Sift couldn't load these settings. Reload the page to try again.",
 	gifs: 'GIFs',
 	compression: 'Compression',
-	compressionHelp:
-		'Choose the size Sift aims for when you compress a file, so the copy fits where you send it.'
+	compressionHelp: 'Choose the size Sift aims for when you compress a file.'
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

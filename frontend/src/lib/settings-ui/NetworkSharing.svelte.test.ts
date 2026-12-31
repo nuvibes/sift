@@ -84,7 +84,9 @@ it('says what Windows will ask before sharing is turned on, and only then', asyn
 	await draw();
 
 	expect(said()).toContain(NETWORK_SHARING.prompts);
-	expect(said()).toContain('Windows shows its own prompt asking for your permission');
+	expect(said()).toContain(
+		'Sift can open the firewall port for you, and Windows asks for your permission'
+	);
 	host.remove();
 
 	host = document.createElement('div');
@@ -98,7 +100,7 @@ it('shows the address to type on the other computer once it is being shared', as
 	await draw();
 
 	expect(host.textContent).toContain('http://10.0.0.4:5171');
-	expect(said()).toContain('choose to connect to this library');
+	expect(said()).toContain('choose Another device during setup, and enter this address');
 });
 
 it('covers the machine part of it until somebody asks, and shows the scheme either way', async () => {
@@ -119,7 +121,7 @@ it('says so when sharing is ON and the server did not actually start', async () 
 
 	await draw();
 
-	expect(said()).toContain('nothing is shared yet');
+	expect(said()).toContain("Sift couldn't turn on network sharing.");
 });
 
 it('says so when sharing is OFF and the library is still answering, which is the dangerous way round', async () => {
@@ -159,7 +161,9 @@ it('says the network is public when the rule does not reach it, and offers the w
 
 	await draw();
 
-	expect(said()).toContain('treats the network of the computer running Sift as public');
+	expect(said()).toContain(
+		'Opening the port on public networks lets any device on the same network try to connect to Sift'
+	);
 	expect(said()).not.toContain('lets your other devices reach Sift');
 	const allow = [...host.querySelectorAll('button')].find((each) =>
 		each.textContent?.includes('Open port on public networks')
@@ -186,7 +190,7 @@ it('offers to open the port only when Windows says it is shut', async () => {
 	await draw();
 
 	expect(said()).toContain('Open the firewall port');
-	expect(said()).toContain('looks like a wrong address');
+	expect(said()).toContain('Windows Firewall is blocking other devices without showing a message');
 });
 
 it('copies the address and says whether it went', async () => {

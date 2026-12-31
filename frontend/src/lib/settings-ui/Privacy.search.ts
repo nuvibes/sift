@@ -4,15 +4,15 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'Choose how long you stay signed in, what Hidden hides, and when Sift locks.',
+	lede: 'Choose who can use Sift, how long you stay signed in, and when Hidden and Sift lock.',
 	hidden: {
 		/* Always drawn, never folded: Hidden hides, it does not encrypt. */
-		help: "Hidden files aren't encrypted or moved, only kept out of your lists, counts and search until you enter your PIN.",
-		more: 'Hidden guards against someone looking at your screen, not against other users.'
+		help: "Sift doesn't encrypt or move hidden files. It only keeps them off your screen until you enter your PIN.",
+		more: "Hidden protects you from someone looking at your screen. It doesn't affect what other users can see."
 	},
 	siftLock: {
-		help: "Lock all of Sift, Hidden included, so nobody can use Sift while you're away.",
-		more: 'Locking Hidden only hides your hidden files.'
+		help: "Lock all of Sift, including Hidden, so nobody can use it while you're away.",
+		more: 'Locking Hidden only locks your hidden files.'
 	},
 	/** The block holding "Hide your profile folder in paths": how a file's full location reads. */
 	locations: {
@@ -24,27 +24,27 @@ export const COPY = {
 		heading: 'Your history',
 		clear: {
 			label: 'Clear your history',
-			help: "Delete Sift's record of what you watched, opened and searched for, keeping your files, ratings, tags and saved searches.",
+			help: "Delete your viewing and search history. This doesn't delete your files, ratings, Tags or saved searches.",
 			action: 'Clear',
 			link: 'Clear your history',
 			title: 'Clear your history?',
 			consequence:
-				"Sift deletes its record of what you've watched, the pages you've opened and what you've searched for, and this can't be undone.",
-			consequenceMore: 'Insights is counted again without the deleted history.',
+				'This permanently deletes your record of what you watched, opened and searched for.',
+			consequenceMore: "Insights won't include the history you delete.",
 			confirm: 'Clear history',
 			done: 'Your history is cleared.',
-			failed: "Your history couldn't be cleared. Try again."
+			failed: "Sift couldn't clear your history. Try again."
 		}
 	},
 	/* Ends every sign-in but this browser's, and every invite link not yet used: behind a confirm
 	   naming both. */
 	everyone: {
 		label: 'Sign everyone out',
-		help: 'Sign out every other browser and device, and stop unused invite links, when another person may have your password.',
+		help: 'Sign out every other browser and device, and cancel unused invite links. Use this if someone else may have your password.',
 		action: 'Sign out',
 		title: 'Sign everyone out?',
 		consequence:
-			"Everyone but this browser is signed out, including you on your other devices, and invite links that haven't been used stop working. Hidden locks everywhere it's open.",
+			'This signs out everyone except this browser, including you on your other devices. It also cancels unused invite links and locks Hidden everywhere.',
 		confirm: 'Sign everyone out',
 		done: 'Everyone else is signed out',
 		failed: "Sift couldn't sign everyone out. Try again."
@@ -52,36 +52,36 @@ export const COPY = {
 	/* Who can reach Sift: at the public address from outside, and on the home network. */
 	reaching: {
 		heading: 'Reaching Sift',
-		help: 'Choose who can reach Sift: devices on your home network, and anyone outside it at your public address.'
+		help: 'Choose which devices can connect to Sift, on your network and outside it.'
 	}
 } as const;
 
 export const FAILED = {
 	name: 'Failed sign-ins',
-	help: 'See the sign-ins refused in the last 7 days, for any username.',
+	help: 'See failed sign-ins from the last 7 days, for every username.',
 	count: (tries: number) => (tries === 0 ? 'None' : tries.toLocaleString()),
 	outside: (outside: number) => `${outside.toLocaleString()} came from outside your network.`,
 	outsideInOneHour: (outside: number, when: string) =>
-		`${outside.toLocaleString()} came from outside your network in the hour starting ${when}.`,
+		`${outside.toLocaleString()} came from outside your network in the hour after ${when}.`,
 	which: 'Show which',
 	hour: (when: string, tries: number) =>
 		`${when}: ${tries.toLocaleString()} ${tries === 1 ? 'failed sign-in' : 'failed sign-ins'}`,
 	last: (ago: string) =>
-		`See the sign-ins refused in the last 7 days, for any username, the last of them ${ago}.`,
+		`See failed sign-ins from the last 7 days, for every username. The last one was ${ago}.`,
 	passwordKnown: (tries: number) =>
-		`${tries.toLocaleString()} of these sign-ins had the right password but not the right code. If neither you nor a guest tried, change that password.`,
-	unread: "Failed sign-ins couldn't be loaded. Reload the page to try again."
+		`${tries.toLocaleString()} of these had the correct password but the wrong sign-in code. If it wasn't you or a guest, change that password.`,
+	unread: "Sift couldn't load failed sign-ins. Reload the page to try again."
 };
 
 /* A new key for what Sift keeps sealed, for after somebody else may have read the old one. */
 export const KEY = {
 	name: 'Key for saved cookies and keys',
-	help: 'Protect your saved cookies, keys and tunnels with a new key when another person may have read the old one.',
+	help: 'Create a new key to protect your saved cookies, keys and tunnels. Use this if someone else may have seen the old one.',
 	password: 'Your password',
 	action: 'Change key',
 	done: 'Your saved cookies, keys and tunnels are protected by a new key',
 	wrong: "That isn't your password.",
-	failed: "The key couldn't be changed. Try again."
+	failed: "Sift couldn't change the key. Try again."
 };
 
 export const SEARCHABLE: Searchable[] = [

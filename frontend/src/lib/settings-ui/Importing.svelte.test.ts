@@ -319,7 +319,7 @@ it('says a benchmark is going while one is, and that none has run once it ends w
 	const note = () => host.querySelector('.note-block')?.textContent ?? '';
 	await vi.waitFor(() =>
 		expect(note()).toContain(
-			'Benchmarking\u2026 the computer running Sift is busy until the benchmark finishes.'
+			'Benchmarking\u2026 The computer running Sift is busy until this is done.'
 		)
 	);
 	expect(note()).not.toContain("hasn't benchmarked");
@@ -346,6 +346,6 @@ it('links the benchmark sentence to the row it runs from, by its breadcrumb', as
 	);
 	expect(link.getAttribute('href')).toContain('performance.measure');
 	expect(link.parentElement?.textContent?.replace(/\s+/g, ' ')).toContain(
-		"Sift hasn't benchmarked the computer running it yet, which takes up to 10 minutes"
+		"Sift hasn't benchmarked the computer running it yet"
 	);
 });

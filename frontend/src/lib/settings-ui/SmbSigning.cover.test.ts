@@ -98,8 +98,7 @@ describe('in a window that cannot change signing', () => {
 
 		expect(said).toContain(COPY.heading);
 		expect(said).toContain(
-			'Set this in the Sift app on the computer running Sift, where Windows shows its own ' +
-				"prompt. You can't change signing from here."
+			'You can only change this in the Sift app on the computer running Sift, because Windows asks for permission there.'
 		);
 		expect(said).toContain(COPY.what);
 		expect(row()).toBeNull();

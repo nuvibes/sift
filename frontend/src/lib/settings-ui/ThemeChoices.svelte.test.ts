@@ -188,7 +188,7 @@ describe('the saved colors', () => {
 		const kept = colour(250, 240, 150);
 		expect(keptLabel(kept, null)).toBe(kept);
 		expect(keptLabel(kept, 'darker')).toBe(
-			`${kept}, shown darker on this background to stay legible`
+			`${kept}, shown darker so it's easy to see on this background`
 		);
 		expect(keptLabel(kept, 'lighter')).toContain('shown lighter');
 		expect(keptLabel(kept, 'softer')).toContain('shown softer');
@@ -279,9 +279,9 @@ describe('the saved colors', () => {
 		flushSync();
 
 		const said = document.querySelector('.keep-said')?.textContent ?? '';
-		expect(said).toContain('Ten colors are saved');
+		expect(said).toContain('You can save up to ten colors');
 		// One sentence for a desk and a phone: it names the act, never a pointer a phone lacks.
-		expect(said).toContain('To save another, remove a saved color from its menu.');
+		expect(said).toContain('Remove one to save another.');
 		expect(said).not.toMatch(/right-click/i);
 		expect(saveSettings).not.toHaveBeenCalled();
 		expect(theme.swatches).toHaveLength(MAX_SWATCHES);
@@ -307,12 +307,12 @@ describe('the backgrounds on a phone', () => {
 		cards('Background')[2].press();
 		await tick();
 		flushSync();
-		expect(said()).toBe('The same gray as Chrome, darker throughout. Neutral rather than blue.');
+		expect(said()).toBe('A neutral gray, darker than Chrome.');
 	});
 
 	it('are cards with their own words on a desktop window', () => {
 		render();
 		expect(host.querySelector('.chosen-note')).toBeNull();
-		expect(cards('Background')[1].name).toContain('Near-black');
+		expect(cards('Background')[1].name).toContain('Almost black');
 	});
 });

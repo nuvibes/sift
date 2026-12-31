@@ -125,7 +125,7 @@ it.each(SETTINGS_SECTIONS.map((one) => [one.id, one.admin === true] as const))(
 		open(id);
 
 		expect(panes()).toEqual(adminOnly ? [] : [PANES[id]]);
-		expect(host.textContent?.includes('Only an admin can open this page.')).toBe(adminOnly);
+		expect(host.textContent?.includes('Only admins can open this page.')).toBe(adminOnly);
 	}
 );
 
@@ -138,5 +138,5 @@ it('says a section that has no pane has no settings yet', () => {
 	}
 
 	expect(panes()).toEqual([]);
-	expect(host.textContent).toContain('This page has no settings yet.');
+	expect(host.textContent).toContain("This page doesn't have any settings yet.");
 });

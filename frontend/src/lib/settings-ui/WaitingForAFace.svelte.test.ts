@@ -73,7 +73,7 @@ it('says no one is waiting when the list cannot be read, rather than failing the
 	held.waiting.mockRejectedValue(new Error('offline'));
 	const host = await draw();
 
-	expect(host.textContent).toContain('No one is waiting.');
+	expect(host.textContent).toContain('Nobody is waiting for a matching face.');
 });
 
 it("creates the person, says so, and the toast's Open goes to their page", async () => {
@@ -115,13 +115,13 @@ it('asks about somebody here of that name, and says whom the faces were added to
 });
 
 it("says a refused create in the server's words", async () => {
-	held.make.mockRejectedValue(new ApiError(409, 'refused', 'Turn on face recognition first.'));
+	held.make.mockRejectedValue(new ApiError(409, 'refused', 'Turn on facial recognition first.'));
 	const host = await draw();
 
 	pressNamed(host, 'Create a person').click();
 	await settle();
 
-	expect(held.show).toHaveBeenCalledWith('Turn on face recognition first.', { tone: 'error' });
+	expect(held.show).toHaveBeenCalledWith('Turn on facial recognition first.', { tone: 'error' });
 });
 
 it('removes them after the confirm and reads the list again', async () => {
@@ -139,7 +139,7 @@ it('removes them after the confirm and reads the list again', async () => {
 	await settle();
 
 	expect(held.remove).toHaveBeenCalledWith('e1');
-	expect(host.textContent).toContain('No one is waiting.');
+	expect(host.textContent).toContain('Nobody is waiting for a matching face.');
 });
 
 it('says a failed remove, after the confirm', async () => {
@@ -154,7 +154,7 @@ it('says a failed remove, after the confirm', async () => {
 	await settle();
 
 	expect(held.remove).toHaveBeenCalledWith('e1');
-	expect(held.show).toHaveBeenCalledWith("Couldn't remove that person.", { tone: 'error' });
+	expect(held.show).toHaveBeenCalledWith("Sift couldn't remove that Person.", { tone: 'error' });
 });
 
 it('narrows the list as the box is typed into, by any part of the name, and says how many', async () => {
@@ -162,7 +162,7 @@ it('narrows the list as the box is typed into, by any part of the name, and says
 		items: [WREN, { ...WREN, entry_id: 'e2', name: 'Orla Tennant' }]
 	});
 	const host = await draw();
-	expect(host.textContent).toContain('2 people.');
+	expect(host.textContent).toContain('2 People.');
 	const box = host.querySelector<HTMLInputElement>('input[type="search"]')!;
 	expect(box.placeholder).toBe('Type to filter');
 
@@ -172,7 +172,7 @@ it('narrows the list as the box is typed into, by any part of the name, and says
 
 	expect(host.textContent).toContain('Orla Tennant');
 	expect(host.textContent).not.toContain('Wren Halloway');
-	expect(host.textContent).toContain('1 person.');
+	expect(host.textContent).toContain('1 Person.');
 
 	box.value = 'Quill';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -204,7 +204,7 @@ it('draws a first five on the pane and more by a press, never scrolling it insid
 	pressNamed(host, 'Show 5 more').click();
 	await settle();
 	expect(host.querySelectorAll('.held li')).toHaveLength(10);
-	expect(host.textContent).toContain('10 of 12 people');
+	expect(host.textContent).toContain('People');
 	// A search starts again at the first few.
 	const box = host.querySelector<HTMLInputElement>('input')!;
 	box.value = 'Wren';

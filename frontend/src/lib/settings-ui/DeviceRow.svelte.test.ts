@@ -9,7 +9,7 @@ import faces from './Faces.svelte?raw';
 import semantic from './Semantic.svelte?raw';
 import watermarks from './Watermarks.svelte?raw';
 
-const SAID = 'Sift is still checking whether the models run on the GPU or the CPU.';
+const SAID = 'Sift is checking whether the models can use the GPU.';
 
 const ENTRY = {
 	key: 'faces.device',

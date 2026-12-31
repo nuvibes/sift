@@ -71,7 +71,9 @@ describe('settings at its own address', () => {
 	it('says in one sentence that an address is no settings page', () => {
 		const page = open('nowhere', true);
 		expect(entered).not.toHaveBeenCalled();
-		expect(page.textContent?.replace(/\s+/g, ' ')).toContain("That address isn't a settings page.");
+		expect(page.textContent?.replace(/\s+/g, ' ')).toContain(
+			"Sift couldn't find that settings page."
+		);
 		expect(page.textContent).not.toContain('This page has no settings yet');
 	});
 });

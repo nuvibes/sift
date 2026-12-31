@@ -5,13 +5,13 @@ import type { Searchable } from './search';
 export const COPY = {
 	/* The lookup task's row, drawn while the lookup is on. */
 	lookup: {
-		name: 'When songs are looked up on AcoustID',
-		label: 'When songs are looked up',
+		name: 'When Songs are looked up on AcoustID',
+		label: 'When Songs are looked up',
 		owed: (files: number) =>
-			`${files.toLocaleString()} ${files === 1 ? 'file has' : 'files have'} a music fingerprint and no song yet.`,
+			`${files.toLocaleString()} ${files === 1 ? 'file has' : 'files have'} a music fingerprint but no Song yet.`,
 		/* Files AcoustID was asked about and did not know. Asked again only by Ask again below. */
 		notKnown: (files: number) =>
-			`AcoustID didn't know the song in ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'}.`,
+			`AcoustID didn't recognize the Song in ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'}.`,
 		/* Its presses are on Tasks, like every task's: this says where. */
 		runIn: 'Run the lookup in'
 	},
@@ -22,18 +22,18 @@ export const COPY = {
 		action: 'Ask again',
 		help: (files: number, days: number) =>
 			files > 0
-				? `Ask AcoustID again about the ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} AcoustID didn't know, once ${days} days have passed since Sift last asked.`
-				: `There's no file to ask about again yet, because each one waits ${days} days after Sift last asked.`,
-		more: "AcoustID learns new songs over weeks. To ask about one file sooner, use the file's own menu."
+				? `Look up the ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} AcoustID didn't recognize again, ${days} days after the last lookup.`
+				: `There aren't any files to look up again yet. Each file waits ${days} days after its last lookup.`,
+		more: 'AcoustID adds new Songs over time. To look up one file sooner, use its own menu.'
 	},
-	lede: "Find the files that share a song, and let Sift look up the song's name for you.",
+	lede: 'Use music recognition to match Songs to your files.',
 	fingerprints: {
 		heading: 'Music fingerprints',
-		help: "Match files that share a song by a short summary of each file's sound, created without sending anything anywhere.",
+		help: "Create a music fingerprint of each file, which Sift uses to match files with the same Song. This doesn't send anything online.",
 		when: {
 			name: 'When music fingerprints are generated',
 			label: 'When to run',
-			help: 'Choose when new files get their music fingerprints, or run it now.'
+			help: 'Choose when Sift creates music fingerprints, or run it now.'
 		}
 	}
 } as const;

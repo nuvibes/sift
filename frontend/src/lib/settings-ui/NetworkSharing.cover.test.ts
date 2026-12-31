@@ -74,15 +74,10 @@ it.each([
 	[
 		'on',
 		true,
-		'Sharing this library with other devices on your network\u2026',
-		'Other devices on your network can now open this library'
+		'Turning on network sharing\u2026',
+		'Other devices on your network can now use this library'
 	],
-	[
-		'off',
-		false,
-		'Stopping sharing, so only the computer running Sift can reach this library\u2026',
-		'This library is no longer shared'
-	]
+	['off', false, 'Turning off network sharing\u2026', 'Network sharing is off']
 ])(
 	'says it is turning sharing %s until Sift is back, then that it did',
 	async (_way, on, meanwhile, done) => {
@@ -146,11 +141,10 @@ it("says who can reach the library hasn't changed when Sift could not restart", 
 	toggle().click();
 	await settle();
 
-	expect(mocks.show).toHaveBeenCalledExactlyOnceWith(
-		"Couldn't change sharing. Who can reach this library hasn't changed.",
-		{ tone: 'error' }
-	);
-	expect(said()).toContain('nothing is shared yet');
+	expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't change network sharing", {
+		tone: 'error'
+	});
+	expect(said()).toContain("Sift couldn't turn on network sharing.");
 });
 
 it('says the address could not be found while sharing is on without one', async () => {

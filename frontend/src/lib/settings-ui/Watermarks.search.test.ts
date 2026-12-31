@@ -22,7 +22,7 @@ function status(over: Partial<Status> = {}): Status {
 	};
 }
 
-const READY = 'Ready. Running on the CPU. 10 files scanned, 2 with a watermark.';
+const READY = 'Ready. Using the CPU. 10 files scanned, 2 with a watermark.';
 
 it('says the files not read yet after the page still to read', () => {
 	expect(
@@ -43,7 +43,7 @@ it('says what it said before when nothing is unread', () => {
 	expect(watermarksStatusLine(status({ waiting_files: 1 }), true, 'the CPU')).toBe(
 		`${READY} 1 file not scanned yet.`
 	);
-	expect(watermarksStatusLine(status(), true, 'the CPU')).toBe(`${READY} Every file is scanned.`);
+	expect(watermarksStatusLine(status(), true, 'the CPU')).toBe(`${READY} Sift scanned every file.`);
 });
 
 it('says it is counting, never that every file is scanned, before the first count', () => {

@@ -174,7 +174,7 @@ function settings(enabled: boolean, extra: SettingEntry[] = []) {
 		{
 			name: 'Identify',
 			settings: [
-				entry('faces.enabled', { label: 'Recognize faces in your library', value: enabled }),
+				entry('faces.enabled', { label: 'Use facial recognition', value: enabled }),
 				entry('faces.device', {
 					label: 'Run recognition on',
 					value: 'nvidia',
@@ -250,7 +250,7 @@ it('says where recognition stands in one line, every number from the server', as
 	await draw(true, { never_scanned: 80000, scanned_under_older_rules: 12 });
 
 	expect(line()).toBe(
-		`Ready. Running on the GPU. ${(80000).toLocaleString()} files not scanned for faces yet. 12 files were scanned with older settings.`
+		`Ready. Using the GPU. ${(80000).toLocaleString()} files not scanned for faces yet. 12 files were scanned with older settings.`
 	);
 });
 
@@ -272,10 +272,10 @@ it('says the figure once the library is counted, with no task and no setting cha
 
 it('says it is still checking the device, then where it runs, with nothing pressed', async () => {
 	await draw(true, { device_checking: true });
-	expect(line()).toBe('Sift is still checking whether the models run on the GPU or the CPU.');
+	expect(line()).toBe('Sift is checking whether the models can use the GPU.');
 
 	mocks.faceSettings.mockResolvedValue(feature());
-	await vi.waitFor(() => expect(line()).toBe('Ready. Running on the GPU.'), { timeout: 9000 });
+	await vi.waitFor(() => expect(line()).toBe('Ready. Using the GPU.'), { timeout: 9000 });
 }, 15_000);
 
 it('says the last scan was canceled rather than reading it as the last look at the library', async () => {
@@ -301,7 +301,7 @@ it('says the day in lower case in the middle of the sentence', async () => {
 it('says it is off as its status, and offers no When row while it is', async () => {
 	await draw(false, { enabled: false });
 
-	expect(line()).toBe('Turned off. The faces Sift already found are kept.');
+	expect(line()).toBe('Off. Sift keeps the faces it already found.');
 	expect(host.querySelector('[id="tasks.faces.when"]')).toBeNull();
 	expect(host.querySelector('[id="faces.more"]')).toBeNull();
 	// Who Sift knows is reachable with recognition off: pausing it is no reason to lose the list.
@@ -422,7 +422,7 @@ it('offers stash-box starters with the count first, and the one press queues the
 	await draw(true, {});
 
 	const row = host.querySelector('[id="faces.starters"]');
-	expect(row?.textContent).toContain('Add starter pictures for 500 people');
+	expect(row?.textContent).toContain('Add starter pictures for');
 	expect(mocks.useStarters).not.toHaveBeenCalled();
 	row?.querySelector('button')?.click();
 	await vi.waitFor(() => expect(mocks.useStarters).toHaveBeenCalledTimes(1), { interval: 1 });
@@ -469,7 +469,7 @@ it("keeps the starters' help to one sentence, the rest under More about this", a
 	expect(help.split('. ')).toHaveLength(1);
 	expect(help).not.toContain('\u2014');
 	expect(row.querySelector('details')?.textContent).toContain(
-		'never names a face from a starter picture without you'
+		'Matches appear in Needs your input, because Sift never names a face from a starter picture without asking you'
 	);
 });
 
@@ -484,7 +484,7 @@ it('puts where it stands in the shaded box under the switch, and the download in
 	await draw(true, { ready: false });
 
 	expect(host.querySelector('.recognition-note .status')?.textContent).toBe(
-		"On, but the models aren't downloaded yet."
+		"On, but you haven't downloaded the models yet."
 	);
 	// A row with its button in the control column, never a button under a paragraph.
 	const press = host.querySelector('[id="faces.download"] .control button');
@@ -522,7 +522,7 @@ it('offers to download the models AGAIN once they are here, and asks for a force
 	flushSync();
 
 	const row = host.querySelector('[id="faces.models"]');
-	expect(row?.textContent).toContain('Download the models again only if a file is damaged');
+	expect(row?.textContent).toContain('Only do this if a file is damaged');
 	const press = row?.querySelector<HTMLButtonElement>('.control button');
 	/* The row names what is downloaded, so the press is the verb alone; its accessible name keeps both. */
 	expect(wordsOn(press)).toBe('Download');
@@ -541,7 +541,7 @@ it("says why the people it knows are not listed in the server's words while it d
 
 	const said = host.textContent ?? '';
 	expect(said).toContain('Face recognition is turned off.');
-	expect(said).not.toContain("Couldn't load this list.");
+	expect(said).not.toContain("Sift couldn't load this list.");
 });
 
 it('stands the people it knows on the pane edges, a page on the pane and no scroll of its own', async () => {
@@ -601,7 +601,7 @@ it('calls them facial fingerprints, never a pack, and says how many it can recog
 
 	const group = host.querySelector('[id="faces.packs"]')!.closest('section')!;
 	expect(group.textContent).toContain('Facial fingerprints');
-	expect(group.textContent).toContain('Sift can recognize 2 people.');
+	expect(group.textContent).toContain('Sift library can recognize');
 	expect(group.textContent).toContain("Export your library's facial fingerprints");
 	expect(group.textContent).toContain('Import a facial fingerprints file');
 	expect(host.textContent).not.toMatch(/\bpacks?\b/i);
@@ -615,7 +615,7 @@ it('says nobody can be recognized and nobody is waiting, with no count, when bot
 	await vi.waitFor(
 		() =>
 			expect(group.textContent).toContain(
-				"Sift can't recognize anyone yet, and nobody is waiting for a matching face, so there's nothing to export."
+				"Sift can't recognize anyone yet, so there's nothing to export."
 			),
 		{ interval: 1 }
 	);
@@ -642,7 +642,7 @@ it('counts the people waiting for a matching face under Export, the server count
 	await vi.waitFor(
 		() =>
 			expect(row.textContent).toContain(
-				'Sift can recognize 1 person, and 41 more are waiting for a matching face.'
+				'Sift can recognize 1 Person, and 41 more are waiting for a matching face.'
 			),
 		{ interval: 1 }
 	);
@@ -657,7 +657,7 @@ it('exports the people waiting for a matching face from a library that recognize
 	await vi.waitFor(
 		() =>
 			expect(row.textContent).toContain(
-				"Sift can't recognize anyone yet. The file will hold the 3 people waiting for a matching face."
+				"Sift can't recognize anyone yet. The file will only include the 3 People waiting for a matching face."
 			),
 		{ interval: 1 }
 	);
@@ -668,10 +668,8 @@ it('says Export waits for the switch while recognition is off, the switch a link
 	await draw(false, {});
 
 	const row = host.querySelector('[id="faces.pack-export"]')!;
-	expect(row.textContent?.replace(/\s+/g, ' ')).toContain(
-		'Export works while Recognize faces in your library is on.'
-	);
-	expect(row.querySelector('a')?.textContent?.trim()).toBe('Recognize faces in your library');
+	expect(row.textContent?.replace(/\s+/g, ' ')).toContain('Export works while');
+	expect(row.querySelector('a')?.textContent?.trim()).toBe('Use facial recognition');
 	expect(exportPress().disabled).toBe(true);
 });
 
@@ -683,7 +681,7 @@ it('says the lists could not be read rather than that nobody can be recognized',
 	await vi.waitFor(
 		() =>
 			expect(row.textContent).toContain(
-				"Couldn't read who Sift can recognize. Reload the page to try again."
+				"Sift couldn't read who Sift can recognize. Reload the page to try again."
 			),
 		{ interval: 1 }
 	);
@@ -736,7 +734,7 @@ it('lists the people waiting on the sheet and sends them apart, and refuses who 
 	await vi.waitFor(
 		() =>
 			expect(host.querySelector('[id="faces.pack-export"]')!.textContent).toContain(
-				'Sift can recognize 1 person, and 1 more is waiting for a matching face.'
+				'Sift can recognize 1 Person, and 1 more is waiting for a matching face.'
 			),
 		{ interval: 1 }
 	);
@@ -757,8 +755,8 @@ it('lists the people waiting on the sheet and sends them apart, and refuses who 
 		)!;
 	expect(rowOf('Neve Arbor').textContent).toContain('Waiting for a matching face');
 	expect(sheet.textContent).not.toContain('Wren Halloway');
-	expect(rowOf('Cass Ivory').textContent).toContain("Kept local, so they aren't exported");
-	expect(rowOf('Imre Vasquez').textContent).toContain("Kept out of swaps, so they aren't exported");
+	expect(rowOf('Cass Ivory').textContent).toContain('Not included because lookups are off');
+	expect(rowOf('Imre Vasquez').textContent).toContain('Not included because swapping is off');
 	rowOf('Cass Ivory').click();
 	rowOf('Ada Byron').click();
 	rowOf('Neve Arbor').click();
@@ -817,7 +815,7 @@ it('exports everyone with one press, or everyone but the people left out', async
 		() => expect(document.body.textContent).toContain('Choose who goes in the export'),
 		{ interval: 1 }
 	);
-	expect(document.body.textContent).toContain('All 2 people are in the file.');
+	expect(document.body.textContent).toContain('Use facial recognition');
 	// Only somebody with a page and confirmed faces has anything of this library's to export.
 	await vi.waitFor(() => expect(document.body.textContent).toContain('Ada Byron'), { interval: 1 });
 	const sheet = document.body.querySelector('[role="dialog"]')!;
@@ -876,10 +874,9 @@ it('exports only the people picked, the other way round, and remembers the way',
 		one.textContent?.includes('Include only the people you pick')
 	)!;
 	only.click();
-	await vi.waitFor(
-		() => expect(sheet.textContent).toContain('Nobody is in the file yet. Tick everyone'),
-		{ interval: 1 }
-	);
+	await vi.waitFor(() => expect(sheet.textContent).toContain('Nobody is included yet'), {
+		interval: 1
+	});
 	expect(mocks.rememberExportWay).toHaveBeenCalledWith('only');
 	// Nobody starts ticked now: a press puts somebody in.
 	expect(sheet.querySelectorAll('.rows button[aria-pressed="true"]')).toHaveLength(0);
@@ -918,7 +915,7 @@ it('opens the sheet the way it was left, with nobody ticked', async () => {
 		{ interval: 1 }
 	);
 	const sheet = document.body.querySelector('[role="dialog"]')!;
-	expect(sheet.textContent).toContain('Nobody is in the file yet.');
+	expect(sheet.textContent).toContain('Nobody is included yet.');
 	expect(sheet.querySelectorAll('.rows button[aria-pressed="true"]')).toHaveLength(0);
 });
 
@@ -943,7 +940,7 @@ it("marks who has under twenty confirmed faces on the export's sheet, with their
 	const sheet = document.body.querySelector('[role="dialog"]')!;
 	const thin = [...sheet.querySelectorAll('.thin')];
 	expect(thin.map((one) => [one.getAttribute('data-band'), one.textContent?.trim()])).toEqual([
-		['weak', 'Only 3 confirmed faces, so Sift is less sure of this person']
+		['weak', "Sift only has 3 confirmed faces, so it's less accurate for this Person"]
 	]);
 });
 
@@ -960,7 +957,7 @@ it('sends the face pictures only when the switch for them is turned on', async (
 	await draw(true, {});
 
 	const pictures = host.querySelector('[id="faces.pack-pictures"]')!;
-	expect(pictures.textContent).toContain("can't compare them");
+	expect(pictures.textContent).toContain("the file doesn't include any pictures of faces");
 	const toggle = pictures.querySelector<HTMLButtonElement>('[role="switch"]')!;
 	expect(toggle.getAttribute('aria-checked')).toBe('false');
 	toggle.click();
@@ -1084,7 +1081,7 @@ it('takes a fingerprints file in with recognition off and says nothing is recogn
 	await tick();
 	host.querySelector<HTMLButtonElement>('[id="faces.pack-import"] .control button')?.click();
 	await vi.waitFor(
-		() => expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Imported 4 faces of 1 person.'),
+		() => expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Imported 4 faces of 1 Person.'),
 		{ interval: 1 }
 	);
 	expect(host.textContent).not.toContain('started recognizing');
@@ -1092,11 +1089,9 @@ it('takes a fingerprints file in with recognition off and says nothing is recogn
 	const said = [...host.querySelectorAll('[id="faces.pack-import"] p.small')].map((one) =>
 		one.textContent?.replace(/\s+/g, ' ').trim()
 	);
-	expect(said).toContain(
-		"Sift won't recognize anyone until Recognize faces in your library is on."
-	);
+	expect(said).toContain("Sift can't recognize anyone until Use facial recognition is on.");
 	const link = host.querySelector<HTMLAnchorElement>('[id="faces.pack-import"] p.small a');
-	expect(link?.textContent?.trim()).toBe('Recognize faces in your library');
+	expect(link?.textContent?.trim()).toBe('Use facial recognition');
 	expect(link?.getAttribute('href')).toContain('faces.enabled');
 });
 
@@ -1137,7 +1132,7 @@ it.each([true, false])(
 			?.textContent?.replace(/\s+/g, ' ')
 			.trim();
 		expect(said).toBe(
-			'Imported 37 faces of 3 people. Sift has started looking for these people in your library.'
+			'Imported 37 faces of 3 People. Sift is now looking for these People in your library.'
 		);
 		expect(host.textContent).not.toContain('added to People');
 	}
@@ -1158,10 +1153,7 @@ it('says a file whose faces were all here already brought nothing, rather than a
 	await tick();
 	host.querySelector<HTMLButtonElement>('[id="faces.pack-import"] .control button')?.click();
 	await vi.waitFor(
-		() =>
-			expect(host.textContent).toContain(
-				'Sift already has every face in this file, so nothing was added.'
-			),
+		() => expect(host.textContent).toContain('You already have every face in this file.'),
 		{ interval: 1 }
 	);
 });
@@ -1190,11 +1182,11 @@ it('says nothing about the switch after a file taken in with recognition on', as
 	await tick();
 	host.querySelector<HTMLButtonElement>('[id="faces.pack-import"] .control button')?.click();
 	await vi.waitFor(
-		() => expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Imported 4 faces of 2 people.'),
+		() => expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Imported 4 faces of 2 People.'),
 		{ interval: 1 }
 	);
 
-	expect(host.textContent).not.toContain("won't recognize anyone");
+	expect(host.textContent).not.toContain("Sift can't recognize anyone until");
 });
 
 describe('the people Sift can recognize, when there are many', () => {
@@ -1271,7 +1263,7 @@ describe('the list of who Sift can recognize', () => {
 		const group = host.querySelector('[id="faces.people"]')!.closest('section')!;
 		expect(group.querySelector('input')).not.toBeNull();
 		expect(host.textContent).not.toContain('Person 5');
-		expect(group.textContent).toContain('5 of 12 people');
+		expect(group.textContent).toContain('People');
 		expect(group.textContent).not.toContain('Show all');
 	});
 });

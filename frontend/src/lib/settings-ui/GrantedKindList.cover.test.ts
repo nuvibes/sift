@@ -101,6 +101,6 @@ it('says a list that could not be loaded', async () => {
 	vi.spyOn(api, 'get').mockRejectedValue(new Error('no answer'));
 	draw('share');
 
-	await until(() => document.body.textContent?.includes("This list couldn't be loaded."));
+	await until(() => document.body.textContent?.includes("Sift couldn't load this list."));
 	expect(document.querySelector('.thing')).toBeNull();
 });

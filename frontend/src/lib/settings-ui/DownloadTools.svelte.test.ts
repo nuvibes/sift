@@ -60,7 +60,7 @@ describe('the rows', () => {
 		}
 		expect(text()).toContain('JavaScript engine');
 		expect(text()).toContain('QuickJS-NG 0.17.0');
-		expect(text()).toContain('Shipped with Sift.');
+		expect(text()).toContain('Included with Sift.');
 	});
 
 	it('says when a tool is the copy on the machine and not the copy Sift ships', async () => {
@@ -69,9 +69,9 @@ describe('the rows', () => {
 		});
 
 		expect(text()).toContain(
-			"Sift didn't find its own copy, so it uses the one already on the computer running Sift."
+			"Sift couldn't find its own copy, so it's using the one installed on the computer running Sift."
 		);
-		expect(text()).not.toContain('Shipped with Sift.');
+		expect(text()).not.toContain('Included with Sift.');
 	});
 
 	it('says an engine yt-dlp could not find is not there, rather than showing a version', async () => {
@@ -120,7 +120,9 @@ describe('the check for a newer yt-dlp', () => {
 		flushSync();
 
 		expect(post).toHaveBeenCalledWith('/download-tools/latest', { body: { tool: 'yt-dlp' } });
-		expect(host.querySelector('[role="status"]')?.textContent).toContain('2026.09.20 is out');
+		expect(host.querySelector('[role="status"]')?.textContent).toContain(
+			'yt-dlp 2026.09.20 is available, and comes with the next Sift update'
+		);
 	});
 
 	it('says so plainly when this is already the newest', async () => {
@@ -142,9 +144,12 @@ describe('the check for a newer yt-dlp', () => {
 	});
 
 	it.each([
-		[null, "Couldn't reach yt-dlp's release list. Try again later."],
-		['proxy_sign_in', 'the proxy the computer running Sift is set to use asks for a sign-in.'],
-		['proxy_unreachable', "the proxy the computer running Sift is set to use didn't answer."]
+		[null, "Sift couldn't connect to yt-dlp's release list. Try again later."],
+		[
+			'proxy_sign_in',
+			"Sift couldn't connect to yt-dlp's release list because the proxy needs a sign-in."
+		],
+		['proxy_unreachable', 'Check the proxy settings on the computer running Sift.']
 	])('says the proxy kept the list out, when it did (%s)', async (problem, said) => {
 		const answer = Promise.resolve({
 			key: 'yt-dlp',
@@ -176,8 +181,8 @@ it('says what each tool is for before the tools are read, with only the versions
 	expect(host.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
 	expect(text()).not.toContain('Checking');
 	// What the pane knows before the read is drawn for real: each purpose, and the check.
-	expect(text()).toContain('Downloads galleries of photos.');
-	expect(text()).toContain("Joins a video's picture and sound");
+	expect(text()).toContain('Downloads photo galleries.');
+	expect(text()).toContain("Combines a video's picture and sound, and generates previews");
 	expect(host.querySelectorAll('.unread')).toHaveLength(4);
 	expect(host.querySelector('button')).not.toBeNull();
 

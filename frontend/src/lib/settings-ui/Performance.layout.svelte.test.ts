@@ -353,7 +353,9 @@ it('says the disturbed readings and the matching settings once each, and keeps t
 	);
 	const machine = [...host.querySelectorAll('[data-testid="hardware"] dt')].filter(seen);
 	const rows = [...host.querySelectorAll('.suggestion')].filter(seen);
-	const busy = leaves.filter((one) => /other programs were busy/.test(one.textContent ?? ''));
+	const busy = leaves.filter((one) =>
+		/results may be inaccurate because other apps were busy/.test(one.textContent ?? '')
+	);
 	/* Drawn before: 94 blocks and 495 words in view, five busy lines, five suggestion rows (three
 	   changing nothing) and every device row Sift has. */
 	expect(words).toBeLessThanOrEqual(380);

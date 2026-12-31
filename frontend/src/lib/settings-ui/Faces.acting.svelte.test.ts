@@ -142,7 +142,7 @@ function settings(enabled: boolean) {
 		{
 			name: 'Identify',
 			settings: [
-				entry('faces.enabled', { label: 'Recognize faces in your library', value: enabled }),
+				entry('faces.enabled', { label: 'Use facial recognition', value: enabled }),
 				entry('faces.device', {
 					label: 'Run recognition on',
 					value: 'nvidia',
@@ -313,7 +313,7 @@ describe('More settings', () => {
 		press('faces.rescan').click();
 		await settle();
 
-		expect(host.textContent).toContain("Couldn't start the scan.");
+		expect(host.textContent).toContain("Sift couldn't start the scan.");
 	});
 
 	it('saves a setting changed on the page', async () => {
@@ -360,10 +360,10 @@ describe('the models', () => {
 	});
 
 	it('says how the last download ended once it has', async () => {
-		mocks.modelFetch.outcome = 'The models are downloaded.';
+		mocks.modelFetch.outcome = 'Sift downloaded the models.';
 		await draw(true, { ready: true });
 
-		expect(host.textContent).toContain('The models are downloaded.');
+		expect(host.textContent).toContain('Sift downloaded the models.');
 	});
 });
 
@@ -469,7 +469,7 @@ describe('a scan of every file, followed on the pane', () => {
 		press('faces.sweep').click();
 		await settle();
 
-		expect(mocks.said).toContain("Couldn't cancel the scan");
+		expect(mocks.said).toContain("Sift couldn't cancel the scan");
 	});
 });
 
@@ -477,14 +477,18 @@ describe('what the pane says about the faces it has', () => {
 	it('says how many files a previous model measured, and faces without pictures', async () => {
 		await draw(true, { measured_by_another_model: 7, references_without_pictures: 2 });
 
-		expect(host.textContent).toContain('files still have faces measured by the');
-		expect(host.textContent).toContain('were imported without their pictures.');
+		expect(host.textContent).toContain('the GPU. 7 files still have faces');
+		expect(host.textContent).toContain(
+			"Facial fingerprints only work with the model that created them. If you leave this off, the file doesn't include any pictures of faces."
+		);
 	});
 
 	it('says recognition is paused on a device it cannot use', async () => {
 		await draw(true, { device_problem: 'That GPU is not supported.' });
 
-		expect(host.textContent).toContain('Face recognition is paused, because');
+		expect(host.textContent).toContain(
+			"Facial recognition is paused because Sift can't use the device you chose"
+		);
 	});
 
 	it('says the settings could not be loaded when the read fails', async () => {
@@ -492,7 +496,7 @@ describe('what the pane says about the faces it has', () => {
 		mocks.faceSettings.mockResolvedValue(feature());
 		drawn.push(mount(Faces, { target: host }) as Record<string, unknown>);
 		await vi.waitFor(() =>
-			expect(host.textContent).toContain("These settings couldn't be loaded.")
+			expect(host.textContent).toContain("Sift couldn't load these settings.")
 		);
 	});
 });
@@ -536,12 +540,12 @@ it('draws the settings again once a re-read succeeds after one that failed', asy
 	settingChanges.changed();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(host.textContent).toContain("These settings couldn't be loaded.");
+		expect(host.textContent).toContain("Sift couldn't load these settings.");
 	});
 	settingChanges.changed();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(host.textContent).not.toContain("These settings couldn't be loaded.");
+		expect(host.textContent).not.toContain("Sift couldn't load these settings.");
 	});
 	expect(host.querySelector('[id="faces.more"]')).not.toBeNull();
 });

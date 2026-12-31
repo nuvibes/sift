@@ -163,7 +163,7 @@ describe('changing the password', () => {
 		fill('old words', 'new long words', 'new long words');
 		await save(AT);
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("The password couldn't be changed", {
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't change the password", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -207,7 +207,7 @@ describe('the PIN', () => {
 
 	it.each([
 		['the password is wrong', new ApiError(401, 'Refused'), "That password isn't correct."],
-		['the server is away', new Error('down'), "The PIN couldn't be saved."]
+		['the server is away', new Error('down'), "Sift couldn't save the PIN."]
 	])('keeps what was typed and says so when %s', async (_what, refusal, sentence) => {
 		mocks.put.mockRejectedValue(refusal);
 		type(AT, 'Your password', 'old words');

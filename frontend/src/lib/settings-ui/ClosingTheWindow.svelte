@@ -27,13 +27,13 @@
 	<SettingGroup
 		id="general.closing_the_window"
 		heading="Closing the window"
-		help="Keep scans, downloads and sharing your library with other devices working while Sift's window is closed."
+		help="Choose what happens when you close Sift's window."
 	/>
 
 	<LabelledRow
 		label={KEEP_RUNNING.name}
-		help="Close the window to the notification area, where Open Sift brings Sift back and Quit Sift closes it."
-		disclosure="Otherwise, closing the window quits Sift."
+		help="Sift stays open in the notification area. Right-click its icon to open or quit Sift."
+		disclosure="If you turn this off, closing the window quits Sift."
 	>
 		<Switch
 			label={KEEP_RUNNING.name}

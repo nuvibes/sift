@@ -188,7 +188,7 @@
 <PaneLede text={COPY.lede} />
 
 {#if loadFailed}
-	<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
+	<Problem {failure} message="Sift couldn't load these settings. Reload the page to try again." />
 {:else}
 	<RecognitionPane
 		id="watermarks.status"
@@ -267,8 +267,8 @@
 <ConfirmDialog
 	bind:open={forgetting}
 	title="Delete the watermark results?"
-	consequence={'Every watermark result is deleted, and the next scan checks every file again. ' +
-		'Sites already added to files stay.'}
+	consequence={'This deletes every watermark result, and the next scan checks your files again. ' +
+		"This doesn't remove Sites from your files."}
 	confirmLabel="Delete results"
 	onconfirm={() => void forget()}
 />

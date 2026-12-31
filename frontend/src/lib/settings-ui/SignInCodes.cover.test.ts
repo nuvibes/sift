@@ -88,13 +88,13 @@ it('says the codes could not be loaded, and offers nothing to fill in', async ()
 	drawn = mount(SignInCodes, { target: host });
 	await settle();
 
-	expect(host.textContent).toContain("Sign-in codes couldn't be loaded.");
+	expect(host.textContent).toContain("Sift couldn't load sign-in codes.");
 	expect(host.querySelector('form')).toBeNull();
 });
 
 it.each([
-	[false, "Sign-in codes couldn't be set up."],
-	[true, "Sign-in codes couldn't be turned off."]
+	[false, "Sift couldn't set up sign-in codes."],
+	[true, "Sift couldn't turn off sign-in codes."]
 ])('says what could not be done where no reason came back, codes on: %s', async (on, sentence) => {
 	mocks.post.mockRejectedValue(new Error('down'));
 	await draw(on);
@@ -112,7 +112,7 @@ it('backs out of setting up with nothing turned on, and asks for the password ag
 	mocks.post.mockRejectedValue(new Error('down'));
 	type('123456');
 	await submit();
-	expect(host.textContent).toContain("Sign-in codes couldn't be turned on.");
+	expect(host.textContent).toContain("Sift couldn't turn on sign-in codes.");
 
 	await press('Cancel');
 
@@ -124,12 +124,12 @@ it('backs out of setting up with nothing turned on, and asks for the password ag
 	type('my password');
 	await submit();
 	expect(box().value).toBe('');
-	expect(host.textContent).not.toContain("Sign-in codes couldn't be turned on.");
+	expect(host.textContent).not.toContain("Sift couldn't turn on sign-in codes.");
 });
 
 it.each([
 	[true, 'Key copied', 'success'],
-	[false, "Couldn't copy the key. Type the key instead.", 'error']
+	[false, "Sift couldn't copy the key. Type the key instead.", 'error']
 ])('copies the key without its spaces, copied: %s', async (copied, sentence, tone) => {
 	mocks.copyText.mockResolvedValue(copied);
 	await offered();

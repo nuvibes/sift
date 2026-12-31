@@ -73,7 +73,7 @@ describe('the PIN form', () => {
 		await Promise.resolve();
 		flushSync();
 
-		expect(pinForm().querySelector('[role="alert"]')?.textContent).toBe('A PIN is 6 digits.');
+		expect(pinForm().querySelector('[role="alert"]')?.textContent).toBe('A PIN needs 6 digits.');
 	});
 });
 
@@ -118,7 +118,7 @@ describe('renaming yourself', () => {
 
 	it('says only that it could not be saved for any other failure', async () => {
 		const failure = new ApiError(500, 'Internal Server Error', 'a trace nobody should read');
-		expect(await refusedWith(failure)).toBe("The username couldn't be saved.");
+		expect(await refusedWith(failure)).toBe("Sift couldn't save the username.");
 	});
 });
 
@@ -131,7 +131,7 @@ describe('a guest whose admin looks after the sign-in', () => {
 			may_change_sign_in: false
 		} as never;
 		flushSync();
-		expect(host.textContent).toContain('ask your admin to change the username or password.');
+		expect(host.textContent).toContain('Ask them to change your username or password.');
 		// The PIN opens their own Hidden and signs nobody in, so it is theirs to create.
 		expect(submit().textContent).toContain('Create PIN');
 		expect(host.querySelectorAll('form')).toHaveLength(1);

@@ -75,14 +75,14 @@
 	let imported = $state<PackImported | null>(null);
 
 	/* Said after an import that held new faces: the pass over them is queued immediately. */
-	const RECOGNIZING_STARTED = ' Sift has started looking for these people in your library.';
+	const RECOGNIZING_STARTED = ' Sift is now looking for these People in your library.';
 
 	/* How many faces a file brought and how many people it holds, then that recognizing has
 	   started when recognition is on (off, the line under it says what waits). */
 	function packSaid(done: PackImported): string {
-		if (done.added === 0) return 'Sift already has every face in this file, so nothing was added.';
+		if (done.added === 0) return 'You already have every face in this file.';
 		const faces = `${counted(done.added)} ${done.added === 1 ? 'face' : 'faces'}`;
-		const who = `${counted(done.people)} ${done.people === 1 ? 'person' : 'people'}`;
+		const who = `${counted(done.people)} ${done.people === 1 ? 'Person' : 'People'}`;
 		return `Imported ${faces} of ${who}.${done.recognizing ? RECOGNIZING_STARTED : ''}`;
 	}
 	let packError = $state<string | null>(null);
@@ -239,19 +239,19 @@
 		{#if knownList.declined}
 			<Empty scope="block">{knownList.declined}</Empty>
 		{:else if knownList.failed}
-			<Problem message="Couldn't load this list." />
+			<Problem message="Sift couldn't load this list." />
 		{:else if !knownList.loaded}
 			<Loading scope="part"><RowSkeleton edges rows={8} lines={1} ends={['figure']} /></Loading>
 		{:else if knownList.people.length === 0}
 			<Empty scope="block">
 				{lookingFor.trim()
 					? `No one matches "${lookingFor.trim()}".`
-					: 'No one yet. Add people from a file or confirm a face, and the person appears here.'}
+					: 'Nobody yet. Add People from a file or confirm a face.'}
 			</Empty>
 		{:else}
 			<p class="quiet small">
 				{knownList.total}
-				{knownList.total === 1 ? 'person' : 'people'}.
+				{knownList.total === 1 ? 'Person' : 'People'}.
 			</p>
 			<!--
 				The name goes to that person's own page. Reading this list is almost always

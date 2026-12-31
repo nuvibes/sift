@@ -143,7 +143,7 @@ describe('the Swaps group on Updates and Info', () => {
 	});
 
 	it('holds the device id alone: the swap starts from the Swap screen', async () => {
-		expect(walk(await drawSwaps())).toEqual(['Your device id']);
+		expect(walk(await drawSwaps())).toEqual(['Your device ID']);
 	});
 });
 

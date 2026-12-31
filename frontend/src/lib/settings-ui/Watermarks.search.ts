@@ -8,8 +8,8 @@ import type { WatermarkStatus } from '$lib/library/watermarks.svelte';
 
 /** The feature itself: the switch, where it stands, and when it runs. */
 const READ_WATERMARKS = {
-	name: 'Read watermarks',
-	help: 'Check your files for a Site watermark, so the Sites on your files stay up to date.'
+	name: 'Recognize watermarks',
+	help: 'Use watermark recognition to find out which Site a file came from.'
 };
 
 /** Deleting what the scan found, so the next scan checks every file again. */
@@ -20,40 +20,40 @@ export const WATERMARK_RESULTS = {
 
 /** The words the pane writes itself: the status line, the page one level in, and the download. */
 export const COPY = {
-	lede: 'Find out which Site a file came from by reading its watermark, and choose what the scan runs on.',
+	lede: 'Use watermark recognition to find out which Site a file came from.',
 	status: {
 		off: 'Turned off.',
-		offKept: 'Turned off. The watermark results are kept.',
-		notReady: "On, but the models aren't downloaded yet.",
-		ready: (device: string) => `Ready. Running on ${device}.`,
+		offKept: 'Off. Sift keeps its existing results.',
+		notReady: "On, but you haven't downloaded the models yet.",
+		ready: (device: string) => `Ready. Using ${device}.`,
 		counts: (read: number, marks: number) =>
 			`${read.toLocaleString()} ${read === 1 ? 'file' : 'files'} scanned, ${marks.toLocaleString()} with a watermark.`,
 		waiting: (count: number, unread = 0) =>
 			`${filesSaid(count)} not scanned yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`,
 		unread: (count: number) => `${filesSaid(count)} waiting for the Scan task.`,
-		done: 'Every file is scanned.'
+		done: 'Sift scanned every file.'
 	},
-	about: 'Sift scans a file again only if its contents change.',
+	about: 'Sift only scans a file again if it changes.',
 	more: {
 		label: 'More settings',
-		help: 'Choose what Sift runs the scan on, or download a fresh copy of the models.',
+		help: 'Choose the device watermark recognition uses, or download the models again.',
 		action: 'Edit'
 	},
 	models: {
 		heading: 'Models',
-		help: 'Download the models this feature needs, once, from their publisher.',
+		help: 'Download the watermark recognition models. You only need to do this once.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
 		again: 'Download the models again',
 		/** The press beside that row: the row already names what it downloads. */
 		againPress: 'Download',
-		againHelp: 'Download the models again only if a file is damaged.',
+		againHelp: 'Only do this if a file is damaged.',
 		couldNotStart:
-			"Couldn't start the download. Check that the computer running Sift is connected to the internet."
+			"Sift couldn't start the download. Check that the computer running Sift is connected to the internet."
 	},
 	forget: {
-		help: 'Delete the watermark results, so the next scan checks every file again.',
+		help: 'Delete the watermark results. Sift will need to check your files again.',
 		action: 'Delete results'
 	}
 } as const;

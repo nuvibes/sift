@@ -45,7 +45,7 @@
 	async function copy(): Promise<void> {
 		if (!shown) return;
 		if (await copyText(shown)) toasts.show(COPY.copied);
-		else toasts.show("Couldn't copy the device id", { tone: 'error' });
+		else toasts.show("Sift couldn't copy the device ID", { tone: 'error' });
 	}
 
 	async function reset(): Promise<void> {

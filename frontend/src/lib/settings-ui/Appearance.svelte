@@ -49,13 +49,13 @@
 	/* In the words of movement rather than "animation", a word that reads as a kind of file (a
 	   GIF, as every screen calls it). */
 	const MOTION_OPTIONS = [
-		{ value: 'full', label: 'Full motion', note: 'Things slide and fade' },
+		{ value: 'full', label: 'Full motion', note: 'Panels and menus slide and fade' },
 		{
 			value: 'system',
 			label: 'Same as this device',
-			note: "Uses this device's own motion setting"
+			note: "Uses this device's own setting"
 		},
-		{ value: 'reduce', label: 'Reduced motion', note: 'Things fade, but nothing slides' }
+		{ value: 'reduce', label: 'Reduced motion', note: 'Panels and menus only fade' }
 	];
 	import { session } from '$lib/shell/session.svelte';
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
@@ -63,9 +63,9 @@
 
 	/* The custom accent's colour has no row of its own: Custom, among the accents, opens its
 	   picker. */
-	const CUSTOM_ACCENT_IS = 'Choose a color of your own with Custom, among the accent colors.';
+	const CUSTOM_ACCENT_IS = 'Use Custom to choose your own accent color.';
 	/* The saved colors are listed only once there is one. */
-	const NONE_SAVED = "Colors you save with Custom are listed here, and you haven't saved one yet.";
+	const NONE_SAVED = 'Your custom colors appear here after you save one.';
 	$effect(() =>
 		explainAbsentRows((key) =>
 			key === ACCENT_HEX_KEY
@@ -123,7 +123,7 @@
 		try {
 			await appearance.setUnits(unitSystem(next));
 		} catch (error) {
-			toasts.show("The units couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save the units", { tone: 'error', failure: error });
 		}
 	}
 
@@ -239,17 +239,12 @@
 	<!-- Motion. -->
 	<section class="block">
 		<SectionHeading>Motion</SectionHeading>
-		<p class="note">
-			Choose how much Sift moves things on screen when they open, close and change. The choice is
-			saved in this browser only.
-		</p>
+		<p class="note">Choose how much Sift animates. This only applies to this browser.</p>
 
 		<!-- A settings row like every other control on this pane, not a stacked form field. -->
 		<LabelledRow
 			label="Movement"
-			help={motion.reduced
-				? 'Choose Full motion to let panels and menus slide as well as fade.'
-				: 'Choose Reduced motion to stop panels and menus sliding, so they only fade.'}
+			help={motion.reduced ? 'Panels and menus slide and fade.' : 'Panels and menus only fade.'}
 		>
 			<Select
 				label="Movement"
@@ -264,7 +259,7 @@
 	     DRESSED BY: .choices (LabelledRow draws no line between the rows of a group of choices) -->
 	<section class="block choices">
 		<SectionHeading>People details</SectionHeading>
-		<p class="note">Choose how much of a person's details you see, and how heights are shown.</p>
+		<p class="note">Choose which details show on a Person's page, and the units for height.</p>
 
 		{#if recordFieldsEntry}
 			<SettingRow
@@ -290,9 +285,8 @@
 	<section class="block">
 		<SectionHeading id="appearance.tile_marks">{TILE_MARKS.name}</SectionHeading>
 		<p class="note">
-			Select a mark on the picture to choose when the mark appears: always, only when you point at a
-			tile, or never. The warning on a file Sift can't reach always appears, so you know that file
-			may be missing.
+			Select an icon on the picture to choose when it shows: always, only when you point at a file,
+			or never. The warning for missing files always shows.
 		</p>
 
 		<TileMarksPicture {declarations} />
@@ -324,13 +318,13 @@
 	<section class="block">
 		<SectionHeading>Sidebar</SectionHeading>
 		<p class="note">
-			Choose which pages the sidebar shows, and drag a page by its grip to move the page. Pages
-			below the line sit at the bottom of the sidebar.
+			Choose which pages show in the sidebar, and drag them to change their order. Pages below the
+			line show at the bottom.
 		</p>
 		<MoreAbout
-			text="You can also rearrange the sidebar itself. Hold a page down, or right-click the page and choose Edit the sidebar."
+			text="You can also edit the sidebar directly. Press and hold a page, or right-click it and choose Edit the sidebar."
 		/>
-		<p class="note">Saved in this browser only, so each device can have its own arrangement.</p>
+		<p class="note">This only applies to this browser.</p>
 
 		<ul
 			class="rows"
@@ -390,7 +384,7 @@
 		<ActionRow
 			id="appearance.sidebar-reset"
 			label="Reset the sidebar"
-			help="Show every page again, in the order Sift started with."
+			help="Show every page in the default order."
 			action="Reset"
 			actionLabel="Reset the sidebar"
 			disabled={!arranged}

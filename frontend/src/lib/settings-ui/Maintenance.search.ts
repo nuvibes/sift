@@ -18,7 +18,7 @@ function runsOf(places: readonly Place[]): ToastPiece[] {
 }
 
 export const COPY = {
-	lede: 'Free disk space, and bring old thumbnails and previews up to date.',
+	lede: 'Free up disk space, and update old thumbnails and previews.',
 	/* Where the duplicate settings filed under this pane are drawn: Organize's Near duplicates card. */
 	duplicatesScreen: 'Near duplicates',
 	/* Removing extra copies is drawn on Organize's Exact duplicates card. */
@@ -27,19 +27,19 @@ export const COPY = {
 	upkeep: { name: 'Database, thumbnails and previews' },
 	cleanup: {
 		name: 'Cleanup',
-		help: 'Free disk space by permanently deleting records and files Sift no longer needs, after you see what each row holds.'
+		help: "Permanently delete records and files Sift doesn't need anymore. You can see what each one includes first."
 	},
 	survey: {
 		name: 'Count thumbnails and previews on disk',
-		help: 'Find out how much space two of the rows below hold, by reading every thumbnail and preview on disk.',
+		help: 'Check how much disk space your thumbnails and previews use.',
 		action: 'Count now',
 		counting: 'Counting',
 		never: 'Not counted yet',
 		counted: (when: string) => `Counted ${when}`,
 		/** Beside a greyed Delete: the figure, and why it cannot be deleted from yet. */
-		old: (said: string, when: string) => `${said}, as counted ${when}. Count again to delete.`
+		old: (said: string, when: string) => `${said}, counted ${when}. Count again to delete.`
 	},
-	cannotCheck: "Couldn't check for leftover files. Reload the page to try again.",
+	cannotCheck: "Sift couldn't check for files to delete. Reload the page to try again.",
 	nothing: 'Nothing to delete.',
 	/* Each in the noun its tidying declares for what it counts (`howMany`), never a word that
 	   stands for any of them: a run that deleted thumbnails says thumbnails. */
@@ -49,67 +49,66 @@ export const COPY = {
 	none: 'None',
 	/** "134 tasks": the count with the noun its tidying declares for what it counts. */
 	howMany: (n: number, noun: string, nouns: string) => `${counted(n)} ${n === 1 ? noun : nouns}`,
-	toFree: (said: string, bytes: string) => `${said}, ${bytes} to free`,
+	toFree: (said: string, bytes: string) => `${said}, which frees up ${bytes}`,
 	delete: 'Delete',
 	/** A Delete's accessible name, so a list of them is not a list of the same word. */
 	deleteWhat: (what: string) => `Delete ${what.toLocaleLowerCase()}`,
 	optimize: {
 		name: 'Optimize the database',
-		help: 'Free disk space and speed up search and slow screens where possible, without changing anything in your library.',
-		more: 'Rebuilding the search index can leave the database a little larger, and Sift reuses that room as it writes.',
-		freed: (bytes: string, now: string) => `Freed ${bytes}. The database is now ${now}.`,
-		nothingFreed: (now: string) => `Nothing freed. The database is now ${now}.`,
+		help: "Free up disk space and make searches and pages faster. This doesn't change anything in your library.",
+		more: 'Rebuilding the search index can make the database slightly larger. Sift reuses this space later.',
+		freed: (bytes: string, now: string) => `Freed up ${bytes}. The database is now ${now}.`,
+		nothingFreed: (now: string) => `There wasn't any space to free up. The database is ${now}.`,
 		action: 'Optimize'
 	},
 	rebuild: {
 		name: 'Generate all thumbnails again',
-		help: 'Generate every thumbnail again, so files imported before a size change get the new size.',
-		more: "Thumbnails are generated once, when a file is imported, and scanning again doesn't change them.",
+		help: 'Create new thumbnails for every file, for example after you change their size.',
+		more: "Sift only creates a file's thumbnail once, when you import it. Scanning again doesn't change it.",
 		action: 'Generate',
 		queued: (n: number) => `${counted(n)} queued`,
 		title: 'Generate all thumbnails again?',
 		consequence: (n: number) =>
-			`Sift generates the thumbnails for ${filesSaid(n)} again in the background. Nothing is deleted and nothing in your library changes.`,
+			`Sift creates new thumbnails for ${filesSaid(n)} in the background. This doesn't delete anything or change your library.`,
 		consequenceMore:
-			'Generating every thumbnail takes a long time on a large library. You can follow or cancel the task in Activity.'
+			'This takes a long time in a large library. You can follow or cancel it in Activity.'
 	},
 	restyle: {
 		name: 'Generate all hover previews again',
-		help: 'Bring every hover preview up to date after a length change, keeping each playing until its replacement is ready.',
-		more: 'A change to hover preview length applies only to files imported afterwards, until you generate the previews again.',
+		help: 'Create new hover previews with the length you chose. Your current previews keep playing until the new ones are ready.',
+		more: 'Changing the length only affects files you import afterwards, until you generate the previews again.',
 		action: 'Generate',
 		generating: 'Generating',
 		upToDate: 'All up to date',
 		title: 'Generate all hover previews again?',
 		consequence: (n: number) =>
-			`Sift generates the hover preview for ${filesSaid(n)} again in the background. Nothing is deleted, and each preview keeps playing until its replacement is ready.`,
-		consequenceMore:
-			'Nothing else in your library changes, and you can follow or cancel the task in Activity.'
+			`Sift creates new hover previews for ${filesSaid(n)} in the background. Your current previews keep playing until the new ones are ready.`,
+		consequenceMore: "This doesn't change your library. You can follow or cancel it in Activity."
 	},
-	cannotCount: "Couldn't count",
+	cannotCount: "Sift couldn't count",
 	files: (n: number) => filesSaid(n),
 	quarantine: {
 		name: 'Quarantined files',
-		help: "Review the files Sift couldn't import in Organize, and choose how long Sift keeps them.",
-		more: 'Once you choose how many days to keep quarantined files, Sift deletes older ones once a day, during quiet hours.',
-		searchHelp: "Choose how long files Sift couldn't import are kept before Sift deletes them."
+		help: "Review files Sift couldn't import, and choose how long to keep them.",
+		more: 'After you choose a number of days, Sift deletes older quarantined files once a day during quiet hours.',
+		searchHelp: "Choose how long to keep files Sift couldn't import."
 	},
 	tidy: {
 		title: (what: string) => `Delete ${what}?`,
 		/** The count and what it frees, in one sentence; the tidying's own `lost` follows it. */
 		consequence: (n: number, noun: string, nouns: string, frees: string | null) =>
-			`${counted(n)} ${n === 1 ? noun : nouns} ${n === 1 ? 'is' : 'are'} deleted permanently${frees ? `, freeing ${frees}` : ''}.`,
+			`This permanently deletes ${counted(n)} ${n === 1 ? noun : nouns}${frees ? `, which frees up ${frees}` : ''}.`,
 		/** The same, for the one file it is about by its name. */
 		consequenceOfOne: (noun: string, file: string) =>
-			`The ${noun} for ${file} is deleted permanently.`,
+			`This permanently deletes the ${noun} for ${file}.`,
 		confirm: 'Delete permanently',
 		/** What the list of files under the count is called, and what it leaves out. */
 		files: 'Files in this count',
 		inHidden: (n: number) =>
-			`${n === 1 ? '1 more is' : `${counted(n)} more are`} in Hidden and not named here.`,
+			`${n === 1 ? "1 more is hidden, so its name doesn't" : `${counted(n)} more are hidden, so their names don't`} show here.`,
 		unlockToList: (n: number) =>
-			`Unlock Hidden to see ${n === 1 ? "the file's name" : "the files' names"} here, because Sift can't tell what was in Hidden once its folder is gone.`,
-		cannotList: "Couldn't list the files. Close this and press Delete to try again.",
+			`Unlock Hidden to see ${n === 1 ? "the file's name" : "the files' names"} here. Sift can't tell what was hidden after its folder is gone.`,
+		cannotList: "Sift couldn't load the files. Close this and click Delete to try again.",
 		/** "69,768 in Pictures, 2 in Videos": the library folders these were in, most first, each the
 		    way to its files, and past the largest few the rest behind their count. */
 		places: (held: readonly Place[]): ToastPiece[] => {
@@ -126,7 +125,7 @@ export const COPY = {
 			}
 			return said;
 		},
-		working: 'Deleting in the background. You can follow or cancel the delete in Activity.'
+		working: 'Deleting in the background. You can follow or cancel it in Activity.'
 	}
 } as const;
 
@@ -157,7 +156,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: 'Files gone from disk',
 		key: 'maintenance.tidy',
 		section: 'maintenance',
-		help: 'Delete entries for files a scan found gone from your library folders.',
+		help: "Delete records of files that a scan couldn't find in your library folders.",
 		keywords: "missing deleted files clean gone can't reach this file dead entries remove stale"
 	},
 	{

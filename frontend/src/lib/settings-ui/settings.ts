@@ -49,7 +49,7 @@ interface SettingsResponse {
 /** What to tell somebody when a setting would not save: THE SERVER'S OWN SENTENCE, when sent. */
 export function refusalOf(error: unknown): string {
 	if (error instanceof ApiError && error.detail) return error.detail;
-	return "That setting couldn't be saved.";
+	return "Sift couldn't save that setting.";
 }
 
 /* One read in the air at a time, shared by everyone who asks while it is. */

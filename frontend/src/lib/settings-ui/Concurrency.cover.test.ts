@@ -163,7 +163,7 @@ it('starts Manual from the number in use, and Automatic stores 0', async () => {
 	expect(control(WORKERS).value).toBe('18');
 	await type(WORKERS, '6');
 	expect(mocks.saveSettings).toHaveBeenLastCalledWith({ [WORKERS]: 6 });
-	expect(row(WORKERS)?.textContent).toContain('The benchmark measured 18.');
+	expect(row(WORKERS)?.textContent).toContain("The benchmark's result is 18.");
 	await pick(WORKERS, 'Automatic');
 	expect(mocks.saveSettings).toHaveBeenLastCalledWith({ [WORKERS]: 0 });
 	expect(control(WORKERS).disabled).toBe(true);
@@ -172,12 +172,12 @@ it('starts Manual from the number in use, and Automatic stores 0', async () => {
 it('says where a number comes from, or what Automatic would use', async () => {
 	await draw({ [SCANS]: 2, [SHARE]: 52 });
 	await edit();
-	expect(row(PREVIEWS)?.textContent).toContain('The benchmark measured this number.');
+	expect(row(PREVIEWS)?.textContent).toContain("This is the benchmark's result.");
 	expect(row(SCANS)?.textContent).toContain('Automatic would use 4.');
 	expect(row(READS)?.textContent).toContain(
-		'Automatic reads each network share at its measured number, from 4 to 8.'
+		"Automatic uses the benchmark's result for each network share, from 4 to 8."
 	);
-	expect(row(SHARE)?.textContent).toContain('The benchmark measured 12%.');
+	expect(row(SHARE)?.textContent).toContain("The benchmark's result is 12%.");
 });
 
 it('makes recognition one choice of three, each saved whole', async () => {

@@ -11,10 +11,12 @@ it('groups every count it says', () => {
 	expect(COPY.howMany(2400, 'file', 'files')).toBe('2,400 files');
 	expect(COPY.howMany(1, 'file', 'files')).toBe('1 file');
 	expect(COPY.toFree(COPY.howMany(2400, 'file', 'files'), '300 MB')).toBe(
-		'2,400 files, 300 MB to free'
+		'2,400 files, which frees up 300 MB'
 	);
 	expect(COPY.rebuild.queued(120000)).toBe('120,000 queued');
-	expect(COPY.rebuild.consequence(120000)).toContain('for 120,000 files again');
+	expect(COPY.rebuild.consequence(120000)).toContain(
+		'Sift creates new thumbnails for 120,000 files in the background'
+	);
 	expect(COPY.deleted(2400, 'file', 'files')).toBe('2,400 files were deleted.');
 	expect(COPY.deleted(1, 'task', 'tasks')).toBe('1 task was deleted.');
 	expect(COPY.deletedFrom(2, 'thumbnail', 'thumbnails')).toBe('thumbnails deleted from');

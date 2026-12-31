@@ -71,10 +71,10 @@ it('draws a few, then reads on from what it holds', async () => {
 
 it('says so where the list could not be read, and where nothing is left on it', async () => {
 	open('asset', () => Promise.reject(new Error('down')));
-	await vi.waitFor(() => expect(host.textContent).toContain("Couldn't load the list."));
+	await vi.waitFor(() => expect(host.textContent).toContain("Sift couldn't load the list."));
 	void unmount(drawn.pop()!);
 	void unmount(drawn.pop()!);
 	host.remove();
 	open('asset', async () => ({ total: 0, items: [] }));
-	await vi.waitFor(() => expect(host.textContent).toContain('Nothing is left on this list.'));
+	await vi.waitFor(() => expect(host.textContent).toContain('This list is empty.'));
 });

@@ -168,9 +168,9 @@ describe('who is in it', () => {
 		await press('Add odo to Friends');
 		await press('Remove wren from Friends');
 		expect(show.mock.calls).toEqual([
-			["That guest couldn't be added to the group", { tone: 'error', failure: expect.anything() }],
+			["Sift couldn't add that guest to the group", { tone: 'error', failure: expect.anything() }],
 			[
-				"That guest couldn't be removed from the group",
+				"Sift couldn't remove that guest from the group",
 				{ tone: 'error', failure: expect.anything() }
 			]
 		]);

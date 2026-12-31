@@ -27,7 +27,7 @@ it('folds the explanation of every mark and keeps who sees them in view', () => 
 	const foot = host.querySelector('.foot');
 	expect(foot?.closest('details')).toBeNull();
 	expect(foot?.textContent?.trim()).toBe(
-		'Only you see these marks. A guest never sees who anything is shared with.'
+		"Only you can see these icons. Guests can't see who anything is shared with."
 	);
 });
 
@@ -38,12 +38,12 @@ it('says the tile-size note once, inside the fold with the legend', () => {
 	flushSync();
 
 	const said = host.textContent ?? '';
-	expect(said.split('smallest tile size').length - 1).toBe(1);
+	expect(said.split(TILE_SIZE_NOTE).length - 1).toBe(1);
 	const note = [...host.querySelectorAll('p')].find((one) =>
 		one.textContent?.includes(TILE_SIZE_NOTE)
 	);
 	expect(note?.closest('details')).not.toBeNull();
 	/* Appearance says it on its own only where there is no legend. */
-	expect(appearance).not.toContain('smallest tile size');
+	expect(appearance).not.toContain(TILE_SIZE_NOTE);
 	expect(appearance).toMatch(/<SharingLegend \/>\s*\{:else\}\s*<p class="note">\{TILE_SIZE_NOTE\}/);
 });

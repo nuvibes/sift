@@ -71,7 +71,7 @@
 		<!-- A pane this account may not open, reached by a panel rather than by its address (the
 		     address sends a guest to their own first section). One sentence, never a blank pane. -->
 		<Empty scope="page" icon="lock" title={labelFor(section)}>
-			Only an admin can open this page.
+			Only admins can open this page.
 		</Empty>
 	{:else}
 		<SettingsTitle label={here?.label ?? labelFor(section)} icon={here?.icon} />
@@ -133,7 +133,7 @@
 			<General />
 		{:else}
 			<!-- A declared section with no pane yet. -->
-			<Empty scope="block">This page has no settings yet.</Empty>
+			<Empty scope="block">This page doesn't have any settings yet.</Empty>
 		{/if}
 	{/if}
 </div>

@@ -88,7 +88,7 @@ it('draws what is set once, grouped as somebody reaches for it', async () => {
 		'What gets downloaded',
 		'Limits',
 		'When a download finishes',
-		'Folders and file names'
+		'Folders and filenames'
 	]);
 	for (const label of [
 		'Skip links you already downloaded',
@@ -129,7 +129,7 @@ it('keeps the expert knobs one row away, on the More settings page', async () =>
 it('puts More settings last, below where downloads go and what they are called', async () => {
 	await draw();
 	const naming = [...host.querySelectorAll('h2, h3')].find(
-		(one) => words(one) === 'Folders and file names'
+		(one) => words(one) === 'Folders and filenames'
 	);
 	const more = [...host.querySelectorAll('button')].find((one) => words(one) === 'Edit');
 	expect(naming && more).toBeTruthy();

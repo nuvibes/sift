@@ -119,7 +119,7 @@ describe('sign-in codes, off', () => {
 describe('sign-in codes, on', () => {
 	it('counts the backup codes left, with a caution when few are', async () => {
 		draw(true, 2);
-		await settled(() => expect(host.textContent).toContain('Few backup codes are left'));
+		await settled(() => expect(host.textContent).toContain("You're running out of backup codes"));
 		expect(host.textContent).toContain('Backup codes left');
 	});
 

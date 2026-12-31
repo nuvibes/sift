@@ -29,35 +29,35 @@ export const COPY = {
 	heading: 'Song names',
 	/* Where the switch stands, in the Note under it. */
 	status: {
-		off: 'Off. Nothing is sent to AcoustID.',
-		noKey: 'On, but nothing is sent until you add your AcoustID key below.',
-		locked: 'On, but the key is locked until you unlock it at the top of this page.',
-		on: 'On. When the task below runs, Sift looks up your files on AcoustID and names the song in each.'
+		off: "Off. Sift doesn't send anything to AcoustID.",
+		noKey: 'On, but you need to add your AcoustID key below.',
+		locked: 'On, but your key is locked. Unlock it at the top of this page.',
+		on: 'On. Sift looks up your files on AcoustID when the task below runs.'
 	},
 	key: {
 		label: 'AcoustID key',
 		/* Said while there is no key: what to type, and what happens to it. */
-		help: 'Enter your AcoustID application key, which Sift encrypts and never shows again.',
+		help: 'Enter your AcoustID application key. Sift encrypts it.',
 		save: 'Save',
 		/* Said once there is one. The key itself is never on this screen. */
-		kept: 'Sift keeps your key encrypted and never shows it again.',
+		kept: 'Sift encrypts your key.',
 		saved: 'Key saved',
 		locked: 'Key locked',
 		/* The same sentence a stash-box's locked key says, because it is the same state for the
 		   same reason: the key is sealed under a password the server forgets on restart. */
 		lockedSays:
-			'This key is locked because Sift restarted, and nothing was lost. Enter your password in Unlock at the top of this page to use it again.',
+			'Your key is locked because Sift restarted. Enter your password in Unlock at the top of this page to use it again.',
 		/* The key stops existing on the server (its sealed copy is deleted), so Delete. */
 		delete: 'Delete key'
 	},
 	test: {
 		label: 'Test the key',
-		help: "Look up AcoustID's own example with your key, sending nothing from your library.",
+		help: "Check that your key works. This doesn't send anything from your library.",
 		action: 'Test',
 		/* The mark a stash-box's Test puts up when it answered, for the same answer. */
 		worked: 'Connected'
 	},
-	loadFailed: "These settings couldn't be loaded. Reload the page to try again."
+	loadFailed: "Sift couldn't load these settings. Reload the page to try again."
 } as const;
 
 /** Everything the card asks the server, and nothing else. See the header for why it is an object. */

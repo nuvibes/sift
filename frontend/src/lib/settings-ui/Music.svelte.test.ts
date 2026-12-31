@@ -75,7 +75,7 @@ const TASKS: TasksView = {
 		),
 		task(
 			'music-lookup',
-			'Name songs with AcoustID',
+			'Name Songs with AcoustID',
 			"Sends each file's music fingerprint and length to AcoustID, never the file."
 		)
 	],
@@ -86,7 +86,7 @@ const SWITCH = {
 	key: 'music.lookup',
 	value: false,
 	default: false,
-	label: 'Name songs with AcoustID',
+	label: 'Name Songs with AcoustID',
 	help: 'Sift asks AcoustID which song a full-length file uses.',
 	disclosure: "Sends a fingerprint of the file's sound and its length to AcoustID, never the file."
 };
@@ -152,10 +152,10 @@ it("draws the lookup task's own row while the lookup is on, with what waits and 
 	const row = host.querySelector('[id="tasks.music-lookup.when"]');
 	expect(row, "the lookup task's row").not.toBeNull();
 	expect(host.querySelector('[id="music.acoustid-when"]')?.contains(row)).toBe(true);
-	expect(words).toContain('When songs are looked up');
-	expect(words).toContain('12 files have a music fingerprint and no song yet.');
+	expect(words).toContain('When Songs are looked up');
+	expect(words).toContain('12 files have a music fingerprint but no Song yet.');
 	// Asked and not known: said apart, and never in the count of what is still owed.
-	expect(words).toContain("AcoustID didn't know the song in 3 files.");
+	expect(words).toContain("AcoustID didn't recognize the Song in 3 files.");
 	expect(words).toContain('Run the lookup in Tasks and Activity.');
 	const link = [...host.querySelectorAll('a')].find(
 		(one) => one.textContent?.trim() === 'Tasks and Activity'
@@ -172,7 +172,7 @@ it('counts the files Ask again would ask about, and asks only when pressed', asy
 	const row = host.querySelector('[id="music.acoustid-again"]');
 	expect(row, 'the Ask again row').not.toBeNull();
 	expect(host.querySelector('[id="music.acoustid-when"]')?.contains(row)).toBe(true);
-	expect(words).toContain('Ask AcoustID again about the 2 files AcoustID didn');
+	expect(words).toContain('Ask AcoustID again');
 	expect(mocks.post).not.toHaveBeenCalled();
 	mocks.post.mockResolvedValue({
 		job_id: 'j1',
@@ -189,7 +189,7 @@ it('counts the files Ask again would ask about, and asks only when pressed', asy
 
 it('draws Ask again refused while no file is waiting to be asked', async () => {
 	const words = await shown(true, 0, 5, 0);
-	expect(words).toContain("There's no file to ask about again yet");
+	expect(words).toContain("There aren't any files to look up again yet");
 	const press = [...host.querySelectorAll('[id="music.acoustid-again"] button')].find(
 		(one) => one.textContent?.trim() === 'Ask again'
 	);
@@ -215,7 +215,7 @@ it('answers a link to a lookup row while the lookup is off by ringing its switch
 			show.mockClear();
 			await expect(revealSetting(key), key).resolves.toBe(true);
 			expect(show).toHaveBeenCalledWith(
-				expect.stringContaining('is hidden while \u201cName songs with AcoustID\u201d')
+				expect.stringContaining('is hidden while \u201cName Songs with AcoustID\u201d')
 			);
 		}
 		// A key the pane draws whatever the lookup says is not explained away.

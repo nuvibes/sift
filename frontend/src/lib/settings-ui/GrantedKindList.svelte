@@ -62,7 +62,7 @@
 		if (thing.hidden_files > 0) parts[0] += `, and ${counted(thing.hidden_files)} in their Hidden`;
 		parts.push(`Shared ${sayAgo(thing.created_at, now)}`, ...howSaid(thing));
 		if (thing.hidden) parts.push('Hidden by this guest');
-		if (thing.restricted) parts.push('A restriction hides some or all of these files');
+		if (thing.restricted) parts.push('Some or all of these files are restricted');
 		return parts.join('. ');
 	}
 </script>
@@ -70,7 +70,7 @@
 {#if list.failed}
 	<Problem
 		failure={list.failure}
-		message="This list couldn't be loaded. Reload the page to try again."
+		message="Sift couldn't load this list. Reload the page to try again."
 	/>
 {:else if list.loaded}
 	<DataRows items={list.things} key={keyOf} label={noun[1]} edges>

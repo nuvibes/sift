@@ -84,9 +84,9 @@ describe('whether a tunnel can host a swap', () => {
 
 		const said = [...host.querySelectorAll('.hosting')].map((node) => words(node));
 		expect(said).toEqual([
-			'Can start a swap',
-			"This tunnel can't start a swap, because it wasn't created on a P2P VPN server with port forwarding on.",
-			'Not tried for a swap yet'
+			'Can start a Swap',
+			"This tunnel can't start a Swap. You need a tunnel to a P2P VPN server with port forwarding turned on.",
+			'Not tried for a Swap yet'
 		]);
 	});
 
@@ -94,7 +94,7 @@ describe('whether a tunnel can host a swap', () => {
 		show([tunnel({ enabled: false, running: false, up: false, can_host: false })]);
 
 		expect(words(host.querySelector('.hosting'))).toBe(
-			"This tunnel can't start a swap, because it wasn't created on a P2P VPN server with port forwarding on."
+			"This tunnel can't start a Swap. You need a tunnel to a P2P VPN server with port forwarding turned on."
 		);
 	});
 
@@ -103,10 +103,10 @@ describe('whether a tunnel can host a swap', () => {
 
 		// The sentence, without the note's glyph (whose ligature is text too).
 		const note = [...host.querySelectorAll('.note span')].find((node) =>
-			words(node).startsWith('To start a swap')
+			words(node).startsWith('To start a Swap, you need a tunnel')
 		);
 		expect(words(note ?? null)).toBe(
-			'To start a swap, you need a tunnel created on a P2P VPN server with port forwarding on. While a swap starts or ends, downloads through that tunnel pause for a moment.'
+			'To start a Swap, you need a tunnel to a P2P VPN server with port forwarding turned on. Downloads through that tunnel pause for a moment when a Swap starts or ends.'
 		);
 		// Under the list, not above it: the list comes first in the page's order.
 		const list = host.querySelector('.hosting');
@@ -118,7 +118,9 @@ describe('whether a tunnel can host a swap', () => {
 	it('explains it before any tunnel is imported, when it decides which one to import', () => {
 		show([]);
 
-		expect(words(host)).toContain('To start a swap, you need a tunnel created on a P2P VPN server');
+		expect(words(host)).toContain(
+			'To start a Swap, you need a tunnel to a P2P VPN server with port forwarding turned on'
+		);
 	});
 });
 

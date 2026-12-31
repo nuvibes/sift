@@ -62,7 +62,7 @@
 			await api.del(`/auth/sessions/${encodeURIComponent(device.id)}`);
 			toasts.show(`${kindOf(device)} signed out`, { tone: 'success' });
 		} catch (error) {
-			toasts.show("That device couldn't be signed out", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't sign out that device", { tone: 'error', failure: error });
 		} finally {
 			ending = null;
 			await load();
@@ -88,7 +88,7 @@
 
 <SettingGroup id="profile.devices" heading={DEVICES.name} help={DEVICES.help}>
 	{#if loadFailed}
-		<Problem {failure} message="These devices couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="Sift couldn't load these devices. Reload the page to try again." />
 	{:else}
 		{#each steps.of(ordered) as device (device.id)}
 			{@render row(device)}

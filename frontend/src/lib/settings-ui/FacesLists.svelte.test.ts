@@ -33,7 +33,7 @@ noServerAt('/api/faces/packs');
 noServerAt('/api/libraries');
 noServerAt('/api/jobs');
 
-const UNREAD = "Couldn't load this list.";
+const UNREAD = "Sift couldn't load this list.";
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;

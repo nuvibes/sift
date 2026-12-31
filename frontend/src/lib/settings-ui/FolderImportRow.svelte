@@ -32,18 +32,18 @@
 	let { id, label, help, more, action, busy, onstarted }: Props = $props();
 
 	const COPY = {
-		title: 'Choose the folder of people',
-		pickHelp: 'Choose the folder that holds a subfolder for each person.',
+		title: 'Choose a folder of People',
+		pickHelp: 'Choose the folder with a subfolder for each Person.',
 		use: 'Import this folder',
 		device: 'Import from this device',
 		deviceHelp:
-			'Import a folder on this device, not the computer running Sift, which takes longer because every photo is sent first.',
-		sending: 'Sending the folder to Sift\u2026',
+			'Import a folder from this device instead of the computer running Sift. This takes longer, because Sift uploads every photo first.',
+		sending: 'Uploading the folder to Sift\u2026',
 		cancel: 'Cancel import',
 		canceling: 'Canceling\u2026',
 		bar: 'Importing a folder of people',
 		leave:
-			'The import continues if you leave this screen, and you can follow or cancel it in Activity. Canceling keeps every face already imported.'
+			'The import continues if you leave this page. You can follow or cancel it in Activity. If you cancel it, Sift keeps the faces it already imported.'
 	} as const;
 
 	const grants = new Grants();
@@ -124,7 +124,7 @@
 		try {
 			await api.post(`/jobs/${jobId}/cancel`);
 		} catch {
-			problem = "Couldn't cancel the import. Cancel it in Activity.";
+			problem = "Sift couldn't cancel the import. Cancel it in Activity.";
 		} finally {
 			stopping = false;
 		}

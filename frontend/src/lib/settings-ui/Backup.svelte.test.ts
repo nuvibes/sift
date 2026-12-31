@@ -460,7 +460,7 @@ it('keeps one sentence above the pane, the media files named in it and the rest 
 
 	const lede = host.querySelector('.lede > p');
 	expect(lede?.textContent).toBe(
-		'A backup holds your Sift library, not your media files, so backing those up is up to you.'
+		'Backups include your Sift library, but not your media files. Back those up separately.'
 	);
 	const folded = host.querySelector('.lede details');
 	expect(folded?.hasAttribute('open')).toBe(false);
@@ -484,7 +484,7 @@ it('answers a link to the unmarked backups where there are none by ringing Save 
 	try {
 		await expect(revealSetting('backup.unmarked')).resolves.toBe(true);
 		expect(said).toHaveBeenCalledWith(
-			"Your settings above decide how long every backup in the folder is kept, so there's none to list here."
+			"The settings above keep every backup in the folder, so there's nothing to list here."
 		);
 		await vi.waitFor(() =>
 			expect(host.querySelector<HTMLElement>('[id="backup.now"]')?.dataset.siftFound).toBe('')
@@ -537,7 +537,7 @@ it('lists the backups no rule deletes, each with its size and a Delete behind a 
 		'Backups Sift leaves alone'
 	);
 	expect(host.textContent).toContain(
-		'Delete backups you no longer need, because Sift never deletes a backup you saved or one from an unknown library.'
+		"Delete backups you don't need anymore. Sift never deletes backups you saved yourself or backups from an unknown library."
 	);
 	expect(host.textContent).toContain('sift-backup-20260918-030012-0.1.198.zip');
 	expect(host.textContent).toContain('412 MB');
@@ -550,7 +550,7 @@ it('lists the backups no rule deletes, each with its size and a Delete behind a 
 	flushSync();
 	expect(deleteUnmarked).not.toHaveBeenCalled();
 	expect(document.body.textContent).toContain(
-		"sift-backup-20260918-030012-0.1.198.zip is deleted permanently, because the backup folder's drive has no Recycle Bin."
+		"This permanently deletes sift-backup-20260918-030012-0.1.198.zip, because the backup folder's drive doesn't have a Recycle Bin."
 	);
 });
 
@@ -720,7 +720,9 @@ it('says how many would go and how large before anything is deleted, a first few
 
 	const region = host.querySelector('[role="region"]')!;
 	expect(region.textContent).toContain('10 older backups would be deleted (10 GB)');
-	expect(region.textContent).toContain('Nothing is deleted until you press Delete');
+	expect(region.textContent).toContain(
+		"Sift doesn't delete anything until you click Delete, and it keeps backups you saved yourself"
+	);
 	// The shown figure is the lowered one, not yet saved.
 	expect(host.querySelector<HTMLInputElement>('[id="backup.keep_daily"] input')!.value).toBe('2');
 	expect(region.querySelectorAll('li')).toHaveLength(5);
@@ -753,7 +755,7 @@ it('offers no Delete while the backup folder cannot be read', async () => {
 
 	const region = host.querySelector('[role="region"]')!;
 	expect(region.textContent).toContain(
-		"Sift can't read the backup folder, so your new numbers weren't saved."
+		"Sift can't open the backup folder, so it didn't save your new numbers."
 	);
 	expect([...region.querySelectorAll('button')].map((one) => one.textContent?.trim())).toEqual([
 		'Cancel'
@@ -762,7 +764,7 @@ it('offers no Delete while the backup folder cannot be read', async () => {
 
 it('lists the backups kept now with the word for why, and says so when there are none', async () => {
 	await draw();
-	expect(host.textContent).toContain('There are no automatic backups in the backup folder yet.');
+	expect(host.textContent).toContain('No automatic backups yet.');
 	host.remove();
 	host = document.createElement('div');
 	document.body.append(host);

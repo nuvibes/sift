@@ -150,14 +150,14 @@ describe('the rows', () => {
 
 		await pick(control(UNITS_KEY), 'Imperial');
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("The units couldn't be saved", {
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't save the units", {
 			tone: 'error',
 			failure: expect.anything()
 		});
 	});
 
 	it('reduce the motion at once, and then offer the way back to it', async () => {
-		expect(host.textContent).toContain('Reduced motion to stop panels and menus sliding');
+		expect(host.textContent).toContain('Panels and menus only fade');
 
 		await pick(
 			[...host.querySelectorAll('.ui-select')].find((one) =>
@@ -167,7 +167,7 @@ describe('the rows', () => {
 		);
 
 		expect(motion.reduced).toBe(true);
-		expect(host.textContent).toContain('Full motion to let panels and menus slide');
+		expect(host.textContent).toContain('Panels and menus slide and fade');
 	});
 });
 
@@ -197,11 +197,8 @@ describe('the sidebar', () => {
 
 describe('a link to a row that is not drawn', () => {
 	it.each([
-		[ACCENT_HEX_KEY, 'Choose a color of your own with Custom, among the accent colors.'],
-		[
-			ACCENT_SWATCHES_KEY,
-			"Colors you save with Custom are listed here, and you haven't saved one yet."
-		]
+		[ACCENT_HEX_KEY, 'Use Custom to choose your own accent color.'],
+		[ACCENT_SWATCHES_KEY, 'Your custom colors appear here after you save one.']
 	])('rings the accents for %s and says why', async (key, sentence) => {
 		await expect(revealSetting(key)).resolves.toBe(true);
 

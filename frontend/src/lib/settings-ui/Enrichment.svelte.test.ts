@@ -162,7 +162,7 @@ it("looking up the library is the enrichment task's When row, and only while it 
 	);
 	await draw();
 	expect(host.querySelector('[id="tasks.enrichment.when"]')).toBeNull();
-	expect(host.textContent).toContain('Turned off.');
+	expect(host.textContent).toContain('Off.');
 });
 
 it('says where lookups stand from the stash-boxes the section holds', async () => {
@@ -192,7 +192,7 @@ it('says where lookups stand from the stash-boxes the section holds', async () =
 	host.replaceChildren();
 	await draw({ boxes: { items: [box({ key_ready: false })] } });
 	// A key that cannot be opened is not a box that works, whatever its switch says.
-	expect(host.textContent).toContain('On, but no stash-box has a key Sift can use.');
+	expect(host.textContent).toContain('On, but none of your stash-boxes have a working key.');
 });
 
 it('groups the rules by what they are about, under a name for each subject', async () => {
@@ -230,7 +230,7 @@ it('says it could not read them when the section is absent, and not that there a
 	await draw();
 
 	expect(host.textContent).toContain(
-		"These settings couldn't be loaded. Reload the page to try again."
+		"Sift couldn't load these settings. Reload the page to try again."
 	);
 });
 
@@ -240,7 +240,7 @@ it('says the same when the request itself failed', async () => {
 	await draw();
 
 	expect(host.textContent).toContain(
-		"These settings couldn't be loaded. Reload the page to try again."
+		"Sift couldn't load these settings. Reload the page to try again."
 	);
 });
 
@@ -248,7 +248,7 @@ it('is quiet about an empty section, because empty is a real answer', async () =
 	await draw();
 
 	expect(host.textContent).not.toContain(
-		"These settings couldn't be loaded. Reload the page to try again."
+		"Sift couldn't load these settings. Reload the page to try again."
 	);
 });
 
@@ -293,7 +293,7 @@ it('draws a heading and a sentence that say what the whole block decides', async
 	   or lede of its own to say the same words again. */
 	expect(host.querySelector('h2')?.textContent).toContain('Stash-box fields');
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'Choose what Sift does when a stash-box has a value for a field.'
+		'Choose what Sift does with each detail from a stash-box.'
 	);
 });
 
@@ -421,7 +421,7 @@ it('says why a save was refused, and puts the switch back', async () => {
 	const toggle = host.querySelector<HTMLElement>('[role="switch"]')!;
 	toggle.click();
 	await vi.waitFor(() =>
-		expect(show).toHaveBeenCalledWith("That setting couldn't be saved.", {
+		expect(show).toHaveBeenCalledWith("Sift couldn't save that setting.", {
 			tone: 'error',
 			failure: expect.anything()
 		})
@@ -462,7 +462,7 @@ it('says why when every rule together was refused', async () => {
 		)
 	);
 	await vi.waitFor(() =>
-		expect(show).toHaveBeenCalledWith("That setting couldn't be saved.", {
+		expect(show).toHaveBeenCalledWith("Sift couldn't save that setting.", {
 			tone: 'error',
 			failure: expect.anything()
 		})

@@ -3,9 +3,9 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'Try what Sift can do, one short path at a time, with each step ticked as you finish it.',
+	lede: 'Learn what Sift can do, one step at a time.',
 	tours: 'Tours',
-	toursHelp: 'Walk a short tour of the controls again, from where it starts.',
+	toursHelp: 'Take the short tour of Sift again.',
 	startAgain: 'Start again'
 } as const;
 

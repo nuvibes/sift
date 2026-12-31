@@ -78,8 +78,7 @@
 	);
 
 	/* Said when a link names the release notes while there are none. */
-	const NO_NOTES =
-		'Sift has no release notes to show yet. Press Check now to read the public list of releases.';
+	const NO_NOTES = 'No release notes yet. Click Check now to get them.';
 	$effect(() =>
 		explainAbsentRows((key) =>
 			key === 'notes-heading' && current !== null && blocks.length === 0

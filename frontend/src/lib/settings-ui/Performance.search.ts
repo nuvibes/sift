@@ -25,16 +25,16 @@ const capitalized = (words: string) => words.charAt(0).toUpperCase() + words.sli
 
 /* What each stage of a run after the encoding rounds does, by the server's name for the stage. */
 const STAGES: Record<string, string> = {
-	decoder: 'Timing how fast the computer running Sift decodes video and seeks into a file\u2026',
-	storage: 'Reading a few large files from each drive and share\u2026',
-	previews: 'Generating previews on your GPU\u2026',
-	tuning: 'Finding the fastest way to run each installed model\u2026',
-	models: 'Timing each installed model\u2026',
-	together: 'Running everything at the same time\u2026'
+	decoder: 'Testing how fast the computer running Sift decodes video\u2026',
+	storage: 'Testing the speed of your drives and network shares\u2026',
+	previews: 'Testing previews on your GPU\u2026',
+	tuning: 'Finding the fastest way to run each model\u2026',
+	models: 'Testing the speed of each model\u2026',
+	together: 'Testing everything at the same time\u2026'
 };
 
 export const COPY = {
-	lede: 'See the hardware of the computer running Sift, and choose how many tasks Sift runs at the same time.',
+	lede: 'See the hardware of the computer running Sift, and choose how many tasks run at the same time.',
 	/* The Browse suggestion's switch, folded under the GPU block's download press. */
 	suggesting: 'Suggest downloading the models',
 	hardware: {
@@ -54,10 +54,10 @@ export const COPY = {
 		noGpu: 'None Sift can use',
 		driver: 'Driver',
 		encoders: 'Video encoders',
-		noEncoders: 'None: video is converted on the CPU',
+		noEncoders: 'None. The CPU transcodes video',
 		unknown: 'Unknown',
 		elsewhere:
-			"You're viewing a library on the computer running Sift, which does the work. This device only plays video and shows this window.",
+			"You're using a library on the computer running Sift, which does all of the work. This device only plays video.",
 		faces: 'Recognizing faces',
 		smartSearch: 'Smart Search',
 		converting: 'Converting video'
@@ -65,15 +65,15 @@ export const COPY = {
 	measure: {
 		name: 'Benchmarking the computer running Sift',
 		row: 'Benchmark the computer running Sift',
-		help: 'Measure how fast the computer running Sift is, so Automatic uses the numbers that suit it.',
-		lede: 'The benchmark finds how much Sift can do at the same time without falling behind, which Sift otherwise only estimates from your CPU. The benchmark encodes the same short clip one at a time, then several at the same time. Next, the benchmark times how fast the computer decodes video and seeks into a file, how fast your GPU generates previews, and each installed model. Last, the benchmark reads a few large files and opens photos on each drive and network share your library is on. Each step has a fixed part of the time and ends with an answer and how sure the answer is.',
+		help: 'Test how fast the computer running Sift is. Settings on Automatic use the results.',
+		lede: 'The benchmark finds how many tasks Sift can run at the same time without slowing down. It tests video encoding and decoding, previews on your GPU, each installed model, and the speed of every drive and network share in your library. Each test has a time limit.',
 		/* How long, from the server's figure: this device's last run where it has one, else the limit. */
 		about: (seconds = 0, timed = false): string =>
 			seconds ? `${COPY.measure.lede} ${COPY.measure.takes(seconds, timed)}` : COPY.measure.lede,
 		takes: (seconds: number, timed: boolean) =>
 			timed
-				? `The last benchmark took ${sayDuration(seconds) ?? 'a moment'}, and a benchmark never takes more than 10 minutes. The computer running Sift is busy while the benchmark runs.`
-				: 'The benchmark takes up to 10 minutes and keeps the computer running Sift busy while it runs.',
+				? `The last benchmark took ${sayDuration(seconds) ?? 'a moment'}. It never takes more than 10 minutes, and uses most of the computer running Sift.`
+				: 'The benchmark takes up to 10 minutes, and uses most of the computer running Sift.',
 		/* Whole minutes counted down from this device's last full run, or from the most a first one
 		   can take; the last one in Activity's words, and Activity's Calculating before a figure. */
 		left: (seconds?: number | null, most = false): string => {
@@ -85,62 +85,62 @@ export const COPY = {
 		},
 		/* Before a run: what the person can do for a truer result. */
 		quiet:
-			'Close heavy programs such as games and video editors first, because the benchmark measures what the computer running Sift can do while it runs.',
+			'Close demanding apps such as games and video editors first, so the results are accurate.',
 		cancel: 'Cancel',
 		/* After a Cancel, what the runner kept: what it finished, only where a result is on file. */
 		canceled: (measured: boolean) =>
 			measured
-				? 'Benchmark canceled. The steps that finished are kept, and a benchmark you run within two days continues from there.'
-				: 'Benchmark canceled. Nothing was kept, so the next run starts from the beginning.',
-		cannotCancel: "Couldn't cancel the benchmark.",
+				? 'Benchmark canceled. If you run it again within two days, it continues from where it stopped.'
+				: 'Benchmark canceled.',
+		cannotCancel: "Sift couldn't cancel the benchmark.",
 		/* The first folder's wait: Skip imports it now on the usual settings. */
 		skip: 'Skip',
 		skipHelp:
-			'Skip the benchmark to import your folder now with the usual settings. You can run the benchmark later from Settings > Performance.',
-		busy: 'Benchmarking\u2026 the computer running Sift is busy until the benchmark finishes.',
+			'Import your folder now with the default settings. You can run the benchmark later in Settings > Performance.',
+		busy: 'Benchmarking\u2026 The computer running Sift is busy until this is done.',
 		round: (at: number, of: number) =>
-			`Round ${at} of up to ${of}. Each round encodes more clips at the same time than the last, then a final round tries a number between the two quickest. The rounds end early if the computer running Sift stops keeping up.`,
+			`Round ${at} of up to ${of}. Each round encodes more clips at the same time than the last one. This ends early if the computer running Sift can't keep up.`,
 		roundsDone: (done: number, of: number, more: boolean) =>
-			`Encoding rounds done: ${done} of up to ${of}.${more ? ' One more round tries a number between the two quickest.' : ''}`,
+			`Finished ${done} of up to ${of} encoding rounds.${more ? ' One more round tests a number between the two fastest.' : ''}`,
 		stage: (step: string): string | undefined => STAGES[step],
 		run: 'Run the benchmark',
 		again: 'Run the benchmark again',
 		unmeasured:
-			"Sift runs the benchmark when you add your first folder. Until the benchmark has run, Generate and Identify read files on a network share in a slower way. The quicker way needs the benchmark's results.",
+			'The benchmark runs when you add your first folder. Until then, Generate and Identify use a slower way to read files from network shares.',
 		/* Over the rows a run got only in part, which Automatic leaves out. */
 		unsure: (n: number) =>
-			`Sift isn't sure of ${n === 1 ? 'this number' : 'these numbers'}, so Automatic keeps ${n === 1 ? 'the one' : 'the ones'} it used before.`,
+			`${n === 1 ? "This result wasn't" : "These results weren't"} clear, so Automatic keeps the previous ${n === 1 ? 'one' : 'ones'}.`,
 		wholeToCome: (byItself: boolean) =>
-			`This is a first measure, taken so Sift could start importing your first folder's files. ${byItself ? "The full benchmark runs by itself once Sift has nothing else to do and nobody's using the computer running Sift. To run the full benchmark now, press Run the benchmark again." : "The full benchmark hasn't run yet. To run the full benchmark, press Run the benchmark again."}`,
+			`Sift ran a short benchmark so it could start importing your first folder. ${byItself ? "The full benchmark runs automatically when Sift doesn't have other tasks and nobody is using the computer running Sift. To run it now, click Run the benchmark again." : "The full benchmark hasn't run yet. Click Run the benchmark again to start it."}`,
 		/* The two presses on the toasts about that run: the row while it runs or after a
 		   failure, the row and its results once it set something. */
 		open: 'Open',
 		review: 'Review',
 		failed: (why: string) =>
-			`The benchmark didn't finish: ${why}. Sift keeps the numbers it was using.`,
+			`The benchmark didn't finish: ${why}. Sift keeps your current numbers.`,
 		automatic: 'automatic',
 		applying: 'Saving\u2026',
 		apply: (n: number) => (n === 1 ? 'Use the measured number' : `Use the ${n} measured numbers`),
 		yours: (n: number) =>
 			n === 1
-				? 'You set this number yourself, so Sift keeps it until you choose Automatic.'
-				: 'You set these numbers yourself, so Sift keeps them until you choose Automatic.',
-		agrees: 'Sift already uses the numbers the benchmark measured.',
+				? "You set this number yourself, so Sift doesn't change it. Choose Automatic to use the benchmark's result."
+				: "You set these numbers yourself, so Sift doesn't change them. Choose Automatic to use the benchmark's results.",
+		agrees: "Sift already uses the benchmark's results.",
 		/* Beside the numbers a person set: the rest, listed under the fold. */
 		matched: (n: number) =>
 			n === 1
-				? 'Sift already uses the other number the benchmark measured.'
-				: `Sift already uses the other ${counted(n)} numbers the benchmark measured.`,
+				? "Sift already uses the benchmark's other result."
+				: `Sift already uses the benchmark's other ${counted(n)} results.`,
 		/* The one reading taken while other programs were busy, in the server's own sentence; several
 		   are counted, each under the fold. */
 		disturbed: (warnings: string[]) =>
 			warnings.length === 1
-				? `${warnings[0]} That reading may be off.`
-				: `${counted(warnings.length)} readings may be off because other programs were busy. To see which, open What the benchmark measured.`,
+				? `${warnings[0]} That result may be inaccurate.`
+				: `${counted(warnings.length)} results may be inaccurate because other apps were busy. Open What the benchmark measured to see which ones.`,
 		matches: 'Numbers Sift uses',
-		notEnough: 'The benchmark finished without enough results. Run the benchmark again.',
+		notEnough: "The benchmark didn't get enough results. Run it again.",
 		stands: (day: string) =>
-			`The last benchmark didn't get enough usable readings, so Sift kept the result from ${day}. For a new result, close other programs and run the benchmark again.`,
+			`The last benchmark's results weren't accurate enough, so Sift kept the ones from ${day}. Close your other apps and run it again.`,
 		decode: (fps: number, ms: number, share: boolean) =>
 			`Decodes about ${counted(fps)} frames a second at 720p, and one seek into a file costs about ${ms} ms.${share ? " On a network share, Generate and Identify weigh both figures against the share's speed to choose how to read each file." : ''}`,
 		/* A suggestion's one line; the server's whole reason is under More about this. */
@@ -151,9 +151,9 @@ export const COPY = {
 		sharesKeywords: 'drive drives disk nas network share shares speed read mb/s folders',
 		/* The speeds below are seeks, not a copy: a share reads far slower this way. */
 		seekSpeeds:
-			'These speeds come from reads that jump around inside files, the way video is read, so copying a file is much faster.',
+			'These speeds are for skipping around inside files, like when you play a video. Copying files is much faster.',
 		shareReads: (n: number) =>
-			`${n === 1 ? 'Sift opens 1 file at a time from every share' : `Sift uses ${counted(n)} simultaneous reads on every share`}. In each share's Details, the line in bold is where the share stopped getting faster. On a share, reading is the slow part. Sift imports files at the pace the share can serve, however busy the rest of the computer running Sift is.`,
+			`${n === 1 ? 'Sift reads 1 file at a time from every network share' : `Sift reads ${counted(n)} files at the same time from every network share`}. In each share's Details, the line in bold is where the share stopped getting faster. On a share, reading is the slow part. Sift imports files at the pace the share can serve, however busy the rest of the computer running Sift is.`,
 		notMeasured: (why: string) => `Not measured: ${why}.`,
 		unmeasuredShort: 'Not measured',
 		folderCount: (n: number) => `${counted(n)} library ${n === 1 ? 'folder' : 'folders'}`,
@@ -165,7 +165,7 @@ export const COPY = {
 		quickestAt: (n: number) =>
 			n === 1 ? 'Quickest reading 1 file at a time' : `Quickest at ${n} simultaneous reads`,
 		widerReads:
-			'Sift uses more simultaneous reads than the line in bold. Most of its reads are small, and more at the same time cost no speed here.',
+			"Sift reads more files at the same time than the bold line shows. Most of them are small, so this doesn't slow it down.",
 		/* A step of a drive's ladder. */
 		reads: (n: number) => (n === 1 ? '1 read' : `${n} simultaneous reads`),
 		details: 'Details',
@@ -190,9 +190,9 @@ export const COPY = {
 			`${each > 0 ? `${COPY.measure.files(each)}, then` : `${COPY.measure.unmeasuredShort}:`} ${failed < atOnce ? `${counted(failed)} of ${filesSaid(atOnce)}` : filesSaid(failed)} failed`,
 		perFile: (seconds: number, memory?: number | null, gpu?: number | null) =>
 			`One task takes about ${seconds.toFixed(1)} seconds for each file.${memory ? ` One task takes up to ${counted(memory)} MB of memory.` : ` The memory one task takes wasn't measured.`}${gpu ? ` Loading the model took ${counted(gpu)} MB on the GPU.` : ''}`,
-		cannotStart: "Couldn't start the benchmark.",
+		cannotStart: "Sift couldn't start the benchmark.",
 		stopped: 'The benchmark stopped responding.',
-		cannotSave: "Couldn't save those numbers."
+		cannotSave: "Sift couldn't save those numbers."
 	},
 	pause: {
 		tiny: 'under a tenth of a second',
@@ -202,36 +202,34 @@ export const COPY = {
 	   tables to find out. */
 	keepingUp: {
 		name: 'Is Sift keeping up?',
-		searchHelp:
-			"See whether Sift stopped responding or had to wait since it started, and whether it's waiting now.",
-		yes: 'Yes. Sift has answered straight away since it started.',
+		searchHelp: 'See whether Sift has frozen or slowed down since it started.',
+		yes: "Yes. Sift hasn't frozen or slowed down since it started.",
 		times: (n: number) => `${n.toLocaleString()} ${n === 1 ? 'time' : 'times'}`,
 		measuring: (times: string) =>
-			`Sift fell behind ${times} during the benchmark, which is how the benchmark measures, so those waits aren't counted.`,
+			`Sift slowed down ${times} during the benchmark on purpose, so this doesn't include it.`,
 		/* The worst of the four since Sift started, in the words of the thing that was slow. */
 		was: {
 			loop: (times: string, pause: string) =>
-				`Not always. Since it started, Sift stopped responding ${times}, and the longest pause was ${pause}.`,
+				`Not always. Sift has frozen ${times} since it started, for up to ${pause}.`,
 			threads: (times: string, pause: string) =>
-				`Not always. Since Sift started, video and file work waited for a free worker ${times}, and the longest wait was ${pause}.`,
+				`Not always. Video and file tasks have had to wait ${times} since Sift started, for up to ${pause}.`,
 			database: (times: string, pause: string) =>
-				`Not always. Since Sift started, screens waited for the database ${times}, and the longest wait was ${pause}.`,
+				`Not always. Pages have had to wait for the database ${times} since Sift started, for up to ${pause}.`,
 			queue: (times: string, pause: string) =>
-				`Not always. Since Sift started, it fell behind with its work ${times}, and the longest it was behind was ${pause}.`
+				`Not always. Sift has fallen behind ${times} since it started, by up to ${pause}.`
 		},
 		/* Happening at this moment, which outranks anything in the past. */
 		now: {
 			threads: (pause: string) =>
-				`Not right now. Video and file work has been waiting ${pause} for a free worker, so video may stutter.`,
+				`Not right now. Video and file tasks have been waiting for ${pause}, so videos may stutter.`,
 			database: (pause: string) =>
-				`Not right now. Screens have been waiting ${pause} for the database, so every screen is slow.`,
-			queue: (pause: string) =>
-				`Not right now. Sift is ${pause} behind with its work, so screens are slow to load.`
+				`Not right now. Pages have been waiting ${pause} for the database, so they load slowly.`,
+			queue: (pause: string) => `Not right now. Sift is ${pause} behind, so pages load slowly.`
 		},
 		/* What doing less at the same time would change, said once, under the verdict. */
 		busyHelp:
-			'Something heavy is running, such as a scan or face recognition. To free the computer running Sift, lower the numbers under Concurrency.',
-		details: 'The readings behind this answer',
+			'Sift is running a demanding task, such as a scan or facial recognition. To free up the computer running Sift, lower the numbers in Concurrency.',
+		details: 'See the details',
 		what: 'What',
 		longest: 'Longest',
 		timesHeading: 'Times',
@@ -242,17 +240,17 @@ export const COPY = {
 		database: 'Screens reading the database',
 		queue: 'Work waiting for Sift',
 		explain:
-			'Sift itself is the longest time the whole app stopped responding. Video and file work is how long a task waited for a free worker. Screens reading the database is how long a screen waited for a free database connection. Work waiting for Sift is how long Sift took to get through the work already waiting for it. Times counts each wait of a quarter of a second or more since Sift started.',
+			'Sift itself: how long all of Sift was frozen. Video and file work: how long tasks waited to start. Screens reading the database: how long pages waited for the database. Work waiting for Sift: how long it took Sift to catch up. Times is the number of waits of a quarter of a second or more since Sift started.',
 		sweeping: (what: string) =>
-			`Sift is reading the whole library right now: ${what}. The reading uses one database connection of its own and ends by itself.`,
+			`Sift is reading your whole library: ${what}. This has its own database connection and doesn't slow down your pages.`,
 		slowLookups: (microseconds: string) =>
-			`When Sift started, one database lookup on the computer running Sift took ${microseconds} microseconds, which is what a database on a network drive costs. Moving the data folder to a local disk will help.`,
+			`One database lookup took ${microseconds} microseconds when Sift started, which usually means the database is on a network drive. Move Sift's data to a local disk to make Sift faster.`,
 		connections: (n: number) =>
-			`Screens share ${n} database ${n === 1 ? 'connection' : 'connections'}, set by Tasks at the same time under Concurrency.`,
+			`Pages share ${n} database ${n === 1 ? 'connection' : 'connections'}, which you set in Concurrency > Tasks at the same time.`,
 		/* Programs Sift starts that ran with Sift's own rights instead of their protection. */
 		unprotected: {
 			lead: (times: string) =>
-				`Since Sift started, some programs it runs had Sift's full permissions instead of limited ones: ${times}.`,
+				`Since Sift started, some of the tools it runs had Sift's full permissions instead of limited ones: ${times}.`,
 			/* Each reason in plain words; any other is a program, by its own name. */
 			share: 'A file on a network share, which is expected when the library lives on one',
 			refused: 'Windows refused the limited permissions',
@@ -263,16 +261,15 @@ export const COPY = {
 	/* How much Sift does at the same time: one row on the pane, and a page of its own behind its Edit. */
 	much: {
 		name: 'Concurrency',
-		help: 'Choose how much Sift does at the same time, so imports run faster or the computer running Sift stays quick.',
+		help: 'Choose how many tasks run at the same time. More tasks finish sooner, but can slow down the computer running Sift.',
 		edit: 'Edit',
 		editLabel: 'Edit concurrency',
 		atOnce: 'Background work',
 		faces: 'Recognizing faces',
 		facesHelp:
-			'Choose how much of the computer running Sift face recognition uses, while Smart Search shares the tasks above.',
+			'Choose how much of the computer running Sift facial recognition can use. Smart Search uses the number of tasks above.',
 		/* Over the numbers on Concurrency's page, each Automatic or Manual. */
-		ceilings:
-			'Automatic keeps each number at what suits the computer running Sift, and Manual keeps the number you choose.',
+		ceilings: "Automatic uses the benchmark's results. Manual uses the numbers you choose.",
 		automatic: 'Automatic',
 		automaticNote: 'Uses the share the benchmark measured',
 		recognitionWhy: 'Choose Share to set this number yourself.'
@@ -281,7 +278,7 @@ export const COPY = {
 	   are what somebody pastes into a bug report, not what anybody reads to decide anything. */
 	report: {
 		name: 'For a bug report',
-		lede: 'See what Sift spent its time on since it started, and copy the figures into a bug report.',
+		lede: 'See what Sift has been doing since it started, and copy the details into a bug report.',
 		copy: 'Copy',
 		copied: 'Copied',
 		copyLabel: 'Copy the figures for a bug report',

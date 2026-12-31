@@ -3,7 +3,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'Choose what Sift downloads from a link, where each file is saved and what each file is called.',
+	lede: 'Choose what Sift downloads, where it saves downloads to and how it names them.',
 	/* The screen a row drawn there is sent on to: the rail's own word for it. */
 	downloadsScreen: 'Downloads',
 	groups: {
@@ -15,11 +15,11 @@ export const COPY = {
 	more: {
 		label: 'More settings',
 		title: 'More settings',
-		help: 'Set how many downloads run together, how fast each one goes, and when Sift waits or tries again.',
+		help: 'Set how many files download at the same time, how fast downloads go, and when Sift waits or retries.',
 		open: 'Edit'
 	},
-	cannotLoad: "Couldn't load these settings. The rest of the screen still works.",
-	notSaved: "Your change couldn't be saved"
+	cannotLoad: "Sift couldn't load these settings.",
+	notSaved: "Sift couldn't save your change"
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

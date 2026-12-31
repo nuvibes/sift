@@ -29,11 +29,11 @@ const FOLLOW_MS = 15_000;
 const TAKING_OVER = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
 
 /** What a hunt that found nothing says. Not silence: a link followed in good faith has to answer. */
-export const ROW_NOT_FOUND =
-	"That setting isn't on this page. Search Settings to find where it is now.";
+export const ROW_NOT_FOUND = "That setting isn't on this page. Search Settings to find it.";
 
 /** Why a pane's way out is not drawn: it is drawn only once there is something for it to delete. */
-export const NOTHING_TO_DELETE = "Sift hasn't read any files yet, so there's nothing to delete.";
+export const NOTHING_TO_DELETE =
+	"Sift hasn't processed any files yet, so there's nothing to delete.";
 
 /** Why a setting's row is not drawn this moment, from the pane that would draw it. */
 interface NotDrawn {
