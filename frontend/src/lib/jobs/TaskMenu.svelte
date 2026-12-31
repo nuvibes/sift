@@ -127,7 +127,7 @@
 							icon="play_arrow"
 							disabled={!anyTicked}
 							why={anyTicked ? '' : GREYED.nothingTicked}
-							onselect={() => void pressTask(task.id, 'now', only())}
+							onselect={() => void pressTask(task.id, 'now', only(), row.title)}
 						/>
 						{#if task.dry}
 							<ContextMenuItem
@@ -177,7 +177,7 @@
 			<ContextMenuItem
 				label={WORDS.when.atQuiet}
 				icon="schedule"
-				onselect={() => void pressTask(task.id, 'quiet')}
+				onselect={() => void pressTask(task.id, 'quiet', {}, row.title)}
 			/>
 			{#if task.dry}
 				<ContextMenuItem

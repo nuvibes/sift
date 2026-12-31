@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, announce_now, telling
 from sift.kernel.db import Connection, Database, Row
 from sift.kernel.jobs.queue_rows import WorkSummary
 from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
@@ -106,6 +106,7 @@ class QueueCore:
         #: Who is told a row was put off to a moment of its own (`listen_for_retime`).
         self._retime_listeners: list[Callable[[], None]] = []
         self._end_listeners: list[Callable[[], None]] = []
+        self._run_end_listeners: list[Callable[[], None]] = []
         self._quiet_seen: tuple[int, QuietHold] | None = None
         #: The types at their cap as the last claim found them, and when: work of one wakes nobody,
         #: since the worker that ends the running one claims next.
@@ -226,6 +227,15 @@ class QueueCore:
     def listen_for_ends(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Hear, once a write, that rows of any type settled. Returns the call that stops it."""
         return _listen(self._end_listeners, listener)
+
+    def listen_for_run_ends(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Hear that a whole run ended. Returns the call that stops it."""
+        return _listen(self._run_end_listeners, listener)
+
+    def _say_a_run_ended(self) -> None:
+        # Before the page, which reads as it is told.
+        _tell(self._run_end_listeners)
+        announce_now(EVERY_ADMIN, About.ENDED)
 
 
 def _listen(

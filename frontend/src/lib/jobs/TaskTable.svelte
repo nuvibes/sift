@@ -72,7 +72,8 @@
 
 	async function run(row: TaskRow): Promise<void> {
 		if (!row.run) return;
-		await pressTask(row.run.task, 'now', row.run.parts ? { parts: row.run.parts } : {});
+		const only = row.run.parts ? { parts: row.run.parts } : {};
+		await pressTask(row.run.task, 'now', only, row.title);
 		void queue.refresh();
 	}
 

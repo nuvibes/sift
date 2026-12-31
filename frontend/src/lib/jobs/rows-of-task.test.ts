@@ -75,6 +75,15 @@ it('says Paused of a part that is', () => {
 	expect(recordOf(PRINT, all)?.state, 'with nothing left of it too').toBe('held');
 });
 
+it("is at rest where no file wants its part, whatever the pass is doing for another's", () => {
+	const parts = [part('print', 12, 40), part('music', 0, 0, { on: false })];
+	const page = prints({ state: 'working', running: 2, left: { queued: 28 } }, parts);
+	expect(recordOf(MUSIC, page)).toMatchObject({ state: 'idle', running: 0, done: 0, total: 0 });
+	expect(recordOf(PRINT, page)?.state).toBe('working');
+	const counting = parts.map((one) => ({ ...one, done: 0, total: 0 }));
+	expect(recordOf(MUSIC, prints({ state: 'due' }, counting))?.state).toBe('due');
+});
+
 it('says what the pass says before its parts are counted', () => {
 	const page = prints({ state: 'due', waiting: 3 }, []);
 	expect(recordOf(PRINT, page)?.state).toBe('due');

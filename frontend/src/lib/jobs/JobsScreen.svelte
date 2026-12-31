@@ -84,7 +84,9 @@
 
 	/* Read when its tab opens, and again when the connection says the queue moved while it shows,
 	   at a walking pace; a task's end is past that pace, as its row then says what it did. */
-	const pace = new WalkingPace(() => (tab === 'tasks' ? queue.refresh() : undefined));
+	const pace = new WalkingPace((ended) =>
+		tab === 'tasks' ? Promise.all([queue.refresh(), ended && taskList.load()]) : undefined
+	);
 	whenChanged(jobEnds, () => pace.taken());
 	whenChanged(jobChanges, pace);
 
@@ -121,10 +123,16 @@
 		document.getElementById(QUEUE_ID)?.scrollIntoView({ block: 'start' });
 	}
 
-	/* What a pause of a run names: the task whose work its type is, where one run is all of it. */
-	function pauses(type: string): readonly Which[] {
+	/* What a pause of a run names: the task whose work its type is, where one run is all of it. A
+	   pass's run is one of many, so it has no pause of its own, and once paused it goes on with the
+	   pass. */
+	function pauses(type: string, paused: boolean): readonly Which[] {
 		const every = groups.flatMap((one) => (one.id === 'other' ? one.rows : []));
-		return every.find((row) => row.which.some((one) => one.type === type))?.which ?? [];
+		const own = every.find((row) => row.which.some((one) => one.type === type))?.which ?? [];
+		if (own.length > 0 || !paused) return own;
+		const passes = Object.entries((imports.tasks ?? queue.page)?.families ?? {});
+		const [family] = passes.find(([, pass]) => pass.types.includes(type)) ?? [];
+		return family ? [{ family: family as Which['family'] }] : [];
 	}
 </script>
 

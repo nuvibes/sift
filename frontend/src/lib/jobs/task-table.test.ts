@@ -248,6 +248,32 @@ describe('the figures of a row', () => {
 		expect(row('identify', page).last?.ended_at).toBe(200);
 	});
 
+	it('say what starts a stage once, and each time a run takes by the parts it is of', () => {
+		const idle = (n: number, slow: number) =>
+			record({ total: n, left: { on_request: n }, would_take: range(slow / 2, slow) });
+		const families = {
+			...FAMILIES,
+			identify: passOf('Identify', idle(40, 1200), {
+				parts: [
+					{
+						...{ type: 'face_scan', product: 'faces', caption: 'files looked at for faces' },
+						...{ done: 0, total: 40, on: true, paused: false }
+					}
+				]
+			}),
+			semantic: passOf('Describe files for Smart Search', idle(50, 2400))
+		};
+		expect(row('identify', queuePage({ families })).reasons).toEqual([
+			'Identify faces takes about 10 to 20 minutes.',
+			'They start when you press Run now.',
+			'Describe files for Smart Search takes about 20 to 40 minutes.'
+		]);
+		const one = { ...families, semantic: passOf('x', record({ done: 5, total: 5 })) };
+		expect(row('identify', queuePage({ families: one })).reasons).toEqual([
+			'They start when you press Run now. A run takes about 10 to 20 minutes.'
+		]);
+	});
+
 	it('name the folders a task waits for, apart from its sentences', () => {
 		const folders = [{ id: 'f', name: 'Films' }];
 		expect(scan(later('put_off', { folders, said: 'x' }))).toMatchObject({

@@ -18,6 +18,8 @@ export interface RowOfTask {
 	/** Whether it is a pass over the library, whose work is files. */
 	pass: boolean;
 	record: TaskRecord;
+	/** The parts of the task whose files these are, by name, where a task is several rows. */
+	of?: string[];
 }
 
 /** The parts of a pass that Activity draws on lines of their own: two or more with files, or none. */
@@ -53,8 +55,12 @@ function partOf(
 		return { ...row, record: { ...record, state: 'off', done: 0, total: 0 } };
 	const pressed = on.length > 0 && on.every((one) => one.on === false);
 	const total = on.reduce((sum, one) => sum + one.total, 0);
-	// Not counted yet: the pass says that itself.
-	if (total === 0) return { ...row, record };
+	/* Not counted yet: the pass says that itself. Counted at nothing, no file wants this part, and
+	   what the pass is doing is another task's. */
+	if (total === 0) {
+		const counting = pass.parts.every((one) => one.total === 0);
+		return { ...row, record: counting || parts.length === 0 ? record : { ...record, ...NOTHING } };
+	}
 	const done = on.reduce((sum, one) => sum + Math.min(one.done, one.total), 0);
 	const left = total - done;
 	/* Paused as a part, or with the whole pass, whatever its own files came to. */
@@ -78,6 +84,12 @@ function partOf(
 		}
 	};
 }
+
+const NOTHING: Partial<TaskRecord> = {
+	...{ state: 'idle', done: 0, total: 0, running: 0, waiting: 0, held: null, later: null },
+	...{ ends: null, with_the_read: null, would_take: null, failed: null },
+	left: { queued: 0, coming: 0, on_request: 0 }
+};
 
 const PAUSED: Schemas['HeldWork'] = { by: 'paused', opens: null, tasks: [], room: null };
 

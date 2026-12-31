@@ -46,6 +46,8 @@
 		onunlock: (id: string) => void;
 		onretry: (job: Job) => void;
 		oncancel: (job: Job) => void;
+		/** What holds every run now, as a sentence without its full stop. */
+		held?: string | null;
 		/** What a pause of it names, where its type is one task's whole work; else it has none. */
 		which?: readonly Which[];
 		onpause?: (job: Job, which: readonly Which[], paused: boolean) => void;
@@ -61,6 +63,7 @@
 		onunlock,
 		onretry,
 		oncancel,
+		held = null,
 		which = [],
 		onpause
 	}: Props = $props();
@@ -77,7 +80,7 @@
 	const failed = $derived(linked.length > 0 || whyOf(job) !== null);
 	/* While the rest of a run goes on, how many of its steps failed. */
 	const failures = $derived(shown === 'failed' ? 0 : (job.steps?.by_state.failed ?? 0));
-	const waits = $derived(waitsFor(job));
+	const waits = $derived(waitsFor(job, held));
 	const more = $derived(
 		[doing, waits, failed, job.names?.which.length, folds, locked, job.attempts > 1].some(Boolean)
 	);
@@ -234,7 +237,7 @@
 <GridRow
 	title={subjectOf(job)}
 	{name}
-	chip={chipOf(job, shown)}
+	chip={chipOf(job, shown, held)}
 	beside={failures > 0 ? COPY.stepsFailed(failures) : ''}
 	count={countOf(job, shown)}
 	{left}

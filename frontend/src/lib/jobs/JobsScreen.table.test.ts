@@ -7,6 +7,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 import { words } from '$lib/design/testing.svelte';
+import { asTheFeed, jobEnds } from '$lib/library/changes.svelte';
 import { imports } from '$lib/library/imports.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import type { Job, JobsPage } from './family';
@@ -131,6 +132,18 @@ async function confirm(label: string): Promise<void> {
 	await settle();
 }
 
+it("reads the queue and the tasks' own records as a run ends, whatever the pace", async () => {
+	await open();
+	await settle();
+	asked = [];
+	asTheFeed(() => jobEnds.changed());
+	await vi.waitFor(() => {
+		flushSync();
+		expect(asked.some((one) => one.startsWith('/jobs'))).toBe(true);
+		expect(asked).toContain('/tasks');
+	});
+});
+
 describe('a row of the table', () => {
 	it('draws every task once, under the one set of headings', async () => {
 		await open();
@@ -207,11 +220,48 @@ describe('a row of the table', () => {
 		expect(posted).toEqual([{ path: '/jobs/resume', body: { family: 'scan' } }]);
 	});
 
+	it('says of a run the benchmark holds that it is paused and why, and resumes a paused one with its pass', async () => {
+		const steps = {
+			...{ count: 9, by_state: { queued: 9 }, state: 'running' as const, subject: null },
+			...{ failure: null, at_least: false, cap: 1000 }
+		};
+		const walk = run('w1', { type: 'scan', name: 'Scanning folder', state: 'done', steps });
+		const scanned = { ...FAMILIES.scan, types: ['scan'] };
+		page = queuePage({
+			families: { ...FAMILIES, scan: { ...scanned, record: held('benchmark') } },
+			...{ jobs: [walk], total: 1 }
+		});
+		await open();
+		const queued = () => host.querySelector('[data-task-row="Scanning folder"]')!;
+		expect(words(queued().querySelector('.badge')!)).toBe('Paused');
+		press('Show more: the details of Scanning folder').click();
+		flushSync();
+		expect(words(host)).toContain('Paused while Sift runs the benchmark.');
+		const presses = [...queued().querySelectorAll('.presses button')].map(words);
+		expect(presses, 'one of many runs of its pass').toEqual(['Cancel']);
+
+		page = queuePage({
+			families: { ...FAMILIES, scan: { ...scanned, record: held('paused') } },
+			...{ jobs: [{ ...walk, steps: { ...steps, state: 'paused' as const } }], total: 1 }
+		});
+		asTheFeed(() => jobEnds.changed());
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words(queued())).toContain('Resume');
+		});
+		press('Resume: Scanning folder').click();
+		await vi.waitFor(() =>
+			expect(posted).toEqual([{ path: '/jobs/resume', body: { family: 'scan' } }])
+		);
+	});
+
 	it('runs a task at rest, and offers no press to one that is off', async () => {
 		answers = { '/tasks/duplicates/run': { job_ids: ['j1'], starts_at: null } };
 		await open();
 		press('Run now: Find duplicate files').click();
-		await vi.waitFor(() => expect(said()[0]).toContain('Started. Follow the task in Activity'));
+		await vi.waitFor(() =>
+			expect(said()).toEqual(['You started Find duplicate files. Its row shows the progress.'])
+		);
 		expect(posted).toEqual([{ path: '/tasks/duplicates/run', body: { at: 'now' } }]);
 		expect(line('Name songs with AcoustID')!.querySelector('.presses button')).toBeNull();
 	});
@@ -236,6 +286,22 @@ describe('a row of the table', () => {
 		await vi.waitFor(() =>
 			expect(asked.filter((one) => one === '/importing/build').length).toBeGreaterThan(1)
 		);
+	});
+
+	it('says how many failed without the word files twice, beside the files left', async () => {
+		const left = { coming: 0, queued: 0, on_request: 3 };
+		const failed = record({ refused: { thumbnails: 12 }, done: 50, total: 53, left });
+		page = queuePage({
+			families: { ...FAMILIES, generate: { ...FAMILIES.generate, record: failed } }
+		});
+		answers = { counted: { items: [], total: 12 } };
+		await open();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words(line('Generate')!.querySelector('.state'))).toMatch(
+				/^3 files left\s*12 failed$/
+			);
+		});
 	});
 
 	it('counts a file several products failed on once, and says nothing until it is known', async () => {

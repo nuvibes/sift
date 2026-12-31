@@ -82,6 +82,20 @@ describe('the toast after Run now', () => {
 		]);
 	});
 
+	it('names the row where the press was made on Activity itself, with no way to where it is', async () => {
+		mocks.answer = { ...answered(true), named: 'Thumbnails' };
+		await pressTask('generate', 'now', { parts: ['thumbnails'] }, 'Generate');
+		mocks.answer = { ...answered(true), benchmark_first: true };
+		await pressTask('scan', 'now', {}, 'Scan');
+		mocks.answer = { ...answered(true), paused: true };
+		await pressTask('scan', 'now', {}, 'Scan');
+		expect(mocks.shown).toEqual([
+			'You started Generate for Thumbnails. Its row shows the progress.',
+			'You started Scan. The benchmark runs first, once, and takes up to 10 minutes.',
+			'Scan is queued but paused. Resume it to start it.'
+		]);
+	});
+
 	it("points at the task's own row for upkeep Activity does not list", async () => {
 		mocks.answer = answered(false);
 		await pressTask('backup', 'now');

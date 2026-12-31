@@ -230,8 +230,7 @@ async def _families(
     """The long passes, each with its estimate, its reason and what it may do. `presses` alone
     describe a family whose live work is theirs; `unread` is what the walks have still to read;
     `put_off` each type's rows put off to later; `ended` the types a task of which has ended since
-    the count, all of them where not said. Until `known`, the first count of what each has
-    left is under way: each row says it is calculating, and none is priced or scored."""
+    the count, all where not said. Until `known`, no count has landed: every row is calculating."""
     lines = await _carrier_lines(queue, live)
     work, kinds, arriving = _with_the_unread(work, kinds or {}, arriving or {}, unread)
     reads = _Reads(
@@ -255,6 +254,7 @@ async def _families(
         arriving=arriving or {},
         lasts=lasts or {},
         failed=failed or {},
+        settling=ended or () if recount is not None else (),
     )
     answer, alone, standing_by_type = await _rows(_job_types_by_family(), reads)
     own = {key: one.outstanding for key, one in answer.items()}
@@ -397,6 +397,8 @@ class _Reads:
     arriving: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
     lasts: Mapping[str, LastRun] = field(default_factory=dict)
     failed: Mapping[str, Failed] = field(default_factory=dict)
+    #: The types a task of which has ended since what they have left was counted.
+    settling: Collection[str] = ()
 
 
 async def _own_work(
@@ -405,10 +407,11 @@ async def _own_work(
     """The family's sub-tasks switched off, the kinds it is priced by, and its work counted
     without the ones off, whose lines are drawn and counted in nothing."""
     carried_left, carried_outstanding, carried_by = reads.carried
-    # A press runs a sub-task that is off as a carrier's tasks: it is under way, not off.
+    # A press runs a sub-task that is off as a carrier's tasks: it is under way, not off, and stays
+    # so until what the press left is counted.
     pressed = {
         PRODUCT_TYPES[key] for one in reads.lines for key in one.products if key in PRODUCT_TYPES
-    }
+    } | {*reads.settling}
     off = await switched_off(reads.board, [one for one in types if one not in pressed], reads.work)
     counted_types = [one for one in types if one not in off]
     counted = _counted(

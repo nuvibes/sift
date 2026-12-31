@@ -245,6 +245,9 @@ async def test_a_run_of_many_jobs_ends_once_with_its_last(
     """An import's thousands of files are not thousands of ends."""
     noop_handler("probe")
     noop_handler("step")
+    heard: list[bool] = []
+    # Told before the page is, which reads as soon as it hears.
+    job_queue.listen_for_run_ends(lambda: heard.append(told()))
     top = await job_queue.enqueue("probe", {})
     walked = await job_queue.claim("worker")
     assert walked is not None
@@ -258,6 +261,7 @@ async def test_a_run_of_many_jobs_ends_once_with_its_last(
         ends.append(told())
 
     assert ends == [False, False, True]
+    assert heard == [False]
 
 
 async def test_a_count_and_its_bar_are_written_together_and_no_more_often_than_a_bar(

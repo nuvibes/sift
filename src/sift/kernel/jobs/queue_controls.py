@@ -6,8 +6,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Collection, Sequence
 
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce_now
 from sift.kernel.db import Row, in_clause
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_handoffs import HandOffs, calling_off
@@ -319,7 +317,7 @@ class Controls(HandOffs):
                     self._stop_asked([str(row["id"]) for row in rows])
         finally:
             if canceled:
-                announce_now(EVERY_ADMIN, About.ENDED)
+                self._say_a_run_ended()
                 with calling_off(kinds):
                     await self._tell_settled(canceled)
                     await self._tell_canceled(canceled)

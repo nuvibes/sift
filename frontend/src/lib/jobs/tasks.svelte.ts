@@ -207,7 +207,7 @@ interface Said {
 	queued: boolean;
 }
 
-async function press(id: string, at: At, only: Only): Promise<Said | null> {
+async function press(id: string, at: At, only: Only, row?: string): Promise<Said | null> {
 	if (taskList.pressing[id]) return null;
 	const says = (words: ToastWords, queued: boolean): Said => ({ words, error: false, queued });
 	try {
@@ -217,15 +217,20 @@ async function press(id: string, at: At, only: Only): Promise<Said | null> {
 		if (!queued) return says(COPY.when.nothingToDo, false);
 		/* A pause holds until its Resume, whatever presses Run now, so the press says where the run
 		   waits rather than "Started" over work that does not start. */
-		if (started.paused) return says(inActivity(COPY.when.paused), true);
-		const lead = COPY.when.started(started.named ?? null, started.benchmark_first ?? false);
-		if (started.named) return says(inActivity(lead), true);
+		if (started.paused)
+			return says(row ? COPY.when.pausedRow(row) : inActivity(COPY.when.paused), true);
+		const named = started.named ?? null;
+		const benchmark = started.benchmark_first ?? false;
+		const now = row
+			? COPY.when.startedRow(row, named, benchmark)
+			: inActivity(COPY.when.started(named, benchmark));
+		if (named) return says(now, true);
 		/* No hour for Run during quiet hours is the server saying the run it landed on is not
 		   waiting for the range (it was already running, or a Run now had pulled it forward), so
 		   it is the same answer as Run now's, and "Queued for quiet hours" over a walk under way
 		   would be false. */
 		if (at === 'now' || started.starts_at === null)
-			return says(started.on_activity === false ? COPY.when.startedHere : inActivity(lead), true);
+			return says(started.on_activity === false ? COPY.when.startedHere : now, true);
 		/* Whether it waits is the server's to say: its clock placed the run, and this browser's may
 		   be a minute away from it, and would read a run starting now as one starting "at 5:08:27 AM". */
 		if (started.waits) return says(COPY.when.startsAt(startSaid(started.starts_at)), true);
@@ -241,9 +246,15 @@ function show(said: Said): void {
 	toasts.show(said.words, said.error ? { tone: 'error' } : {});
 }
 
-/** Press a task's Run now or Run during quiet hours, and say what happened. */
-export async function pressTask(id: string, at: At, only: Only = {}): Promise<boolean> {
-	const said = await press(id, at, only);
+/** Press a task's Run now or Run during quiet hours, and say what happened; `row` is what the task
+ * is called on Activity, for a press made there. */
+export async function pressTask(
+	id: string,
+	at: At,
+	only: Only = {},
+	row?: string
+): Promise<boolean> {
+	const said = await press(id, at, only, row);
 	if (said === null) return false;
 	show(said);
 	return said.queued;

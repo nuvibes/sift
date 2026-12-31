@@ -127,7 +127,7 @@ async def test_a_press_that_changes_what_is_waiting_sends_the_next_read_to_count
     assert not handed.settled, "the old count was handed out as the answer"
     await _turns()
     assert await ahead.waiting() == {"preview": 686}
-    assert (times, told) == (2, ["jobs"])
+    assert (times, told) == (2, ["jobs", "ended"])
 
     gate.clear()
     ahead.moved_by_hand()
@@ -201,7 +201,7 @@ async def test_an_old_answer_is_handed_out_immediately_while_one_count_runs_behi
     counter.gate.set()
     await _turns()
     assert await ahead.waiting() == {"thumbnail": 5}, "the count behind the read never landed"
-    assert told == [], "an answer that had only grown old was handed out as wrong"
+    assert told == ["jobs"], "the page was not told once that what it read had moved"
 
 
 async def test_reads_that_arrive_while_a_count_runs_wait_for_that_one_count() -> None:
@@ -351,7 +351,57 @@ async def test_a_first_read_that_does_not_wait_is_answered_at_once_and_told_when
     await _turns()
     landed = await ahead.counted(wait=False)
     assert (landed.known, landed.settled, landed.waiting) == (True, True, {"preview": 4})
-    assert told == ["jobs"], "nothing told the page the count had landed"
+    assert told == ["jobs", "ended"], "nothing told the page the count had landed"
+
+
+async def test_a_run_s_end_is_told_again_once_the_count_after_it_lands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The page reads as a run ends and is handed the count from before it. The count after it is
+    told as an end is, or a row keeps files left that are done until the page's own pace comes
+    round; a pass idle for a moment between two files is told at that pace."""
+    told = _told(monkeypatch)
+    counter = _gated(answer=4)
+    counter.gate.set()
+    ahead = WorkAhead(fresh_for=3600.0)
+    ahead.register("preview", counter.count)
+    await ahead.counted()
+
+    async def read_after(finished: int) -> list[str]:
+        told.clear()
+        ahead.observe(set(), {"preview": finished})
+        assert not (await ahead.counted()).settled
+        await _turns()
+        return list(told)
+
+    assert await read_after(1) == ["jobs"], "no run had ended"
+    ahead.run_ended()
+    assert await read_after(2) == ["jobs", "ended"]
+    assert await read_after(3) == ["jobs"], "one end was told twice"
+
+
+async def test_an_end_during_the_count_is_told_by_the_count_after_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told = _told(monkeypatch)
+    counter = _gated(answer=4)
+    counter.gate.set()
+    ahead = WorkAhead(fresh_for=3600.0)
+    ahead.register("preview", counter.count)
+    await ahead.counted()
+    counter.gate.clear()
+    ahead.observe(set(), {"preview": 1})
+    await ahead.counted()
+    await _turns()
+
+    ahead.run_ended()
+    counter.gate.set()
+    await _turns()
+    assert told == ["jobs"], "told by a count begun before the end"
+    ahead.observe(set(), {"preview": 2})
+    await ahead.counted()
+    await _turns()
+    assert told == ["jobs", "jobs", "ended"]
 
 
 async def test_an_answer_that_only_grew_old_is_counted_again_without_telling_the_page(
@@ -369,6 +419,30 @@ async def test_an_answer_that_only_grew_old_is_counted_again_without_telling_the
     await _turns()
     assert asked.times == 2
     assert told == []
+
+
+async def test_a_count_that_moved_behind_a_read_is_told_and_one_that_did_not_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Paused in an import, the page kept the totals of the moment before the pause: nothing ran
+    any more, so nothing sent it to read the count its own last read had begun."""
+    told = _told(monkeypatch)
+    monkeypatch.setattr(work_ahead, "monotonic", _Clock().now)
+    counter = _gated(answer=4)
+    counter.gate.set()
+    ahead = WorkAhead(fresh_for=0.0)
+    ahead.register("preview", counter.count)
+    await ahead.waiting()
+    await ahead.waiting()
+    await _turns()
+    assert told == []
+    counter.answer = 3
+    await ahead.waiting()
+    await _turns()
+    assert told == ["jobs"]
+    await ahead.waiting()
+    await _turns()
+    assert told == ["jobs"], "the read it was told to make rang again"
 
 
 async def test_the_answer_after_each_change_settles_on_what_a_fresh_count_says(

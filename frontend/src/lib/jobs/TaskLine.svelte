@@ -61,6 +61,11 @@
 	const setOn = $derived(task ? SET_ON[task.id] : undefined);
 	const refused = $derived(Object.keys(row.refused));
 	const files = $derived(leftOut.files(row.refused));
+	/* Beside a state that counts files already, the number and the word alone, on its line. */
+	const failures = $derived.by(() => {
+		if (!row.unmade || !files) return '';
+		return row.chip?.state === 'queued' ? COPY.someFailed(files) : COPY.filesFailed(files);
+	});
 	/* Where the switch that turned this task's feature off is drawn. */
 	const offAt = $derived(
 		task?.off ? { section: REGISTRY_HOME[task.off.section] ?? 'tasks', key: task.off.key } : null
@@ -192,7 +197,7 @@
 	title={row.title}
 	help={row.help}
 	chip={row.chip}
-	beside={row.unmade && files ? COPY.filesFailed(files) : ''}
+	beside={failures}
 	count={row.count}
 	left={row.left}
 	{last}

@@ -122,6 +122,7 @@ export const COPY = {
 	scanStops: 'Scan stops after the file it is on.',
 	finishing: 'Finishing what it has in hand before the pause.',
 	filesFailed: (n: number) => `${filesSaid(n)} failed`,
+	someFailed: (n: number) => `${counted(n)} failed`,
 	stepsFailed: (n: number) => `${counted(n)} ${n === 1 ? 'step' : 'steps'} failed`,
 	seeEach: 'See each one and why',
 	tryAgain: 'Try again',
@@ -165,6 +166,9 @@ export const COPY = {
 	starts: starting,
 	/* After it, what a run of them would take. */
 	takes: (about: string) => `A run takes ${about}.`,
+	/* Of a task whose parts are priced apart, by the parts each time is of. */
+	partsTake: (parts: string, many: boolean, about: string) =>
+		`${parts} ${many ? 'take' : 'takes'} ${about}.`,
 	/* Beside work under way, the files it does not reach. */
 	startsMore: (n: number) =>
 		`${counted(n)} more ${n === 1 ? 'file starts' : 'files start'} when you press Run now.`,

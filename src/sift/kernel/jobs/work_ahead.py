@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from time import monotonic
+from time import monotonic, time
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
@@ -69,6 +69,8 @@ class Ahead:
     count took; None when settled, and before the first count lands."""
     ended: frozenset[str] = frozenset()
     """The kinds of work a job of which has ended since this count: only theirs is it wrong for."""
+    counted_at: float = 0.0
+    """When this count began, in wall seconds."""
     known: bool = True
     """False before this process's first count has landed: every count in it is empty, and that
     count is under way."""
@@ -119,7 +121,13 @@ class WorkAhead:
         #: how often the answer was wrong when the last count to land began.
         self._counted_once = False
         self._handed_unsettled = False
+        self._read_since = False
         self._landed = -1
+        self._counted_at = 0.0
+        #: What made the answer wrong and a page waits to see (a run's end, a press, the first
+        #: count), how many there were when the running count began, and when one was last told.
+        self._ends = 1
+        self._counting_ends = self._told_ends = 0
         self._runs: dict[str, int] = {}
         #: Finished jobs per kind at the count and now, and the kinds busy now (`observe`).
         self._finished_when_counted: dict[str, int] = {}
@@ -152,6 +160,7 @@ class WorkAhead:
         return Ahead(
             settled=settled,
             known=known,
+            counted_at=self._counted_at,
             recount_in=None if settled or not known else self._recount_in(),
             ended=frozenset(
                 kind
@@ -212,6 +221,12 @@ class WorkAhead:
         answer is wrong, and so is that of a count already running."""
         self._asked_at = None
         self._wrong += 1
+        self._ends += 1
+
+    def run_ended(self) -> None:
+        """A run ended: the count after it is told as an end is, so the page that read the count
+        from before it reads again whatever its pace."""
+        self._ends += 1
 
     async def _ask(self, *, wait: bool = True) -> None:
         """Ensure an answer. Once there is one, a read never waits: an old answer is served while
@@ -222,6 +237,7 @@ class WorkAhead:
             reuse_for = max(self._fresh_for, self._cost / COUNTING_SHARE)
             if monotonic() - self._asked_at >= reuse_for and self._counting is None:
                 self._begin()
+            self._read_since = self._counting is not None
             return
         if self._counted_once or not wait:
             self._handed_unsettled = True
@@ -253,6 +269,7 @@ class WorkAhead:
         # Finished as of the start, so a run ending during the count still shows as moved.
         self._counting_finished = dict(self._finished_now)
         self._counting_from = self._wrong
+        self._counting_ends = self._ends
         task = asyncio.get_running_loop().create_task(
             self._recount(self._wrong, self._counting_finished), name="work_ahead.count"
         )
@@ -260,7 +277,7 @@ class WorkAhead:
         return task
 
     async def _recount(self, wrong: int, finished: dict[str, int]) -> None:
-        started = monotonic()
+        started, began = monotonic(), time()
         try:
             answer = await self._count(self._counters)
             done = await self._count(self._done_counters)
@@ -270,6 +287,7 @@ class WorkAhead:
         finally:
             self._counting = None
         done = {one: n for one, n in done.items() if one in answer}
+        before = (self._answer, self._done, self._unread)
         for job_type, (owed, _on_request) in apart.items():
             answer[job_type], done[job_type] = owed.waiting, owed.done
             by_kind[job_type] = {kind: n for kind, n in owed.left.items() if n > 0}
@@ -288,16 +306,26 @@ class WorkAhead:
         }
         self._finished_when_counted = finished
         self._cost = monotonic() - started
-        self._counted_once, self._landed = True, wrong
+        self._counted_once, self._landed, self._counted_at = True, wrong, began
         # Found wrong again while it ran: newest, not settled, and counted again immediately.
         if self._wrong != wrong:
             self._begin()
             return
         self._asked_at = started
+        ended, self._told_ends = self._counting_ends > self._told_ends, self._counting_ends
         if self._handed_unsettled:
             self._handed_unsettled = False
             # Whoever was handed the unsettled answer reads again; nothing else would ask.
             announce_now(EVERY_ADMIN, About.JOBS)
+            # Once an end: a pass is idle for a moment between two of its files all through an
+            # import, and a page told of each would never stop reading.
+            if ended:
+                announce_now(EVERY_ADMIN, About.ENDED)
+        elif self._read_since and before != (self._answer, self._done, unread):
+            # Counted behind a read that was handed the count before: with nothing running, no other
+            # change would send that page to read this one.
+            announce_now(EVERY_ADMIN, About.JOBS)
+        self._read_since = False
 
     async def _count(self, counters: Mapping[str, Counter]) -> dict[str, int]:
         counted: dict[str, int] = {}

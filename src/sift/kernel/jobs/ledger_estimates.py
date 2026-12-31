@@ -79,6 +79,16 @@ class Estimates:
     def open_run(self, family: Family) -> Run | None:
         return self._open.get(family)
 
+    def made_since(self, moment: float) -> set[str]:
+        """The products of the open runs a job for which began or ended since this moment (wall
+        seconds): one task makes several, and its type names none of them."""
+        return {
+            product
+            for run in self._open.values()
+            for product, (_began, last) in run.spans.items()
+            if last >= int(moment)
+        }
+
     def prices(self, *, alone: bool = False) -> dict[Key, float]:
         """Seconds a worker spent on one item, by type and kind, where enough were timed; `alone`,
         of the items finished with no read going beside them."""

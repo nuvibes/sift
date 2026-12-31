@@ -79,6 +79,14 @@ export const COPY = {
 			`Started${named ? ` for ${named}` : ''}. ${
 				benchmarkFirst ? 'The benchmark runs first, once, and takes up to 10 minutes. ' : ''
 			}Follow the task in`,
+		/* The same press on Activity itself: the row, and the parts ticked in its menu. */
+		startedRow: (row: string, parts: string | null, benchmarkFirst: boolean) =>
+			`You started ${row}${parts ? ` for ${parts}` : ''}. ${
+				benchmarkFirst
+					? 'The benchmark runs first, once, and takes up to 10 minutes.'
+					: 'Its row shows the progress.'
+			}`,
+		pausedRow: (row: string) => `${row} is queued but paused. Resume it to start it.`,
 		/* A press on work somebody paused queues it, and it waits for their Resume: the lead of a
 		   sentence that ends in Activity, where Resume is. */
 		paused: 'Queued, but the task is paused. To start it, resume the task in',

@@ -4,7 +4,7 @@
 
 import type { components } from '$lib/api/schema';
 import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './calculating';
-import { doneOf, startsSaid, type JobsPage } from './family';
+import { doneOf, partsTake, startsSaid, type JobsPage } from './family';
 import { COPY } from './JobsScreen.search';
 import type { Which } from './queue.svelte';
 import { partsApart, refusedOf, standingOf, type RowOfTask } from './rows-of-task';
@@ -164,7 +164,7 @@ function stageRows(
 		const parts = task.reads
 			.flatMap((id) => byId.get(id) ?? [])
 			.map((one) => taskRow(one, standingOf(one, page), page, now));
-		const row = { ...taskRow(task, lines, page, now), parts };
+		const row = { ...taskRow(task, named(lines, parts), page, now), parts };
 		return [parts.length > 0 && parts.every(isOff) ? { ...row, ...OFF } : row];
 	}
 	if (lines.length === 0) return [taskRow(task, lines, page, now)];
@@ -175,6 +175,15 @@ function stageRows(
 		const { fingerprint } = COPY.does;
 		return { ...row, id: line.key, anchor: undefined, title: line.title, help: fingerprint, run };
 	});
+}
+
+/* The rows of a task that is several, each by the parts that have files left in it, so a time says
+   which it is of. One such row is the whole run, and needs no name. */
+function named(lines: readonly RowOfTask[], parts: readonly TaskRow[]): readonly RowOfTask[] {
+	if (lines.filter(({ record }) => record.would_take).length < 2) return lines;
+	const of = (key: string) =>
+		parts.filter((one) => one.ready && one.task?.rows.some((row) => row.key === key));
+	return lines.map((line) => ({ ...line, of: of(line.key).map((one) => one.title) }));
 }
 
 function taskRow(
@@ -342,7 +351,7 @@ function factsOf(lines: readonly RowOfTask[], when: string | undefined, now: num
 		count: countOf(behind),
 		left: leftSaid(lines, now),
 		last: newest(lines),
-		reasons: [...new Set(lines.flatMap((one) => reasonsOf(one, when, now)))],
+		reasons: [...new Set(lines.flatMap((one) => reasonsOf(one, when, now, one === behind)))],
 		waitingFor: lines.flatMap(({ record }) => record.later?.folders ?? []),
 		refused,
 		unmade,
@@ -411,12 +420,27 @@ function leftSaid(lines: readonly RowOfTask[], now: number): string {
 
 /** Words standing alone in a cell open with a capital. */
 export const capital = (said: string) => said.charAt(0).toUpperCase() + said.slice(1);
+
+/* What starts the files a task has left, and what a run takes: of a task priced in several pieces,
+   what starts them is said once, and each time by the parts it is of. */
+function startsAndTakes(
+	record: TaskRecord,
+	when: string | undefined,
+	of: readonly string[] | undefined,
+	most: boolean
+): (string | null)[] {
+	if (!of || of.length === 0 || record.state !== 'idle') return [startsSaid(record, when, false)];
+	const starts = most ? startsSaid({ ...record, would_take: null }, when, false) : null;
+	return [starts, partsTake(record, of)];
+}
+
 const sentence = (said: string) => (/[.?!]$/.test(said) ? said : `${said}.`);
 
 function reasonsOf(
-	{ pass, key, record }: RowOfTask,
+	{ pass, key, record, of }: RowOfTask,
 	when: string | undefined,
-	now: number
+	now: number,
+	most: boolean
 ): string[] {
 	const paused = record.held?.by === 'paused';
 	const pausing = key === 'scan' ? COPY.scanStops : COPY.finishing;
@@ -431,7 +455,7 @@ function reasonsOf(
 		held,
 		waits ? laterSaid(later, now) : null,
 		record.failed?.why ?? null,
-		pass ? startsSaid(record, when, false) : null,
+		...(pass ? startsAndTakes(record, when, of, most) : []),
 		// The reading so far and what is still to read, while there is no whole to be done of.
 		key === 'scan' && end === COUNTING_THE_LIBRARY && record.done > 0 ? doneOf(key, record) : null,
 		// Why no time is said, where the cell says only that one is being worked out, or nothing.

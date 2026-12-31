@@ -4,6 +4,8 @@ to be under way."""
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from sift.kernel.db import Database
@@ -11,9 +13,10 @@ from sift.kernel.jobs import register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.switchboard import Switchboard
-from sift.kernel.jobs.work_ahead import WorkAhead
+from sift.kernel.jobs.work_ahead import Ahead, WorkAhead
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.activity_wire import KindOfWork
+from sift.slices.media_jobs.reading import _ended_since
 
 
 async def _nothing(_context: object) -> None:
@@ -43,6 +46,52 @@ async def test_another_task_s_end_leaves_a_pass_at_rest_as_it_is(
         )
     )["generate"]
     assert row.record.state == state
+
+
+@pytest.mark.parametrize(("ended", "done"), [({"flashing"}, 7), ({"stash_arrived"}, 0)])
+async def test_a_pressed_run_is_under_way_until_what_it_left_is_counted(
+    temp_db: Database, ended: set[str], done: int
+) -> None:
+    """Work that starts only on a press is on while its run goes on. As the run ended the row fell
+    back to files left and a Run now, for files that were done."""
+    register_handler("flashing", _nothing, name="Flashing", family=Family.GENERATE)
+    await temp_db.initialize_schema()
+    book = Ledger(temp_db, families_of={"flashing": Family.GENERATE})
+    book.finished("flashing", duration_ms=1000, ok=True, media_type="image")
+    board = Switchboard()
+
+    async def pressed_only() -> bool:
+        return False
+
+    board.declare_shown(pressed_only, "flashing")
+    row = (
+        await _families(
+            {"flashing": KindOfWork(done=7, outstanding=0, failed=0, waiting=3, total=10)},
+            book,
+            board,
+            standing={"flashing": 3},
+            recount=1.0,
+            ended=ended,
+        )
+    )["generate"]
+    part = next(one for one in row.parts if one.type == "flashing")
+    assert (part.on, row.record.done) == (done > 0, done)
+    assert row.record.state == ("working" if done else "idle")
+
+
+async def test_what_a_pressed_run_s_tasks_made_ended_with_them(temp_db: Database) -> None:
+    """One task makes several products and is counted under none: Fingerprint, run on a press, said
+    "88 files left" beside a Run now for the second between its end and the count."""
+    await temp_db.initialize_schema()
+    book = Ledger(temp_db, families_of={"make_files": Family.GENERATE})
+    book.finished(
+        "make_files", duration_ms=1000, ok=True, media_type="image", products=["fingerprints"]
+    )
+    now = time.time()
+    behind = Ahead(settled=False, ended=frozenset({"make_files"}), counted_at=now - 5)
+    assert _ended_since(behind, book) == {"make_files", "fingerprint_file"}
+    after = Ahead(settled=False, ended=frozenset({"scan"}), counted_at=now + 5)
+    assert _ended_since(after, book) == {"scan"}, "made before the count, so it is in it"
 
 
 async def test_the_kinds_that_ended_since_the_count_are_named() -> None:

@@ -32,7 +32,7 @@ const NOT_RUN_YET = 'Not run yet';
 export const TURNED_OFF = 'Turned off';
 
 /** Names said as "A", "A and B", "A, B and C", and past three the rest counted. */
-function joined(names: readonly string[]): string {
+export function joined(names: readonly string[]): string {
 	if (names.length < 2) return names[0] ?? '';
 	if (names.length > 3)
 		return `${names.slice(0, 2).join(', ')} and ${counted(names.length - 2)} more`;

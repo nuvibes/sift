@@ -19,6 +19,7 @@ export const GREYED = {
 	taskAtRest: 'Nothing of this task is running or waiting.',
 	noTaskToRun: 'No task has work waiting for a press.',
 	allPaused: 'All tasks are paused already.',
+	pausedFirst: 'All tasks are paused, so resume them first.',
 	nonePaused: 'No task is paused.',
 	noRuns: 'No tasks are running or waiting.',
 	allSelected: 'You already have everything selected.',

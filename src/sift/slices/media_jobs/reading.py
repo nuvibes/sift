@@ -24,7 +24,7 @@ from sift.kernel.jobs import (
     unlisted_job_types,
 )
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of, retry_helps
-from sift.kernel.jobs.families import LONG_PASSES, Family, products_of
+from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_TYPES, Family, products_of
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.schedules import get_schedule
@@ -72,6 +72,13 @@ async def _folders_of(
     return found
 
 
+def _ended_since(counted: Ahead, ledger: Ledger | None) -> set[str]:
+    """The kinds of work a job of which has ended since the count, by what it made too: one task of
+    a pressed run makes several products, and is counted under none of them."""
+    made = set() if ledger is None or counted.settled else ledger.made_since(counted.counted_at)
+    return {*counted.ended} | {PRODUCT_TYPES[one] for one in made if one in PRODUCT_TYPES}
+
+
 async def _families_and_holds(
     queue: JobQueue,
     work: dict[str, KindOfWork],
@@ -107,7 +114,7 @@ async def _families_and_holds(
         live=live,
         unread=unread,
         recount=None if counted.settled else counted.recount_in,
-        ended=counted.ended,
+        ended=_ended_since(counted, ledger),
         known=counted.known,
         pace=await _paced_by(library),
         pool_bound=_pool_bound(),

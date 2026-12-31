@@ -208,7 +208,7 @@ async def test_the_pass_hands_out_one_task_per_file_naming_what_it_lacks(
         jobs_module.WALK_FROM: 3,
     }, "one page was the library, and the walk that handed files out is followed from the top"
     job = await job_queue.get(context.job.id)
-    assert job is not None and job.note == "Queued 3 files."
+    assert job is not None and job.note == "3 files had something missing."
 
 
 async def test_a_machine_never_measured_is_measured_before_the_first_file(
@@ -452,7 +452,7 @@ async def test_a_library_wider_than_a_page_asks_for_the_next_page(
     job = await job_queue.get(context.job.id)
     assert job is not None
     assert job.units == 0, "the page is about no file; the counter carries the files"
-    assert job.note == "Queued 2 of 3 files."
+    assert job.note == "3 files had something missing."
 
     # The next page is the rest of the library, by key: exactly the file not yet handed out.
     following = await context_for(GENERATE, {**pages[0].payload, "after": after})
@@ -884,8 +884,10 @@ async def test_what_is_lacking_is_split_by_kind_once_per_file_or_once_per_produc
 
 def test_what_a_page_says_it_did() -> None:
     assert _handed_out(queued=0, files=0, done=True) == "Nothing was missing."
-    assert _handed_out(queued=1200, files=1200, done=True) == "Queued 1,200 files."
-    assert _handed_out(queued=2, files=3, done=False) == "Queued 2 of 3 files."
+    assert _handed_out(queued=1200, files=1200, done=True) == "1,200 files had something missing."
+    assert _handed_out(queued=2, files=3, done=False) == "3 files had something missing."
+    assert _handed_out(queued=1, files=0, done=True) == "1 file had something missing."
+    assert _handed_out(queued=1000, files=0, done=False) == "1,000 files so far."
 
 
 async def test_the_task_reads_the_file_once_for_every_product(
@@ -1232,7 +1234,7 @@ async def test_a_page_takes_over_a_files_waiting_work_rather_than_handing_it_out
     row = await job_queue.get(held)
     assert row is not None and row.timing == "now" and row.requested_by == "acct-presser"
     job = await job_queue.get(context.job.id)
-    assert job is not None and job.note == "Queued 2 files."
+    assert job is not None and job.note == "2 files had something missing."
 
 
 async def test_work_that_finished_while_the_page_was_read_is_not_handed_out_again(

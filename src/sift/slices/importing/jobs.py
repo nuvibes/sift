@@ -488,14 +488,14 @@ def _roots(value: object) -> list[str] | None:
 
 
 def _handed_out(*, queued: int, files: int, done: bool) -> str:
-    """What this page did, in a sentence, for whoever pressed the button."""
+    """How many files the run is over, for whoever pressed the button: said while it goes on and
+    after it has ended, so in words that hold in both."""
     if not done and not files:
-        return f"Queued {queued:,} files so far."
-    if not done:
-        return f"Queued {queued:,} of {files:,} files."
-    if queued == 0:
+        return f"{queued:,} files so far."
+    of = queued if done else files
+    if of == 0:
         return "Nothing was missing."
-    return f"Queued {queued:,} files."
+    return "1 file had something missing." if of == 1 else f"{of:,} files had something missing."
 
 
 def _page_handler(

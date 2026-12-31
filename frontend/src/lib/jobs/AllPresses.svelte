@@ -167,7 +167,7 @@
 			'play_arrow',
 			running.rows.length,
 			words.runs(running.rows.length),
-			queue.paused ? GREYED.allPaused : running.rows.length === 0 ? GREYED.noTaskToRun : '',
+			queue.paused ? GREYED.pausedFirst : running.rows.length === 0 ? GREYED.noTaskToRun : '',
 			() => void runAll()
 		)}
 		{@render press(

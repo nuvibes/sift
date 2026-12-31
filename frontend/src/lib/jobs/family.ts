@@ -1,7 +1,15 @@
 import type { components } from '$lib/api/schema';
 import { SLOWER_IN_ECO } from '$lib/shell/when';
 import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './calculating';
-import { endSaid, stateOf, UP_TO_DATE, wholeEnd, type TaskRecord, type Tone } from './standing';
+import {
+	endSaid,
+	joined,
+	stateOf,
+	UP_TO_DATE,
+	wholeEnd,
+	type TaskRecord,
+	type Tone
+} from './standing';
 import { leftOf } from './left';
 import type { HistoryPiece } from '$lib/components/common/history';
 import { pieceOf, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
@@ -179,6 +187,12 @@ export function startsSaid(
 export function takesSaid(record: TaskRecord, eco: boolean): string | null {
 	const about = endSaid(record.would_take, eco);
 	return about ? COPY.takes(about) : null;
+}
+
+/** The same of a task priced in several pieces: the parts each time is of, by name. */
+export function partsTake(record: TaskRecord, parts: readonly string[]): string | null {
+	const about = endSaid(record.would_take);
+	return about ? COPY.partsTake(joined(parts), parts.length > 1, about) : null;
 }
 
 /** How long one pass has left, as its row's Time left says it: a range, or why there is none; null

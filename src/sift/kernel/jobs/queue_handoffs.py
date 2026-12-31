@@ -8,8 +8,6 @@ from collections.abc import Awaitable, Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce_now
 from sift.kernel.db import Connection, Row
 from sift.kernel.jobs.queue_core import QueueCore, _tell
 from sift.kernel.ledger import Actor, record_event
@@ -142,7 +140,7 @@ class HandOffs(QueueCore):
         """Tell every admin's Activity that a run ended, where this job was the last of it."""
         row = await self._db.fetch_one(_RUN_GOES_ON, (job_id,))
         if row is not None and not row["going"]:
-            announce_now(EVERY_ADMIN, About.ENDED)
+            self._say_a_run_ended()
 
     async def _tell_settled(self, rows: Sequence[Row]) -> None:
         if rows:

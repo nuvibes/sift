@@ -19,13 +19,13 @@
 	import { counted } from '$lib/entity/entity-counts';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { momentary } from '$lib/tips/greyed';
-	import { pile, type Job } from './family';
+	import { pile, shownState, type Job } from './family';
 	import JobRow from './JobRow.svelte';
 	import { COPY } from './JobsScreen.search';
 	import { kindChoices } from './kinds';
 	import { offeredWhileViewing } from './labels';
 	import { QUEUE_PAGE, type JobState, type Queue, type Took, type Which } from './queue.svelte';
-	import { consequenceFor, fileOf, oneTask, subjectOf } from './row-words';
+	import { aboutOf, consequenceFor, fileOf, heldNow, oneTask, subjectOf } from './row-words';
 	import TaskGrid from './TaskGrid.svelte';
 
 	interface Props {
@@ -34,7 +34,7 @@
 		/** Whether the rows are drawn closer, here and in the table over it. */
 		compact?: boolean;
 		/** What a pause names for a run of this type, where the type is one task's whole work. */
-		pauses: (type: string) => readonly Which[];
+		pauses: (type: string, paused: boolean) => readonly Which[];
 	}
 
 	let { queue, now, compact = $bindable(false), pauses }: Props = $props();
@@ -104,7 +104,7 @@
 	function named(job: Job): ToastPiece | string {
 		const file = fileOf(job);
 		if (file) return thing('asset', file, subjectOf(job));
-		return job.subject ?? `the task \u201c${job.name}\u201d`;
+		return aboutOf(job) ?? `the task \u201c${job.name}\u201d`;
 	}
 
 	let confirming = $state<Job | null>(null);
@@ -315,7 +315,8 @@
 						onunlock={(id) => (unlocking = id)}
 						onretry={(one) => void retry(one)}
 						oncancel={(one) => ([confirming, confirmOpen] = [one, true])}
-						which={pauses(job.type)}
+						held={heldNow(queue.page)}
+						which={pauses(job.type, shownState(job) === 'paused')}
 						onpause={(one, which, paused) => void pause(one, which, paused)}
 					/>
 				{/each}
