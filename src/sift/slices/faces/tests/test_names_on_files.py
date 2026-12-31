@@ -278,7 +278,8 @@ async def test_a_name_remembered_for_no_face_here_goes_with_the_rest(
 
     assert gone.files == []
     assert (await _standing(temp_db))["face_confirmations"] == []
-    assert await _again(temp_db, names, ada, gone) == (0, 0)
+    # Counted, so the Undo of a press that took nothing else says it put something back.
+    assert await _again(temp_db, names, ada, gone) == (1, 0)
     assert (await _standing(temp_db))["face_confirmations"] == before
 
 

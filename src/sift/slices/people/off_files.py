@@ -207,7 +207,8 @@ class OffFiles:
                 began = time.monotonic()
                 hers = await self._people_off_on(connection, press, page)
                 gone = await self._faces.unname_on(connection, person_id, page)
-                moved = {str(one["asset"]) for one in hers} | set(gone.files)
+                # A name remembered for her with no face left to carry it went too.
+                moved = {str(one["asset"]) for one in [*hers, *gone.kept]} | set(gone.files)
                 off = TakenOff(
                     files=[one for one in page if one in moved],
                     faces=list(gone.files),

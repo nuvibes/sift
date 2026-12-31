@@ -268,6 +268,32 @@ def test_a_selection_is_one_decision_with_only_the_faces_it_holds(
     assert _standing(client) == before
 
 
+def test_a_name_remembered_with_no_face_left_goes_with_a_receipt_and_comes_back(
+    client: TestClient, library: Library
+) -> None:
+    """What a scan that found no face leaves: the name remembered for her, and nothing else."""
+    sign_in(client)
+    ada = make_person(client, ADA)
+    _face(client, library.shared, ada)
+    write(
+        db_path(client),
+        [
+            ("DELETE FROM face_tracks", ()),
+            ("DELETE FROM asset_people", ()),
+            ("DELETE FROM face_asset_people", ()),
+        ],
+    )
+    before = _standing(client)
+    assert len(before["face_confirmations"]) == 1
+
+    done = assign(client, [library.shared], [ada], add=False).json()
+
+    assert done["changed"] == 1
+    assert _standing(client)["face_confirmations"] == []
+    assert _undo(client, done["decision_ids"][0])
+    assert _standing(client)["face_confirmations"] == before["face_confirmations"]
+
+
 def test_taking_off_somebody_who_is_on_none_of_them_writes_no_receipt(
     client: TestClient, library: Library
 ) -> None:

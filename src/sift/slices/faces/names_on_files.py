@@ -189,8 +189,8 @@ class NamesOnFiles:
         *,
         claiming: Collection[str],
     ) -> tuple[int, int]:
-        """Put back what `unname_on` kept, on every face nobody has named since: how many faces,
-        and how many of her pictures. `kept` is of
+        """Put back what `unname_on` kept, on every face nobody has named since: how many faces
+        and names remembered with no face, and how many of her pictures. `kept` is of
         files still in the library, and `claiming` those whose filing goes back too."""
         tracks = {str(one["face"]): one for one in kept if one["table"] == "face_tracks"}
         now_as = {one: one for one in tracks}
@@ -215,6 +215,7 @@ class NamesOnFiles:
         await connection.execute(_FORGET_REFUSED, (person_id, live))
         await connection.execute(_UNREFUSE, (person_id, live))
         found_again: list[str] = []
+        lone = 0
         for one in kept:
             was, held = one["face"], _row_of(one)
             if one["table"] == "face_asset_people" and one["asset"] in claiming:
@@ -227,7 +228,7 @@ class NamesOnFiles:
                 # A rescan described the face anew, so the name is remembered by that.
                 found_again.append(back[str(was)])
                 continue
-            await connection.execute(
+            put = await connection.execute(
                 _CONFIRM_AGAIN,
                 (
                     held.get("id"),
@@ -236,6 +237,8 @@ class NamesOnFiles:
                     *(held.get(column) for column in _CONFIRMATION_COLUMNS[1:]),
                 ),
             )
+            if was is None:
+                lone += put.rowcount or 0
         await self._store.remember_confirmations_on(connection, found_again)
         pictures = await self._store.put_references_back_on(
             connection,
@@ -243,7 +246,7 @@ class NamesOnFiles:
             [one for one in kept if one["table"] == "face_references"],
             back,
         )
-        return len(back), pictures
+        return len(back) + lone, pictures
 
     async def settled(self, asset_ids: Sequence[str]) -> None:
         """After either write: where each file stands, and its People beside its faces."""
