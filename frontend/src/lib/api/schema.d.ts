@@ -8662,6 +8662,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sharing/groups/grants/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share Selection With Group
+         * @description Share several things with every guest in a group, or keep them from the group; refused
+         *     whole where one of them is not there.
+         */
+        put: operations["share_selection_with_group_api_sharing_groups_grants_selection_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups/grants/selection/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Selection Back From Group
+         * @description Take several things back from a group. Many files of the guests' are taken by a task.
+         */
+        post: operations["take_selection_back_from_group_api_sharing_groups_grants_selection_revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sharing/groups/on": {
         parameters: {
             query?: never;
@@ -17599,6 +17640,17 @@ export interface components {
             only: components["schemas"]["GroupThingResponse"] | null;
             /** Things */
             things: number;
+        };
+        /**
+         * GroupSelectionWrite
+         * @description One share or restrict of several things for a group, made or taken back.
+         */
+        GroupSelectionWrite: {
+            effect: components["schemas"]["Effect"];
+            /** Group Id */
+            group_id: string;
+            /** Things */
+            things: components["schemas"]["SharedThing"][];
         };
         /**
          * GroupSetAside
@@ -43308,6 +43360,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharePanelNow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_selection_with_group_api_sharing_groups_grants_selection_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupSelectionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionGrantStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_selection_back_from_group_api_sharing_groups_grants_selection_revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupSelectionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionGrantStarted"];
                 };
             };
             /** @description Validation Error */

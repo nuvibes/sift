@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 	fetchGroups: vi.fn(),
 	fetchGroupGrants: vi.fn(),
 	putGroup: vi.fn(),
+	putGroupAll: vi.fn(),
 	loadCounts: vi.fn(),
 	show: vi.fn()
 }));
@@ -34,7 +35,8 @@ vi.mock('$lib/library/guest-groups', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/library/guest-groups')>()),
 	fetchGroups: mocks.fetchGroups,
 	fetchGroupGrants: mocks.fetchGroupGrants,
-	putGroup: mocks.putGroup
+	putGroup: mocks.putGroup,
+	putGroupAll: mocks.putGroupAll
 }));
 vi.mock('$lib/entity/related.svelte', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/entity/related.svelte')>()),
@@ -184,6 +186,17 @@ describe('a group whose choice is not applied yet', () => {
 
 		expect(mocks.putGroup.mock.calls).toEqual([[FILE, 'g1', 'restricted', [GIVEN]]]);
 		expect(mocks.put).not.toHaveBeenCalled();
+	});
+
+	it('is written once for a selection, with what each file holds', async () => {
+		const files = [FILE, { ...FILE, id: 'a2' }, { ...FILE, id: 'a3' }];
+		await shown({ targets: files });
+		await press(rows()[0], 'Restrict');
+		await press(panel(), 'Apply (1)');
+
+		const held = [[GIVEN], [GIVEN], [GIVEN]];
+		expect(mocks.putGroupAll.mock.calls).toEqual([[files, 'g1', 'restricted', held]]);
+		expect(mocks.putGroup).not.toHaveBeenCalled();
 	});
 });
 

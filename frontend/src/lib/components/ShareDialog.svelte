@@ -57,6 +57,7 @@
 		guestsSaid,
 		isDirect,
 		putGroup,
+		putGroupAll,
 		throughOf,
 		type GroupGrant,
 		type GuestGroup
@@ -410,10 +411,11 @@
 		let task = false;
 		try {
 			for (const [groupId, desired] of Object.entries(groupStaged)) {
-				for (const [index, target] of targets.entries()) {
-					const handed = await putGroup(target, groupId, desired, groupRecorded[index] ?? []);
-					task = handed || task;
-				}
+				const handed =
+					targets.length === 1
+						? await putGroup(targets[0], groupId, desired, groupRecorded[0] ?? [])
+						: await putGroupAll(targets, groupId, desired, groupRecorded);
+				task = handed || task;
 			}
 			for (const [subjectUserId, desired] of Object.entries(staged)) {
 				const handed =

@@ -171,6 +171,14 @@ class GroupGrantWrite(Wire):
     effect: Effect
 
 
+class GroupSelectionWrite(Wire):
+    """One share or restrict of several things for a group, made or taken back."""
+
+    group_id: str = _UserId
+    things: list[SharedThing] = Field(min_length=1, max_length=MAX_SHARED_AT_ONCE)
+    effect: Effect
+
+
 class GroupGrantResponse(Wire):
     """One group a thing is shared with or kept from, and how many guests that is."""
 

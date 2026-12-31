@@ -11,6 +11,7 @@ import { counted } from '$lib/entity/entity-counts';
 import {
 	hasTask,
 	panelOf,
+	together,
 	type Effect,
 	type Grant,
 	type Reading,
@@ -26,6 +27,7 @@ export type GroupThings = components['schemas']['GroupThingsResponse'];
 export type SharePanel = components['schemas']['SharePanel'];
 type SharePanelNow = components['schemas']['SharePanelNow'];
 type GroupMembersNow = components['schemas']['GroupMembersNow'];
+type SelectionAnswer = components['schemas']['SelectionGrantStarted'];
 type GroupGone = components['schemas']['GroupGone'];
 
 /** The longest name a group may carry, as the server holds it. */
@@ -144,6 +146,37 @@ export async function putGroup(
 	let task = false;
 	for (const one of current.filter((each) => each.group_id === groupId)) {
 		task = hasTask(await takeBack(target, groupId, one.effect)) || task;
+	}
+	return task;
+}
+
+/** `putGroup` for a selection, sent together. `current` is what each target holds, in the same
+ * order. */
+export async function putGroupAll(
+	targets: ShareTarget[],
+	groupId: string,
+	desired: Standing,
+	current: GroupGrant[][]
+): Promise<boolean> {
+	if (desired !== 'private') {
+		const effect: Effect = desired === 'shared' ? 'share' : 'restrict';
+		return together(targets, (things) =>
+			api.put<SelectionAnswer>('/sharing/groups/grants/selection', {
+				body: { group_id: groupId, things, effect }
+			})
+		);
+	}
+	let task = false;
+	for (const effect of ['share', 'restrict'] as const) {
+		const holding = targets.filter((_, at) =>
+			(current[at] ?? []).some((one) => one.group_id === groupId && one.effect === effect)
+		);
+		const sent = await together(holding, (things) =>
+			api.post<SelectionAnswer>('/sharing/groups/grants/selection/revoke', {
+				body: { group_id: groupId, things, effect }
+			})
+		);
+		task = sent || task;
 	}
 	return task;
 }

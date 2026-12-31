@@ -7,6 +7,7 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Final
 
 from sift.kernel.access import (
     AccessError,
@@ -41,7 +42,7 @@ __all__ = [
 ]
 
 #: The record's word for a group of guests.
-GROUP = "guest_group"
+GROUP: Final = "guest_group"
 
 _ROLES = "SELECT id, username, role FROM users WHERE id IN (SELECT value FROM json_each(?))"
 
@@ -264,6 +265,10 @@ class GroupSharing:
             effect=effect.value,
         )
         await self._fold_soon()
+
+    async def give_the_rest(self, group_id: str) -> None:
+        """What earlier writes left the group's guests owed, a page a write."""
+        await self._deferring(lambda: self._access.give_the_rest(group_id))
 
     async def _deferring[T](self, press: Callable[[], Awaitable[T]]) -> T:
         """Run one press as the sharing press runs: a widening too large to decide in it is filed

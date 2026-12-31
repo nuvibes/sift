@@ -249,12 +249,15 @@ async def _give_owed(
     return [str(row["user_id"]) for row in owed]
 
 
-async def _give_first(connection: Connection, now: int, group_id: str) -> None:
-    """What a press writes itself: every restrict the group owes, and the first few shares."""
+async def _give_first(
+    connection: Connection, now: int, group_id: str, grant: tuple[str, str, str] | None = None
+) -> None:
+    """What a press writes itself: every restrict the group owes, and the first few shares; of the
+    one `grant`, where given."""
     await connection.execute(visibility_deferred.MAY_PAGE_IF_DEFERRING)
-    await _give_owed(connection, now, group=group_id, only="restrict")
+    await _give_owed(connection, now, group=group_id, grant=grant, only="restrict")
     await connection.execute(visibility_deferred.NO_PAGE)
-    await _give_owed(connection, now, group=group_id, only="share", most=FIRST_PAGE)
+    await _give_owed(connection, now, group=group_id, grant=grant, only="share", most=FIRST_PAGE)
 
 
 async def give_page(connection: Connection, now: int, group_id: str, most: int) -> list[str]:
@@ -281,7 +284,7 @@ async def give(
     )
     if not list(made) and not await _is_group(connection, group_id):
         return None
-    await _give_first(connection, now, group_id)
+    await _give_first(connection, now, group_id, (kind, spelled, effect))
     return await members(connection, group_id)
 
 

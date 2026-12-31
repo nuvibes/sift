@@ -604,6 +604,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/sharing/groups`: Create Group
 - `PUT /api/sharing/groups/grants`: Share With Group
 - `POST /api/sharing/groups/grants/revoke`: Take Back From Group
+- `PUT /api/sharing/groups/grants/selection`: Share Selection With Group
+- `POST /api/sharing/groups/grants/selection/revoke`: Take Selection Back From Group
 - `GET /api/sharing/groups/on`: Groups On Object
 - `GET /api/sharing/groups/{group_id}`: Guest Group
 - `PUT /api/sharing/groups/{group_id}`: Rename Group

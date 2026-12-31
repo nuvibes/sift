@@ -310,9 +310,12 @@ async def root_taken_first(database: Database, root_id: str) -> AsyncIterator[No
                 announce_now(Audience.of(users), about)
 
 
-def taking_from(user_id: str) -> AbstractContextManager[None]:
-    """Around a press that takes files from one User in several writes: they are told once."""
-    return told_whole(Audience.of_user(user_id))
+def taking_from(*user_ids: str) -> AbstractContextManager[None]:
+    """Around a press that takes files from these Users in several writes: each is told once."""
+    users = NOBODY
+    for user_id in user_ids:
+        users |= Audience.of_user(user_id)
+    return told_whole(users)
 
 
 async def takes_later(connection: Connection, user_id: str) -> bool:

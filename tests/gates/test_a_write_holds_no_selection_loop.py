@@ -53,7 +53,7 @@ BOUNDED: dict[str, str] = {
     "kernel/access/repository/store.py::forget_object::sorted({str(row['subject_user_id']) for row in named})": (
         "the users the grants on one object name"
     ),
-    "kernel/access/repository/store.py::_give_the_rest::sorted(set(given))": (
+    "kernel/access/repository/store.py::give_the_rest::sorted(set(given))": (
         "the guests one paced page of a group's shares reached"
     ),
     "kernel/access/repository/store.py::_write_for_groups::reached": "the guests of one group",
@@ -64,6 +64,10 @@ BOUNDED: dict[str, str] = {
         "as many things as `PRESS_HOLD_TARGET_MS` allows and the rest in the next write, so it"
         " holds the writer for that and one grant more"
     ),
+    "slices/sharing/group_selection.py::_page::left": (
+        "as many things as `PRESS_HOLD_TARGET_MS` allows and the rest in the next write"
+    ),
+    "slices/sharing/group_selection.py::_page::members": "the guests of one group",
     "slices/sharing/groups.py::share::reached": "the guests of one group, a message each",
     "slices/sharing/groups.py::_tell_what_is_shared::page": (
         "100 messages a write, of a kind one message cannot hold together"

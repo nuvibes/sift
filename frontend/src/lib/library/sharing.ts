@@ -407,7 +407,7 @@ export async function put(
 type SelectionAnswer = components['schemas']['SelectionGrantStarted'];
 
 /** One request for a selection, or as many as its size needs; whether a task finishes any. */
-async function together(
+export async function together(
 	targets: ShareTarget[],
 	send: (things: components['schemas']['SharedThing'][]) => Promise<SelectionAnswer>
 ): Promise<boolean> {

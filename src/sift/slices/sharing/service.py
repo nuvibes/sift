@@ -28,6 +28,7 @@ from sift.kernel.ledger import NAME_NOW
 from sift.kernel.log import get_logger, security_event
 from sift.kernel.messages import WHOLE_LIBRARY, Kind, Thing, take_back, tell
 from sift.kernel.wiring import Part
+from sift.slices.sharing.group_selection import GroupSelectionSharing
 from sift.slices.sharing.groups import GroupSharing, given, taken_back
 from sift.slices.sharing.selection import SelectionSharing, Shared
 
@@ -140,6 +141,13 @@ class SharingService:
         )
         self._selection = SelectionSharing(
             database, named=self._named, about=_about, fold_soon=self._fold_soon
+        )
+        self._group_selection = GroupSelectionSharing(
+            database,
+            named=self._named,
+            about=_about,
+            give_the_rest=self.groups.give_the_rest,
+            fold_soon=self._fold_soon,
         )
 
     async def users(self) -> list[ShareableUser]:
@@ -300,18 +308,32 @@ class SharingService:
         *,
         back: bool,
     ) -> None:
+        wanted = await self._all_there(things, shareable=not back)
+        guest = Named("login", subject_user_id, await self._username(subject_user_id))
+        await self._selection.press(viewer, wanted, guest, effect, back=back)
+        if back:
+            await self._restrict_lifted(wanted, subject_user_id, effect)
+
+    async def press_many_on_group(
+        self, viewer: Viewer, things: Sequence[Shared], group_id: str, effect: Effect, *, back: bool
+    ) -> None:
+        """Share each of a selection with a group, keep it from one or take it back, as one press:
+        nothing is written where one of them cannot be."""
+        found = await self.groups.detail(group_id)
+        wanted = await self._all_there(things, shareable=not back)
+        await self._group_selection.press(viewer, wanted, found, effect, back=back)
+
+    async def _all_there(self, things: Sequence[Shared], *, shareable: bool) -> list[Shared]:
+        """The things of a selection, each once, all proved to be there."""
         wanted = list(dict.fromkeys(things))
         for object_type, object_id in wanted:
             if object_id is None or object_type is ObjectType.GLOBAL:
                 # A grant of a shape that can match nothing is refused by the read, as it is alone.
                 await self.grants_on(object_type, object_id)
-        missing = await self._missing(wanted, shareable=not back)
+        missing = await self._missing(wanted, shareable=shareable)
         if missing is not None:
             raise NoSuchObject(f"there's no such {_WORDS[missing[0]]}: {missing[1]}")
-        guest = Named("login", subject_user_id, await self._username(subject_user_id))
-        await self._selection.press(viewer, wanted, guest, effect, back=back)
-        if back:
-            await self._restrict_lifted(wanted, subject_user_id, effect)
+        return wanted
 
     async def finish_taking(self, users: Sequence[str]) -> None:
         """For the task a large press is handed to: every file left to take, taken,

@@ -44,6 +44,7 @@ from sift.slices.sharing.models import (
     GroupMembersWrite,
     GroupName,
     GroupResponse,
+    GroupSelectionWrite,
     GroupThingResponse,
     GroupThingsResponse,
     GroupWrite,
@@ -560,6 +561,52 @@ async def take_back_from_group(
     thing = await service.task_name_of(body.object_type, body.object_id)
     job_id = await hand_over(queue, admin, left, Pressed(body.effect, True, A_GROUP, thing))
     return SharePanelNow(grants=panel.grants, groups=panel.groups, job_id=job_id)
+
+
+async def _selection_and_group(
+    service: SharingService,
+    queue: JobQueue,
+    admin: Viewer,
+    body: GroupSelectionWrite,
+    *,
+    back: bool,
+) -> SelectionGrantStarted:
+    things = [(one.object_type, one.object_id) for one in body.things]
+    try:
+        with left_to_a_task() as left:
+            await service.press_many_on_group(admin, things, body.group_id, body.effect, back=back)
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+    except NoSuchObject as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except InertGrant as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    thing = await service.task_name_of(*things[0]) if len(things) == 1 else None
+    pressed = Pressed(body.effect, back, A_GROUP, thing)
+    return SelectionGrantStarted(job_id=await hand_over(queue, admin, left, pressed))
+
+
+@router.put("/sharing/groups/grants/selection", dependencies=[Depends(csrf_protect)])
+async def share_selection_with_group(
+    body: GroupSelectionWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+) -> SelectionGrantStarted:
+    """Share several things with every guest in a group, or keep them from the group; refused
+    whole where one of them is not there."""
+    return await _selection_and_group(service, queue, admin, body, back=False)
+
+
+@router.post("/sharing/groups/grants/selection/revoke", dependencies=[Depends(csrf_protect)])
+async def take_selection_back_from_group(
+    body: GroupSelectionWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+) -> SelectionGrantStarted:
+    """Take several things back from a group. Many files of the guests' are taken by a task."""
+    return await _selection_and_group(service, queue, admin, body, back=True)
 
 
 @router.get("/sharing/groups/{group_id}")

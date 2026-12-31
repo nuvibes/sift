@@ -7,6 +7,7 @@ import {
 	fetchGroupThings,
 	groupReadingOf,
 	putGroup,
+	putGroupAll,
 	takeOutOfGroup,
 	type GroupGrant
 } from './guest-groups';
@@ -65,6 +66,51 @@ describe('changing what a group holds', () => {
 			putGroup(TAG, 'g1', 'private', [held('g1', 'share'), held('g1', 'restrict')])
 		).rejects.toThrow('refused');
 		expect(mocks.post).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('a selection and a group', () => {
+	const many = (count: number): ShareTarget[] =>
+		Array.from({ length: count }, (_, at) => ({ type: 'tag', id: `t${at}`, label: `t${at}` }));
+	const tag = (id: string) => ({ object_type: 'tag', object_id: id });
+
+	it('is one request, or a page of 500 at a time', async () => {
+		mocks.put.mockResolvedValueOnce({ job_id: 'j1' });
+		expect(await putGroupAll(many(3), 'g1', 'shared', [])).toBe(true);
+		expect(mocks.put.mock.calls).toEqual([
+			[
+				'/sharing/groups/grants/selection',
+				{ body: { group_id: 'g1', things: [tag('t0'), tag('t1'), tag('t2')], effect: 'share' } }
+			]
+		]);
+
+		mocks.put.mockClear();
+		expect(await putGroupAll(many(501), 'g1', 'restricted', [])).toBe(false);
+		const pages = mocks.put.mock.calls.map(([, { body }]) => [body.things.length, body.effect]);
+		expect(pages).toEqual([
+			[500, 'restrict'],
+			[1, 'restrict']
+		]);
+	});
+
+	it("is taken back only from the things that hold it, and never another group's", async () => {
+		await putGroupAll(many(4), 'g1', 'private', [
+			[held('g1', 'share')],
+			[held('g2', 'share')],
+			[held('g1', 'restrict')]
+		]);
+		const body = { group_id: 'g1' };
+		expect(mocks.post.mock.calls).toEqual([
+			[
+				'/sharing/groups/grants/selection/revoke',
+				{ body: { ...body, things: [tag('t0')], effect: 'share' } }
+			],
+			[
+				'/sharing/groups/grants/selection/revoke',
+				{ body: { ...body, things: [tag('t2')], effect: 'restrict' } }
+			]
+		]);
+		expect(mocks.put).not.toHaveBeenCalled();
 	});
 });
 

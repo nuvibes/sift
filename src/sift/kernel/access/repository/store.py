@@ -395,7 +395,7 @@ class Repository(
 
         reached = await self._write_for_groups(give, said, taken=lambda: effect is Effect.RESTRICT)
         if reached is not None:
-            await self._give_the_rest(group_id)
+            await self.give_the_rest(group_id)
         return reached
 
     async def take_from_group(
@@ -437,7 +437,7 @@ class Repository(
 
         added = await self._write_for_groups(add, said, taken=lambda: restricts) or []
         if added:
-            await self._give_the_rest(group_id)
+            await self.give_the_rest(group_id)
         return added
 
     async def take_out_of_group(
@@ -490,7 +490,7 @@ class Repository(
 
         return await self._write_for_groups(remove, said, taken=lambda: True)
 
-    async def _give_the_rest(self, group_id: str) -> None:
+    async def give_the_rest(self, group_id: str) -> None:
         """The shares a press left owed its guests, a page a write, each sized by what the last
         held the writer for. A stop part way leaves the rest to the next start."""
         pacer = PagePacer(groups.FIRST_PAGE, most=groups.MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
