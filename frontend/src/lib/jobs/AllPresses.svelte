@@ -21,7 +21,7 @@
 	import { REGISTRY_HOME, labelFor } from '$lib/settings-ui/sections';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
-	import { queueGlance, stepsLeft, type Job } from './family';
+	import { placedForLater, queueGlance, stepsLeft, type Job } from './family';
 	import { COPY } from './JobsScreen.search';
 	import { isFinished, type Queue } from './queue.svelte';
 	import { sayCanceled, subjectOf } from './row-words';
@@ -99,10 +99,11 @@
 	/* Every row still to finish, the steps folded under the runs among them. */
 	const steps = $derived.by(() => {
 		const counts = queue.page?.counts ?? {};
-		return Object.entries(counts).reduce(
+		const every = Object.entries(counts).reduce(
 			(sum, [state, many]) => (isFinished(state) ? sum : sum + many),
 			0
 		);
+		return every - placedForLater(queue.page);
 	});
 
 	/* A run's own row is a step of it while it is not over. */
@@ -166,7 +167,7 @@
 			'play_arrow',
 			running.rows.length,
 			words.runs(running.rows.length),
-			running.rows.length === 0 ? GREYED.noTaskToRun : '',
+			queue.paused ? GREYED.allPaused : running.rows.length === 0 ? GREYED.noTaskToRun : '',
 			() => void runAll()
 		)}
 		{@render press(

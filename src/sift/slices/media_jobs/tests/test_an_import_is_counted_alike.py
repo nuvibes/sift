@@ -221,3 +221,35 @@ async def test_only_a_run_over_the_library_reaches_the_files_no_task_is_about(
     found = rows["identify"].record
     assert (found.left.queued, found.left.coming, found.left.on_request) == left
     assert (found.done, found.total, found.with_the_read) == (10, 100, None)
+
+
+@pytest.mark.parametrize(
+    ("reading", "coming", "state"), [(3, 90, "working"), (3, 0, "idle"), (0, 90, "idle")]
+)
+async def test_a_pass_whose_files_are_on_their_way_through_the_read_is_under_way(
+    reading: int, coming: int, state: str, clean_handlers: None
+) -> None:
+    """An arriving file's own tasks fingerprint it, with no run of the pass begun: its row said its
+    files start as files are imported, or waited for changes, while its count rose."""
+
+    async def nothing(_context: object) -> None:
+        return None
+
+    register_handler("probe", nothing, name="Reading", family=Family.SCAN)
+    register_handler("fingerprint_file", nothing, name="Printing", family=Family.FINGERPRINT)
+    queue: Any = object()
+    rows = await _families(
+        {
+            "probe": KindOfWork(done=10, outstanding=reading, failed=0, waiting=90, total=100),
+            "fingerprint_file": KindOfWork(done=10, outstanding=0, failed=0, waiting=90, total=100),
+        },
+        None,
+        Switchboard(),
+        None,
+        queue,
+        held={},
+        live=[],
+        standing={"fingerprint_file": 90 - coming},
+        coming={"fingerprint_file": coming},
+    )
+    assert rows["fingerprint"].record.state == state

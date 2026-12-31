@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -307,6 +309,30 @@ def test_a_swap_under_way_is_counted_by_neither_a_pause_nor_a_resume(client: Tes
     # Paused by its own name it is held, and is counted.
     client.post("/api/jobs/pause", json={"type": "swap_session"})
     assert runs() == {**whole, "paused": 1, "to_pause": whole["to_pause"]}
+
+
+def test_a_timed_tasks_next_run_is_counted_by_no_press_over_everything(client: TestClient) -> None:
+    """Cancel all leaves it at its moment, so nothing says it ends it."""
+    from sift.testing.library import write_rows
+
+    db = client.app.state.database.path  # type: ignore[attr-defined]
+    placed = "01HX00000000000000000000H1"
+    seed(client, placed, state="queued", job_type="face_subscriptions")
+    write_rows(db, [("UPDATE jobs SET run_after = 4000000000 WHERE id = ?", (placed,))])
+    seed(client, "01HX00000000000000000000H2", state="queued", job_type="dedup_scan")
+    sign_in(client, "admin")
+
+    def page() -> dict[str, Any]:
+        found: dict[str, Any] = client.get("/api/jobs", params={"fold": "true"}).json()
+        return found
+
+    before = page()
+    assert before["runs"]["unfinished"] == before["tallies"]["queued"] - 1
+    assert before["runs"]["to_pause"] == before["runs"]["unfinished"]
+    client.post("/api/jobs/cancel-all")
+    after = page()
+    assert after["runs"]["unfinished"] == 0
+    assert placed in {one["id"] for one in after["jobs"] if one["state"] == "queued"}
 
 
 def test_one_task_resumed_while_every_task_is_paused_goes_on_alone(client: TestClient) -> None:

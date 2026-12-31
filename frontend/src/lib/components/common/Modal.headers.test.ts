@@ -182,7 +182,8 @@ describe('every dialog is a Modal', () => {
 		const dialogs = SCREENS.filter(
 			(file) =>
 				file.where !== 'lib/components/common/Modal.svelte' &&
-				/role="(?:alert)?dialog"|aria-modal=/.test(file.source)
+				// The attribute a dialog is drawn with, not a selector that looks for one.
+				/role="(?:alert)?dialog"|(?<!\[)aria-modal=/.test(file.source)
 		).map((file) => file.where);
 
 		expect(dialogs.filter((where) => !(where in NOT_A_SHEET))).toEqual([]);

@@ -500,12 +500,17 @@ async def _family(
         held=held,
         reason=_reason(held, up_to_date=on and state.ready and left <= 0 and outstanding == 0),
         task=FAMILY_TASKS.get(family),
-        runs=runs(family, off),
+        runs=runs(family, [one for one in off if not _wanted(reads.work.get(one))]),
         running=running,
     )
     if press is None or not press.alone:
         return row, False, standing
     return _why_no_time(row, press, left), True, standing
+
+
+def _wanted(kind: KindOfWork | None) -> bool:
+    """Whether files want this work: of one that only waits for a press they do, and it has one."""
+    return kind is not None and bool(kind.total)
 
 
 def _reason(held: HeldWork | None, *, up_to_date: bool) -> str | None:
@@ -768,6 +773,16 @@ _NOT_RUNNING: dict[str, object] = {
 }
 
 
+def _bringing(answer: Mapping[str, FamilyOfWork], put_off: Mapping[str, Sequence[Away]]) -> bool:
+    """Whether the read or its pictures have tasks that are not put off: a file on its way through
+    them gets what the later passes make for it on the same trip."""
+    return any(
+        row.outstanding > sum(len(put_off.get(one, ())) for one in row.types)
+        for key in (Family.SCAN.value, Family.GENERATE.value)
+        if (row := answer.get(key)) is not None
+    )
+
+
 def not_running(
     answer: dict[str, FamilyOfWork],
     pool: WorkerPool | None,
@@ -789,14 +804,19 @@ def not_running(
         if now - _RAN.get(key, -math.inf) < RAN_WITHIN
         or (row.outstanding > 0 and ledger is not None and ledger.open_run(Family(key)) is not None)
     ]
+    bringing = _bringing(answer, put_off)
+    prints = answer.get(Family.FINGERPRINT.value)
+    if prints is not None and bringing:
+        answer[Family.FINGERPRINT.value] = prints.model_copy(update={"on_the_way": True})
     for key, row in answer.items():
         if row.outstanding <= 0 or row.running > 0 or row.reason is not None:
             continue
         if not row.on or not row.ready:
             continue
         away = [one for job_type in row.types for one in put_off.get(job_type, ())]
-        if row.waiting <= 0:
-            # A run asked for after changes finds nothing to do: the pass waits for none of them.
+        if row.waiting <= 0 or (bringing and key != Family.SCAN.value):
+            # A run asked for after changes finds nothing to do, or the files its pass has left are
+            # on their way through the read and its pictures: the pass waits for no change.
             away = [one for one in away if one.why is not LaterFor.SETTLING]
         waiting_for: list[NamedFolder] = []
         later: Later | None = None

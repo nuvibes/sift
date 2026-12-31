@@ -144,6 +144,9 @@ def _facts(
     run = None if reads.ledger is None else reads.ledger.open_run(family)
     # Between two of its tasks, or two files the read hands it, the run is still going.
     going_on = run is not None and not run.stopped and (total > on_request or recounting)
+    if row.on_the_way and total > 0 and (files or later):
+        # An arriving file's own tasks make it, with no run of the pass begun.
+        going_on = True
     ends = _ends(row)
     if unread and row.queued_ends is not None:
         now = row.queued_ends

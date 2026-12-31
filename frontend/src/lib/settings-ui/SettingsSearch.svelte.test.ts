@@ -168,6 +168,8 @@ it('says where a pasted path went, and goes back to its own words after', async 
 	expect(host.querySelector('[aria-live]')?.textContent).toBe('Opened How often');
 	expect(host.querySelector('.landed')).not.toBeNull();
 	// A long name is cut in the box, so the whole of it is on the box's Label, never a native title.
+	// Reached by a Tab: a focus handed back by an Escape, the last key a test here pressed, opens none.
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
 	box().focus();
 	await vi.waitFor(() => {
 		flushSync();

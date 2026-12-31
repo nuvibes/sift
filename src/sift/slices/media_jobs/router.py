@@ -373,13 +373,14 @@ async def _runs_left(
     if not fold and not kind:
         return None
     upkeep = unlisted_job_types()
+    quiet = sorted((by_itself_job_types() | BACKGROUND) - upkeep)
     families = page.by_state
     if not fold:
         # The list is narrowed to one kind; the presses over the page still reach every run.
-        quiet = sorted((by_itself_job_types() | BACKGROUND) - upkeep)
         listed = await queue.list(tops_only=True, leaving_out=sorted(upkeep), quiet=quiet, limit=1)
         families = listed.by_state
-    unfinished = sum(families.get(state.value, 0) for state in _UNFINISHED)
+    placed = await queue.placed_for_later({*upkeep, *quiet})
+    unfinished = max(0, sum(families.get(state.value, 0) for state in _UNFINISHED) - placed)
     if pool is None or unfinished == 0:
         return RunsLeft(unfinished=unfinished, paused=0, to_pause=unfinished)
     pause = pool.holding.pause

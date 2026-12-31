@@ -19,6 +19,7 @@ from sift.kernel.jobs.quiet_hours import WHEN_PRESS
 from sift.kernel.settings_registry import get_registered, get_retired
 from sift.slices import dedup, library_roots, stash_boxes, suggestions
 from sift.slices.media_jobs.activity_families import _families
+from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.wiring.imports import _declare_switches
 
 PRESS_ONLY = (
@@ -66,6 +67,27 @@ async def test_scan_set_to_run_only_on_a_press_reads_as_on() -> None:
     families = await _families({}, None, _board())
 
     assert families["scan"].on is True
+
+
+async def test_a_pass_that_waits_for_a_press_has_its_press_and_one_switched_off_has_none() -> None:
+    """Its row says its files start on Run now, so it has a Run now, and Run all can start it."""
+
+    async def off() -> bool:
+        return False
+
+    async def nothing(_context: object) -> None:
+        return None
+
+    register_handler("fingerprint_file", nothing, name="Fingerprinting", family=Family.FINGERPRINT)
+    board = Switchboard()
+    board.declare_shown(off, "fingerprint_file")
+
+    async def runs(total: int) -> list[str]:
+        work = {"fingerprint_file": KindOfWork(done=0, outstanding=0, failed=0, total=total)}
+        return [one.task for one in (await _families(work, None, board))["fingerprint"].runs]
+
+    assert "generate" in await runs(total=9)
+    assert "generate" not in await runs(total=0), "switched off, no file wants it"
 
 
 async def test_a_switch_that_is_not_a_when_still_reads_as_off() -> None:

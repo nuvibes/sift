@@ -15,7 +15,6 @@ function job(id: string, state: Job['state'], name: string, over: Partial<Job> =
 		state,
 		name,
 		type: 'face_scan',
-		product: 'faces',
 		attempts: 0,
 		max_attempts: 3,
 		created_at: 1_700_000_000,

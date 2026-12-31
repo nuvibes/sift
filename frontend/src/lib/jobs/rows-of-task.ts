@@ -57,7 +57,8 @@ function partOf(
 	if (total === 0) return { ...row, record };
 	const done = on.reduce((sum, one) => sum + Math.min(one.done, one.total), 0);
 	const left = total - done;
-	const paused = on.every((one) => one.paused);
+	/* Paused as a part, or with the whole pass, whatever its own files came to. */
+	const paused = on.every((one) => one.paused) || record.held?.by === 'paused';
 	const rests = (left === 0 || pressed) && !paused;
 	return {
 		...row,

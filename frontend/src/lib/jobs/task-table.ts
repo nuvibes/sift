@@ -144,7 +144,7 @@ export function whatIsOff(row: TaskRow): TaskRow[] {
 /** How many tasks Run all starts, and the ids it sends: two rows can be one task's work. */
 export function toRun(groups: readonly TaskGroup[]): { rows: TaskRow[]; tasks: string[] } {
 	const every = groups.flatMap((one) => one.rows);
-	const rows = every.filter((one) => one.ready);
+	const rows = every.filter((one) => one.ready && one.run);
 	/* What can't run is asked too, so the answer says why in the task's own words. */
 	const blocked = every.filter((one) => one.chip?.state === 'blocked' && !one.going);
 	const asked = [...rows, ...blocked].flatMap((one) => (one.run ? [one.run.task] : []));

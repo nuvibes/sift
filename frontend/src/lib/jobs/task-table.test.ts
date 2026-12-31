@@ -79,6 +79,28 @@ describe('a pass that is two tasks', () => {
 	});
 });
 
+describe('while every task is paused', () => {
+	const page = queuePage({
+		families: {
+			...FAMILIES,
+			fingerprint: {
+				...FAMILIES.fingerprint,
+				record: { ...held('paused'), refused: { fingerprints: 6 }, done: 50, total: 50 }
+			}
+		}
+	});
+
+	it('is Paused, whatever its files came to, and Run all starts none of it', () => {
+		for (const id of ['fingerprint', 'music'])
+			expect(row(id, page)).toMatchObject({
+				...{ chip: { state: 'paused', word: 'Paused' }, paused: true, ready: false },
+				...{ unmade: false, opens: false }
+			});
+		const { rows } = toRun(tableOf(page, TASKS, NOW));
+		expect(rows.map((one) => one.id)).not.toContain('music');
+	});
+});
+
 describe('the state of a row', () => {
 	it.each([
 		['working', record({ state: 'working', running: 3 }), 'running', 'In progress'],
@@ -271,6 +293,17 @@ describe('what the presses reach', () => {
 		expect(row('generate', upToDate).ready).toBe(false);
 		// A scan always has folders to look at.
 		expect(scan(record({ done: 5, total: 5 })).ready).toBe(true);
+	});
+
+	it('counts no row it has no press for', () => {
+		const idle = record({ left: { on_request: 5 }, total: 5 });
+		const page = queuePage({
+			families: {
+				generate: passOf('Generate', record({ done: 5, total: 5 })),
+				fingerprint: passOf('Fingerprint', idle)
+			}
+		});
+		expect(toRun(tableOf(page, [TASKS[1]], NOW))).toEqual({ rows: [], tasks: [] });
 	});
 
 	it('asks a task of two rows once', () => {

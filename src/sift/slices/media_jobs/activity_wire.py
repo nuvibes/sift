@@ -297,7 +297,10 @@ class Chore(Wire):
 class RunsLeft(Wire):
     """The runs that have not ended, which Pause all, Resume all and Cancel all count."""
 
-    unfinished: int = Field(description="Runs still to finish: what Cancel all reaches.")
+    unfinished: int = Field(
+        description="Runs still to finish: what Cancel all reaches. A timed task's "
+        "next run, placed for its moment, is not one."
+    )
     paused: int = Field(
         description="Of them, the ones a pause holds some work of: what Resume all reaches."
     )

@@ -416,6 +416,26 @@ describe('the four presses over the page', () => {
 		expect(many()).toEqual(['Run all 3', 'Pause all 2', 'Resume all 2', 'Cancel all 5']);
 	});
 
+	it("count no timed task's next run, which waits for its moment whatever is pressed", async () => {
+		const later = { at: 4_000_000_000, why: 'schedule' as const, said: 'x', folders: [] };
+		page = queuePage({
+			...{ runs: { unfinished: 1, paused: 0, to_pause: 1 }, counts: { queued: 41 } },
+			tallies: { queued: 2, all: 2 }
+		});
+		answers = { 'state=queued': { ...page, jobs: [run('a'), run('timed', { later })] } };
+		await open();
+		expect(many().slice(1)).toEqual(['Pause all 1', 'Resume all 0', 'Cancel all 1']);
+		expect(words(host.querySelector('.glance'))).toBe(
+			'1 run still to finish, 40 with their steps.'
+		);
+		press(/^Cancel all/).click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelectorAll('.to-cancel li')).toHaveLength(2);
+		});
+		expect(words(document.querySelector('.to-cancel li.sum'))).toMatch(/^1 run\s*40 steps$/);
+	});
+
 	it('are greyed where there is nothing for them, and a pause of an idle queue is not', async () => {
 		page = queuePage({ housekeeping: [], families: {} });
 		tasks = tasksOf([TASKS[1]]);

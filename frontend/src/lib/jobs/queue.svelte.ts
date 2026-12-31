@@ -305,7 +305,8 @@ export class Queue {
 				api.get<JobsPage>('/jobs', { query: { fold: true, state, limit: LISTED_TO_CANCEL } })
 			)
 		);
-		return pages.flatMap((page) => page.jobs);
+		// A timed task's next run stays at its moment, whatever is canceled.
+		return pages.flatMap((page) => page.jobs).filter((job) => job.later?.why !== 'schedule');
 	}
 
 	/** The runs still to finish and those a pause holds, whichever list is shown. */

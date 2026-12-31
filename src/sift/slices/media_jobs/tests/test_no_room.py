@@ -33,6 +33,8 @@ def _board(room: bool) -> Switchboard:
 
 
 class _Queue:
+    switchboard = Switchboard()
+
     async def live_products(self, job_types: list[str]) -> list[object]:
         return []
 

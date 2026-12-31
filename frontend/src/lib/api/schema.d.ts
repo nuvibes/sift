@@ -24631,7 +24631,7 @@ export interface components {
             to_pause: number;
             /**
              * Unfinished
-             * @description Runs still to finish: what Cancel all reaches.
+             * @description Runs still to finish: what Cancel all reaches. A timed task's next run, placed for its moment, is not one.
              */
             unfinished: number;
         };

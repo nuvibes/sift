@@ -1415,6 +1415,20 @@ async def test_what_a_walk_has_left_is_the_later_of_its_progress_and_its_hand_ou
     assert unread.by_kind == {"image": 200.0, "video": 250.0}
 
 
+async def test_two_walks_of_one_folder_have_the_same_files_to_read(job_queue: JobQueue) -> None:
+    """A pressed scan of a library folder and the one its watch started for the part that changed both
+    count the new files, which stood in the total twice."""
+    await _walk(job_queue, {"root_id": "r-1"}, units=500, to_read='{"image": 500, "bytes": 5000}')
+    part: dict[str, object] = {"root_id": "r-1", "folder_id": "f-1"}
+    await _walk(job_queue, part, units=474, to_read='{"image": 474, "bytes": 4740}')
+    await _walk(job_queue, {**part, "root_id": "r-2"}, units=7, to_read='{"video": 7}')
+
+    unread = await job_queue.files_to_read(["walk"])
+
+    assert unread.by_kind == {"image": 500.0, "video": 7.0}
+    assert (unread.bytes, unread.sized) == (5000.0, 500.0)
+
+
 async def test_the_walks_files_to_read_are_shared_out_by_kind_and_the_uncounted_told(
     job_queue: JobQueue,
 ) -> None:

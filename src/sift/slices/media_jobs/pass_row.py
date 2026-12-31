@@ -47,6 +47,8 @@ class FamilyOfWork(Wire):
     later: Later | None = None
     waiting_for: list[NamedFolder] = Field(default_factory=list)
     paused: bool = False
+    #: Whether the read or its pictures have tasks now, whose files get this pass's work as they go.
+    on_the_way: bool = False
     #: Its range in seconds, priced from `sample` items over the `at_once` workers it can occupy,
     #: or why it has none.
     quick_seconds: int | None = None

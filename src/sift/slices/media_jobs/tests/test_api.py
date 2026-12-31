@@ -23,6 +23,7 @@ from sift.kernel import sampling
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.jobs.task_state import Ends, NoEnd
 from sift.kernel.jobs.worker_pool import WorkerPool, by_itself_job_types, job_name
 from sift.main import create_app
@@ -41,6 +42,12 @@ ASSET_ID = "01HX0000000000000000000A01"
 pytestmark = [pytest.mark.integration]
 
 STREAM = "/api/jobs/stream"
+
+
+class _Boarded:
+    """What a chore asks of a queue's switches: nothing is off."""
+
+    switchboard = Switchboard()
 
 
 @pytest.fixture
@@ -1303,7 +1310,6 @@ async def test_a_pass_that_has_just_finished_is_not_left_reading_not_started(
 async def test_the_families_are_drawn_without_a_ledger_to_estimate_from() -> None:
     """A route built without the ledger still draws every long pass; what it cannot say is the
     time left, and it says nothing rather than inventing it."""
-    from sift.kernel.jobs.switchboard import Switchboard
     from sift.slices.media_jobs.activity_families import _families
 
     families = await _families({}, None, Switchboard())
@@ -1320,7 +1326,7 @@ async def test_a_family_says_it_is_switched_off_and_why_it_cannot_run() -> None:
     from its own map would read "no estimate" for a family added later and could not describe a
     pass somebody had switched off.
     """
-    from sift.kernel.jobs import Readiness, Switch, Switchboard, register_handler
+    from sift.kernel.jobs import Readiness, Switch, register_handler
     from sift.kernel.jobs.families import Family
     from sift.slices.media_jobs.activity_families import _families
 
@@ -1356,7 +1362,6 @@ async def test_the_reason_a_pass_is_not_running_is_the_servers_to_say(
     per-type limits going to nought, which no browser can see."""
     from sift.kernel.jobs import registered_families, registered_product_carriers
     from sift.kernel.jobs.families import Family
-    from sift.kernel.jobs.switchboard import Switchboard
     from sift.slices.media_jobs.activity_families import (
         NOTHING_WAITING,
         WAITING_FOR_WINDOW,
@@ -1496,7 +1501,6 @@ async def test_a_build_narrowed_to_one_product_is_that_products_familys_work() -
     """
     from sift.kernel.jobs import register_handler
     from sift.kernel.jobs.families import Family
-    from sift.kernel.jobs.switchboard import Switchboard
     from sift.slices.media_jobs.activity_families import _families
     from sift.slices.media_jobs.router import KindOfWork
 
@@ -1533,7 +1537,6 @@ async def test_a_queued_runs_units_never_join_a_familys_denominator() -> None:
     """
     from sift.kernel.jobs import register_handler
     from sift.kernel.jobs.families import Family
-    from sift.kernel.jobs.switchboard import Switchboard
     from sift.slices.media_jobs.activity_families import _families
     from sift.slices.media_jobs.router import KindOfWork
 
@@ -1562,7 +1565,6 @@ async def test_a_family_is_priced_by_the_media_kinds_its_work_is_waiting_on() ->
     """The estimate is asked with the mix of kinds a family's work waits on, or with none."""
     from sift.kernel.jobs import register_handler
     from sift.kernel.jobs.families import Family
-    from sift.kernel.jobs.switchboard import Switchboard
     from sift.slices.media_jobs.activity_families import _families
     from sift.slices.media_jobs.router import KindOfWork
 
@@ -1593,7 +1595,6 @@ async def test_a_time_priced_from_the_benchmark_floor_is_not_sent_as_a_range() -
     from sift.kernel.jobs import register_handler
     from sift.kernel.jobs.families import Family
     from sift.kernel.jobs.ledger import Estimate
-    from sift.kernel.jobs.switchboard import Switchboard
     from sift.slices.media_jobs.activity_families import _families
     from sift.slices.media_jobs.router import KindOfWork
 
@@ -1624,7 +1625,6 @@ async def test_a_pass_held_by_the_window_says_when_the_window_opens(client: Test
     declared it names it, and one whose read fails says what it can without inventing an hour."""
     from sift.kernel.jobs import registered_families, registered_product_carriers
     from sift.kernel.jobs.families import Family
-    from sift.kernel.jobs.switchboard import Switchboard
     from sift.slices.media_jobs.activity_families import WAITING_FOR_WINDOW, _families
     from sift.slices.media_jobs.router import KindOfWork
 
@@ -1666,7 +1666,6 @@ async def test_a_family_of_two_kinds_says_each_ones_figure_in_its_own_words(
     """Identify is the faces pass AND the watermark read, and "9,000 of 200,000" over both is the
     library counted twice and a figure about neither. Each kind with a count of its own travels
     as a part, captioned in the words its handler declared."""
-    from sift.kernel.jobs.switchboard import Switchboard
     from sift.slices.media_jobs.activity_families import _families
     from sift.slices.media_jobs.router import KindOfWork
 
@@ -1745,7 +1744,7 @@ async def test_a_chore_whose_every_job_waits_for_quiet_hours_says_so_as_a_pass_d
     from sift.kernel.jobs import WorkKind, WorkSummary
     from sift.slices.media_jobs.activity_chores import _housekeeping
 
-    class Queue:
+    class Queue(_Boarded):
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
             return {}
 
@@ -1784,7 +1783,7 @@ async def test_a_chore_whose_last_run_failed_says_why_in_plain_words() -> None:
         error="FFmpegError: the picture has no frames\n[webp] image data not found\n",
     )
 
-    class Queue:
+    class Queue(_Boarded):
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
             return dict.fromkeys(types, failed)
 
@@ -1806,7 +1805,7 @@ async def test_a_chore_with_work_left_is_priced_from_the_ledger_as_a_pass_is() -
     from sift.kernel.jobs.families import Family
     from sift.slices.media_jobs.activity_chores import _housekeeping
 
-    class Queue:
+    class Queue(_Boarded):
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
             return {}
 
@@ -1843,7 +1842,7 @@ async def test_a_swap_on_activity_waits_for_them_then_says_its_own_time_never_th
     from sift.kernel.jobs.families import OwnEstimate
     from sift.slices.media_jobs.activity_chores import _housekeeping
 
-    class Queue:
+    class Queue(_Boarded):
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
             return {}
 
@@ -1941,7 +1940,7 @@ async def test_a_chore_whose_work_waits_for_the_password_says_so() -> None:
     from sift.kernel.jobs import WorkKind, WorkSummary
     from sift.slices.media_jobs.activity_chores import _housekeeping
 
-    class Queue:
+    class Queue(_Boarded):
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
             return {}
 

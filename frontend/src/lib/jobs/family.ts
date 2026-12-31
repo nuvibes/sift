@@ -67,11 +67,19 @@ export function stepsLeft(steps: Steps | null | undefined): number {
 	return steps ? toFinish(steps.by_state) : 0;
 }
 
+/** Timed tasks' next runs, waiting for their moment: in the list's counts, and no work to finish. */
+export function placedForLater(page: JobsPage | null): number {
+	if (!page?.runs) return 0;
+	return Math.max(0, toFinish(page.tallies ?? {}) - page.runs.unfinished);
+}
+
 /** The runs still to finish (`tallies`), and the rows they fold (`counts`) where those are more:
  * "3 runs still to finish, 219,848 with their steps". */
 function stepsToFinish(page: JobsPage | null, folded: boolean): string | null {
 	if (!page || !folded) return null;
-	const [tasks, rows] = [toFinish(page.tallies ?? {}), toFinish(page.counts)];
+	const placed = placedForLater(page);
+	const tasks = toFinish(page.tallies ?? {}) - placed;
+	const rows = toFinish(page.counts) - placed;
 	if (tasks === 0) return null;
 	return pile(
 		Math.max(rows, tasks),

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from time import monotonic
 from typing import Any
 
@@ -348,7 +348,8 @@ SELECT CASE WHEN state = 'running' THEN units * (1 - progress) END AS left, to_r
        to_read IS NULL AND json_type(payload, '$.paths') IS NULL AND error IS NULL
        AND NOT (state = 'queued' AND NOT ? AND (timing IS 'quiet'
                 OR (timing IS NULL AND type IN (SELECT value FROM json_each(?))))) AS uncounted,
-       json_extract(payload, '$.root_id') AS root
+       json_extract(payload, '$.root_id') AS root,
+       json_type(payload, '$.folder_id') IS NULL AS whole
   FROM jobs
  WHERE type IN (SELECT value FROM json_each(?))
    AND unlikely(state IN ('queued', 'running'))
@@ -723,6 +724,16 @@ class Reads(SwitchboardReads):
         )
         return int(rows[0]["runs"])
 
+    async def placed_for_later(self, leaving_out: Collection[str]) -> int:
+        """How many timed tasks' coming runs stand at their moment, which a press over every run
+        leaves there (`queue_controls._PLACED_FOR_LATER`); `leaving_out` names types no list shows."""
+        from sift.kernel.jobs.queue_controls import _PLACED_FOR_LATER
+        from sift.kernel.jobs.schedules import registered_schedules
+
+        timed = {one.job_type for one in registered_schedules().values() if one.every}
+        named = json.dumps(sorted(kind for kind in timed - set(leaving_out) if kind))
+        return len(await self._db.fetch_all(_PLACED_FOR_LATER, (self._now(), named)))
+
     async def due_by_type(self) -> dict[str, int]:
         """Unfinished work due now by kind (`_DUE_BY_TYPE`), for the ledger on the pool's timer."""
         from sift.kernel.jobs.worker_pool import exclusive_job_types
@@ -780,17 +791,20 @@ class Reads(SwitchboardReads):
 
     async def files_to_read(self, job_types: Sequence[str]) -> FilesToRead:
         """What the live walks of these types still have to read, their files left shared out by
-        their kinds (`_TO_READ`)."""
+        their kinds (`_TO_READ`). A walk of a whole library folder and one of a part of it meet the
+        same files, so of the two the one with more left is counted."""
         quiet = await self._held()
         hold = (quiet.open, json.dumps(sorted(quiet.types)))
         rows = await self._db.fetch_all(
             _TO_READ, (*hold, json.dumps(sorted(set(job_types))), int(self._now()))
         )
         answer = FilesToRead()
+        walks: dict[tuple[str, bool], FilesToRead] = {}
         for row in rows:
             answer.uncounted += int(row["uncounted"])
             if row["uncounted"]:
                 answer.uncounted_in.append(str(row["root"]))
+            walk = walks.setdefault((str(row["root"]), bool(row["whole"])), FilesToRead())
             kinds = json.loads(row["to_read"]) if row["to_read"] else {}
             nbytes = kinds.pop(TO_READ_BYTES, None)
             whole = sum(kinds.values())
@@ -800,11 +814,18 @@ class Reads(SwitchboardReads):
             for kind, files in kinds.items():
                 if files > 0:
                     share = left * files / whole
-                    answer.by_kind[kind] = answer.by_kind.get(kind, 0.0) + share
+                    walk.by_kind[kind] = walk.by_kind.get(kind, 0.0) + share
             if nbytes is not None and whole > 0:
                 # The bytes were written with the kinds: what is left of them, as of the files.
-                answer.bytes += nbytes * min(1.0, max(0.0, left / whole))
-                answer.sized += max(0.0, min(left, whole))
+                walk.bytes += nbytes * min(1.0, max(0.0, left / whole))
+                walk.sized += max(0.0, min(left, whole))
+        for root in {root for root, _whole in walks}:
+            found = [walks[one] for one in ((root, True), (root, False)) if one in walks]
+            most = max(found, key=lambda one: sum(one.by_kind.values()))
+            for kind, files in most.by_kind.items():
+                answer.by_kind[kind] = answer.by_kind.get(kind, 0.0) + files
+            answer.bytes += most.bytes
+            answer.sized += most.sized
         return answer
 
     async def set_to_read(

@@ -145,7 +145,8 @@ def test_a_pass_whose_every_task_waits_for_its_moment_says_when_and_for_what() -
     schedule's next run: each says when the first of its own kind starts."""
     settling = Away("", at=60, why=LaterFor.SETTLING)
     timed = Away("", at=10, why=LaterFor.SCHEDULE)
-    row = not_running(_rows(), _pool(3), {"identify_file": [settling]})["identify"]
+    alone = {"identify": _rows()["identify"]}
+    row = not_running(alone, _pool(3), {"identify_file": [settling]})["identify"]
     assert row.reason == LATER_WORDS[LaterFor.SETTLING]
     assert row.later == Later(at=60, why=LaterFor.SETTLING, said=LATER_WORDS[LaterFor.SETTLING])
     assert row.quick_seconds is None
@@ -154,6 +155,13 @@ def test_a_pass_whose_every_task_waits_for_its_moment_says_when_and_for_what() -
     done = {"identify": _rows()["identify"].model_copy(update={"waiting": 0})}
     rests = not_running(done, _pool(3), {"identify_file": [settling]})["identify"]
     assert (rests.later, rests.reason) == (None, None)
+
+    # Its files are on their way through the read, whose tasks make it for them too.
+    importing = not_running(_rows(), _pool(3), {"identify_file": [settling]})["identify"]
+    assert importing.later is None
+    both = {**alone, "scan": _row("Scan", ["scan"], outstanding=1, running=0)}
+    rested = not_running(both, _pool(3), {"identify_file": [settling], "scan": [settling]})
+    assert rested["identify"].later == row.later, "the read's own next run brings no file yet"
 
     def said_of(*away: Away) -> Later | None:
         two = {"scan": _row("Scan", ["scan"], outstanding=2, running=0)}
