@@ -33,3 +33,8 @@ it("says the task's own count and time, whatever figures came with the switch", 
 	const held = { ...going(90), on_hold: true };
 	expect(switchProgress(held, record(ends)).line).toBe('60 of 240 \u00b7 25%');
 });
+
+it('draws no progress for a library with nothing to describe', () => {
+	const nothing = { ...going(0), described: 0 };
+	expect(switchProgress(nothing)).toEqual({ fraction: null, line: '' });
+});

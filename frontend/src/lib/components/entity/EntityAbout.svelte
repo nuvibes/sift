@@ -276,6 +276,11 @@
 			min-block-size: var(--touch-target);
 		}
 
+		/* On a line of its own under longer counts, as tall as its reach, or the box scrolls. */
+		.brief .opinions {
+			min-block-size: var(--touch-target);
+		}
+
 		.about.brief {
 			margin-block-end: calc(-1 * var(--space-3));
 		}

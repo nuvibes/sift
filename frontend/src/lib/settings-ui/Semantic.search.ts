@@ -146,7 +146,9 @@ export function switchProgress(
 		return { fraction: null, line: `${COUNTING_THE_LIBRARY}.` };
 	const done = whole ? record.done : going.described;
 	const total = whole ? record.total : going.described + (going.waiting ?? 0);
-	const fraction = total > 0 ? done / total : 1;
+	// Nothing to describe is no progress to draw.
+	if (total === 0) return { fraction: null, line: '' };
+	const fraction = done / total;
 	const time = whole && !going.on_hold && done < total ? endSaid(record.ends, eco) : null;
 	const left = time ? ` \u00b7 ${sayLeft(time)}` : '';
 	return {

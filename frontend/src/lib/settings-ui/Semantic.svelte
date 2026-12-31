@@ -461,7 +461,7 @@
 						{#if switchGoing.fraction !== null}
 							<ProgressBar value={switchGoing.fraction * 100} label={COPY.switchOver.bar} />
 						{/if}
-						<p class="status">{switchGoing.line}</p>
+						{#if switchGoing.line}<p class="status">{switchGoing.line}</p>{/if}
 						{#if switchOver.on_hold}
 							<p>{COPY.switchOver.onHold}</p>
 						{:else if waits}
