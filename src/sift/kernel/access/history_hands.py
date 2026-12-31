@@ -18,23 +18,29 @@ from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
 
+# From the thing's own acts, each sought by what it names: asked of the acts, SQLite would start at
+# every file any of them names, or at all of them.
 _HANDS_SQL = """
 SELECT unixepoch(d.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        COALESCE(d.user_id, d.actor_id) AS user_id,
        COUNT(DISTINCT s.subject_id) AS files
-  FROM workbench_decisions d
-  JOIN workbench_decision_subjects s ON s.decision_id = d.id AND s.kind = 'asset'
- WHERE {{THING}} AND d.reversed_at IS NULL
+  FROM ({{THINGS}}) thing
+ CROSS JOIN workbench_decisions d ON d.object_kind = thing.kind AND d.object_id = thing.id
+ CROSS JOIN workbench_decision_subjects s ON s.decision_id = d.id AND s.kind = 'asset'
+ WHERE d.reversed_at IS NULL
    AND (d.actor_kind = 'user' OR (d.actor_kind IS NULL AND d.user_id IS NOT NULL))
    AND (d.verb IS NULL OR d.verb IN ('linked', 'filed', 'named', 'decided'))
  GROUP BY day, COALESCE(d.user_id, d.actor_id)
 """
-_HANDS = splice(_HANDS_SQL, THING="d.object_kind = :kind AND d.object_id = :subject")
+_ITSELF = "SELECT :kind AS kind, :subject AS id"
+_HANDS = splice(_HANDS_SQL, THINGS=_ITSELF)
 #: A file goes under a Site by its username, so the act names either.
 _HANDS_ON_A_SITE = splice(
     _HANDS_SQL,
-    THING="((d.object_kind = :kind AND d.object_id = :subject) OR (d.object_kind = 'username'"
-    " AND d.object_id IN (SELECT id FROM usernames WHERE site_id = :subject)))",
+    THINGS=splice(
+        "{{ITSELF}} UNION ALL SELECT 'username', id FROM usernames WHERE site_id = :subject",
+        ITSELF=_ITSELF,
+    ),
 )
 
 

@@ -48,10 +48,14 @@ _SONG = (
 )
 
 
+# The files the record says were put in the thing: one list, read off the thing's own acts.
+_RECORDED = """SELECT s.subject_id FROM workbench_decisions d
+                    CROSS JOIN workbench_decision_subjects s
+                       ON s.decision_id = d.id AND s.kind = 'asset'
+                    WHERE d.object_kind = '{{KIND}}' AND d.object_id = :subject
+                      AND d.verb = 'linked'"""
 # Files put in a shelf or a Photo Set that the ledger did not record, read off `added_at`, only
 # those the viewer may see.
-# The unary plus keeps each file's check on `ix_workbench_subject`: by the thing's own index the
-# check would walk every receipt of the thing once per file in it.
 _SHELF_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
@@ -59,14 +63,11 @@ SELECT link.asset_id AS id,
   FROM collection_items link
   JOIN assets a ON a.id = link.asset_id
  WHERE link.collection_id = :subject AND {{SEEN}}
-   AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects s
-                     JOIN workbench_decisions d ON d.id = s.decision_id
-                    WHERE s.kind = 'asset' AND s.subject_id = link.asset_id
-                      AND d.verb = 'linked' AND +d.object_kind = 'collection'
-                      AND +d.object_id = link.collection_id)
+   AND link.asset_id NOT IN ({{RECORDED}})
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
+    RECORDED=splice(_RECORDED, KIND="collection"),
 )
 _SET_ADDITIONS = splice(
     """
@@ -75,14 +76,11 @@ SELECT link.asset_id AS id,
   FROM photo_set_items link
   JOIN assets a ON a.id = link.asset_id
  WHERE link.photo_set_id = :subject AND {{SEEN}}
-   AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects s
-                     JOIN workbench_decisions d ON d.id = s.decision_id
-                    WHERE s.kind = 'asset' AND s.subject_id = link.asset_id
-                      AND d.verb = 'linked' AND +d.object_kind = 'photo_set'
-                      AND +d.object_id = link.photo_set_id)
+   AND link.asset_id NOT IN ({{RECORDED}})
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
+    RECORDED=splice(_RECORDED, KIND="photo_set"),
 )
 
 # Files a song was named on that the ledger did not record against the song, read off `song_files`.
@@ -98,14 +96,11 @@ SELECT link.asset_id AS id,
   FROM song_files link
   JOIN assets a ON a.id = link.asset_id
  WHERE link.song_id = :subject AND {{SEEN}}
-   AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects s
-                     JOIN workbench_decisions d ON d.id = s.decision_id
-                    WHERE s.kind = 'asset' AND s.subject_id = link.asset_id
-                      AND d.verb = 'linked' AND +d.object_kind = 'song'
-                      AND +d.object_id = link.song_id)
+   AND link.asset_id NOT IN ({{RECORDED}})
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
+    RECORDED=splice(_RECORDED, KIND="song"),
 )
 
 #: The most files one day's addition names before it counts them.
