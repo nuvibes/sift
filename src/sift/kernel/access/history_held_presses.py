@@ -170,12 +170,13 @@ _HOLDERS = """(SELECT h.user_id FROM workbench_decision_subjects s
         UNION
         SELECT h.user_id FROM workbench_held_files h
          WHERE NEW.object_kind = 'asset' AND h.file_id = NEW.object_id)"""
-# Those who have the act `{{ACT}}` held by a file, however many it is on.
+# Those who have the act `{{ACT}}` held by a file, however many it is on. The act first: asked for
+# each file of a large press, its files are read only where it is on a few.
 _HELD_BY = _put(
-    """(SELECT h.user_id FROM workbench_decision_subjects s
+    """(SELECT h.user_id FROM workbench_decisions q
+          CROSS JOIN workbench_decision_subjects s ON s.decision_id = q.id AND s.kind = 'asset'
           CROSS JOIN workbench_held_files h ON h.file_id = s.subject_id
-          CROSS JOIN workbench_decisions q ON q.id = s.decision_id AND q.touched IS NULL
-         WHERE s.decision_id = {{ACT}} AND s.kind = 'asset'
+         WHERE q.id = {{ACT}} AND q.touched IS NULL
         UNION
         SELECT h.user_id FROM workbench_decisions q
           CROSS JOIN workbench_held_files h ON h.file_id = q.object_id
@@ -235,7 +236,8 @@ INSERT INTO workbench_held_many (user_id, act_id, press_id, files, named)
 SELECT h.user_id, d.id, d.press_id, 1, {{NAMED}}
   FROM workbench_held_files h CROSS JOIN workbench_decisions d ON d.id = NEW.decision_id
  WHERE h.file_id = NEW.subject_id AND d.touched IS NOT NULL
-    ON CONFLICT DO NOTHING;
+   AND NOT EXISTS (SELECT 1 FROM workbench_held_many m
+                    WHERE m.act_id = d.id AND m.user_id = h.user_id);
 INSERT INTO workbench_held_presses {{SUMS}}
 SELECT h.user_id, d.press_id, 1, {{UNTOLD}}, {{STANDS}}
   FROM workbench_held_files h CROSS JOIN workbench_decisions d ON d.id = NEW.decision_id

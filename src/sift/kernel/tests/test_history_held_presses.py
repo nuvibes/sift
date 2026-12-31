@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import replace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -286,6 +286,50 @@ async def test_a_press_on_many_files_is_off_once_the_last_of_them_is_in_hidden(
     await _hide(record, 0, 1, 2, 3, hidden=0)
     assert await _right(record) == 1
     assert await record.fetch_all("SELECT 1 FROM workbench_held_many") == []
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+async def test_a_page_of_files_costs_the_same_however_many_the_act_is_on(
+    record: Database, hidden: bool
+) -> None:
+    """A file that reads every file already on its act makes a press on 20,000 hold each save for
+    seconds."""
+    steps = 0
+
+    def step() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    async def cost(n: int, before: int) -> int:
+        nonlocal steps
+        page = [f"p{n}-{file:05d}" for file in range(before + 40)]
+        if hidden:
+            await _put_in_hidden(record, page)
+        await _act(record, n, AT + n * 10**6, (), touched=before + 40)
+        async with record.write() as connection:
+            await connection.executemany(_NAME, [(_id(n), file) for file in page[:before]])
+        async with record.write() as connection:
+            writer: Any = connection
+            await connection.executemany(_NAME, [(_id(n), file) for file in page[before:-20]])
+            steps = 0
+            await writer.set_progress_handler(step, 1)
+            try:
+                await connection.executemany(_NAME, [(_id(n), file) for file in page[-20:]])
+            finally:
+                await writer.set_progress_handler(None, 1)
+        return steps
+
+    few, many = await cost(0, 100), await cost(1, 1000)
+    assert many < few * 1.2, f"{few} steps after 100 files, {many} after 1,000"
+
+
+async def _put_in_hidden(db: Database, files: list[str]) -> None:
+    async with db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO workbench_held_files (user_id, file_id) VALUES (?, ?)",
+            [(ADMIN.id, file) for file in files],
+        )
 
 
 async def test_a_kind_leaves_out_a_press_whose_acts_naming_it_are_held_back(
