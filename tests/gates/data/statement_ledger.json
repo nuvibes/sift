@@ -138,6 +138,22 @@
     "80000": 32
    }
   },
+  "catalog.asset_kept_from_swaps": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out asset"
+  },
+  "catalog.asset_kept_local": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out asset"
+  },
   "catalog.collection_made_by": {
    "stage": "db.read",
    "steps": {
@@ -154,6 +170,14 @@
    },
    "why": "first asked by admin GET /api/stash-boxes/enrichment/{id} person: before, the walk did not"
   },
+  "catalog.kept_from_swaps_over": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 400,
+    "80000": 432
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out asset"
+  },
   "catalog.kept_local_over": {
    "stage": "db.read",
    "steps": {
@@ -164,6 +188,14 @@
     "folders"
    ],
    "why": "costs this before the ledger: a debt on the record, not a decision"
+  },
+  "catalog.person_kept_from_swaps": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out person"
   },
   "catalog.person_kept_local": {
    "stage": "db.read",
@@ -180,6 +212,14 @@
    },
    "why": "first asked by admin GET /api/stash-boxes/links/{id} person: before, the walk did not"
   },
+  "catalog.person_refused_for_swaps": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out person"
+  },
   "catalog.photo_set_made_by": {
    "stage": "db.read",
    "steps": {
@@ -187,6 +227,14 @@
     "80000": 16
    },
    "why": "who created one thing, for its own page"
+  },
+  "catalog.site_kept_from_swaps": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out site"
   },
   "catalog.site_kept_local": {
    "stage": "db.read",
@@ -203,6 +251,14 @@
    },
    "why": "first asked by admin GET /api/stash-boxes/links/{id} site: before, the walk did not"
   },
+  "catalog.site_refused_for_swaps": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out site"
+  },
   "catalog.song_made_by": {
    "stage": "db.read",
    "steps": {
@@ -210,6 +266,14 @@
     "80000": 16
    },
    "why": "who created one thing, for its own page"
+  },
+  "catalog.tag_kept_from_swaps": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out tag"
   },
   "catalog.tag_kept_local": {
    "stage": "db.read",
@@ -225,6 +289,14 @@
     "80000": 16
    },
    "why": "first asked by admin GET /api/stash-boxes/links/{id} tag: before, the walk did not"
+  },
+  "catalog.tag_refused_for_swaps": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/keep-out tag"
   },
   "content.asset_states": {
    "stage": "db.read",
@@ -483,16 +555,16 @@
   "delete:acl_grants#79a8b178": {
    "stage": "db.write",
    "steps": {
-    "20000": 1392,
-    "80000": 1408
+    "20000": 720,
+    "80000": 736
    },
    "why": "the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 496 steps more"
   },
   "delete:acl_grants#af26916e": {
    "stage": "db.write",
    "steps": {
-    "20000": 1296,
-    "80000": 1312
+    "20000": 624,
+    "80000": 640
    },
    "why": "a grant removed; its triggers keep the word index of a viewer who holds one in step with the files they are no longer shown; flat with the library; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 736 steps more"
   },
@@ -507,8 +579,8 @@
   "delete:acl_grants#e617b26b": {
    "stage": "db.write",
    "steps": {
-    "20000": 1440,
-    "80000": 1440
+    "20000": 768,
+    "80000": 768
    },
    "why": "the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 656 steps more"
   },
@@ -578,9 +650,9 @@
    "stage": "db.write",
    "steps": {
     "20000": 111424,
-    "80000": 149632
+    "80000": 174048
    },
-   "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: the file's own delete, with the triggers that keep the counts; and nothing indexes the file a song was carried over from, so each deleted file reads song_files whole: a debt, not a decision; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 10,752 steps more"
+   "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: the file's own delete, with the triggers that keep the counts; and nothing indexes the file a song was carried over from, so each deleted file reads song_files whole: a debt, not a decision; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 10,752 steps more; and nothing indexes the file a save is of, so each deleted file reads every save, which the made library now has: most of 24,416 steps more: a debt, not a decision"
   },
   "delete:assets_fts#e8242a0c": {
    "stage": "db.write",
@@ -1284,10 +1356,11 @@
   "delete:workbench_seen_owed#244a7381": {
    "stage": "db.write",
    "steps": {
-    "20000": 20032,
-    "80000": 20032
+    "20000": 96,
+    "80000": 16176
    },
-   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+   "why": "files taken off what a large share leaves owed of the presses its guests are told of, settled a page at a time: 2,308 files owed at 80,000 files and few at 20,000, so a page is full at one size and not at the other, and never more than a page",
+   "per": "library"
   },
   "delete:workbench_seen_owed#244a7381@pass": {
    "stage": "db.write",
@@ -1644,7 +1717,7 @@
    "stage": "db.write",
    "steps": {
     "20000": 294336,
-    "80000": 1088
+    "80000": 416
    },
    "why": "first asked by job a folder's row goes: before, the walk did not; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 6,272 steps more"
   },
@@ -1872,8 +1945,8 @@
   "insert:folders#b8e2b58c@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 1616,
-    "80000": 1840
+    "20000": 944,
+    "80000": 1168
    },
    "why": "scanning a folder: a page or a row at a time; each new folder also asks whether its path was in Hidden or restricted before it went"
   },
@@ -2051,15 +2124,15 @@
    "stage": "db.write",
    "steps": {
     "20000": 1223200,
-    "80000": 226800
+    "80000": 1088
    },
    "why": "hiding a thing and showing it again, every file it reaches decided in this one write; each file whose answer turns is also noted as owed to App History, one row a file; the User's library total moves in the same write, so a wall reads it as one row"
   },
   "insert:photo_set_user_state#2da0e145": {
    "stage": "db.write",
    "steps": {
-    "20000": 145872,
-    "80000": 896992
+    "20000": 1056,
+    "80000": 1072
    },
    "why": "hiding a photo set and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
    "per": "photo_set"
@@ -2493,10 +2566,11 @@
   "insert:workbench_seen_presses#75480052": {
    "stage": "db.write",
    "steps": {
-    "20000": 20432,
-    "80000": 21328
+    "20000": 1552,
+    "80000": 15792
    },
-   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+   "why": "the presses kept from what a large share leaves owed of the presses its guests are told of, settled a page at a time: 2,308 files owed at 80,000 files and few at 20,000, so a page is full at one size and not at the other, and never more than a page",
+   "per": "library"
   },
   "insert:workbench_seen_presses#75480052@pass": {
    "stage": "db.write",
@@ -2806,6 +2880,14 @@
    },
    "why": "first asked by GET /api/assets/{id}/history: before, the walk did not"
   },
+  "select:asset_locations#4af4c1d7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3168,
+    "80000": 3392
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/photo-sets/zips"
+  },
   "select:asset_locations#4cef1b74": {
    "stage": "db.write",
    "steps": {
@@ -2813,14 +2895,6 @@
     "80000": 7024
    },
    "why": "the Smart Search pane's waiting count builds its kept term a page at a time, the files given up on left out by a seek each: priced by the page"
-  },
-  "select:asset_locations#57cbdb82": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 7024,
-    "80000": 7024
-   },
-   "why": "a kept count being built behind Smart Search's status: the count's terms worked out for 500 files a write (kernel/content/backlog.py _build), in a task behind the answer; flat a page, and the pages are the library's, once for a count nobody had asked for"
   },
   "select:asset_locations#63c0aa2f": {
    "stage": "db.write",
@@ -2841,6 +2915,14 @@
    ],
    "why": "Maintenance counts the files gone from disk by library folder through an index holding only the missing copies, in the whole-library lane",
    "per": "library"
+  },
+  "select:asset_locations#8b6caba7": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 7024,
+    "80000": 7024
+   },
+   "why": "a kept count being built behind Smart Search's status: the count's terms worked out for 500 files a write (kernel/content/backlog.py _build), in a task behind the answer; flat a page, and the pages are the library's, once for a count nobody had asked for"
   },
   "select:asset_locations#8bfca67c@pass": {
    "stage": "db.write",
@@ -2924,6 +3006,14 @@
     "80000": 2624
    },
    "why": "new to the record, or written again since: asked by pass scan"
+  },
+  "select:asset_locations#d9cea50a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/tidy/{name}/files gone"
   },
   "select:asset_locations#db4c60df": {
    "stage": "db.read",
@@ -3309,6 +3399,18 @@
    },
    "why": "scanning a folder: a page or a row at a time"
   },
+  "select:assets#a524eaaf": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 60000,
+    "80000": 240000
+   },
+   "scans": [
+    "assets"
+   ],
+   "why": "how many files creating every thumbnail again would touch, asked once as Maintenance opens: every file is read, 17 ms at 80,000: a debt, not a decision",
+   "per": "library"
+  },
   "select:assets#b4810a9f": {
    "stage": "db.read",
    "steps": {
@@ -3636,6 +3738,18 @@
     "20000": 48,
     "80000": 48
    }
+  },
+  "select:derivatives#b83f3690": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 13632,
+    "80000": 56352
+   },
+   "scans": [
+    "derivatives"
+   ],
+   "why": "how many files creating every hover preview again would touch, asked once as Maintenance opens: every picture kept is read, 5 ms at 80,000 files: a debt, not a decision",
+   "per": "library"
   },
   "select:download_items#0b7100d9": {
    "stage": "db.read",
@@ -4025,6 +4139,14 @@
     "face_tracks"
    ],
    "why": "grouping faces again: a page or a row at a time"
+  },
+  "select:failed_sign_ins#68f5ccbd": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/auth/failed"
   },
   "select:file_transfers#7f3657ad@pass": {
    "stage": "db.read",
@@ -4498,6 +4620,14 @@
    "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
    "per": "library"
   },
+  "select:job_tallies#de0975b6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1536,
+    "80000": 1536
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/jobs/glance"
+  },
   "select:job_tallies#f71ab1e8": {
    "stage": "db.read",
    "steps": {
@@ -4721,6 +4851,14 @@
    },
    "why": "looking for near duplicates and finding files to scan for smaller faces: a page or a row at a time"
   },
+  "select:jobs#aaf8837d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1328,
+    "80000": 1328
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
+  },
   "select:jobs#ad6a2811": {
    "stage": "db.read",
    "steps": {
@@ -4728,14 +4866,6 @@
     "80000": 16
    },
    "why": "first asked by GET /api/faces/work-left: before, the walk did not"
-  },
-  "select:jobs#b450200f": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1312,
-    "80000": 1312
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
   },
   "select:jobs#b89e8578": {
    "stage": "db.read",
@@ -5017,10 +5147,11 @@
   "select:json_each#d1c01a7f": {
    "stage": "db.write",
    "steps": {
-    "20000": 19296,
-    "80000": 19712
+    "20000": 384,
+    "80000": 15264
    },
-   "why": "new to the record, or written again since: asked by admin POST /api/assets/delete"
+   "why": "the acts of a page of what a large share leaves owed of the presses its guests are told of, settled a page at a time: 2,308 files owed at 80,000 files and few at 20,000, so a page is full at one size and not at the other, and never more than a page",
+   "per": "library"
   },
   "select:json_each#d1c01a7f@pass": {
    "stage": "db.write",
@@ -5561,6 +5692,14 @@
    },
    "why": "the names of the things one page of History links to"
   },
+  "select:photo_sets#a1a5b9ee": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/photo-sets/zips"
+  },
   "select:photo_sets#e8662829": {
    "stage": "db.read",
    "steps": {
@@ -5682,6 +5821,15 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:save_log#e5a563d0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 15120,
+    "80000": 59520
+   },
+   "why": "a page of the Saves list with its total beside each row, so every save is read; one save for every 50 files of the made library, 5 ms at 1,600 of them: a debt, not a decision",
+   "per": "library"
   },
   "select:saved_searches#3830d256": {
    "stage": "db.read",
@@ -5880,6 +6028,14 @@
     "80000": 0
    },
    "why": "the descriptions held with no record, kept by triggers, for Maintenance's orphan count"
+  },
+  "select:sessions#7e8d1a31": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/auth/sessions"
   },
   "select:sessions#9e880522": {
    "stage": "db.read",
@@ -6133,10 +6289,10 @@
   "select:sqlite_master#453c6b33": {
    "stage": "db.write",
    "steps": {
-    "20000": 7536,
-    "80000": 7536
+    "20000": 8560,
+    "80000": 8560
    },
-   "why": "the schema read at the start names two more tables, nine more triggers and 105 more views: the files a reader is owed after a share or a hide over many files, and the kept count by who enriched a file"
+   "why": "the schema read at the start names two more tables, nine more triggers and 105 more views: the files a reader is owed after a share or a hide over many files, and the kept count by who enriched a file; and ten more triggers and nine more views since: a hide, a withdrawal and a removed library folder counted a page at a time"
   },
   "select:sqlite_master#478b1c81": {
    "stage": "db.read",
@@ -6407,6 +6563,48 @@
     "80000": 16
    },
    "why": "whether anything waits from a Stash run: the first row of the current run, by the run index; flat with the library"
+  },
+  "select:stash_waiting#3980e5d5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1216,
+    "80000": 1216
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/stash-migration/waiting"
+  },
+  "select:stash_waiting#8940abd5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1216,
+    "80000": 4816
+   },
+   "why": "how many files a Stash library still waits for, counted by index beside a page of them: by the files waiting, one for every 50 of the made library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:stash_waiting#ecb35472": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 768,
+    "80000": 768
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/stash-migration/waiting"
+  },
+  "select:stash_waiting#fd37ef81": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 10816,
+    "80000": 43216
+   },
+   "why": "the pass behind the start that looks for the files still waiting from a Stash library: every waiting row's files; by the files waiting, one for every 50 of the made library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:stash_waiting_files#aacc5b4c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 960,
+    "80000": 960
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/stash-migration/waiting"
   },
   "select:stored_twice#12b09765": {
    "stage": "db.read",
@@ -7021,6 +7219,15 @@
    },
    "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
+  "select:viewer_assets#2412a426": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 176,
+    "80000": 688
+   },
+   "why": "what a watermark count leaves out while Hidden is locked: by the files that User has hidden; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "select:viewer_assets#6a78a694": {
    "stage": "db.read",
    "steps": {
@@ -7053,6 +7260,15 @@
     "80000": 47024
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, whether Hidden holds each now"
+  },
+  "select:viewer_assets#c31f01de": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 176,
+    "80000": 688
+   },
+   "why": "what a watermark count leaves out while Hidden is locked: by the files that User has hidden; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "select:viewer_entity_counts#040ff5ed": {
    "stage": "db.read",
@@ -7244,6 +7460,14 @@
     "80000": 0
    },
    "why": "new to the record, or written again since: asked by guest GET /api/assets shuffled"
+  },
+  "select:viewer_stats#10593d72": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 192,
+    "80000": 192
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/assets/facets sharing"
   },
   "select:viewer_stats#ba7cef47": {
    "stage": "db.read",
@@ -7958,6 +8182,22 @@
    },
    "why": "deleting face data: a page or a row at a time"
   },
+  "select:watermark_reads#11eb64c2": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/watermarks/status"
+  },
+  "select:watermark_scans#8090457b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/watermarks/status"
+  },
   "select:work_runs#715e5106": {
    "stage": "db.read",
    "steps": {
@@ -8281,10 +8521,11 @@
   "select:workbench_seen_acts#a401f78f": {
    "stage": "db.write",
    "steps": {
-    "20000": 416,
+    "20000": 96,
     "80000": 416
    },
-   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+   "why": "how much a write would settle itself, counted no further than its limit, of what a large share leaves owed of the presses its guests are told of, settled a page at a time: 2,308 files owed at 80,000 files and few at 20,000, so a page is full at one size and not at the other, and never more than a page",
+   "per": "library"
   },
   "select:workbench_seen_acts#a401f78f@pass": {
    "stage": "db.write",
@@ -8302,19 +8543,14 @@
    },
    "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
   },
-  "select:workbench_seen_build#ee48469a": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 0
-   }
-  },
   "select:workbench_seen_owed#05635358": {
    "stage": "db.write",
    "steps": {
-    "20000": 5008,
-    "80000": 5008
+    "20000": 32,
+    "80000": 4048
    },
-   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+   "why": "the next page of what a large share leaves owed of the presses its guests are told of, settled a page at a time: 2,308 files owed at 80,000 files and few at 20,000, so a page is full at one size and not at the other, and never more than a page",
+   "per": "library"
   },
   "select:workbench_seen_owed#05635358@pass": {
    "stage": "db.write",
@@ -9208,10 +9444,11 @@
   "update:workbench_seen_presses#cfed70c8": {
    "stage": "db.write",
    "steps": {
-    "20000": 19520,
-    "80000": 20368
+    "20000": 848,
+    "80000": 15056
    },
-   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+   "why": "the presses looked at again from what a large share leaves owed of the presses its guests are told of, settled a page at a time: 2,308 files owed at 80,000 files and few at 20,000, so a page is full at one size and not at the other, and never more than a page",
+   "per": "library"
   },
   "update:workbench_seen_presses#cfed70c8@pass": {
    "stage": "db.write",
@@ -9383,6 +9620,23 @@
    },
    "why": "the songs of one file: a person, Site, network or song being merged away is left out"
   },
+  "with:json_each#037c2511": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21904,
+    "80000": 21904
+   },
+   "why": "the songs narrowed by the Filter panel's 'rating': by the names of that list, the same at both sizes"
+  },
+  "with:json_each#049a7f13": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 285360,
+    "80000": 577840
+   },
+   "why": "the Sites on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#05f8fe39": {
    "stage": "db.read",
    "steps": {
@@ -9431,6 +9685,18 @@
    "why": "an admin's panel under a Username: a person, Site, network or song being merged away is left out of the column; one walk of that Username's files, as its earlier name was; whether anything is being merged is asked once a statement",
    "per": "library"
   },
+  "with:json_each#0bba4d5e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 111152,
+    "80000": 231056
+   },
+   "scans": [
+    "asset_usernames"
+   ],
+   "why": "the tags on the files of one site: for an admin by the files of that site; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; asset_usernames read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#0d345e7e": {
    "stage": "db.read",
    "steps": {
@@ -9451,6 +9717,15 @@
    ],
    "why": "new to the record, or written again since: asked by admin GET /api/assets shared"
   },
+  "with:json_each#1127e692": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 66304,
+    "80000": 112080
+   },
+   "why": "the Sites on the files of one collection: for an admin by the files of that collection; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#1150b914": {
    "stage": "db.read",
    "steps": {
@@ -9458,6 +9733,23 @@
     "80000": 1440
    },
    "why": "the Collections column for a guest: a name two things share is counted by one walk of the guest's own files, not one for each thing, and reads no file they are not shown"
+  },
+  "with:json_each#13330bee": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 17264,
+    "80000": 17248
+   },
+   "why": "the songs before the one a page is opened at: by the names of that list, the same at both sizes"
+  },
+  "with:json_each#15885d8c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 31024,
+    "80000": 77904
+   },
+   "why": "the People in the order 'edited': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#159fdcd5": {
    "stage": "db.read",
@@ -9491,6 +9783,15 @@
     "80000": 2976
    },
    "why": "which Sites on a page of stash-box suggestions this user may be shown, by id"
+  },
+  "with:json_each#186c0bc6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16928,
+    "80000": 57952
+   },
+   "why": "the People in the order 'longest total': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#1ae3b742": {
    "stage": "db.read",
@@ -9553,12 +9854,43 @@
    },
    "why": "a Filter panel's one column on the list of Tags: by the names of that list, the same at both sizes"
   },
+  "with:json_each#1e7cbccc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 302688,
+    "80000": 581104
+   },
+   "why": "the Sites on the files of one photo set: for an admin by the files of that photo set; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#1ed454b9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 78336,
+    "80000": 145712
+   },
+   "scans": [
+    "asset_tags",
+    "song_files"
+   ],
+   "why": "the songs on the files of one tag: for an admin by the files of that tag; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; asset_tags, song_files read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#1fc6ea99": {
    "stage": "db.read",
    "steps": {
     "20000": 688,
     "80000": 688
    }
+  },
+  "with:json_each#21a3a611": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 281088,
+    "80000": 572672
+   },
+   "why": "a Filter panel's one column on the Sites on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#2299f617": {
    "stage": "db.read",
@@ -9590,6 +9922,23 @@
    ],
    "why": "The wall a sharing status opens: the files the tile's mark says it of, by any route, listed from the kept verdicts and the restricts; it follows how many files guests are shown.",
    "per": "library"
+  },
+  "with:json_each#27d575f6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 36240,
+    "80000": 137312
+   },
+   "why": "the People in the order 'newest': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#28661905": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2000,
+    "80000": 2016
+   },
+   "why": "the Collections narrowed by the Filter panel's 'sharing': by the names of that list, the same at both sizes"
   },
   "with:json_each#299cc9d7": {
    "stage": "db.read",
@@ -9640,6 +9989,22 @@
    "why": "App History keeps how much of each press a User's hidden files hold back: what is held of each press on the page is taken off its totals; by the acts held in those presses: a debt, not a decision",
    "per": "library"
   },
+  "with:json_each#2e689ed2": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1584,
+    "80000": 1632
+   },
+   "why": "the Photo Sets whose name holds what was typed: by the names of that list, the same at both sizes"
+  },
+  "with:json_each#2e944861": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2992,
+    "80000": 2976
+   },
+   "why": "the Photo Sets narrowed by the Filter panel's 'sharing': by the names of that list, the same at both sizes"
+  },
   "with:json_each#2e9d3e89": {
    "stage": "db.read",
    "steps": {
@@ -9647,6 +10012,35 @@
     "80000": 10128
    },
    "why": "first asked by GET /api/search/suggest sites:: before, the walk did not"
+  },
+  "with:json_each#2fd49202": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 261856,
+    "80000": 503696
+   },
+   "scans": [
+    "song_files"
+   ],
+   "why": "the songs on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; song_files read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#3067bbad": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 37616,
+    "80000": 138976
+   },
+   "why": "the People narrowed by the Filter panel's 'added': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#30959222": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 13088,
+    "80000": 13072
+   },
+   "why": "the Sites before the one a page is opened at: by the names of that list, the same at both sizes"
   },
   "with:json_each#3179b1ab": {
    "stage": "db.read",
@@ -9663,6 +10057,22 @@
     "80000": 10800
    },
    "why": "a continued page from its keyset: priced by the page"
+  },
+  "with:json_each#35380b0a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 7008,
+    "80000": 7536
+   },
+   "why": "the tags in the order 'favorite': by the names of that list, the same at both sizes"
+  },
+  "with:json_each#37476af0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 18848,
+    "80000": 18832
+   },
+   "why": "the songs in the order 'edited': by the names of that list, the same at both sizes"
   },
   "with:json_each#374f9c04": {
    "stage": "db.read",
@@ -9722,6 +10132,15 @@
    },
    "why": "the Collections wall a file wall narrowed to one collection reads, a guest's own told to that guest alone, sought by whose it is; the collections a tag carries itself one more arm, empty off a tag's wall: flat with the library"
   },
+  "with:json_each#3b6b5c1d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 321168,
+    "80000": 734640
+   },
+   "why": "a Filter panel's one column on the Photo Sets on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#3c168155": {
    "stage": "db.read",
    "steps": {
@@ -9729,6 +10148,14 @@
     "80000": 592
    },
    "why": "a Filter panel's one column on the list of Tags: by the names of that list, the same at both sizes"
+  },
+  "with:json_each#3cc5d7e5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3456,
+    "80000": 3552
+   },
+   "why": "the Collections in the order 'favorite': by the names of that list, the same at both sizes"
   },
   "with:json_each#3dcb4b4c": {
    "stage": "db.read",
@@ -9763,6 +10190,14 @@
    },
    "why": "a Filter panel's one column on the list of Collections: by the names of that list, the same at both sizes"
   },
+  "with:json_each#3fe80902": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 12560,
+    "80000": 12656
+   },
+   "why": "the Photo Sets in the order 'edited': by the names of that list, the same at both sizes"
+  },
   "with:json_each#4087095a": {
    "stage": "db.read",
    "steps": {
@@ -9770,6 +10205,15 @@
     "80000": 61776
    },
    "why": "dearer now that the made library has Loops, stash-box links and files stored twice (admin GET /api/dedup/groups)"
+  },
+  "with:json_each#41dd4c60": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 396240,
+    "80000": 1214176
+   },
+   "why": "the People on the files of one photo set: for an admin by the files of that photo set; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; people read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#41e5580b": {
    "stage": "db.read",
@@ -9783,12 +10227,30 @@
    "why": "The same read as with:json_each#c75e63f9 on the record (84,752 and 155,200 steps there, 84,800 and 155,248 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the Sites wall of one tag",
    "per": "library"
   },
+  "with:json_each#439f27d1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 14160,
+    "80000": 56528
+   },
+   "why": "the People narrowed by the Filter panel's 'age': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#43c832c8": {
    "stage": "db.read",
    "steps": {
     "20000": 13472,
     "80000": 13616
    }
+  },
+  "with:json_each#46aa35be": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 19024,
+    "80000": 69120
+   },
+   "why": "the People narrowed by the Filter panel's 'tags': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#46f16873": {
    "stage": "db.read",
@@ -9841,6 +10303,15 @@
    },
    "why": "new to the record, or written again since: asked by admin GET /api/usernames by oldest"
   },
+  "with:json_each#4a8db9eb": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 38336,
+    "80000": 141776
+   },
+   "why": "the People narrowed by the Filter panel's 'fav': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#4b099579": {
    "stage": "db.read",
    "steps": {
@@ -9848,6 +10319,24 @@
     "80000": 2352
    },
    "why": "a Filter panel's one column on the list of Collections: by the names of that list, the same at both sizes"
+  },
+  "with:json_each#4d1a9411": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 6624,
+    "80000": 25184
+   },
+   "why": "the People narrowed by the Filter panel's 'enrichment': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#4f4c067c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 67664,
+    "80000": 129248
+   },
+   "why": "the People on the files of one song: for an admin by the files of that song; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; people read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#4f8448e0": {
    "stage": "db.read",
@@ -9874,6 +10363,15 @@
    },
    "why": "the files this user viewed, read from their own views for the page's order: as many as they made",
    "per": "viewer"
+  },
+  "with:json_each#533176f9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 65520,
+    "80000": 130512
+   },
+   "why": "the People on the files of one collection: for an admin by the files of that collection; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; people read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#54012e5e": {
    "stage": "db.read",
@@ -9938,6 +10436,14 @@
    "why": "the Collections wall of one tag: the Collections holding the tag's files and those carrying the tag themselves, a guest's own told to that guest alone; the tag's files listed from its links as the recorded tag walls list them, a guest's tested by walking up from each file's own tags, so the cost follows those tags and not the tags filed under the named one; it grows with the tag's files",
    "per": "library"
   },
+  "with:json_each#5aeda0bd": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 9808,
+    "80000": 9936
+   },
+   "why": "the Sites in the order 'favorite': by the names of that list, the same at both sizes"
+  },
   "with:json_each#5ca3d61d": {
    "stage": "db.read",
    "steps": {
@@ -9945,6 +10451,15 @@
     "80000": 5856
    },
    "why": "dearer now that the made library has Loops, stash-box links and files stored twice (admin GET /api/dedup/groups)"
+  },
+  "with:json_each#5dc334e7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 60912,
+    "80000": 108896
+   },
+   "why": "the tags on the files of one collection: for an admin by the files of that collection; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#5dee2e07": {
    "stage": "db.read",
@@ -9962,6 +10477,24 @@
     "80000": 3504
    },
    "why": "a guest's Photo Sets column searched by name: a Photo Set being deleted is left out"
+  },
+  "with:json_each#5fcf210c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 10944,
+    "80000": 40224
+   },
+   "why": "the People narrowed by the Filter panel's 'sharing': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#5fdddd53": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 323984,
+    "80000": 738976
+   },
+   "why": "the Photo Sets on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#5ff9a0cf": {
    "stage": "db.read",
@@ -9981,6 +10514,26 @@
     "assets"
    ],
    "why": "a page of videos, walked in the order's index"
+  },
+  "with:json_each#60aeb9fe": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3824,
+    "80000": 3792
+   },
+   "why": "the tags narrowed by the Filter panel's 'sharing': by the names of that list, the same at both sizes"
+  },
+  "with:json_each#60fb887e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 263232,
+    "80000": 505488
+   },
+   "scans": [
+    "song_files"
+   ],
+   "why": "a Filter panel's one column on the songs on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; song_files read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#61287f3f": {
    "stage": "db.read",
@@ -10007,6 +10560,14 @@
    },
    "why": "first asked by GET /api/search/suggest tags: typed: before, the walk did not"
   },
+  "with:json_each#654e3e75": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 4064,
+    "80000": 4096
+   },
+   "why": "the songs narrowed by the Filter panel's 'sharing': by the names of that list, the same at both sizes"
+  },
   "with:json_each#6571f71e": {
    "stage": "db.read",
    "steps": {
@@ -10015,6 +10576,14 @@
    },
    "why": "the O count column on a stored total: only the files this viewer counted are grouped, every other file is the total less them",
    "per": "viewer"
+  },
+  "with:json_each#6685f07f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2288,
+    "80000": 2128
+   },
+   "why": "the Collections narrowed by the Filter panel's 'tags': by the names of that list, the same at both sizes"
   },
   "with:json_each#6702d8e2": {
    "stage": "db.read",
@@ -10050,17 +10619,17 @@
    "why": "the same View status part-way count for a guest, over the files the guest may see",
    "per": "viewer"
   },
-  "with:json_each#6a3ab506": {
+  "with:json_each#6a22ba9d": {
    "stage": "db.read",
    "steps": {
-    "20000": 3400576,
-    "80000": 9207504
+    "20000": 112928,
+    "80000": 225936
    },
    "scans": [
-    "asset_tags",
-    "assets"
+    "asset_usernames",
+    "song_files"
    ],
-   "why": "The Sharing status column counts what the tile's mark says, by any route a grant reaches a file, from the verdicts kept for each guest and the files each restrict reaches; it follows how many files guests are shown.",
+   "why": "the songs on the files of one site: for an admin by the files of that site; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; asset_usernames, song_files read end to end; it grows with the library: a debt, not a decision",
    "per": "library"
   },
   "with:json_each#6a51f2b1": {
@@ -10070,6 +10639,14 @@
    },
    "why": "a guest's filter counts under a search start from the files the guest is shown; the walk is chosen by how many those are, so this text is the smaller library's",
    "per": "library"
+  },
+  "with:json_each#6a664370": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 12640,
+    "80000": 12960
+   },
+   "why": "the tags narrowed by the Filter panel's 'enriched': by the names of that list, the same at both sizes"
   },
   "with:json_each#6b70dff3": {
    "stage": "db.read",
@@ -10096,6 +10673,14 @@
     "80000": 800
    },
    "why": "first asked by GET /api/people/facets sharing: before, the walk did not"
+  },
+  "with:json_each#6cb4dbae": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 384,
+    "80000": 432
+   },
+   "why": "the Collections whose name holds what was typed: by the names of that list, the same at both sizes"
   },
   "with:json_each#6df48066": {
    "stage": "db.read",
@@ -10140,6 +10725,36 @@
    "why": "a guest's page of one collection reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
   },
+  "with:json_each#75db1bc5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 93968,
+    "80000": 211888
+   },
+   "scans": [
+    "asset_tags"
+   ],
+   "why": "a Filter panel's one column on the People on the files of one tag: for an admin by the files of that tag; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; asset_tags, people read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#763888a7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 25360,
+    "80000": 68032
+   },
+   "why": "the People in the order 'name za': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#7640e3ec": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 15680,
+    "80000": 53728
+   },
+   "why": "the People in the order 'favorite': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#778a63f7": {
    "stage": "db.read",
    "steps": {
@@ -10147,6 +10762,18 @@
     "80000": 22976
    },
    "why": "new to the record, or written again since: asked by admin GET /api/usernames by name_az"
+  },
+  "with:json_each#78be89fc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 129984,
+    "80000": 280656
+   },
+   "scans": [
+    "asset_usernames"
+   ],
+   "why": "the Photo Sets on the files of one site: for an admin by the files of that site; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; asset_usernames read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#78d5bfea": {
    "stage": "db.read",
@@ -10164,6 +10791,15 @@
    },
    "why": "a Filter panel's one column on the list of Tags: by the names of that list, the same at both sizes"
   },
+  "with:json_each#7d6b48cd": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 29536,
+    "80000": 82800
+   },
+   "why": "the People in the order 'smallest': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#80459ced": {
    "stage": "db.read",
    "steps": {
@@ -10173,6 +10809,18 @@
    "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
   },
+  "with:json_each#8091354c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 256176,
+    "80000": 500480
+   },
+   "scans": [
+    "collection_items"
+   ],
+   "why": "the Collections on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; collection_items read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#80dffa3a": {
    "stage": "db.read",
    "steps": {
@@ -10180,6 +10828,24 @@
     "80000": 20464
    },
    "why": "a wall narrowed to a folder: the files in any of the folders picked, read as one list"
+  },
+  "with:json_each#817cb354": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2656,
+    "80000": 9392
+   },
+   "why": "the People narrowed by the Filter panel's 'gender': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#8546d19d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 38496,
+    "80000": 142464
+   },
+   "why": "the People narrowed by the Filter panel's 'rating': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#85e398c5": {
    "stage": "db.read",
@@ -10198,6 +10864,24 @@
    },
    "why": "a Filter panel's one column on the list of Tags: by the names of that list, the same at both sizes"
   },
+  "with:json_each#883c4b28": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 29808,
+    "80000": 81248
+   },
+   "why": "the People in the order 'smallest total': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#88ac366a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 18416,
+    "80000": 59376
+   },
+   "why": "the People in the order 'name az': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#88ecb15b": {
    "stage": "db.read",
    "steps": {
@@ -10214,6 +10898,14 @@
    },
    "why": "a Filter panel's one column on the list of Songs: by the names of that list, the same at both sizes"
   },
+  "with:json_each#8a4178b1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 8288,
+    "80000": 8576
+   },
+   "why": "the Photo Sets narrowed by the Filter panel's 'tags': by the names of that list, the same at both sizes"
+  },
   "with:json_each#8e9509d5": {
    "stage": "db.read",
    "steps": {
@@ -10222,6 +10914,14 @@
    },
    "why": "The same read as with:json_each#a8c70481 on the record (21,520 and 78,224 steps there, 21,536 and 78,352 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the tags column of the People wall's panel searched by name",
    "per": "library"
+  },
+  "with:json_each#8fa5ba2b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 10000,
+    "80000": 10080
+   },
+   "why": "the Sites narrowed by the Filter panel's 'tags': by the names of that list, the same at both sizes"
   },
   "with:json_each#9071ecf6": {
    "stage": "db.read",
@@ -10247,6 +10947,15 @@
    "why": "the count beside a wall's page, the same count as before with the join to the viewer's own state left out, since this count reads nothing from it; the files left partly watched: as many as those files",
    "per": "viewer"
   },
+  "with:json_each#913c78f6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 30896,
+    "80000": 122384
+   },
+   "why": "the People before the one a page is opened at: every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#91659e7d": {
    "stage": "db.read",
    "steps": {
@@ -10271,6 +10980,14 @@
    },
    "why": "first asked by GET /api/search/suggest photo_sets:: before, the walk did not"
   },
+  "with:json_each#939a3bab": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 6416,
+    "80000": 6416
+   },
+   "why": "the Sites narrowed by the Filter panel's 'sharing': by the names of that list, the same at both sizes"
+  },
   "with:json_each#93a95706": {
    "stage": "db.read",
    "steps": {
@@ -10279,6 +10996,14 @@
    },
    "why": "the hidden page, driven by the concealed files' own index: a selection made with Hidden unlocked reads every file its user has hidden: a debt, not a decision",
    "per": "library"
+  },
+  "with:json_each#95e3924f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3520,
+    "80000": 3616
+   },
+   "why": "the Collections in the order 'edited': by the names of that list, the same at both sizes"
   },
   "with:json_each#96f7ad78": {
    "stage": "db.read",
@@ -10307,6 +11032,19 @@
     "80000": 14464
    },
    "why": "the People column searched by name under one kind of file: a person, Site, network or song being merged away is left out of the column; every person's row for the kinds asked is read and its name tested, so it grows with the people, not with the files; whether anything is being merged is asked once a statement",
+   "per": "library"
+  },
+  "with:json_each#99bd8640": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 109104,
+    "80000": 222832
+   },
+   "scans": [
+    "asset_usernames",
+    "collection_items"
+   ],
+   "why": "the Collections on the files of one site: for an admin by the files of that site; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; asset_usernames, collection_items read end to end; it grows with the library: a debt, not a decision",
    "per": "library"
   },
   "with:json_each#9bf69cd0": {
@@ -10345,6 +11083,15 @@
    },
    "why": "a Filter panel's one column on the list of Photo Sets: by the names of that list, the same at both sizes"
   },
+  "with:json_each#a0e7bd07": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 8512,
+    "80000": 28496
+   },
+   "why": "the People whose name holds what was typed: every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#a17cb8dd": {
    "stage": "db.read",
    "steps": {
@@ -10363,6 +11110,15 @@
     "asset_tags"
    ],
    "why": "a page of one tag's files: the tag and every tag under it listed from their links, the page cut from them in the order asked; it grows with the tag's files",
+   "per": "library"
+  },
+  "with:json_each#a258591b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 273680,
+    "80000": 501728
+   },
+   "why": "the tags on the files of one photo set: for an admin by the files of that photo set; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
    "per": "library"
   },
   "with:json_each#a33abf73": {
@@ -10402,6 +11158,14 @@
    },
    "why": "the Workbench names every person a stash-box couldn't choose for, and the made library has some now: a debt, not a decision",
    "per": "library"
+  },
+  "with:json_each#a5813117": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21168,
+    "80000": 21248
+   },
+   "why": "the Sites narrowed by the Filter panel's 'usernames': by the names of that list, the same at both sizes"
   },
   "with:json_each#a93f4e4f": {
    "stage": "db.read",
@@ -10448,6 +11212,36 @@
    },
    "why": "new to the record, or written again since: asked by admin GET /api/usernames by largest"
   },
+  "with:json_each#af72883e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 29904,
+    "80000": 109616
+   },
+   "why": "the People narrowed by the Filter panel's 'linked': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#af9790f9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 139296,
+    "80000": 318944
+   },
+   "scans": [
+    "asset_usernames"
+   ],
+   "why": "the People on the files of one site: for an admin by the files of that site; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; asset_usernames, people read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#afc9afd0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 17184,
+    "80000": 30784
+   },
+   "why": "the People narrowed by the Filter panel's 'usernames': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#b01e8606": {
    "stage": "db.read",
    "steps": {
@@ -10475,6 +11269,15 @@
    },
    "why": "the Photo Sets of one file: a Photo Set being deleted is left out"
   },
+  "with:json_each#b250812d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32096,
+    "80000": 118656
+   },
+   "why": "the People narrowed by the Filter panel's 'enriched': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#b2eadfb9": {
    "stage": "db.read",
    "steps": {
@@ -10491,6 +11294,14 @@
     "80000": 624
    },
    "why": "the names of the things one page of History links to"
+  },
+  "with:json_each#b3ab9e2a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 11184,
+    "80000": 11216
+   },
+   "why": "the tags before the one a page is opened at: by the names of that list, the same at both sizes"
   },
   "with:json_each#b482cce2": {
    "stage": "db.read",
@@ -10534,6 +11345,18 @@
    },
    "why": "a Filter panel's one column on the list of Photo Sets: by the names of that list, the same at both sizes"
   },
+  "with:json_each#b7702bdc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 61408,
+    "80000": 108784
+   },
+   "scans": [
+    "collection_items"
+   ],
+   "why": "the Collections on the files of one song: for an admin by the files of that song; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; collection_items read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#b7fd3a6d": {
    "stage": "db.read",
    "steps": {
@@ -10556,6 +11379,24 @@
    "why": "The panel page with Sharing status on it, asked by the ledger for the first time; the columns beside Sharing status are as they were.",
    "per": "library"
   },
+  "with:json_each#ba86a116": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 15456,
+    "80000": 52384
+   },
+   "why": "the People in the order 'oldest': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#be25c286": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 36128,
+    "80000": 103808
+   },
+   "why": "the People narrowed by the Filter panel's 'cover': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#bfb865bc": {
    "stage": "db.read",
    "steps": {
@@ -10571,6 +11412,14 @@
     "80000": 10176
    },
    "why": "the songs wall by largest: a person, Site, network or song being merged away is left out and comes off the wall's total"
+  },
+  "with:json_each#bfe17060": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2416,
+    "80000": 2416
+   },
+   "why": "the Sites whose name holds what was typed: by the names of that list, the same at both sizes"
   },
   "with:json_each#bfe970ee": {
    "stage": "db.read",
@@ -10642,6 +11491,15 @@
    },
    "why": "a Filter panel's one column on the list of Tags: by the names of that list, the same at both sizes"
   },
+  "with:json_each#c747696c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 25376,
+    "80000": 73968
+   },
+   "why": "the People in the order 'shortest total': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#c935c349": {
    "stage": "db.read",
    "steps": {
@@ -10650,6 +11508,14 @@
    },
    "why": "first asked by GET /api/sharing/granted/things collection share: before, the walk did not"
   },
+  "with:json_each#c97fecf2": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2928,
+    "80000": 2656
+   },
+   "why": "the songs whose name holds what was typed: by the names of that list, the same at both sizes"
+  },
   "with:json_each#c9db0864": {
    "stage": "db.read",
    "steps": {
@@ -10657,6 +11523,14 @@
     "80000": 8096
    },
    "why": "a Filter panel's one column on the list of Photo Sets: by the names of that list, the same at both sizes"
+  },
+  "with:json_each#c9e73213": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 4496,
+    "80000": 4608
+   },
+   "why": "the Collections narrowed by the Filter panel's 'mine': by the names of that list, the same at both sizes"
   },
   "with:json_each#ca4c89c6": {
    "stage": "db.read",
@@ -10673,6 +11547,27 @@
    },
    "why": "a guest's panel under a Username, its second read: a person, Site, network or song being merged away is left out of the column; whether anything is being merged is asked once a statement"
   },
+  "with:json_each#cbb81cbc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 63920,
+    "80000": 111280
+   },
+   "scans": [
+    "song_files"
+   ],
+   "why": "the songs on the files of one collection: for an admin by the files of that collection; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; song_files read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#cbec487c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 266512,
+    "80000": 531984
+   },
+   "why": "a Filter panel's one column on the tags on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#cbfff719": {
    "stage": "db.read",
    "steps": {
@@ -10680,6 +11575,14 @@
     "80000": 12704
    },
    "why": "a guest's shuffled page of Browse, the ids of one page drawn through the shuffle's own order"
+  },
+  "with:json_each#cc0df243": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2896,
+    "80000": 2880
+   },
+   "why": "the Collections before the one a page is opened at: by the names of that list, the same at both sizes"
   },
   "with:json_each#cc5e8e15": {
    "stage": "db.read",
@@ -10705,6 +11608,22 @@
     "80000": 432
    },
    "why": "the newest file this viewer may see under each username on the page, one seek per username into its filings newest first, which stops at the first it may see"
+  },
+  "with:json_each#cd6c9f86": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 12176,
+    "80000": 12240
+   },
+   "why": "the tags in the order 'edited': by the names of that list, the same at both sizes"
+  },
+  "with:json_each#cda2de71": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 14480,
+    "80000": 14416
+   },
+   "why": "the Sites narrowed by the Filter panel's 'enriched': by the names of that list, the same at both sizes"
   },
   "with:json_each#ce5c9a0c": {
    "stage": "db.read",
@@ -10739,6 +11658,14 @@
    "why": "every file of the most-filed person, read from that person's files",
    "per": "person"
   },
+  "with:json_each#d229fe59": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 11408,
+    "80000": 11616
+   },
+   "why": "the Photo Sets before the one a page is opened at: by the names of that list, the same at both sizes"
+  },
   "with:json_each#d2cb7c8b": {
    "stage": "db.read",
    "steps": {
@@ -10764,6 +11691,32 @@
     "80000": 20912
    },
    "why": "a guest's page of videos reads their own kept order keys, so its cost does not move with files they are not shown; flat with the library"
+  },
+  "with:json_each#d53f5ef0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 704,
+    "80000": 704
+   },
+   "why": "the tags narrowed by the Filter panel's 'category': by the names of that list, the same at both sizes"
+  },
+  "with:json_each#d7ee4002": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 12992,
+    "80000": 51680
+   },
+   "why": "the People narrowed by the Filter panel's 'created': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#d952506b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16656,
+    "80000": 57216
+   },
+   "why": "the People in the order 'largest total': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#da141939": {
    "stage": "db.read",
@@ -10816,6 +11769,14 @@
    },
    "why": "The panel page with Sharing status on it, asked by the ledger for the first time; the columns beside Sharing status are as they were."
   },
+  "with:json_each#e3bc499a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 7632,
+    "80000": 7728
+   },
+   "why": "the Photo Sets in the order 'favorite': by the names of that list, the same at both sizes"
+  },
   "with:json_each#e419ca0d": {
    "stage": "db.read",
    "steps": {
@@ -10848,6 +11809,35 @@
    },
    "why": "new to the record, or written again since: asked by admin GET /api/loops of a file"
   },
+  "with:json_each#e8fbab43": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 67296,
+    "80000": 114240
+   },
+   "why": "the Sites on the files of one song: for an admin by the files of that song; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "with:json_each#e97dba1c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 13984,
+    "80000": 13984
+   },
+   "why": "the Sites in the order 'edited': by the names of that list, the same at both sizes"
+  },
+  "with:json_each#ea1ed315": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 255184,
+    "80000": 457232
+   },
+   "scans": [
+    "collection_items"
+   ],
+   "why": "the Collections on the files of one photo set: for an admin by the files of that photo set; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; collection_items read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#ea509a9f": {
    "stage": "db.read",
    "steps": {
@@ -10856,6 +11846,15 @@
    },
    "why": "a Filter panel's one column on the list of Photo Sets: by the names of that list, the same at both sizes"
   },
+  "with:json_each#eaae0201": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 268688,
+    "80000": 536480
+   },
+   "why": "the tags on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#eb890f44": {
    "stage": "db.read",
    "steps": {
@@ -10863,6 +11862,26 @@
     "80000": 9136
    },
    "why": "a Filter panel's one column on the list of Photo Sets: by the names of that list, the same at both sizes"
+  },
+  "with:json_each#ec3163c9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 9776,
+    "80000": 9776
+   },
+   "why": "the songs in the order 'favorite': by the names of that list, the same at both sizes"
+  },
+  "with:json_each#f14a8df8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 256704,
+    "80000": 500576
+   },
+   "scans": [
+    "collection_items"
+   ],
+   "why": "a Filter panel's one column on the Collections on the files of one person: for an admin by the files of that person; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; collection_items read end to end; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#f36a3dc8": {
    "stage": "db.read",
@@ -10879,6 +11898,15 @@
     "80000": 26128
    },
    "why": "new to the record, or written again since: asked by admin GET /api/usernames by edited"
+  },
+  "with:json_each#f580c506": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 61920,
+    "80000": 109200
+   },
+   "why": "the tags on the files of one song: for an admin by the files of that song; for a guest by every file they are shown, each asked in turn, so that no list is built over files they may not see; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#f6556ab0": {
    "stage": "db.read",
@@ -10956,6 +11984,15 @@
    "why": "how many files a wall narrowed to files not shared holds: every file a share or an exclusion reaches is listed first: a debt, not a decision",
    "per": "library"
   },
+  "with:json_each#fe626ae8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 15664,
+    "80000": 53776
+   },
+   "why": "the People in the order 'rating': every person is read with their counts for one page of them, so by the people: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#fffededf": {
    "stage": "db.read",
    "steps": {
@@ -11004,6 +12041,19 @@
     "80000": 255056
    },
    "why": "the pairs on a page of Site cards, their usernames and labels included: by the pairs under those Sites: a debt, not a decision",
+   "per": "library"
+  },
+  "with:viewer_assets#dc6ca426": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1819904,
+    "80000": 6794688
+   },
+   "scans": [
+    "asset_tags",
+    "assets"
+   ],
+   "why": "the Sharing status column: the guests' lists stepped through beside the viewer's own, in one order; 26% fewer steps than the statement it takes the place of, by the files each is shown: a debt, not a decision",
    "per": "library"
   },
   "with:viewer_entity_counts#034c9667": {
