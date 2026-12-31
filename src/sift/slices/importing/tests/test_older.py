@@ -201,6 +201,15 @@ async def test_a_file_made_under_older_settings_is_left_for_a_press(rig: Rig) ->
     assert (await rig.runs())[IDENTIFY]["each"] == {"faces": 1}
 
 
+async def test_nothing_begins_where_every_file_was_made_once_or_no_switch_decides_the_task(
+    rig: Rig,
+) -> None:
+    (a,) = await rig.files("a")
+    rig.offer(Made("faces", {a}, family=Family.IDENTIFY), never_made=NO_FILE)
+    rig.offer(Made("previews", {a}), governed_by=None)
+    assert await rig.runs() == {}
+
+
 async def test_a_file_with_a_task_for_it_is_left_to_that_task(
     rig: Rig, context_for: ContextFor
 ) -> None:
