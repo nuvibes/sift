@@ -646,15 +646,21 @@
 		<!-- The state tabs, the strip every entity page and Organize draw (each a real address, so
 		     the tab showing survives a reload), then the search, which filters inside a tab. The Site
 		     and the order are on the bar across the top, as on every other wall. -->
-		<div class="narrowing">
-			<Tabs {tabs} current={queue.filter} label="Which downloads to show" />
-			<NarrowBox
-				class="find"
-				value={typed}
-				oninput={(event: Event) => searchFor((event.currentTarget as HTMLInputElement).value)}
-				placeholder="Search downloads"
-				label="Search downloads"
-			/>
+		<!-- On a phone the tabs take a second line once their counts are in: the strip keeps the
+		     height it last stood, so the list under it does not drop. -->
+		<div class="strip">
+			<HeldRoom what="downloads.narrowing" waiting={!queue.loaded && !queue.problem}>
+				<div class="narrowing">
+					<Tabs {tabs} current={queue.filter} label="Which downloads to show" />
+					<NarrowBox
+						class="find"
+						value={typed}
+						oninput={(event: Event) => searchFor((event.currentTarget as HTMLInputElement).value)}
+						placeholder="Search downloads"
+						label="Search downloads"
+					/>
+				</div>
+			</HeldRoom>
 		</div>
 	{/if}
 
@@ -818,6 +824,10 @@
 		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: var(--space-4);
+	}
+
+	/* The room around the strip is outside the box that keeps its height. */
+	.strip {
 		margin-block: var(--space-4) var(--space-3);
 	}
 

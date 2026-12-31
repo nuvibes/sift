@@ -92,6 +92,18 @@ describe('the list before it has answered', () => {
 		expect(waiting()).toBeNull();
 	});
 
+	it('keeps the tabs and the search as tall as they last stood while the list is read', () => {
+		// On a phone the tabs take a second line once their counts are in.
+		localStorage.setItem('sift.room.downloads.narrowing', `136,${window.innerWidth}`);
+		const real = api.get.bind(api);
+		vi.spyOn(api, 'get').mockImplementation(((path: string, options?: never) =>
+			path === '/downloads' ? new Promise(() => {}) : real(path as never, options)) as never);
+		open();
+		const strip = host!.querySelector<HTMLElement>('.narrowing');
+		expect(strip?.parentElement?.style.blockSize).toBe('136px');
+		localStorage.removeItem('sift.room.downloads.narrowing');
+	});
+
 	it('says only what went wrong when it could not be read', async () => {
 		const real = api.get.bind(api);
 		vi.spyOn(api, 'get').mockImplementation(((path: string, options?: never) =>
