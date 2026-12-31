@@ -246,7 +246,6 @@
   "kernel.access.repository.asset_positions select:assets": 1,
   "kernel.access.repository.asset_positions select:assets walks assets": 1,
   "kernel.access.repository.asset_positions select:viewer_assets": 2,
-  "kernel.access.repository.assets insert:asset_user_state": 1,
   "kernel.access.repository.assets select:asset_locations": 1,
   "kernel.access.repository.assets select:derivatives": 2,
   "kernel.access.repository.entities with:json_each": 61,

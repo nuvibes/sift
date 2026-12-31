@@ -4119,13 +4119,13 @@
     "80000": 240
    }
   },
-  "select:jobs#69b9aab7": {
+  "select:jobs#68f94a8c": {
    "stage": "db.read",
    "steps": {
     "20000": 400,
     "80000": 400
    },
-   "why": "the last runs of each task with what each said, as its record says"
+   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
   },
   "select:jobs#78d81ce7": {
    "stage": "db.read",
@@ -4188,6 +4188,14 @@
     "80000": 16
    },
    "why": "first asked by GET /api/faces/work-left: before, the walk did not"
+  },
+  "select:jobs#949e5694": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1232,
+    "80000": 1232
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
   },
   "select:jobs#993a252c": {
    "stage": "db.read",
@@ -4297,14 +4305,6 @@
    },
    "why": "scanning a folder: a page or a row at a time"
   },
-  "select:jobs#f0dcfea8": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1248,
-    "80000": 1248
-   },
-   "why": "The live tasks by the press that started them, now with the products each names, so a pass counts the work another pass's task does for it: the live rows only"
-  },
   "select:jobs#f305db4a": {
    "stage": "db.read",
    "steps": {
@@ -4347,14 +4347,6 @@
     "80000": 112
    },
    "why": "first asked by GET /api/faces/groups: before, the walk did not"
-  },
-  "select:json_each#4799f1be": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 144,
-    "80000": 144
-   },
-   "why": "A folder's walk held for quiet hours is not one about to be counted, and one nobody timed is. The live walks only, one row a library folder; the held types are a bound list of job types"
   },
   "select:json_each#495068dd": {
    "stage": "db.write",
@@ -4478,6 +4470,14 @@
     "80000": 160
    },
    "why": "the Resolution column for anybody but an admin, read from their own counts kept by band; flat with the library"
+  },
+  "select:json_each#cd542e26": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 144,
+    "80000": 144
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
   },
   "select:json_each#db24ae6d": {
    "stage": "db.read",
