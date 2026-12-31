@@ -17,6 +17,7 @@ const message = (more: Partial<Message> = {}): Message => ({
 	what: 'Bryn Calloway shared marram with you.',
 	pieces: [],
 	things: [],
+	listed: '',
 	actions: [],
 	...more
 });

@@ -123,9 +123,10 @@ const row = (label: string) =>
 
 /* The things the sheet last asked about. */
 const sharedAbout = () =>
-	(asked('POST', '/sharing/on').at(-1)?.body.things ?? []).map(
-		(one: { object_id: string }) => one.object_id
-	);
+	(
+		(asked('POST', '/sharing/on').at(-1)?.body as { things?: { object_id: string }[] } | undefined)
+			?.things ?? []
+	).map((one) => one.object_id);
 
 async function openMenuOn(id: string, holding: string) {
 	tile(id).dispatchEvent(

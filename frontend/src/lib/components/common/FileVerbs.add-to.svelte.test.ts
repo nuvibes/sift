@@ -42,7 +42,14 @@ vi.mock('$lib/api/client', () => ({
 	setCsrfToken: vi.fn()
 }));
 
-const WROTE = { changed: 3, skipped: 0, reason: null, reason_many: null, vault_locked: false };
+const WROTE = {
+	changed: 3,
+	decision_ids: [],
+	skipped: 0,
+	reason: null,
+	reason_many: null,
+	vault_locked: false
+};
 
 function file(id: string): Actionable {
 	return {
