@@ -455,7 +455,7 @@ describe('the Remote screen', () => {
 		expect(none.querySelector('.holding-back')?.closest('.empty')).not.toBeNull();
 		expect(none.textContent).not.toContain(COPY.empty);
 		expect(COPY.notOffering).toBe(
-			"A browser signed in on another device isn't offering its screens. In that browser, turn on Settings > Playback > Remote > Let your phone control this browser."
+			"You're signed in on another browser, but it doesn't allow Remote. In that browser, turn on Settings > Playback > Remote > Let your phone control this browser."
 		);
 		unmount(drawn!);
 		drawn = undefined;
@@ -591,7 +591,7 @@ describe('the Remote screen', () => {
 		expect(sent()).toEqual([['screen-wall', { action: 'theater.preset', value: 1 }]]);
 	});
 
-	it('says Something Hidden is playing, and asks for no name, for a file the phone keeps in Hidden', async () => {
+	it('says Something hidden is playing, and asks for no name, for a file the phone keeps in Hidden', async () => {
 		const root = await open(aScreen({ file: null, hidden: true }));
 
 		expect(root.querySelector('section h2, section h3')?.textContent?.trim()).toBe(COPY.hidden);
@@ -649,7 +649,7 @@ describe('the Remote screen', () => {
 	it('says in one line why a press was refused', async () => {
 		const { ApiError } = await import('$lib/api/client');
 		mocked.post.mockRejectedValue(
-			new ApiError(409, "That's already done.", "The screen can't use that control.")
+			new ApiError(409, 'That was already done.', "The screen can't use that control.")
 		);
 		const root = await open(aScreen());
 

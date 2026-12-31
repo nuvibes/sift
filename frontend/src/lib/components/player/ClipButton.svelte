@@ -26,7 +26,7 @@
 		portalTo = null
 	}: Props = $props();
 
-	const label = $derived(of === null ? (unclippable ?? 'Nothing is playing to clip') : unclippable);
+	const label = $derived(of === null ? (unclippable ?? 'Nothing is playing') : unclippable);
 </script>
 
 {#if of !== null && label === null}

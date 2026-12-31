@@ -59,7 +59,7 @@ it('says why the server refused its filters, not that nothing matches them', () 
 
 it('says a round it could reach nothing of is out of reach, not at its end', () => {
 	const drive =
-		"Sift can't reach the files this cell found. The files may have been moved, or their drive may not be connected.";
+		"Sift can't find this cell's files. They may have been moved, or their drive may not be connected.";
 	expect(says('stopped', true)).toBe(drive);
 	expect(says('nothing_here', true)).toBe(drive);
 	expect(says('stopped', false)).toBe('Stopped at the end.');

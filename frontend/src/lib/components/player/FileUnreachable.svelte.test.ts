@@ -35,7 +35,7 @@ it('names the file in the small panel, and the next file in its turn', async () 
 		((path: string) => new Promise((land) => answers.set(path, land))) as never
 	);
 	const props = await draw(true);
-	expect(said()).toContain("Sift can't reach this file.");
+	expect(said()).toContain("Sift can't find this file.");
 
 	props.id = 'a2';
 	await settle();
@@ -46,7 +46,7 @@ it('names the file in the small panel, and the next file in its turn', async () 
 	});
 	answers.get('/assets/a1')!({ original_filename: 'dune.mp4', concealed: false });
 	await settle();
-	expect(said()).toContain("Sift can't reach reed.mp4.");
+	expect(said()).toContain("Sift can't find reed.mp4.");
 });
 
 it('stops naming a file that is hidden while the panel stands', async () => {
@@ -56,7 +56,7 @@ it('stops naming a file that is hidden while the panel stands', async () => {
 
 	get.mockResolvedValue({ filename: null, original_filename: null, concealed: true });
 	libraryChanges.changed();
-	await vi.waitFor(() => expect(said()).toContain("Sift can't reach this file."));
+	await vi.waitFor(() => expect(said()).toContain("Sift can't find this file."));
 });
 
 it.each([
@@ -65,12 +65,12 @@ it.each([
 ])('says this file where the file %s', async (_why, answer) => {
 	vi.spyOn(api, 'get').mockImplementation(answer as never);
 	await draw(true);
-	expect(said()).toContain("Sift can't reach this file.");
+	expect(said()).toContain("Sift can't find this file.");
 });
 
 it("asks for no name on the file's own page, which has it", async () => {
 	const get = vi.spyOn(api, 'get');
 	await draw(false);
 	expect(get).not.toHaveBeenCalled();
-	expect(said()).toContain("Sift can't reach this file");
+	expect(said()).toContain("Sift can't find this file");
 });

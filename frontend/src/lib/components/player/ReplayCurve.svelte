@@ -7,7 +7,7 @@
 		showing?: boolean;
 	}
 
-	let { heat, label = 'What you have replayed most', showing = true }: Props = $props();
+	let { heat, label = 'The parts you replayed most', showing = true }: Props = $props();
 
 	const TALL = 100;
 

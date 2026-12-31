@@ -36,7 +36,7 @@
      steps through the run. -->
 <div class="concealed">
 	<Empty scope="block" icon="visibility_off">
-		This file is hidden. Unlock Hidden with your PIN to see the file.
+		This file is hidden. Unlock Hidden with your PIN to see it.
 	</Empty>
 </div>
 <PlayerBar

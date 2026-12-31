@@ -2,7 +2,7 @@
 	import { counted } from '$lib/entity/entity-counts';
 
 	/** The one sentence the wall says while nothing is chosen. */
-	export const START_WORDS = 'Choose what Theater plays.';
+	export const START_WORDS = 'Choose what to play in Theater.';
 
 	/** The selected files' start, counted; one Loop is named as what it is. */
 	export function selectedWords(count: number, loops = false): string {

@@ -18,7 +18,7 @@ type Forgotten = components['schemas']['LoopsForgotten'];
 /** The one Loop by its name, or by the file it was cut from, or how many. A loop saved as a file
  * is a file too, so the words say no file was touched. */
 export function forgottenWords({ changed, only }: Pick<Forgotten, 'changed' | 'only'>): ToastWords {
-	const kept = '. No file was deleted.';
+	const kept = ". This didn't delete any files.";
 	if (only?.name) return [`Deleted the Loop ${only.name}${kept}`];
 	if (only?.file_name)
 		return ['Deleted a Loop of ', thing('asset', only.asset_id, only.file_name), kept];

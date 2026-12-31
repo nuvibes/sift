@@ -378,14 +378,14 @@ describe('the drawer keeps one shape', () => {
 		expect(all).toHaveLength(13);
 		// Where the player's drawer keeps them, and through the same two controls. Nothing is
 		// playing in this cell, so Clip says so rather than going.
-		expect(all[0].getAttribute('aria-label')).toBe('Nothing is playing to clip');
+		expect(all[0].getAttribute('aria-label')).toBe('Nothing is playing');
 		expect(all[1].getAttribute('aria-label')).toBe('Screenshot');
 
 		const off = all.filter((one) => one.disabled).map((one) => one.getAttribute('aria-label'));
 		expect(off).toEqual([
-			'Nothing is playing to clip',
-			'Mark both ends of a loop to save it',
-			'This file has one size'
+			'Nothing is playing',
+			'Set the start and end of a loop to save it',
+			'This file only has one quality'
 		]);
 	});
 
@@ -400,12 +400,12 @@ describe('the drawer keeps one shape', () => {
 			one.getAttribute('aria-label')
 		);
 		expect(off).toEqual([
-			'This picture has no sound',
-			'Only a video can be clipped',
+			"A picture doesn't have sound",
+			'You can only clip videos',
 			"You can't loop a picture",
-			'A picture has no loop to save',
-			'Pictures and GIFs play at one size',
-			'This picture has no sound'
+			"You can't loop a picture",
+			'Pictures and GIFs only have one quality',
+			"A picture doesn't have sound"
 		]);
 	});
 
@@ -478,7 +478,7 @@ describe("the drawer's Clip", () => {
 
 		cell.playing = { id: 'p1', media_type: 'image' } as unknown as NonNullable<typeof cell.playing>;
 		flushSync();
-		expect((control('Only a video can be clipped') as HTMLButtonElement).disabled).toBe(true);
+		expect((control('You can only clip videos') as HTMLButtonElement).disabled).toBe(true);
 	});
 });
 

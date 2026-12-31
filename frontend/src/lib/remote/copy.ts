@@ -10,19 +10,19 @@ export const COPY = {
 	title: 'Remote',
 	emptyTitle: 'Nothing to control',
 	empty:
-		"Open a video or Theater in the Sift app, signed in as you, to control it from here. To control a browser tab, turn on Let your phone control this browser in that browser's Settings > Playback.",
+		"Open a video or Theater in the Sift app to control it from here. You need to sign in as the same User on both. To control a browser tab, turn on Let your phone control this browser in that browser's Settings > Playback.",
 	screens: 'Screens',
 	/* A browser tab holding a player or a wall back, because its own switch is off. */
 	notOffering:
-		"A browser signed in on another device isn't offering its screens. In that browser, turn on Settings > Playback > Remote > Let your phone control this browser.",
-	hidden: 'Something Hidden is playing',
+		"You're signed in on another browser, but it doesn't allow Remote. In that browser, turn on Settings > Playback > Remote > Let your phone control this browser.",
+	hidden: 'Something hidden is playing',
 	playing: 'Playing',
 	paused: 'Paused',
 	wall: 'Theater wall',
 	player: 'Player',
 	position: 'Position',
 	/* Why a wall's scrubber is dimmed under Every cell: one position cannot be every cell's. */
-	positionOfEvery: 'Choose one cell to move through, because cells have different lengths.',
+	positionOfEvery: 'Choose one cell to skip through, because each cell has a different length.',
 	volume: 'Volume',
 	previous: ACTS.previous,
 	next: ACTS.next,
@@ -58,10 +58,10 @@ export const COPY = {
 	timer: 'Play the next file after',
 	noTimer: 'No timer',
 	/* Why a control is dimmed; the first three are presses only the desk can make. */
-	fillAtTheDesk: 'Full screen needs a press on that screen',
-	screenshotAtTheDesk: 'Screenshots are taken on that screen',
+	fillAtTheDesk: 'You can only turn on full screen from that screen',
+	screenshotAtTheDesk: 'You can only take a screenshot from that screen',
 	statsAtTheDesk: 'Stats for nerds opens on that screen',
-	notHere: "This control doesn't work with what's playing"
+	notHere: "This control isn't available for what's playing"
 } as const;
 
 /** The A-B loop's one press, in the words the desk's button says for each of its three steps. */

@@ -57,7 +57,7 @@
 	const edged = $derived(aimed || hovered || (chosen && !quiet));
 
 	/** The waiting mark's words, on hover and to a screen reader alike, so the two cannot differ. */
-	const WAITS_WORDS = 'The new filter starts when this file ends';
+	const WAITS_WORDS = 'The new filter applies after this file ends';
 </script>
 
 <!-- The number, only while the cell is pointed at or aimed at, so the number keys can be learned

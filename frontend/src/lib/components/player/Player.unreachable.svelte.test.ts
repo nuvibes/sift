@@ -86,7 +86,7 @@ describe('a video Sift cannot reach', () => {
 		for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
 		flushSync();
 		const said = (host.textContent ?? '').replace(/\s+/g, ' ');
-		expect(said).toContain("Sift can't reach this file");
+		expect(said).toContain("Sift can't find this file");
 		expect(said).toContain('The file is still in your library');
 		expect(said).not.toContain('Not found.');
 	});
@@ -100,7 +100,7 @@ describe('a video recorded where it no longer is', () => {
 			scan_queued: true
 		} as never);
 		const said = await open();
-		expect(said).toContain("Sift can't reach this file");
+		expect(said).toContain("Sift can't find this file");
 		expect(said).toContain('Sift is about to scan its library folder');
 		expect(playback.attach).not.toHaveBeenCalled();
 	});
@@ -110,15 +110,15 @@ describe('a video recorded where it no longer is', () => {
 		try {
 			const away = { ...DIRECT, unreadable: 'away', scan_queued: false } as never;
 			vi.mocked(playback.planFor).mockResolvedValueOnce(away).mockResolvedValueOnce(away);
-			expect(await open()).toContain("Sift can't reach this file");
+			expect(await open()).toContain("Sift can't find this file");
 			await vi.advanceTimersByTimeAsync(ASKED_AGAIN_MS);
 			flushSync();
-			expect(host?.textContent).toContain("Sift can't reach this file");
+			expect(host?.textContent).toContain("Sift can't find this file");
 
 			vi.mocked(playback.planFor).mockResolvedValueOnce({ ...DIRECT, unreadable: null } as never);
 			await vi.advanceTimersByTimeAsync(ASKED_AGAIN_MS);
 			flushSync();
-			expect(host?.textContent).not.toContain("Sift can't reach this file");
+			expect(host?.textContent).not.toContain("Sift can't find this file");
 			expect(playback.attach).toHaveBeenCalledOnce();
 
 			const asked = vi.mocked(playback.planFor).mock.calls.length;
@@ -141,12 +141,12 @@ describe('a video recorded where it no longer is', () => {
 		const failed = vi.mocked(playback.attach).mock.calls[0]?.[2];
 		expect(failed, 'the direct plan was never attached').toBeTypeOf('function');
 
-		failed?.("Your browser tried to play this file and couldn't.");
+		failed?.("Your browser couldn't play this file.");
 		for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
 		flushSync();
 
 		const said = (host?.textContent ?? '').replace(/\s+/g, ' ');
-		expect(said).toContain("Sift can't reach this file");
+		expect(said).toContain("Sift can't find this file");
 		expect(said).not.toContain('could play this file');
 		expect(said).not.toContain('A scan of its library folder');
 		expect(playback.attach, 'a file nobody can read was converted').toHaveBeenCalledTimes(1);

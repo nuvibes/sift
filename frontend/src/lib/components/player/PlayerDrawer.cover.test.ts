@@ -170,9 +170,9 @@ it('does what each press says', () => {
 
 describe('a control that cannot act', () => {
 	it.each([
-		[{ choosable: false }, 'This file has one size'],
+		[{ choosable: false }, 'This file only has one quality'],
 		[{ canOpen: false }, "You can't open a random file from here"],
-		[{ savable: false }, 'Mark both ends of a loop to save it'],
+		[{ savable: false }, 'Set the start and end of a loop to save it'],
 		[{ savable: false, saving: true }, 'Saving the Loop']
 	])('stays in its place and says why, given %o', (over, why) => {
 		draw(over);

@@ -81,10 +81,14 @@
 	}: Props = $props();
 
 	/* A control that cannot act says why on its label, in a Theater cell's words. */
-	const qualityLabel = $derived(choosable ? ACTS.quality : 'This file has one size');
+	const qualityLabel = $derived(choosable ? ACTS.quality : 'This file only has one quality');
 	const randomLabel = $derived(canOpen ? ACTS.randomize : "You can't open a random file from here");
 	const saveLabel = $derived(
-		savable ? ACTS.saveLoop : saving ? 'Saving the Loop' : 'Mark both ends of a loop to save it'
+		savable
+			? ACTS.saveLoop
+			: saving
+				? 'Saving the Loop'
+				: 'Set the start and end of a loop to save it'
 	);
 </script>
 

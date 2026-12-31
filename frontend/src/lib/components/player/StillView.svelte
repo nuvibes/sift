@@ -533,9 +533,8 @@
 {#if undrawable}
 	<!-- Undrawable here and no copy: a fact about the browser, never a missing file. -->
 	<div class="gone">
-		<Empty scope="page" icon="hide_image" title="This browser can't show this kind of picture">
-			Nothing is wrong with the file. Press Save to device to get the original, then open it in an
-			app that can show it.
+		<Empty scope="page" icon="hide_image" title="Your browser doesn't support this picture format">
+			Click Save to device to download the original, then open it in an app that supports it.
 		</Empty>
 	</div>
 {:else if unreachable}
@@ -661,7 +660,7 @@
 		stage={frame?.element ?? null}
 		portalTo={frame?.isFullscreen ? frame.element : null}
 	/>
-	<Hint heading={ACTS.quality} sentence="A picture has one size." placement="top">
+	<Hint heading={ACTS.quality} sentence="A picture only has one quality." placement="top">
 		<Button tone="ghost" icon="video_settings" aria-label="A picture has one size" disabled />
 	</Hint>
 	<Hint
@@ -685,7 +684,7 @@
 	<Hint heading="Set the loop start" sentence="You can't loop a picture." placement="top">
 		<Button tone="ghost" icon="all_inclusive" aria-label="You can't loop a picture" disabled />
 	</Hint>
-	<Hint heading={ACTS.saveLoop} sentence="A picture has no loop to save." placement="top">
+	<Hint heading={ACTS.saveLoop} sentence="You can't loop a picture." placement="top">
 		<Button tone="ghost" icon="bookmark_add" aria-label="A picture has no loop to save" disabled />
 	</Hint>
 	<Tooltip label={ACTS.stats} placement="top">
@@ -701,8 +700,8 @@
 
 {#snippet pictureTrailing()}
 	<Separator vertical />
-	<Hint heading={ACTS.audioPlayer} sentence="This picture has no sound.">
-		<Button tone="ghost" icon="cadence" aria-label="This picture has no sound" disabled />
+	<Hint heading={ACTS.audioPlayer} sentence="A picture doesn't have sound.">
+		<Button tone="ghost" icon="cadence" aria-label="A picture doesn't have sound" disabled />
 	</Hint>
 	<Tooltip label={ACTS.miniPlayer} shortcut={keyOf('miniPlayer', 'picture')}>
 		<Button tone="ghost" icon="picture_in_picture" aria-label={ACTS.miniPlayer} onclick={toMini} />

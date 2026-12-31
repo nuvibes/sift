@@ -56,7 +56,7 @@ describe('a screenshot', () => {
 		await deliver(PICTURE, 'screenshot-a.png');
 		expect(mocks.show.mock.calls).toEqual([
 			['The disk is full.', { tone: 'error', failure: expect.anything() }],
-			["The screenshot couldn't be saved", { tone: 'error', failure: expect.anything() }]
+			["Sift couldn't save the screenshot", { tone: 'error', failure: expect.anything() }]
 		]);
 		expect(mocks.copy).not.toHaveBeenCalled();
 	});

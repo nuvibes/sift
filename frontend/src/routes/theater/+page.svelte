@@ -86,8 +86,7 @@
 	const roomy = $derived(!phoneWidth.yes);
 
 	/** Why a phone gets no wall, under the title every such refusal wears. */
-	const PHONE_REFUSAL =
-		"Several videos side by side don't fit on a screen this size. Open Theater on a computer or a tablet.";
+	const PHONE_REFUSAL = "Theater doesn't fit on this screen. Open it on a computer or tablet.";
 	/** Whether the vault was open last time this looked, so a relock can be told from an unlock. */
 	let wasUnlocked = vault.unlocked;
 
@@ -244,9 +243,9 @@
 		try {
 			const kept = await presets.byId(id);
 			if (kept) wall.adopt(kept);
-			else toasts.show('That Saved Layout no longer exists', { tone: 'error' });
+			else toasts.show("That Saved Layout doesn't exist anymore", { tone: 'error' });
 		} catch (error) {
-			toasts.show("Your Saved Layouts couldn't be loaded", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't load your Saved Layouts", { tone: 'error', failure: error });
 		}
 	}
 
@@ -731,9 +730,7 @@
 			{#if mini.wall}
 				<!-- It is in the corner. Said, rather than drawn as an empty screen: a wall that is
 				     somewhere else looks exactly like one that failed to load. -->
-				<p class="narrow">
-					Theater is playing in the corner panel. Close the panel to bring the wall back here.
-				</p>
+				<p class="narrow">Theater is playing in the mini player. Close it to watch here again.</p>
 			{:else}
 				<TheaterWall {wall} onfullscreen={fullscreen} {echoes} />
 			{/if}

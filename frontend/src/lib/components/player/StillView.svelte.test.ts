@@ -204,7 +204,7 @@ describe('the control', () => {
 		// is dimmed rather than taken away.
 		render();
 
-		const mute = host.querySelector('[aria-label="This file has no sound"]') as HTMLElement;
+		const mute = host.querySelector('[aria-label="This file doesn\'t have sound"]') as HTMLElement;
 		expect((mute.closest('button') as HTMLButtonElement).disabled).toBe(true);
 	});
 
@@ -924,7 +924,7 @@ describe('a picture this browser cannot draw', () => {
 
 		expect(asked).toEqual(['HEAD /api/assets/asset-7/stream']);
 		expect(host.querySelector('img')?.getAttribute('src')).toBe('/api/assets/asset-7/rendition');
-		expect(host.textContent).not.toContain("Sift can't reach this file");
+		expect(host.textContent).not.toContain("Sift can't find this file");
 	});
 
 	it('says the browser cannot show it when there is no copy either, never that it is gone', async () => {
@@ -935,9 +935,11 @@ describe('a picture this browser cannot draw', () => {
 		host.querySelector('img')?.dispatchEvent(new Event('error'));
 		flushSync();
 
-		expect(host.textContent).toContain("This browser can't show this kind of picture");
-		expect(host.textContent).toContain('Press Save to device to get the original');
-		expect(host.textContent).not.toContain("Sift can't reach this file");
+		expect(host.textContent).toContain("Your browser doesn't support this picture format");
+		expect(host.textContent).toContain(
+			'Click Save to device to download the original, then open it in an app that supports it'
+		);
+		expect(host.textContent).not.toContain("Sift can't find this file");
 		expect(host.querySelector('img')).toBeNull();
 	});
 
@@ -1006,8 +1008,8 @@ describe('a picture this browser cannot draw', () => {
 
 			await failsToDraw();
 
-			expect(host.textContent).toContain("This browser can't show this kind of picture");
-			expect(host.textContent).not.toContain("Sift can't reach this file");
+			expect(host.textContent).toContain("Your browser doesn't support this picture format");
+			expect(host.textContent).not.toContain("Sift can't find this file");
 		});
 	});
 
@@ -1031,8 +1033,8 @@ describe('a picture this browser cannot draw', () => {
 
 		await failsToDraw();
 
-		expect(host.textContent).toContain("Sift can't reach this file");
-		expect(host.textContent).not.toContain("This browser can't show this kind of picture");
+		expect(host.textContent).toContain("Sift can't find this file");
+		expect(host.textContent).not.toContain("Your browser doesn't support this picture format");
 	});
 });
 
@@ -1080,7 +1082,7 @@ describe('a picture on a phone', () => {
 		expect(names(wide)).toEqual(
 			expect.arrayContaining([
 				'More controls',
-				'This picture has no sound',
+				"A picture doesn't have sound",
 				'Open mini player',
 				'Full screen'
 			])

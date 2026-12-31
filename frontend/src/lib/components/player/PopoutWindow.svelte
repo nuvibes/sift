@@ -244,7 +244,7 @@
 	{#if held && concealed}
 		<div class="veiled">
 			<Empty scope="block" icon="visibility_off">
-				This file is hidden. Unlock Hidden with your PIN to see the file.
+				This file is hidden. Unlock Hidden with your PIN to see it.
 			</Empty>
 		</div>
 	{:else if held && showsPicture}

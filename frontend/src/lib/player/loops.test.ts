@@ -48,9 +48,11 @@ describe('what the verb says', () => {
 	});
 
 	it('says afterwards that no file went, because a loop IS a file', () => {
-		expect(forgottenWords({ changed: 1, only: null })).toBe('Deleted a Loop. No file was deleted.');
+		expect(forgottenWords({ changed: 1, only: null })).toBe(
+			"Deleted a Loop. This didn't delete any files."
+		);
 		expect(forgottenWords({ changed: 3, only: null })).toBe(
-			'Deleted 3 Loops. No file was deleted.'
+			"Deleted 3 Loops. This didn't delete any files."
 		);
 	});
 
@@ -58,12 +60,12 @@ describe('what the verb says', () => {
 		const only = { name: 'the splash', asset_id: 'a1', file_name: 'a.mp4' };
 		// The Loop is gone, so its name opens nothing.
 		expect(forgottenWords({ changed: 1, only })).toEqual([
-			'Deleted the Loop the splash. No file was deleted.'
+			"Deleted the Loop the splash. This didn't delete any files."
 		]);
 		expect(forgottenWords({ changed: 1, only: { ...only, name: null } })).toEqual([
 			'Deleted a Loop of ',
 			{ text: 'a.mp4', kind: 'asset', id: 'a1' },
-			'. No file was deleted.'
+			". This didn't delete any files."
 		]);
 	});
 });
@@ -88,7 +90,7 @@ describe('forgetting a selection', () => {
 		await forgetLoops(['a', 'b'], gone);
 
 		expect(gone.mock.calls.map((call) => call[0])).toEqual(['a', 'b']);
-		expect(shown).toHaveBeenCalledWith('Deleted 2 Loops. No file was deleted.', {
+		expect(shown).toHaveBeenCalledWith("Deleted 2 Loops. This didn't delete any files.", {
 			tone: 'success'
 		});
 	});

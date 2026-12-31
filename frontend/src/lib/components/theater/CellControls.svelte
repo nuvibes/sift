@@ -80,7 +80,7 @@
 	/* A picture has no playhead and no sound: those controls dim rather than vanish. */
 	const still = $derived(cell.playing !== null && cell.playing.media_type !== 'video');
 	/* The player's own sentences for a picture (`StillView`). */
-	const NO_SOUND = 'This picture has no sound';
+	const NO_SOUND = "A picture doesn't have sound";
 	const timed = $derived(cell.playing !== null && cell.playing.media_type === 'video');
 
 	/* Over plain http a GIF is an `<img>` a hold cannot stop, so the held cells say so. */
@@ -136,8 +136,8 @@
 			: saving
 				? 'Saving the Loop'
 				: still
-					? 'A picture has no loop to save'
-					: 'Mark both ends of a loop to save it'
+					? "You can't loop a picture"
+					: 'Set the start and end of a loop to save it'
 	);
 
 	async function saveLoop() {
@@ -164,8 +164,8 @@
 		choosable
 			? ACTS.quality
 			: still
-				? 'Pictures and GIFs play at one size'
-				: 'This file has one size'
+				? 'Pictures and GIFs only have one quality'
+				: 'This file only has one quality'
 	);
 
 	function pickQuality(quality: Quality) {
@@ -253,7 +253,7 @@
 	<ClipButton
 		of={cell.playing?.id ?? null}
 		playhead={() => position}
-		unclippable={still ? 'Only a video can be clipped' : null}
+		unclippable={still ? 'You can only clip videos' : null}
 		portalTo={stage.whatFillsTheWindow}
 	/>
 	<ScreenshotButton

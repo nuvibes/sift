@@ -161,7 +161,7 @@ describe('what the Theater tour points at', () => {
 
 	it("says a cell menu's own words, and no count of cells", () => {
 		const said = steps.map((step) => step.sentence).join(' ');
-		expect(said).toContain('Hear only this cell');
+		expect(said).toContain('right-click a cell for more options');
 		expect(said).not.toMatch(/\d to \d/);
 	});
 });

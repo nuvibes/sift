@@ -65,22 +65,18 @@ describe('keeping the last seconds', () => {
 	it('says why it was refused, and asks nothing before anything has played', async () => {
 		mocks.clip.mockResolvedValue({
 			made: false,
-			because: "There's nothing between the start and the end to save."
+			because: 'Move the start and end further apart.'
 		});
 		await keepTheLast('f1', 42.5, 10);
-		expect(mocks.show).toHaveBeenLastCalledWith(
-			"There's nothing between the start and the end to save.",
-			{ tone: 'error' }
-		);
+		expect(mocks.show).toHaveBeenLastCalledWith('Move the start and end further apart.', {
+			tone: 'error'
+		});
 
 		await keepTheLast('f1', 0, 10);
 		expect(mocks.clip).toHaveBeenCalledTimes(1);
-		expect(mocks.show).toHaveBeenLastCalledWith(
-			"Nothing has played yet, so there's nothing to clip",
-			{
-				tone: 'error'
-			}
-		);
+		expect(mocks.show).toHaveBeenLastCalledWith('Play something first to clip it', {
+			tone: 'error'
+		});
 	});
 });
 
@@ -138,7 +134,7 @@ describe('a frame', () => {
 		});
 
 		expect(mocks.show.mock.calls).toEqual(
-			Array(4).fill(["The screenshot couldn't be taken", { tone: 'error' }])
+			Array(4).fill(["Sift couldn't take the screenshot", { tone: 'error' }])
 		);
 		expect(mocks.copy).not.toHaveBeenCalled();
 	});
@@ -178,7 +174,7 @@ describe('a screenshot on its way into the library', () => {
 		rows = [{ state: 'canceled', error: null }];
 		await deliver(PICTURE, 'a.png');
 		await vi.advanceTimersByTimeAsync(0);
-		expect(said()[1]).toBe("The screenshot couldn't be saved");
+		expect(said()[1]).toBe("Sift couldn't save the screenshot");
 	});
 
 	it('says what the import noted when it took no new file', async () => {

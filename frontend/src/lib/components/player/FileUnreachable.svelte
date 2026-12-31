@@ -43,14 +43,14 @@
 
 {#if compact}
 	<div class="small">
-		<Empty scope="block" icon="unknown_document">Sift can't reach {name ?? 'this file'}.</Empty>
+		<Empty scope="block" icon="unknown_document">Sift can't find {name ?? 'this file'}.</Empty>
 	</div>
 {:else}
-	<Empty scope="page" icon="unknown_document" title="Sift can't reach this file">
-		The file is still in your library, but it isn't where Sift last saw it. {#if scanQueued}
+	<Empty scope="page" icon="unknown_document" title="Sift can't find this file">
+		The file is still in your library, but it isn't in its folder. {#if scanQueued}
 			Sift is about to scan its library folder, which finds the file if you moved it.
 		{:else}
-			Connect its drive, or scan its library folder if you moved the file.
+			Connect the file's drive, or scan its library folder if you moved it.
 		{/if}
 	</Empty>
 {/if}

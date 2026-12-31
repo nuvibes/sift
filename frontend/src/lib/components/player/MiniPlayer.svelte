@@ -54,7 +54,7 @@
 	import { ACTS, keyOf } from '$lib/player/acts';
 
 	const KEEP_ON_TOP =
-		'Keep watching while you use other apps, in a window that stays on top of them.';
+		'Keep watching while you use other apps. The player stays on top of your other windows.';
 
 	/** What the panel is showing. Null the rest of the time, and then nothing is drawn. */
 	const asset = $derived(mini.asset);
@@ -572,7 +572,7 @@
 				     panel. -->
 				<div class="veiled">
 					<Empty scope="block" icon="visibility_off">
-						This file is hidden. Unlock Hidden with your PIN to see the file.
+						This file is hidden. Unlock Hidden with your PIN to see it.
 					</Empty>
 				</div>
 			{:else if asset && showsPicture}

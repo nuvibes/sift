@@ -40,7 +40,7 @@ export async function keepTheLast(
 ): Promise<void> {
 	const stretch = lastStretch(playheadSeconds, seconds);
 	if (stretch === null) {
-		toasts.show("Nothing has played yet, so there's nothing to clip", { tone: 'error' });
+		toasts.show('Play something first to clip it', { tone: 'error' });
 		return;
 	}
 	const cut = await clipTheStretch(of, stretch.startMs, stretch.durationMs);
@@ -132,7 +132,7 @@ async function asked(): Promise<{ action: ShotAction; folder: string }> {
 }
 
 const SAVED = 'Screenshot saved to your library';
-const NOT_COPIED = "The screenshot couldn't be copied";
+const NOT_COPIED = "Sift couldn't copy the screenshot";
 
 /** What the toast says once a saved screenshot is in the library, and how. */
 interface Saying {
@@ -168,7 +168,7 @@ async function sayWhereItLanded(jobId: string, name: string, saying: Saying): Pr
 			});
 			const row = page.jobs.find((one) => one.id === jobId);
 			if (row && (row.state === 'failed' || row.state === 'canceled')) {
-				toasts.show(row.error ?? "The screenshot couldn't be saved", { tone: 'error' });
+				toasts.show(row.error ?? "Sift couldn't save the screenshot", { tone: 'error' });
 				return;
 			}
 			if (row?.state === 'done' && row.note) {
@@ -221,7 +221,7 @@ async function saveToLibrary(
 		toasts.show(
 			failure instanceof ApiError && failure.detail
 				? failure.detail
-				: "The screenshot couldn't be saved",
+				: "Sift couldn't save the screenshot",
 			{ tone: 'error', failure }
 		);
 		return true;
@@ -250,7 +250,7 @@ export async function deliver(
 	}
 	if (!bridge.canWriteClipboard()) {
 		download(picture, name);
-		toasts.show(`This browser can't copy pictures here, so ${name} was downloaded`);
+		toasts.show(`Your browser can't copy pictures here, so Sift downloaded ${name}`);
 		return;
 	}
 	// The app never drops the picture: an admin's goes into the library, anyone else's downloads.
@@ -284,7 +284,7 @@ export async function takeShot(
 ): Promise<void> {
 	const taken = await pictureOf(shot, video ?? still, stage);
 	if (taken === null) {
-		toasts.show("The screenshot couldn't be taken", { tone: 'error' });
+		toasts.show("Sift couldn't take the screenshot", { tone: 'error' });
 		return;
 	}
 	shutter(shutterArea(shot, video ?? still, stage));

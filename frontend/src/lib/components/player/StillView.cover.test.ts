@@ -123,7 +123,7 @@ describe('Randomize on a picture', () => {
 
 describe('Randomize under the pointer', () => {
 	it.each([
-		{ onopen: () => {}, label: 'Randomize', says: 'Open a random file from your whole library.' },
+		{ onopen: () => {}, label: 'Randomize', says: 'Open a random file from your library.' },
 		{
 			onopen: undefined,
 			label: "You can't open a random file from here",
@@ -206,7 +206,7 @@ describe('a GIF Sift draws itself', () => {
 		drives.last?.onfail?.();
 		flushSync();
 
-		expect(host.textContent).toContain("Sift can't reach this file");
+		expect(host.textContent).toContain("Sift can't find this file");
 		expect(host.querySelector('canvas')).toBeNull();
 	});
 });
@@ -216,7 +216,7 @@ describe('a file that could not be read', () => {
 		for (const ok of oks)
 			fetchInSession.mockResolvedValueOnce(new Response(null, { status: ok ? 200 : 404 }));
 	};
-	const reached = () => !host.textContent?.includes("Sift can't reach this file");
+	const reached = () => !host.textContent?.includes("Sift can't find this file");
 
 	it.each([
 		['is drawn again once its drive is back', [false, false, true], [false, true]],
@@ -255,9 +255,9 @@ describe('a picture this browser cannot draw', () => {
 
 		await vi.waitFor(() => {
 			flushSync();
-			expect(host.textContent).toContain("Sift can't reach this file");
+			expect(host.textContent).toContain("Sift can't find this file");
 		});
-		expect(host.textContent).not.toContain("This browser can't show this kind of picture");
+		expect(host.textContent).not.toContain("Your browser doesn't support this picture format");
 	});
 });
 

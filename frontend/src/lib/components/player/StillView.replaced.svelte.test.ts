@@ -79,7 +79,7 @@ it('draws the next GIF when the one before was still decoding a frame', async ()
 	flushSync();
 	await settled();
 	await vi.waitFor(() => expect(Decoder.all).toHaveLength(2));
-	expect(host.textContent).not.toContain("Sift can't reach this file");
+	expect(host.textContent).not.toContain("Sift can't find this file");
 	expect(host.querySelector('canvas'), 'the next GIF is drawn').not.toBeNull();
 });
 
@@ -100,7 +100,7 @@ it.each([
 
 	late();
 	await settled();
-	expect(host.textContent).not.toContain("Sift can't reach this file");
+	expect(host.textContent).not.toContain("Sift can't find this file");
 	expect(host.querySelector('canvas')).not.toBeNull();
 	expect(sized, "the size of a file that isn't this one").not.toHaveBeenCalled();
 });
@@ -109,5 +109,5 @@ it('still says so when the GIF on screen is the one that fails', async () => {
 	files.set('/api/assets/one/stream', () => Promise.reject(new Error('gone')));
 	draw('one', () => {});
 	await settled();
-	expect(host.textContent).toContain("Sift can't reach one.gif");
+	expect(host.textContent).toContain("Sift can't find one.gif");
 });

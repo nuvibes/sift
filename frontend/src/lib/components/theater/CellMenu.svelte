@@ -115,9 +115,9 @@
 	}
 
 	async function copyFilename(name: string): Promise<void> {
-		if (await copyText(name)) toasts.show('File name copied', { tone: 'success' });
+		if (await copyText(name)) toasts.show('Filename copied', { tone: 'success' });
 		// Nothing landed, and silence would read as it having worked.
-		else toasts.show("Sift couldn't copy the file name", { tone: 'error' });
+		else toasts.show("Sift couldn't copy the filename", { tone: 'error' });
 	}
 </script>
 
@@ -126,7 +126,7 @@
 	<ContextMenuItem
 		label={ACTS.randomize}
 		icon="casino"
-		note="The next file at random"
+		note="Choose a random file"
 		onselect={() => void cell.somethingElse()}
 	/>
 	<ContextMenuItem label="Hear only this cell" icon="hearing" onselect={() => wall.solo(index)} />
@@ -273,7 +273,7 @@
 					<VerbMenuItems verbs={[addTo]} ids={on} subjectId={playing.id} />
 				{/if}
 				<ContextMenuItem
-					label="Copy file name"
+					label="Copy filename"
 					icon="content_copy"
 					disabled={filename === ''}
 					why={filename === '' ? GREYED.noFilename : ''}

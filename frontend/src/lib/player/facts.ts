@@ -64,7 +64,7 @@ export function playingAs(route: string | null | undefined, copy?: string | null
 	if (route === 'direct') return 'Direct play';
 	if (route === 'remux') return copy === 'repaired' ? 'Remuxing (repaired)' : 'Remuxing';
 	if (route === 'transcode') return 'Transcoding';
-	if (route === 'unread') return 'Not read yet';
+	if (route === 'unread') return 'Not processed yet';
 	return 'Not yet';
 }
 
@@ -98,14 +98,14 @@ function repairWords(state: string | null | undefined): string {
 	if (state === 'repaired') return REPAIRED_WORDS;
 	if (state === 'pending') {
 		return (
-			'Skipping through this file may be jerky until Sift finishes a copy that skips smoothly. ' +
-			"The copy has the same picture and sound, and the original file doesn't change."
+			'This video may stutter when you skip through it until Sift finishes creating an optimized copy. ' +
+			"The copy has the same quality, and the original file doesn't change."
 		);
 	}
 	/* The one where something is wrong for the reader; a wall has no link, so it stands alone. */
 	if (state === 'off') {
 		return (
-			'Skipping through this file may be jerky. To have Sift keep a copy that skips smoothly, ' +
+			'This video may stutter when you skip through it. To let Sift create an optimized copy, ' +
 			'turn on Repair videos that stutter when skipping.'
 		);
 	}
@@ -114,7 +114,7 @@ function repairWords(state: string | null | undefined): string {
 
 /** The server's `_COPY_REASON`, held once so a test can hold the two together. */
 export const REPAIRED_WORDS =
-	'This is a repackaged copy that skips smoothly, with the same picture and sound. ' +
+	'This is an optimized copy that plays smoothly when you skip. The quality is the same. ' +
 	"The original file doesn't change.";
 
 /**
@@ -135,13 +135,13 @@ export function noticeLabel(
 	plan: { route: string } | null | undefined,
 	repair: string | null | undefined
 ): string {
-	if (plan && plan.route === 'transcode') return 'Why this file is being converted';
+	if (plan && plan.route === 'transcode') return 'Why Sift is transcoding this file';
 	if (plan && plan.route === 'remux') return 'Why this file is playing from a copy';
 	return repairLabel(repair);
 }
 
 function repairLabel(state: string | null | undefined): string {
 	return state === 'off'
-		? 'Why skipping through this file is jerky'
+		? 'Why this file stutters when you skip'
 		: 'Why this file is playing from a copy';
 }

@@ -215,7 +215,7 @@ describe('a clip in the panel', () => {
 		};
 		await show({ id: 'asset-1', mediaType: 'video' });
 
-		expect(button('Why this file is being converted')).not.toBeNull();
+		expect(button('Why Sift is transcoding this file')).not.toBeNull();
 		expect(host.textContent).toContain('converting the file as you watch');
 	});
 
@@ -224,7 +224,7 @@ describe('a clip in the panel', () => {
 		served.plan = { ...served.plan, unreadable: 'gone' };
 		await show({ id: 'asset-1', mediaType: 'video' });
 
-		expect(host.textContent).toContain("Sift can't reach this file");
+		expect(host.textContent).toContain("Sift can't find this file");
 		expect(button('Play')).toBeNull();
 		expect(host.querySelector('.timeline')).toBeNull();
 		expect(host.querySelector('.what')?.textContent).toBe('Not playing');
@@ -238,7 +238,7 @@ describe('a clip in the panel', () => {
 	it('draws no mark on a file that plays as it is', async () => {
 		await show({ id: 'asset-1', mediaType: 'video' });
 
-		expect(button('Why this file is being converted')).toBeNull();
+		expect(button('Why Sift is transcoding this file')).toBeNull();
 	});
 });
 
@@ -719,7 +719,7 @@ describe('stepping onto a file that is hidden', () => {
 		await stepToHidden();
 
 		expect(host.textContent).toContain(
-			'This file is hidden. Unlock Hidden with your PIN to see the file.'
+			'This file is hidden. Unlock Hidden with your PIN to see it.'
 		);
 		expect(host.querySelector('img')).toBeNull();
 		expect(host.querySelector('video')).toBeNull();

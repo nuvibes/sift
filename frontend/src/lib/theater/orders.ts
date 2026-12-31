@@ -42,7 +42,7 @@ export function orderPressed(next: string): string {
 }
 
 /** Its own sentence: on a wall of files there is plainly something to order. */
-export const NO_CELL_TO_ORDER = 'Choose a cell to order what it shows';
+export const NO_CELL_TO_ORDER = 'Choose a cell to change its order';
 
 /** What `Cell` does to be ordered, so a press can be checked without a wall behind it. */
 export interface Orderable {

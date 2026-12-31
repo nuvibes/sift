@@ -137,7 +137,7 @@ test('a file recorded where it no longer is says so, and names the scan that wil
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
 
-	await expect(page.getByText("Sift can't reach this file")).toBeVisible();
+	await expect(page.getByText("Sift can't find this file")).toBeVisible();
 	await expect(page.getByText('Sift is about to scan its library folder')).toBeVisible();
 	expect(segments, 'a file nobody can read was fetched or converted').toEqual([]);
 });
@@ -167,7 +167,7 @@ test('a stream that answers 404 is never blamed on the codec or converted', asyn
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
 
-	await expect(page.getByText("Sift can't reach this file")).toBeVisible();
+	await expect(page.getByText("Sift can't find this file")).toBeVisible();
 	expect(asked).toBe(2);
 	await expect(page.getByText('converting the file')).toHaveCount(0);
 	await expect(page.getByText('could play this file')).toHaveCount(0);
@@ -213,7 +213,7 @@ test('the player says when a file is being converted', async ({ page }) => {
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
 
-	await page.getByRole('button', { name: 'Why this file is being converted' }).hover();
+	await page.getByRole('button', { name: 'Why Sift is transcoding this file' }).hover();
 	await expect(page.getByText('Sift is reducing it to 1080p')).toBeVisible();
 });
 
@@ -910,14 +910,14 @@ test('at its smallest, a sentence in the mini player stands clear of every contr
 	const onward = panel.getByRole('button', { name: 'Next' });
 	await panel.hover();
 	await onward.click();
-	await expect(panel.getByText("Sift can't reach this file.")).toBeVisible();
+	await expect(panel.getByText("Sift can't find this file.")).toBeVisible();
 	await expect(panel.getByText('Not playing')).toBeVisible();
-	const moved = await under("Sift can't reach this file.");
+	const moved = await under("Sift can't find this file.");
 	expect(moved.lines).toBeGreaterThan(0);
 	expect(moved.under).toEqual([]);
 
 	await onward.click();
-	const hidden = 'This file is hidden. Unlock Hidden with your PIN to see the file.';
+	const hidden = 'This file is hidden. Unlock Hidden with your PIN to see it.';
 	await expect(panel.getByText(hidden)).toBeVisible();
 	const shut = await under(hidden);
 	expect(shut.lines).toBeGreaterThan(1);

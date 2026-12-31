@@ -64,13 +64,13 @@
 			{#if cell.state === 'loading' || cell.state === 'empty'}
 				Finding something to play&hellip;
 			{:else if cell.state === 'waiting'}
-				Waiting to convert this file. Sift converts one file at a time.
+				Waiting to transcode this file. Sift transcodes one file at a time.
 			{:else if cell.state === 'failed' && cell.unreachable}
 				<!-- The mark a tile wears for a file out of reach, in the tile's words. -->
 				<span class="out-of-reach"><Icon name="unknown_document" size={16} />{GONE_SAYS}</span>
 			{:else if cell.unreachable}
-				Sift can't reach the files this cell found. The files may have been moved, or their drive
-				may not be connected.
+				Sift can't find this cell's files. They may have been moved, or their drive may not be
+				connected.
 			{:else if cell.state === 'stopped'}
 				Stopped at the end.
 			{:else if cell.state === 'nothing_here' && !cell.source.trim()}

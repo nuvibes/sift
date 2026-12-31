@@ -104,7 +104,7 @@ describe('a marked stretch', () => {
 	it('is marked start then end, and saved as a Loop to the millisecond', async () => {
 		mocks.clip.mockResolvedValue({ made: true });
 		const { cell } = draw();
-		expect(control('Mark both ends of a loop to save it').disabled).toBe(true);
+		expect(control('Set the start and end of a loop to save it').disabled).toBe(true);
 		press('Set the loop start');
 		expect(cell.loop.a).toBe(12);
 		cell.loop.moveTo('b', 14.5);

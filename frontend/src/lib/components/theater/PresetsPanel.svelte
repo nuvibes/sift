@@ -43,7 +43,7 @@
 			try {
 				await presets.ensure();
 			} catch (error) {
-				toasts.show("Your Saved Layouts couldn't be loaded", { tone: 'error', failure: error });
+				toasts.show("Sift couldn't load your Saved Layouts", { tone: 'error', failure: error });
 			}
 		})();
 	});
@@ -70,7 +70,7 @@
 			renaming = null;
 		} catch (failure) {
 			if (failure instanceof NameTaken) toasts.show(failure.message, { tone: 'error', failure });
-			else toasts.show("That Saved Layout couldn't be renamed", { tone: 'error', failure });
+			else toasts.show("Sift couldn't rename that Saved Layout", { tone: 'error', failure });
 		}
 	}
 
@@ -79,7 +79,7 @@
 		try {
 			await presets.remove(kept.id);
 		} catch (error) {
-			toasts.show("That Saved Layout couldn't be deleted", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't delete that Saved Layout", { tone: 'error', failure: error });
 			// In case it had gone already; the list as drawn stands where this cannot be read.
 			await presets.reload().catch(() => undefined);
 		} finally {
@@ -91,7 +91,7 @@
 <BarPanel label="Saved Layouts">
 	{#if presets.items.length === 0}
 		<Empty scope="block">
-			No Saved Layouts yet. Set up the cells, then save the wall to load it again later.
+			No Saved Layouts yet. Set up your cells, then save the wall to use it again later.
 		</Empty>
 	{:else}
 		<ul>

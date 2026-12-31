@@ -965,7 +965,7 @@ test('a file the window refuses is asked for again as a conversion, and the cell
 
 	await expect.poll(() => fallbacks.length).toBeGreaterThan(0);
 	await expect(
-		cells(page).first().getByRole('button', { name: 'Why this file is being converted' })
+		cells(page).first().getByRole('button', { name: 'Why Sift is transcoding this file' })
 	).toBeAttached();
 	await expect(cells(page).first().locator('.notice .words')).toHaveText(SAID);
 });

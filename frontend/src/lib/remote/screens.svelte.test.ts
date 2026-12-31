@@ -16,7 +16,7 @@ import { RemoteList } from './screens.svelte';
 // The store's own two numbers, pinned here rather than exported: five seconds for a screen to
 // report a press back, and the one line it says when none came.
 const ANSWER_MS = 5_000;
-const NO_ANSWER = "The screen didn't answer, and may be asleep or closed.";
+const NO_ANSWER = "The screen didn't respond. It may be asleep or closed.";
 import type { RemoteScreens, ScreenOut } from './wire';
 
 vi.mock('$lib/api/client', async (importOriginal) => ({
@@ -168,7 +168,7 @@ describe('the list', () => {
 describe('a press', () => {
 	it("says the server's own words when a press is refused", async () => {
 		mocked.post.mockRejectedValue(
-			new ApiError(409, "That's already done.", "The screen can't use that control.")
+			new ApiError(409, 'That was already done.', "The screen can't use that control.")
 		);
 		const list = aList();
 

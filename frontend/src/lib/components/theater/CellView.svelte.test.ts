@@ -146,14 +146,12 @@ describe('a cell that found nothing', () => {
 
 	it('tells a guest with nothing shared so, and does not blame the cell', () => {
 		const words = said('', false);
-		expect(words).toContain('Nothing has been shared with you yet.');
+		expect(words).toContain('Nobody has shared anything with you yet.');
 		expect(words).not.toContain("No files match this cell's filters.");
 	});
 
 	it('tells an admin with no files to add some', () => {
-		expect(said('', true)).toContain(
-			'There are no files here yet. Press Add to choose files or paste a link.'
-		);
+		expect(said('', true)).toContain('No files yet. Click Add to choose files or paste a link.');
 	});
 
 	it('still names the setting when the cell is set to something', () => {
@@ -706,7 +704,7 @@ describe('pressing a cell with nothing in it', () => {
 		);
 	});
 
-	it("says Sift can't reach the files, not that the setting matched nothing, when that is why", () => {
+	it("says Sift can't connect to the files, not that the setting matched nothing, when that is why", () => {
 		const { cell } = nothing('nothing_here');
 		cell.source = 'tags:beach';
 		flushSync();
@@ -715,7 +713,7 @@ describe('pressing a cell with nothing in it', () => {
 		cell.unreachable = true;
 		flushSync();
 		expect(sentence().textContent?.replace(/\s+/g, ' ')).toContain(
-			"Sift can't reach the files this cell found. The files may have been moved, or their drive may not be connected."
+			"Sift can't find this cell's files. They may have been moved, or their drive may not be connected."
 		);
 	});
 
@@ -749,7 +747,7 @@ describe('the mark saying this cell is being converted', () => {
 	 * the one path that is doing work right now. */
 
 	function mark() {
-		return host.querySelector('[aria-label^="Why this file"], [aria-label^="Why skipping"]');
+		return host.querySelector('[aria-label^="Why "]');
 	}
 
 	it('is there while this cell is converting', () => {
@@ -812,7 +810,9 @@ describe('the mark saying this cell is being converted', () => {
 		flushSync();
 
 		expect(mark()).not.toBeNull();
-		expect(host.textContent).toContain('This is a repackaged copy that skips smoothly');
+		expect(host.textContent).toContain(
+			'This is an optimized copy that plays smoothly when you skip'
+		);
 	});
 
 	it('says the copy is still being MADE while it is', () => {
@@ -820,7 +820,9 @@ describe('the mark saying this cell is being converted', () => {
 		cell.repair = 'pending';
 		flushSync();
 
-		expect(host.textContent).toContain('Sift finishes a copy that skips smoothly');
+		expect(host.textContent).toContain(
+			'This video may stutter when you skip through it until Sift finishes creating an optimized copy'
+		);
 	});
 
 	it('says the repair is switched off, without a link a wall cannot follow', () => {
@@ -1103,7 +1105,7 @@ describe('the mark of a filter waiting for the file to end', () => {
 
 		const said = document.querySelector('[role="tooltip"]');
 		expect(said?.textContent ?? '', 'hovering the mark said nothing').toContain(
-			'The new filter starts when this file ends'
+			'The new filter applies after this file ends'
 		);
 	});
 

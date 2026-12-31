@@ -325,7 +325,7 @@ describe('a hidden file', () => {
 		files[FILE] = { media_type: 'image', concealed: true };
 		await open();
 		expect(host.textContent).toContain(
-			'This file is hidden. Unlock Hidden with your PIN to see the file.'
+			'This file is hidden. Unlock Hidden with your PIN to see it.'
 		);
 		expect(host.querySelector('img, video')).toBeNull();
 

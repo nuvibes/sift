@@ -359,7 +359,7 @@ describe('a direct play that fails', () => {
 		brokenOn(element, 4);
 		element.dispatchEvent(new Event('error'));
 
-		expect(heard).toEqual(["Your browser tried to play this file and couldn't."]);
+		expect(heard).toEqual(["Your browser couldn't play this file."]);
 	});
 
 	it('is not heard after the player has let go of the file', () => {

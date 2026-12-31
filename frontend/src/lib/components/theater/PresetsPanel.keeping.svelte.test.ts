@@ -139,7 +139,7 @@ describe('renaming', () => {
 		vi.mocked(api.patch).mockRejectedValue(new Error('no'));
 		button('Save')?.click();
 		await settle();
-		expect(show).toHaveBeenLastCalledWith("That Saved Layout couldn't be renamed", {
+		expect(show).toHaveBeenLastCalledWith("Sift couldn't rename that Saved Layout", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -152,7 +152,7 @@ describe('the rest', () => {
 		await draw();
 		vi.mocked(api.del).mockRejectedValueOnce(new Error('no'));
 		await fromMenu('Delete');
-		expect(show).toHaveBeenCalledWith("That Saved Layout couldn't be deleted", {
+		expect(show).toHaveBeenCalledWith("Sift couldn't delete that Saved Layout", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -172,7 +172,7 @@ describe('the rest', () => {
 	it('says when they could not be read', async () => {
 		vi.mocked(api.get).mockRejectedValue(new Error('no'));
 		await draw();
-		expect(show).toHaveBeenCalledWith("Your Saved Layouts couldn't be loaded", {
+		expect(show).toHaveBeenCalledWith("Sift couldn't load your Saved Layouts", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -184,7 +184,7 @@ it('puts a Saved Layout back when neither its delete nor the next read lands', a
 	vi.mocked(api.del).mockRejectedValue(new Error('no'));
 	vi.mocked(api.get).mockRejectedValue(new Error('no'));
 	await fromMenu('Delete');
-	expect(show).toHaveBeenCalledWith("That Saved Layout couldn't be deleted", {
+	expect(show).toHaveBeenCalledWith("Sift couldn't delete that Saved Layout", {
 		tone: 'error',
 		failure: expect.anything()
 	});

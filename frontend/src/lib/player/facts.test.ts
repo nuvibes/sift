@@ -99,7 +99,7 @@ describe('what is being done to it', () => {
 		expect(playingAs('direct')).toBe('Direct play');
 		expect(playingAs('remux')).toBe('Remuxing');
 		expect(playingAs('transcode')).toBe('Transcoding');
-		expect(playingAs('unread')).toBe('Not read yet');
+		expect(playingAs('unread')).toBe('Not processed yet');
 	});
 
 	/* The copy's reason rides in brackets rather than becoming a fourth answer: the server decides
@@ -123,7 +123,7 @@ describe('the mark in the corner of a picture', () => {
 	it("says the plan, in the server's words, for any path that is not direct play", () => {
 		expect(noticeWords(converted, null)).toBe(converted.reason);
 		expect(noticeWords({ route: 'remux', reason: 'a copy' }, 'repaired')).toBe('a copy');
-		expect(noticeLabel(converted, null)).toBe('Why this file is being converted');
+		expect(noticeLabel(converted, null)).toBe('Why Sift is transcoding this file');
 		expect(noticeLabel({ route: 'remux' }, null)).toBe('Why this file is playing from a copy');
 	});
 
@@ -138,19 +138,21 @@ describe('the mark in the corner of a picture', () => {
 			'turn on Repair videos'
 		);
 		expect(noticeWords({ route: 'direct', reason: 'as it is' }, null)).toBe('');
-		expect(noticeWords(null, 'pending')).toContain('finishes a copy that skips smoothly');
+		expect(noticeWords(null, 'pending')).toContain(
+			'until Sift finishes creating an optimized copy'
+		);
 		// The player's own sentence, word for word, and never the packet-order cause it dropped.
 		expect(noticeWords(null, 'repaired')).toBe(REPAIRED_WORDS);
 		for (const state of ['repaired', 'pending', 'off']) {
 			expect(noticeWords(null, state)).not.toContain('far apart');
 		}
-		expect(noticeLabel({ route: 'direct' }, 'off')).toBe('Why skipping through this file is jerky');
+		expect(noticeLabel({ route: 'direct' }, 'off')).toBe('Why this file stutters when you skip');
 	});
 
 	it('says what the copy does in all three states: it skips smoothly', () => {
 		for (const state of ['repaired', 'pending', 'off']) {
 			const said = noticeWords(null, state);
-			expect(said).toContain('copy that skips smoothly');
+			expect(said).toMatch(/optimized copy/);
 			expect(said).not.toContain('smoother copy');
 		}
 	});

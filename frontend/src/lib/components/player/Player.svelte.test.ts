@@ -883,13 +883,13 @@ describe('the drawer keeps one shape', () => {
 		expect(buttons.slice(0, 3).map(named)).toEqual([
 			'Clip',
 			expect.stringMatching(/frame|picture|screenshot/i),
-			'This file has one size'
+			'This file only has one quality'
 		]);
 		const dimmed = buttons.filter((one) => (one as HTMLButtonElement).disabled).map(named);
 		expect(dimmed).toEqual([
-			'This file has one size',
+			'This file only has one quality',
 			"You can't open a random file from here",
-			'Mark both ends of a loop to save it'
+			'Set the start and end of a loop to save it'
 		]);
 	});
 });

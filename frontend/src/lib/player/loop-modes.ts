@@ -35,7 +35,7 @@ export function loopRepeats(mode: LoopMode): boolean {
 	return mode !== 'once';
 }
 
-export const PLAYS_THROUGH_ONLY = 'Pictures move on by themselves only with Repeat all on';
+export const PLAYS_THROUGH_ONLY = 'Pictures only continue to the next file when Repeat all is on';
 
 export const PICTURES_LEFT_OUT =
-	'Pictures move on by themselves only with Include photos in Repeat all turned on';
+	'Pictures only continue to the next file when Include photos in Repeat all is on';

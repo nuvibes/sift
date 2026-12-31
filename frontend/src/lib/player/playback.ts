@@ -79,10 +79,9 @@ export function directFailure(video: HTMLVideoElement): string {
 	// The numbers, not `MediaError`'s names, which a test runtime may lack.
 	const code = video.error?.code;
 	if (code === MEDIA_ERR_SRC_NOT_SUPPORTED || code === MEDIA_ERR_DECODE) {
-		return "Your browser tried to play this file and couldn't.";
+		return "Your browser couldn't play this file.";
 	}
-	if (code === MEDIA_ERR_NETWORK)
-		return 'The connection to Sift dropped while this file was loading.';
+	if (code === MEDIA_ERR_NETWORK) return 'Sift lost the connection while loading this file.';
 	return 'This file stopped before it could play.';
 }
 
@@ -160,7 +159,7 @@ export function attach(
 			return;
 		}
 		hls.destroy();
-		onfail?.("This video stopped playing and couldn't be recovered.");
+		onfail?.('This video stopped playing.');
 	});
 
 	hls.loadSource(plan.url);

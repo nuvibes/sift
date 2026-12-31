@@ -269,7 +269,7 @@ test('a word that acts is pressed on its own line, with another on the line belo
 
 test('Save stays over the keyboard while a PIN is typed', async ({ page }) => {
 	await page.goto('/more');
-	await page.getByRole('button', { name: 'Set a PIN to use Hidden' }).click();
+	await page.getByRole('button', { name: 'Create a PIN to use Hidden' }).click();
 	const sheet = page.locator('.sheet');
 	await settled(sheet);
 	// The window gives way to the keyboard, which leaves about half of it.
@@ -474,7 +474,7 @@ for (const width of [412, 360, 320]) {
 		);
 		expect(boxes.map((one) => one.name).slice(1)).toEqual([
 			'More controls',
-			'This picture has no sound',
+			"A picture doesn't have sound",
 			'Open mini player',
 			'Full screen'
 		]);

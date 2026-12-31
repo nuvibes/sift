@@ -146,7 +146,7 @@ describe('a screenshot', () => {
 			body: expect.any(FormData)
 		});
 		expect(mocks.show).toHaveBeenCalledWith(
-			"The screenshot couldn't be copied, so it was saved to your library",
+			"Sift couldn't copy the screenshot, so it was saved to your library",
 			{ tone: undefined }
 		);
 	});
@@ -158,7 +158,7 @@ describe('a screenshot', () => {
 		expect(mocks.request).not.toHaveBeenCalled();
 		expect(mocks.download).toHaveBeenCalledWith('blob:picture', 'screenshot-a.png');
 		expect(mocks.show).toHaveBeenCalledWith(
-			"The screenshot couldn't be copied, so screenshot-a.png was downloaded",
+			"Sift couldn't copy the screenshot, so screenshot-a.png was downloaded",
 			{ tone: 'error' }
 		);
 	});
@@ -344,7 +344,7 @@ describe('a screenshot', () => {
 		window.sift = { captureWindow: vi.fn().mockResolvedValue(null) };
 		await takeShot('window', { video: null, stage: null });
 		expect(mocks.download).not.toHaveBeenCalled();
-		expect(mocks.show).toHaveBeenCalledWith("The screenshot couldn't be taken", { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledWith("Sift couldn't take the screenshot", { tone: 'error' });
 		expect(document.querySelector('.sift-shutter')).toBeNull();
 	});
 });

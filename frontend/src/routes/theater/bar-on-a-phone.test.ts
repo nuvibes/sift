@@ -22,9 +22,7 @@ it('draws the refusal at a phone width, and no wall', () => {
 		'the refusal'
 	).not.toBeNull();
 	expect(code).toContain('const roomy = $derived(!phoneWidth.yes)');
-	expect(code).toContain(
-		"Several videos side by side don't fit on a screen this size. Open Theater on a computer or a tablet."
-	);
+	expect(code).toContain("Theater doesn't fit on this screen. Open it on a computer or tablet.");
 	expect(code).not.toContain('TheaterPhone');
 	expect(code).not.toContain('takeWall');
 });

@@ -1,11 +1,11 @@
 <script module lang="ts">
 	/** A Saved Layout keeps filters, and files handed over from a selection are not one. */
 	export const HANDED_NOT_KEPT =
-		"The files you selected aren't saved, so those cells play what's shown above.";
+		"A Saved Layout doesn't include files you selected, so those cells use the filters shown above.";
 
 	/** The same, where what a cell was handed is a Loop. */
 	export const LOOPS_NOT_KEPT =
-		"It doesn't keep the Loops you selected, so those cells play what's shown above.";
+		"A Saved Layout doesn't include Loops you selected, so those cells use the filters shown above.";
 </script>
 
 <script lang="ts">
@@ -54,7 +54,9 @@
 			// A name already used is an answer somebody acts on, in the server's own sentence.
 			if (failure instanceof NameTaken) toasts.show(failure.message, { tone: 'error', failure });
 			else {
-				const ours = over ? "That Saved Layout couldn't be updated" : "This wall couldn't be saved";
+				const ours = over
+					? "Sift couldn't update that Saved Layout"
+					: "Sift couldn't save this wall";
 				toasts.show(saveProblem(failure, ours), { tone: 'error', failure });
 			}
 		} finally {
@@ -73,8 +75,8 @@
 	portalTo={stage.whatFillsTheWindow}
 	title={over ? `Update ${over.name}` : 'Add to Saved Layouts'}
 	description={over
-		? 'Replace what this Saved Layout holds with the wall on screen, so you can load it again later.'
-		: 'Save this wall to load the same cells and filters again later.'}
+		? 'Replace this Saved Layout with the current wall.'
+		: 'Save this wall so you can use the same cells and filters again later.'}
 >
 	<form id="save-layout" class="keeping" onsubmit={keep}>
 		<Field label="Name">
@@ -92,13 +94,13 @@
 			{/snippet}
 		</Field>
 		{#if wall}
-			<div role="group" aria-label="What the Saved Layout keeps">
+			<div role="group" aria-label="What a Saved Layout includes">
 				<LayoutSnapshot {wall} detailed />
 			</div>
 		{/if}
 		<p class="not-kept">
-			A Saved Layout doesn't keep each cell's file, position, loop, Quality, speed or volume, or
-			which cell has the sound.
+			A Saved Layout doesn't include which file each cell was playing, or its position, loop,
+			Quality, speed or volume.
 		</p>
 		{#if loops}
 			<p class="not-kept">{LOOPS_NOT_KEPT}</p>

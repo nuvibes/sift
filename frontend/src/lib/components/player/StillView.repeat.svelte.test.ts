@@ -180,7 +180,7 @@ describe('the bar on a picture in a run', () => {
 			expect(play?.disabled).toBe(mode !== 'loop_all');
 			if (mode !== 'loop_all') {
 				expect(play?.getAttribute('aria-label')).toBe(
-					'Pictures move on by themselves only with Repeat all on'
+					'Pictures only continue to the next file when Repeat all is on'
 				);
 			}
 		}
