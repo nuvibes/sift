@@ -1948,10 +1948,10 @@
   "insert:backlog_counts#b82517d2": {
    "stage": "db.write",
    "steps": {
-    "20000": 320,
-    "80000": 320
+    "20000": 2016,
+    "80000": 2240
    },
-   "why": "the sums of one page of files for a kept count, a row a kind and a term"
+   "why": "the sums of one page of files for a kept count, a row a kind and a term: videos are kept by length now, so a term has up to 62 kinds where it had three; the same work at both sizes"
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -2989,6 +2989,14 @@
    },
    "why": "reading files' kinds again: a page or a row at a time"
   },
+  "select:asset_locations#03988508": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 39456,
+    "80000": 39504
+   },
+   "why": "the watermark count's terms worked out for 500 files a write, in a task behind the answer; flat a page, and each video's length now, which the time left goes by: 2,544 steps more for 500 files, the same at both sizes"
+  },
   "select:asset_locations#0e98860d": {
    "stage": "db.read",
    "steps": {
@@ -3020,14 +3028,6 @@
    },
    "why": "first asked by admin GET /api/reclaim/automatic/count: before, the walk did not"
   },
-  "select:asset_locations#2a78ee47": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 242704,
-    "80000": 243440
-   },
-   "why": "a count the Tasks page prints, built once a page of files at a time and kept as rows from then on: every task's own terms for 500 files (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
-  },
   "select:asset_locations#34646e2b": {
    "stage": "db.read",
    "steps": {
@@ -3044,13 +3044,13 @@
    },
    "why": "new to the record, or written again since: asked by admin GET /api/photo-sets/zips"
   },
-  "select:asset_locations#4cef1b74": {
+  "select:asset_locations#63943b6b": {
    "stage": "db.write",
    "steps": {
-    "20000": 26624,
-    "80000": 26624
+    "20000": 245264,
+    "80000": 246048
    },
-   "why": "the Smart Search pane's waiting count builds its kept term a page at a time, a few seeks a file (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
+   "why": "a count the Tasks page prints, built once a page of files at a time and kept as rows from then on: every task's own terms for 500 files, and each video's length now, which the time left goes by: 2,544 steps more for 500 files, the same at both sizes"
   },
   "select:asset_locations#63c0aa2f": {
    "stage": "db.write",
@@ -3072,14 +3072,6 @@
    "why": "Maintenance counts the files gone from disk by library folder through an index holding only the missing copies, in the whole-library lane",
    "per": "library"
   },
-  "select:asset_locations#8b6caba7": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 36912,
-    "80000": 36912
-   },
-   "why": "the watermark count's terms worked out for 500 files a write, in a task behind the answer; flat a page (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
-  },
   "select:asset_locations#8bfca67c@pass": {
    "stage": "db.write",
    "steps": {
@@ -3087,6 +3079,14 @@
     "80000": 144416
    },
    "why": "rebuilding the search index: a page or a row at a time"
+  },
+  "select:asset_locations#90c3257b": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 29168,
+    "80000": 29216
+   },
+   "why": "the Smart Search pane's waiting count builds its kept term a page at a time, a few seeks a file, and each video's length now, which the time left goes by: 2,544 steps more for 500 files, the same at both sizes"
   },
   "select:asset_locations#95c698dc": {
    "stage": "db.read",
@@ -3179,14 +3179,6 @@
    },
    "why": "The queue page names the file each failed family failed on and keeps a quiet family listed while a step of it failed: one seek per family on ix_jobs_family."
   },
-  "select:asset_locations#dd06ed2e": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 10912,
-    "80000": 10912
-   },
-   "why": "the files with a copy that are read, built once a page of files at a time and kept as rows from then on (the walk's library now has its files read, as a real one has, so the terms after that are asked)"
-  },
   "select:asset_locations#de0245e3@pass": {
    "stage": "db.read",
    "steps": {
@@ -3195,6 +3187,14 @@
    },
    "why": "looking for folder suggestions: the pass reads the whole library once",
    "per": "library"
+  },
+  "select:asset_locations#e1f5ac15": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 13456,
+    "80000": 13520
+   },
+   "why": "the files with a copy that are read, built once a page of files at a time and kept as rows from then on, and each video's length now, which the time left goes by: 2,544 steps more for 500 files, the same at both sizes"
   },
   "select:asset_locations#f7e26779@pass": {
    "stage": "db.read",
@@ -5008,14 +5008,6 @@
    },
    "why": "looking for near duplicates and finding files to scan for smaller faces: a page or a row at a time"
   },
-  "select:jobs#aaf8837d": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1328,
-    "80000": 1328
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
-  },
   "select:jobs#ad6a2811": {
    "stage": "db.read",
    "steps": {
@@ -5055,6 +5047,14 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:jobs#d2ec0d98": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1392,
+    "80000": 1392
+   },
+   "why": "the queue's live work by the press that asked for it, for the time left of each row on Tasks, by each video's length now: by the live tasks, no whole table read"
   },
   "select:jobs#d886afa2": {
    "stage": "db.read",
@@ -8077,7 +8077,7 @@
    "stage": "db.read",
    "steps": {
     "20000": 8240,
-    "80000": 129808
+    "80000": 114832
    },
    "why": "how many files a large share, hide or move still has to update, for its row on Activity: counted anew as its pages go, by the files left: a debt, not a decision",
    "per": "library"
