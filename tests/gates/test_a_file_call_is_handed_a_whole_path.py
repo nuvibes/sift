@@ -318,15 +318,11 @@ def bare_inputs(source: str) -> Iterator[int]:
                 yield told.lineno
 
 
-#: Whose slice is still owed.
-_INPUTS_OWED = {"slices/swap/transfer.py"}
-
-
 def test_a_program_is_told_a_path_it_can_open() -> None:
     found = {
         f"{path.relative_to(SOURCE).as_posix()}:{line}"
         for path in SOURCE.rglob("*.py")
-        if "tests" not in path.parts and path.relative_to(SOURCE).as_posix() not in _INPUTS_OWED
+        if "tests" not in path.parts
         for line in bare_inputs(path.read_text(encoding="utf-8"))
     }
     assert not found, f"name the input `tool_path(path)`: {sorted(found)}"

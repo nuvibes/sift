@@ -1414,6 +1414,9 @@ def _capture_pool_config(
             caught["ledger"] = kwargs["ledger"]
             self.minute = caught["minute"] = Minute(clock=lambda: caught["now"])
 
+        def running_now(self) -> int:
+            return 0
+
         async def read_pause(self) -> None:
             return None
 
