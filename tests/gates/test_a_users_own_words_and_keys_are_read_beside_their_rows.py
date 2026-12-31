@@ -38,11 +38,13 @@ KEEPERS = {
 #: The statements that read either table, each driven by or joined to the User's rows.
 READERS = {
     "kernel/access/repository/assets.py": "a page of a wall, in one of the User's own orders",
+    "kernel/access/repository/read_their_shuffles.py": "the front of a shuffle, off its own index",
 }
 
 #: What other modules take from the keepers: the read of the words with its join, a User's slot, the
-#: stamp that says the words changed, and the names of the sort keys' indexes. No text of a row.
-TAKEN = {"INDEXES", "SLOT_OF", "STANDS_ON", "matches"}
+#: stamp that says the words changed, the names of the sort keys' indexes, and how a shuffle's key
+#: is spread. No text of a row.
+TAKEN = {"INDEXES", "SLOT_OF", "SPREAD", "STANDS_ON", "matches"}
 
 _ORDERS = re.compile(r"\bviewer_order_keys\b")
 _WORDS = re.compile(r"\bviewer_words_(?:\d+|\0|step_\w+)?")
