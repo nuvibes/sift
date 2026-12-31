@@ -375,8 +375,9 @@ test('a photograph stored in two places asks which copy, and sends the one chose
 			status: 200,
 			contentType: 'application/json',
 			body: JSON.stringify({
-				can_organize: false,
-				reason: 'You have this file in more than one folder. Choose which copy to rename or move.',
+				// On offer when any copy can be changed: the dialog asks which.
+				can_organize: true,
+				reason: null,
 				undo_move_id: null,
 				copies: [
 					{ location_id: 'l1', path: '/media/Photos/holiday.jpg' },

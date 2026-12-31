@@ -324,23 +324,18 @@ test('a person nobody has heard of can be made from the flyout and filed under',
 			body: JSON.stringify({ items: [], total: 0 })
 		});
 	});
-	let made: { name: string } | null = null;
-	await page.route('**/api/people', (route) => {
-		if (route.request().method() !== 'POST') return route.continue();
-		made = route.request().postDataJSON();
-		return route.fulfill({
-			status: 200,
-			contentType: 'application/json',
-			body: JSON.stringify({ id: 'p9', name: 'Orla Fennimore', vault: false })
-		});
-	});
-	let written: { asset_ids: string[]; person_ids: string[] } | null = null;
+	let written: { asset_ids: string[]; new_name?: string } | null = null;
 	await page.route('**/api/assets/people', (route) => {
 		written = route.request().postDataJSON();
 		return route.fulfill({
 			status: 200,
 			contentType: 'application/json',
-			body: JSON.stringify({ changed: 2, decision_ids: [], faces: 0 })
+			body: JSON.stringify({
+				changed: 2,
+				decision_ids: [],
+				faces: 0,
+				person: { id: 'p9', name: 'Orla Fennimore', made: true }
+			})
 		});
 	});
 
@@ -355,12 +350,9 @@ test('a person nobody has heard of can be made from the flyout and filed under',
 	await page.getByLabel('Filter the people list').fill('Orla Fennimore');
 	await flyout.getByRole('menuitem', { name: 'Create Orla Fennimore' }).click();
 
-	await expect.poll(() => made).not.toBeNull();
-	expect(made!.name).toBe('Orla Fennimore');
-
-	// Created AND filed, for every picked file.
+	// Created AND filed, for every picked file, by one request.
 	await expect.poll(() => written).not.toBeNull();
-	expect(written!.person_ids).toEqual(['p9']);
+	expect(written!.new_name).toBe('Orla Fennimore');
 	expect(written!.asset_ids.slice().sort()).toEqual(['a1', 'a2']);
 
 	// Its question answered, the flyout goes.

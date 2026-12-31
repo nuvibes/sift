@@ -180,19 +180,27 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const file of [PHOTO, CLIP]) {
-	test(`a hold on a ${file.media_type} raises no browser menu, in the viewer or full screen`, async ({
+	test(`a hold on a ${file.media_type} raises no menu, in the viewer or full screen`, async ({
 		page
 	}) => {
 		const picture = await openTheFile(page, file);
 		expect(await refused(picture, 'touch'), 'the viewer let the browser menu up').toBe(true);
-		expect(await refused(picture, 'mouse'), "a mouse's right-click was taken away").toBe(false);
+		// A mouse's right-click opens the file's own menu in the browser's place, and a hold does not.
+		const menu = page.getByRole('menu');
+		await expect(menu).toHaveCount(0);
+		expect(await refused(picture, 'mouse'), "the browser's menu came up over ours").toBe(true);
+		await expect(menu).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
 
 		// A tap on a picture puts its controls away, so only a clip's are asked for by one.
 		if (file.media_type === 'video') await picture.tap();
 		await page.getByRole('button', { name: 'Full screen', exact: true }).tap();
 		await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
 		expect(await refused(picture, 'touch'), 'full screen let the browser menu up').toBe(true);
-		expect(await refused(picture, 'mouse')).toBe(false);
+		await expect(menu).toHaveCount(0);
+		expect(await refused(picture, 'mouse')).toBe(true);
+		await expect(menu).toBeVisible();
 	});
 }
 

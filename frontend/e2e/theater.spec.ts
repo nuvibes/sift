@@ -927,7 +927,7 @@ test('a refused folder is asked for on the token, and a name beginning with a mi
 	// A folder whose name holds a space, picked and then refused from its chip.
 	await page.locator('.column .value', { hasText: 'Raw Cuts' }).first().click();
 	await page
-		.getByRole('button', { name: /^in:\s*Raw Cuts$/ })
+		.getByRole('button', { name: /^folder:\s*Raw Cuts$/ })
 		.first()
 		.click();
 	await expect.poll(() => asked.some((q) => q.includes('-in:"Raw Cuts"'))).toBe(true);

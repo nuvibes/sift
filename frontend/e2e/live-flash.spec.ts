@@ -72,6 +72,7 @@ async function arm(page: Page, shown: Shown, read = 'main'): Promise<void> {
 				biggest: 0,
 				loading: 0,
 				moved: [] as string[],
+				waited: [] as string[],
 				elsewhere: [] as string[]
 			};
 			(window as unknown as { __flash: typeof seen }).__flash = seen;
@@ -108,8 +109,12 @@ async function arm(page: Page, shown: Shown, read = 'main'): Promise<void> {
 						if (
 							node instanceof Element &&
 							node.matches('[aria-busy=true], .skeleton, [role=progressbar]')
-						)
+						) {
 							seen.loading += 1;
+							seen.waited.push(
+								`${node.tagName}.${node.className} in ${node.parentElement?.className}`
+							);
+						}
 				}
 			}).observe(document.body, { childList: true, subtree: true });
 			const check = () =>
@@ -148,7 +153,7 @@ async function figures(page: Page, answeredAt: number) {
 			(
 				window as unknown as {
 					__flash: Record<'at' | 'shift' | 'biggest' | 'loading', number> &
-						Record<'moved' | 'elsewhere', string[]>;
+						Record<'moved' | 'elsewhere' | 'waited', string[]>;
 				}
 			).__flash
 	);
@@ -158,6 +163,7 @@ async function figures(page: Page, answeredAt: number) {
 		biggest: seen.biggest,
 		loading: seen.loading,
 		moved: seen.moved,
+		waited: seen.waited,
 		elsewhere: seen.elsewhere
 	};
 	test.info().annotations.push({ type: 'live-flash', description: JSON.stringify(result) });
@@ -233,13 +239,16 @@ test('a file hearted elsewhere joins Favorites without a reload', async ({ brows
 	const seeded = await photosHere(writer, 'live-flash-favorites', 1);
 	const file = seeded.assetIds[0];
 	await watcher.goto('/favorites');
-	await expect(watcher.getByRole('status', { name: 'Loading' })).toHaveCount(0);
+	// The page as it is drawn: no loading shape is there before its first read begins, either.
+	await expect(
+		watcher.locator('main .tile').or(watcher.getByText('No Favorites yet.')).first()
+	).toBeVisible();
 	await arm(watcher, { tile: file });
 
 	await write(writer, 'put', `/api/assets/${file}/favorite`, { favorite: true });
 	const seen = await figures(watcher, Date.now());
 
-	expect(seen.loading).toBe(0);
+	expect(seen.loading, `it drew a wait: ${seen.waited.join('; ')}`).toBe(0);
 	await write(writer, 'put', `/api/assets/${file}/favorite`, { favorite: false });
 });
 

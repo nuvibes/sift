@@ -246,7 +246,7 @@ test('Delete other copies in one group deletes that group alone, and only once i
 		const history = page.locator('main, [role=dialog]').last();
 		await expect(history).toContainText(`You kept ${small}, deleted `);
 		await expect(history).toContainText(
-			"Of 3 files that look alike, one was kept and 2 were deleted from your disk. Deleting can't be undone."
+			'Of 3 similar files, you kept one and permanently deleted 2 from your disk.'
 		);
 	} finally {
 		await page.unrouteAll({ behavior: 'ignoreErrors' });

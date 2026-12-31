@@ -10,7 +10,7 @@ import {
 } from './seed';
 
 /*
- * A file's History pane: oldest first, and a line the moment something is done to the file.
+ * A file's History pane: newest first, and a line the moment something is done to the file.
  *
  * The journey: open a real file, open History, put the file in a collection through "Add to", and
  * the pane gains the line at the BOTTOM without being reopened, then a second, which lands under
@@ -60,7 +60,7 @@ async function addToCollection(page: Page, name: string): Promise<void> {
 	await expect(page.getByRole('dialog')).toBeVisible();
 }
 
-test('the History pane reads oldest first and gains a line immediately after Add to', async ({
+test('the History pane reads newest first and gains a line immediately after Add to', async ({
 	page
 }) => {
 	await signInAsAdmin(page);
@@ -94,11 +94,11 @@ test('the History pane reads oldest first and gains a line immediately after Add
 	await expect(line(SECOND), 'the pane did not gain a line for the second collection').toHaveCount(
 		1
 	);
-	expect(await placeOf(SECOND), 'the newer line is not below the older one').toBeGreaterThan(
+	expect(await placeOf(SECOND), 'the newer line is not above the older one').toBeLessThan(
 		await placeOf(FIRST)
 	);
 
-	/* And the server's own order agrees with what is drawn: oldest first, by the moment. */
+	/* The server answers oldest first; the pane turns it round. */
 	const events = (
 		(await (await page.request.get(`/api/assets/${id}/history`)).json()) as {
 			items: { at: string | number | null }[];

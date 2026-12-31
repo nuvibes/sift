@@ -226,7 +226,8 @@ test('a notch grows the cards, and the wall still fills its width', async ({ pag
 			}, notch);
 			await page.goto('/people');
 
-			const face = page.locator('.card .face').first();
+			// A card, not the placeholder that stands in its place while the people are read.
+			const face = page.locator('.card:not([aria-hidden]) .face').first();
 			await expect(face).toBeVisible();
 			const box = (await face.boundingBox())!;
 

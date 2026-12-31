@@ -910,9 +910,9 @@ test('at its smallest, a sentence in the mini player stands clear of every contr
 	const onward = panel.getByRole('button', { name: 'Next' });
 	await panel.hover();
 	await onward.click();
-	await expect(panel.getByText("Sift can't find this file.")).toBeVisible();
+	await expect(panel.getByText("Sift can't find moved.mp4.")).toBeVisible();
 	await expect(panel.getByText('Not playing')).toBeVisible();
-	const moved = await under("Sift can't find this file.");
+	const moved = await under("Sift can't find moved.mp4.");
 	expect(moved.lines).toBeGreaterThan(0);
 	expect(moved.under).toEqual([]);
 

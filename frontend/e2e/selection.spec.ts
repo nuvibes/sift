@@ -223,9 +223,14 @@ test('the sharing panel opens on every picked file, not on the first', async ({ 
 		})
 	);
 	const asked: string[] = [];
-	await page.route('**/api/sharing?*', (route) => {
-		asked.push(new URL(route.request().url()).searchParams.get('object_id') ?? '');
-		return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+	await page.route('**/api/sharing/on', (route) => {
+		const { things } = route.request().postDataJSON() as { things: { object_id: string }[] };
+		asked.push(...things.map((one) => one.object_id));
+		return route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(things.map(() => ({ grants: [], groups: [] })))
+		});
 	});
 
 	await pickFirst(page, 3);
@@ -234,7 +239,7 @@ test('the sharing panel opens on every picked file, not on the first', async ({ 
 	await page.getByRole('menuitem', { name: 'Share' }).click();
 
 	await expect(page.locator('.share-sheet')).toBeVisible();
-	expect(asked.sort()).toEqual(['a1', 'a2', 'a3']);
+	await expect.poll(() => [...asked].sort()).toEqual(['a1', 'a2', 'a3']);
 	// It counts them rather than naming one.
 	await expect(page.locator('.share-sheet')).toContainText('3 files');
 });
