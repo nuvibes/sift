@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A change of a few hundred files leaves their counts to the pages after it. What a read gives
-in between: after a share the counts of before, after one is taken back the counts of now."""
+in between: after a share fewer than are shown, after one is taken back the counts of now."""
 
 from __future__ import annotations
 
 import pytest
 
-from sift.kernel.access import visibility_settled
+from sift.kernel.access import Repository, visibility_settled
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_visibility_owed_counts import (
@@ -19,6 +19,7 @@ from sift.kernel.tests.test_visibility_owed_counts import (
 )
 from sift.kernel.tests.test_visibility_sums import _owed, _pages_end, library
 from sift.testing import counts_read
+from sift.testing.fixtures import Actors, World, counts_caught_up, plain_files
 
 __all__ = ["library"]
 
@@ -55,7 +56,39 @@ async def _read(database: Database, guest: str) -> counts_read.Counts:
         return await counts_read.read(connection, guest)
 
 
-async def test_after_a_share_the_counts_are_those_of_before_until_the_pages(
+@pytest.mark.regression
+@pytest.mark.parametrize("kind", ["collection", "tag"])
+async def test_a_thing_one_large_write_filled_opens_on_its_files_before_the_pages(
+    temp_db: Database, world: World, actors: Actors, access: Repository, kind: str
+) -> None:
+    """A count of nought answers its page empty without a look, so one just filled never reads it."""
+    await plain_files(temp_db, world.leaf, 400)
+    thing = new_id()
+    made, filled = {
+        "collection": (
+            "INSERT INTO collections (id, name, created_at) VALUES (?, 'Best of', 0)",
+            "INSERT INTO collection_items (collection_id, asset_id, added_at)"
+            " SELECT ?, id, 0 FROM assets",
+        ),
+        "tag": (
+            "INSERT INTO tags (id, name, created_at) VALUES (?, 'dusk', 0)",
+            "INSERT INTO asset_tags (tag_id, asset_id) SELECT ?, id FROM assets",
+        ),
+    }[kind]
+    async with temp_db.write() as connection:
+        await connection.execute(made, (thing,))
+        await connection.execute(filled, (thing,))
+    assert await _owed(temp_db) > 250, "the pages have run: this shows nothing"
+
+    collection, tag = (thing, None) if kind == "collection" else (None, thing)
+    page = await access.visible_assets(actors.admin, limit=50, collection_id=collection, tag_id=tag)
+    assert len(page.items) == 50
+    await counts_caught_up(temp_db)
+    page = await access.visible_assets(actors.admin, limit=50, collection_id=collection, tag_id=tag)
+    assert (len(page.items), page.total) == (50, 403)
+
+
+async def test_after_a_share_the_counts_catch_up_with_the_pages_and_never_run_ahead(
     library: Library, guest: str
 ) -> None:
     _lib, database, _root = library
@@ -64,10 +97,15 @@ async def test_after_a_share_the_counts_are_those_of_before_until_the_pages(
     await _pressed(database, _GRANT, (new_id(), "root", third, guest, "share"))
     gained = await _files(database, guest) - files
     assert 250 <= gained < _BEFORE
-    assert await _owed(database) == gained
-    # Fewer than are shown, never more.
-    assert await _read(database, guest) == before
+    assert await _owed(database) == gained - visibility_settled.FIRST_COUNTED
+    pressed = await _read(database, guest)
     await _pages_end(database)
+    # Fewer than are shown, never more.
+    settled = await _read(database, guest)
+    assert settled.keys() >= pressed.keys() >= before.keys()
+    for less, more in ((before, pressed), (pressed, settled)):
+        for key, counted in less.items():
+            assert all(one <= other for one, other in zip(counted, more[key], strict=True)), key
     await _exact(database, guest)
     await _ends_true(database)
 

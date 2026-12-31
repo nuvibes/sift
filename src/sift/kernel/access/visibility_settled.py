@@ -243,6 +243,9 @@ OWED_FROM = 1_000
 #: From this many pairs any other write's are (`_settled`): about 0.35 ms a pair on 120,000 files,
 #: so at most about 90 ms counted while a press waits.
 LEFT_FROM = 250
+#: ...but for this many, counted with it (about 18 ms): a count of nought answers a page empty
+#: without a look, so a Collection or a Tag one write filled never reads nought.
+FIRST_COUNTED = 50
 
 ASSETS = "<<ASSETS>>"
 
@@ -395,11 +398,17 @@ _NAME_WHO_LOST_MANY = (
     + " GROUP BY o.user_id HAVING COUNT(*) >= :many"
     " ON CONFLICT (user_id) DO UPDATE SET theirs = MAX(theirs, excluded.theirs)"
 )
-# ...and a file lost by anybody else is counted in the write, so only the files nobody else lost are
-# owed.
+# ...and a file lost by anybody else is counted in the write, as are the first few nobody lost
+# (`FIRST_COUNTED`), so only the rest are owed.
 _OWE_TOUCHED = (
     "UPDATE visibility_owed SET owed = 1 WHERE owed = 0 AND asset_id NOT IN ("  # noqa: S608
-    "SELECT o.asset_id" + _LOST + " AND o.user_id NOT IN (SELECT user_id FROM visibility_owing))"
+    "SELECT o.asset_id"
+    + _LOST
+    + " AND o.user_id NOT IN (SELECT user_id FROM visibility_owing)"
+    + " UNION ALL SELECT o.asset_id FROM (SELECT asset_id, user_id, concealed FROM visibility_owed"
+    " WHERE owed = 0 LIMIT :first) o CROSS JOIN viewer_assets v"
+    " ON v.user_id = o.user_id AND v.asset_id = o.asset_id"
+    " WHERE v.concealed <= COALESCE(o.concealed, 1))"
 )
 
 #: A page of owed files made due, for the fold after a large share and at boot.
@@ -891,7 +900,7 @@ async def _owe_touched(connection: Connection) -> None:
     await connection.execute(visibility_owing.RUN_CATCH_UP)
     await connection.execute(visibility_owing.TAKES_IN_TOUCHED)
     # nosemgrep: sift-no-string-built-sql (module constants)
-    await connection.execute(_OWE_TOUCHED)
+    await connection.execute(_OWE_TOUCHED, {"first": FIRST_COUNTED})
     await connection.execute(visibility_owing.GIVES_BACK_TOUCHED)
 
 
