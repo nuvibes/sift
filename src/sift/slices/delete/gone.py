@@ -25,6 +25,7 @@ from sift.kernel.content.still_there import gone, still_there
 from sift.kernel.jobs import JobContext, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import PathEscape
 from sift.kernel.tidy import CLEAR_GONE
 from sift.slices.delete import task
@@ -128,7 +129,7 @@ def _answers(root_abs: Path) -> bool:
 
     An empty one is how an unmounted drive looks from its mount point."""
     try:
-        with os.scandir(root_abs) as entries:
+        with os.scandir(system_path(root_abs)) as entries:
             return next(entries, None) is not None
     except OSError:
         return False

@@ -7,7 +7,6 @@ import errno
 import os
 import shutil
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -228,7 +227,7 @@ def test_only_a_definite_absence_counts_as_gone(
             raise PermissionError(errno.EACCES, "access is denied", str(path))
         return real_stat(path, *args, **kwargs)
 
-    monkeypatch.setattr(sweeping, "os", SimpleNamespace(stat=stat))
+    monkeypatch.setattr(os, "stat", stat)
 
     gone = sweeping._definitely_gone(
         root, ["here.mp4", "locked.mp4", "../outside.mp4", "never-was.mp4"]

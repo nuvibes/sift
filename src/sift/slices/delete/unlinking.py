@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Final, Literal, Protocol
 
 from sift.kernel.content import Location
+from sift.kernel.content.still_there import gone
 from sift.kernel.lanes import StoppedAnswering, ask, storage_for
 from sift.kernel.library_write import held_open as held_open
 from sift.kernel.library_write import until_free
@@ -65,10 +66,25 @@ def silent_among(errors: Iterable[OSError]) -> StoppedAnswering | None:
     return next((one.stopped for one in errors if isinstance(one, DriveSilent)), None)
 
 
+class ConfirmedGone(FileNotFoundError):
+    """The disk was asked a second time, and has nothing at this path."""
+
+
+def or_confirmed(remove: Callable[[Path], None], path: Path) -> None:
+    """`remove` one path. A "not there" is believed only once a second look, by the path as Windows
+    takes it whole, says the same: else it is raised as the disk said it, and the entry stays."""
+    try:
+        remove(path)
+    except FileNotFoundError as error:
+        if gone(path, Path(path.anchor)):
+            raise ConfirmedGone(error.errno, error.strerror, str(path)) from error
+        raise
+
+
 async def _off(unlink: Callable[[Path], None], path: Path) -> None:
     """Unlink one copy, given up on where its drive does not answer."""
     try:
-        await ask(path, partial(unlink, path))
+        await ask(path, partial(or_confirmed, unlink, path))
     except StoppedAnswering as stopped:
         raise DriveSilent(stopped) from stopped
 
@@ -92,7 +108,7 @@ async def unlink_together(
         async with room:
             try:
                 await _off(unlink, path)
-            except FileNotFoundError:
+            except ConfirmedGone:
                 return location, "missing", None
             except OSError as error:
                 return location, "kept", error
@@ -110,9 +126,20 @@ async def unlink_together(
 async def answers_there(folder: Path) -> bool:
     """Whether this folder is there and its drive says so."""
     try:
-        return await ask(folder / "any", folder.is_dir)
+        return await ask(folder / "any", partial(os.path.isdir, system_path(folder)))
     except StoppedAnswering:
         return False
+
+
+def took_away(remove: Callable[[Path], None], path: Path) -> bool:
+    """Whether `remove` took this path, or found it gone already; never raises."""
+    try:
+        or_confirmed(remove, path)
+    except ConfirmedGone:
+        return True
+    except OSError:
+        return False
+    return True
 
 
 async def directory_off(directory: Path, remove: Callable[[Path], bool]) -> bool:
@@ -282,7 +309,7 @@ def not_as_recorded(page: Mapping[str, Sequence[tuple[Location, Path]]]) -> list
 
 def _changed(location: Location, path: Path) -> bool:
     try:
-        now = path.stat()
+        now = os.stat(system_path(path))
     except OSError:
         # Not there, or not to be asked: the delete itself says which.
         return False

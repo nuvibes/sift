@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from functools import partial
 from pathlib import Path, PurePosixPath
@@ -24,7 +23,7 @@ from sift.kernel.jobs import (
     JobContext,
 )
 from sift.kernel.log import get_logger
-from sift.kernel.paths import PathEscape, confine, is_absence
+from sift.kernel.paths import PathEscape, confine
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.walking import NO_MOVES, ROOT_GONE, RootIsGone, _given_up
 
@@ -267,12 +266,11 @@ def _definitely_gone(
         if _given_up(moved, (root_abs / rel_path).parent):
             break
         try:
-            os.stat(confine(root_abs, root_abs / rel_path))
+            path = confine(root_abs, root_abs / rel_path)
         except PathEscape:
             continue
-        except OSError as error:
-            if is_absence(error, under=root_abs):
-                gone.append(rel_path)
+        if still_there.gone(path, root_abs):
+            gone.append(rel_path)
     return gone
 
 

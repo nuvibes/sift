@@ -48,6 +48,7 @@ from sift.kernel.library_write import (
     until_free,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import confine
 from sift.kernel.reach import (
     OUT_OF_REACH,
@@ -104,6 +105,7 @@ from sift.slices.delete.unlinking import (
     PAGE_MOST,
     WRITE_TARGET_MS,
     ChangedMeanwhile,
+    ConfirmedGone,
     HeldWait,
     Tasks,
     Unlinked,
@@ -114,6 +116,7 @@ from sift.slices.delete.unlinking import (
     held_open,
     say_kept,
     silent_among,
+    took_away,
     unlink_once_free,
     unlink_together,
     while_pressed,
@@ -126,18 +129,16 @@ log = get_logger(__name__)
 
 def _unlink(target: Path) -> None:
     """Remove a file; one that is not there raises, as it has moved and is not looked for."""
-    os.unlink(target)
+    os.unlink(system_path(target))
+
+
+def _rmdir(target: Path) -> None:
+    os.rmdir(system_path(target))
 
 
 def remove_directory(target: Path) -> bool:
     """Remove one EMPTY directory, never a tree; says whether it went, never raises."""
-    try:
-        os.rmdir(target)
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
-    return True
+    return took_away(_rmdir, target)
 
 
 #: Told how many of the selection are done, and answers whether to go on.
@@ -686,7 +687,7 @@ class Deleter:
         try:
             # A drive that has gone away answers as an empty one would: its folders are not removed.
             above = directories[-1][1].parent
-            there = await lanes.ask(above / "any", above.is_dir)
+            there = await lanes.ask(above / "any", partial(os.path.isdir, system_path(above)))
             removed = await self._remove_directories(directories) if there else 0
         except lanes.StoppedAnswering as stopped:
             if starting is not None:
@@ -904,7 +905,7 @@ class Deleter:
                 await unlink_once_free(
                     location, path, _unlink, wait, seconds=until - time.monotonic()
                 )
-            except FileNotFoundError:
+            except ConfirmedGone:
                 if location.id not in lost:
                     # Not where Sift saw it: never looked for elsewhere, and its entry stays.
                     moved = True
@@ -956,7 +957,7 @@ class Deleter:
             with contextlib.suppress(Exception):
                 path = await self._content.derivative_at(picture.rel_cache_path)
                 if path is not None:
-                    await asyncio.to_thread(path.unlink)
+                    await asyncio.to_thread(os.unlink, system_path(path))
 
     async def _paths_of(
         self, copies: Sequence[Location], lost: frozenset[str], checked: set[Path] | None = None
