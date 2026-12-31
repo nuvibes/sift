@@ -46,6 +46,9 @@ async function openGrid(page: Page) {
 	await serveLibrary(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
+	// A tile stands from the first paint, before the files are here: wait for its skeleton's twin
+	// to have gone, or its box is read as the wall redraws it.
+	await expect(page.locator('.tiles .bone')).toHaveCount(0);
 }
 
 /** The middle of one tile, in page coordinates. */
