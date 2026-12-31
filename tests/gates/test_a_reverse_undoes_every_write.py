@@ -178,7 +178,7 @@ DECISIONS: dict[str, Decision] = {
     "slices.dedup.queue:DedupQueue": Decision(
         accept=(
             "slices.dedup.service:DedupService.dismiss_group",
-            "slices.dedup.service:DedupService.settle_group",
+            "slices.dedup.service:DedupService.settle_groups",
         ),
         reverse=("slices.dedup.queue:DedupQueue.reverse",),
         within=("slices.dedup.service",),
