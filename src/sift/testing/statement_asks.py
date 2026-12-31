@@ -14,7 +14,13 @@ from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import quote
 
-from sift.testing import statement_asks_kept, statement_asks_things, statement_asks_tools
+from sift.testing import (
+    statement_asks_kept,
+    statement_asks_lists,
+    statement_asks_settings,
+    statement_asks_things,
+    statement_asks_tools,
+)
 from sift.testing.fixture_library import FixtureLibrary
 
 #: Who asks, what the ask is called, and its path.
@@ -106,6 +112,7 @@ def seed(db_path: Path, lib: FixtureLibrary) -> None:
             for at, who in enumerate((lib.admin, lib.guests[0]), start=1):
                 connection.execute(_SAVED, (f"01HX0000000000000000000S0{at}", who))
             statement_asks_kept.seed(connection, lib)
+            statement_asks_settings.seed(connection, lib)
             statement_asks_things.seed(connection, lib)
             statement_asks_tools.seed(connection, lib)
     finally:
@@ -251,6 +258,8 @@ AREAS = (
     people,
     *statement_asks_kept.AREAS,
     *statement_asks_things.AREAS,
+    *statement_asks_lists.AREAS,
+    *statement_asks_settings.AREAS,
     *statement_asks_tools.AREAS,
 )
 
