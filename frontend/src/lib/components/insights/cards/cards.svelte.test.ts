@@ -266,6 +266,17 @@ describe('the pictures a card draws', () => {
 		]);
 	});
 
+	it('gives each face under the first an equal share of the width, and its name two lines', () => {
+		const rows = ['p1', 'p2', 'p3'].map((id) => person(`Name ${id}`, id));
+		draw(card('top_five', { rows }));
+		const rest = host.querySelector<HTMLElement>('.podium .rest')!;
+		expect(rest.style.getPropertyValue('--faces')).toBe('2');
+		const css = readFileSync(resolve('src/lib/components/insights/cards/Podium.svelte'), 'utf8');
+		expect(/\.name\.small \{([^}]*-webkit-line-clamp[^}]*)\}/.exec(css)?.[1]).toMatch(
+			/-webkit-line-clamp: 2;[^]*white-space: normal;/
+		);
+	});
+
 	it('draws a list of Sites as their marks, and a list with no pictures as a list', () => {
 		const site = (id: string) => ({
 			...person(id, id, `/api/sites/${id}/cover`),

@@ -36,7 +36,7 @@
 			</p>
 		</div>
 		{#if rest.length > 0}
-			<ol class="rest" start="2">
+			<ol class="rest" start="2" style:--faces={rest.length}>
 				{#each rest as row, index (row.piece.id ?? index)}
 					<li>
 						<span class="face">
@@ -130,9 +130,17 @@
 		white-space: nowrap;
 	}
 
+	/* Two lines before the ellipsis: a face's column is narrower than most names. */
 	.name.small {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		font: var(--text-label);
 		color: var(--sift-ink-2);
+		text-align: center;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
 	.figure {
@@ -143,7 +151,7 @@
 
 	.rest {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(var(--faces), minmax(0, 1fr));
 		gap: var(--space-2);
 		margin: 0;
 		padding: 0;
@@ -173,6 +181,7 @@
 
 		.rest {
 			flex: 1;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
 		}
 
 		.who {

@@ -113,6 +113,7 @@
 	let x = $state(0);
 	let y = $state(0);
 	let placed = $state(false);
+	let away = $state(false);
 	let side = $state<TipSide>('top');
 	let arrow = $state(0);
 
@@ -139,6 +140,18 @@
 		placed = true;
 	}
 
+	/* A control scrolled out of sight takes its label with it: placed inside the window, the label
+	   would stand at the edge with nothing to point at. */
+	function watchAway(): () => void {
+		away = false;
+		if (typeof IntersectionObserver === 'undefined') return () => {};
+		const watch = new IntersectionObserver((seen) => {
+			away = !seen[seen.length - 1].isIntersecting;
+		});
+		watch.observe(wrapEl);
+		return () => watch.disconnect();
+	}
+
 	// Kept in step with any scroll (capture phase) or resize while open.
 	$effect(() => {
 		if (!shown) {
@@ -154,10 +167,12 @@
 		const escape = (event: KeyboardEvent) => {
 			if (event.key === 'Escape' && !held) hide();
 		};
+		const unwatch = watchAway();
 		window.addEventListener('scroll', follow, true);
 		window.addEventListener('resize', follow);
 		window.addEventListener('keydown', escape);
 		return () => {
+			unwatch();
 			window.removeEventListener('scroll', follow, true);
 			window.removeEventListener('resize', follow);
 			window.removeEventListener('keydown', escape);
@@ -278,7 +293,7 @@
 			bind:this={bubbleEl}
 			role="tooltip"
 			class="bubble"
-			class:placed
+			class:placed={placed && !away}
 			class:hint={heading !== undefined}
 			data-tip-side={side}
 			style:left="{x}px"

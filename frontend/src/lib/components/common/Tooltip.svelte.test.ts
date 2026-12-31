@@ -18,6 +18,7 @@ let mounted: Record<string, unknown> | undefined;
 afterEach(() => {
 	if (mounted) unmount(mounted);
 	mounted = undefined;
+	vi.unstubAllGlobals();
 	host?.remove();
 	host = undefined;
 });
@@ -72,6 +73,39 @@ it('takes the label away when focus has genuinely left', async () => {
 
 	expect(document.querySelector('[role="tooltip"]')).toBeNull();
 	elsewhere.remove();
+});
+
+it('goes out of sight with a control that is scrolled away, and comes back with it', async () => {
+	let tell: IntersectionObserverCallback = () => {};
+	const watched: Element[] = [];
+	const disconnect = vi.fn();
+	vi.stubGlobal(
+		'IntersectionObserver',
+		class {
+			constructor(said: IntersectionObserverCallback) {
+				tell = said;
+			}
+			observe = (one: Element) => watched.push(one);
+			disconnect = disconnect;
+		}
+	);
+	const report = (isIntersecting: boolean) => {
+		tell([{ isIntersecting }] as IntersectionObserverEntry[], {} as IntersectionObserver);
+		flushSync();
+	};
+	const { wrap } = await open();
+	const label = document.querySelector('[role="tooltip"]')!;
+	expect(watched).toEqual([wrap]);
+	expect(label.classList).toContain('placed');
+
+	report(false);
+	expect(label.classList).not.toContain('placed');
+	report(true);
+	expect(label.classList).toContain('placed');
+
+	wrap.dispatchEvent(new PointerEvent('pointerleave'));
+	flushSync();
+	expect(disconnect).toHaveBeenCalled();
 });
 
 it('is only allowed to be squeezed below its content when the caller asks', () => {
