@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file past Windows' limit is judged, probed, unpacked and brought in as any other."""
+"""A file past Windows' limit is judged, probed, unpacked and imported as any other."""
 
 from __future__ import annotations
 
