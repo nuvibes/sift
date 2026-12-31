@@ -122,7 +122,9 @@
 	const ROW_HEIGHT = 64;
 	/* How tall this wall's first card stood last time, for the ones on their way. */
 	let wallBox = $state<HTMLElement>();
-	const cardRoom = room === undefined ? null : (rememberedRoom(`wall.${room}`)?.[0] ?? null);
+	const cardRoom = $derived(
+		room === undefined ? null : (rememberedRoom(`wall.${room}`)?.[0] ?? null)
+	);
 	$effect(() => {
 		const first = drawn > 0 ? wallBox?.firstElementChild : null;
 		if (room !== undefined && first instanceof HTMLElement && first.offsetHeight > 0)
