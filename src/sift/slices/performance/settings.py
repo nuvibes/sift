@@ -168,7 +168,9 @@ def _register_import_work() -> None:
         label="Generate fingerprints",
         disclosure=(
             "If you turn this off, Sift can't find duplicates or stash-box matches for new"
-            " files. To process them later, turn this on again and use Run now on Generate."
+            " files. When you turn this on again, Sift processes those files automatically if"
+            " the Fingerprint task runs as files are imported. Otherwise, click Run now on"
+            " Fingerprint."
         ),
         help="Create fingerprints, which Sift uses to find duplicates and stash-box matches.",
     )

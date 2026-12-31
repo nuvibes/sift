@@ -265,7 +265,7 @@ Deletes Sift's temporary lists of files you selected after one day.
 
 Create fingerprints, which Sift uses to find duplicates and stash-box matches.
 
-If you turn this off, Sift can't find duplicates or stash-box matches for new files. To process them later, turn this on again and use Run now on Generate.
+If you turn this off, Sift can't find duplicates or stash-box matches for new files. When you turn this on again, Sift processes those files automatically if the Fingerprint task runs as files are imported. Otherwise, click Run now on Fingerprint.
 
 - **Path**: [Settings > Tasks and Activity > Generate fingerprints](/settings/tasks#performance.generate_fingerprints)
 - **Default**: On
