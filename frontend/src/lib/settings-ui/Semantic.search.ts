@@ -141,7 +141,9 @@ export function switchProgress(
 	record: TaskRecord | null = null,
 	eco = false
 ): { fraction: number | null; line: string } {
-	const whole = record !== null && record.total > 0;
+	// At rest with files waiting, it is still of the run before the press.
+	const before = record?.state === 'idle' && going.waiting !== 0;
+	const whole = record !== null && record.total > 0 && !before;
 	if (!whole && (going.waiting === null || going.waiting === undefined))
 		return { fraction: null, line: `${COUNTING_THE_LIBRARY}.` };
 	const done = whole ? record.done : going.described;
