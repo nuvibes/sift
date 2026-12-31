@@ -132,26 +132,61 @@ it('draws no line of tabs on a phone where one is all that is left', () => {
 	expect(tabs('duplicates')).toEqual([]);
 });
 
-it('keeps the line of its sentence while the board is not read, and no tab line it may not get', async () => {
+/* The board not read yet, as a queue opened by its address finds it. */
+async function unreadBoard(): Promise<{ answer: () => Promise<void>; restore: () => void }> {
 	const { heldBoard } = await import('$lib/organize/organize.svelte');
-	const board = heldBoard.found;
-	let answer: () => void = () => {};
-	const asking = new Promise<void>((done) => (answer = done));
 	const held = heldBoard as unknown as { found: unknown; ensure: () => Promise<void> };
-	const ensure = held.ensure;
+	const [board, ensure] = [held.found, held.ensure];
+	let done: () => void = () => {};
+	const asking = new Promise<void>((resolve) => (done = resolve));
 	[held.found, held.ensure] = [null, () => asking];
+	return {
+		answer: async () => {
+			held.found = board;
+			done();
+			await asking;
+			await Promise.resolve();
+			flushSync();
+		},
+		restore: () => ([held.found, held.ensure] = [board, ensure])
+	};
+}
+
+it('keeps the line of its sentence while the board is not read, and no tab line it was never seen with', async () => {
+	localStorage.clear();
+	const board = await unreadBoard();
 	try {
 		drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
 		flushSync();
 		expect(document.body.querySelector('p.lede .bone')).not.toBeNull();
 		expect(document.body.querySelector('.tab-line')).toBeNull();
 
-		answer();
-		await asking;
-		await Promise.resolve();
-		flushSync();
+		await board.answer();
 		expect(document.body.querySelector('p.lede .bone')).toBeNull();
 	} finally {
-		[held.found, held.ensure] = [board, ensure];
+		board.restore();
+	}
+});
+
+it('keeps the room of the tab line a queue had when this browser last read the board', async () => {
+	localStorage.clear();
+	drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
+	flushSync();
+	expect(localStorage.getItem('sift.organize.tabLine.faces')).toBe('yes');
+	void unmount(drawn);
+
+	const board = await unreadBoard();
+	try {
+		drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
+		flushSync();
+		// Its room, and no tab of the last visit drawn from the hint.
+		expect(document.body.querySelector('.tab-line .strip')).not.toBeNull();
+		expect(document.body.querySelector('[role="tablist"]')).toBeNull();
+		expect(document.body.textContent).not.toContain('People');
+
+		await board.answer();
+		expect(document.body.querySelector('.tab-line .strip')).toBeNull();
+	} finally {
+		board.restore();
 	}
 });

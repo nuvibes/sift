@@ -41,6 +41,8 @@
 		fine?: boolean;
 		/** `setting` is a pane's `LabelledRow`: a name, its help and a control. */
 		look?: 'list' | 'setting';
+		/** A setting with a line under its help (a note, or its "More about this"), as most have. */
+		foot?: boolean;
 	}
 
 	let {
@@ -54,7 +56,8 @@
 		ends = [],
 		lines = 2,
 		fine = false,
-		look = 'list'
+		look = 'list',
+		foot = false
 	}: Props = $props();
 
 	const items = $derived(Array.from({ length: rows }, (_, at) => String(at)));
@@ -76,6 +79,7 @@
 	<span class="words" class:fine>
 		<span class="name"><Skeleton /></span>
 		{#if lines === 2}<span class="under"><Skeleton /></span>{/if}
+		{#if foot}<span class="foot"><Skeleton /></span>{/if}
 	</span>
 {/snippet}
 
@@ -90,7 +94,7 @@
 <div class="list" aria-hidden="true" inert>
 	{#if look === 'setting'}
 		{#each items as at (at)}
-			<div class="setting">{@render words()}{@render press()}</div>
+			<div class="setting" class:footed={foot}>{@render words()}{@render press()}</div>
 		{/each}
 	{:else}
 		<DataRows {items} key={(at) => at} label="Loading" {columns} {actions} {folds} {edges}>
@@ -206,6 +210,33 @@
 		align-items: flex-start;
 		gap: var(--space-6);
 		padding-block: var(--space-4);
+	}
+
+	/* The line under the help stands a step off it, as the row's own does. */
+	.foot {
+		display: grid;
+		align-items: center;
+		inline-size: 30%;
+		block-size: 1lh;
+		margin-block-start: var(--space-2);
+		font: var(--text-body-sm);
+	}
+
+	/* On a phone the help takes two lines, and the control stands on the line under it. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.footed > .press {
+			display: none;
+		}
+
+		.footed .under {
+			inline-size: 80%;
+			block-size: 2lh;
+		}
+
+		.footed .foot {
+			block-size: var(--touch-target);
+			margin-block-start: var(--space-3);
+		}
 	}
 
 	.setting:first-child {

@@ -242,7 +242,7 @@
 		<Problem message={tidy.problem} />
 
 		{#if tidy.loading && !tidy.loaded}
-			<Loading scope="part"><RowSkeleton look="setting" rows={4} /></Loading>
+			<Loading scope="part"><RowSkeleton look="setting" foot rows={4} /></Loading>
 		{:else if !tidy.loaded}
 			<Problem failure={tidy.failure} message={COPY.cannotCheck} />
 		{:else}

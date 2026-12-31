@@ -11,6 +11,7 @@
 		SectionHeading,
 		Loading,
 		RowSkeleton,
+		Skeleton,
 		Hint
 	} from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
@@ -266,8 +267,13 @@
 	<!-- -------------------------------------------------------------------- scheduled -->
 	<SectionHeading id="backup.automatic">{COPY.automatic}</SectionHeading>
 	{#if view.loading}
-		<!-- When, How often, Time of day, each count it keeps, and where: what stands here once read. -->
-		<Loading scope="part"><RowSkeleton look="setting" rows={FIGURES.length + 4} /></Loading>
+		<!-- When, what the task draws under it, each count it keeps, and where: what stands here once read. -->
+		<Loading scope="part">
+			<RowSkeleton look="setting" foot rows={FIGURES.length + scheduleKeys.length + 2} />
+		</Loading>
+		<!-- The heading under them is known before the backups are: it keeps its place, over one line. -->
+		<SectionHeading>{COPY.kept.name}</SectionHeading>
+		<p class="hint" aria-hidden="true"><Skeleton /></p>
 	{:else if !view.loaded}
 		<!-- Deliberately not "automatic backups are off". -->
 		<Problem failure={view.failure} message={COPY.notLoaded} />

@@ -11,7 +11,8 @@
 	/* The top of every Organize screen: the trail carries all navigation (nothing on the right),
 	 * every screen has a title, and the tabs sit under it with the lit tab's sentence after. */
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
-	import { Skeleton } from '$lib/components/common';
+	import { HeaderSkeleton, Skeleton } from '$lib/components/common';
+	import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 	import Tabs, { type TabLink } from '$lib/components/common/Tabs.svelte';
 	import { titleOf } from '$lib/organize/bands';
 	import { tabsFor } from '$lib/organize/bands';
@@ -57,16 +58,21 @@
 	}: Props = $props();
 
 	/* A detail screen fetches the board too, or its middle crumb would read "Organize". */
+	/* Whether a queue had a line of tabs when this browser last read the board, by its name. */
+	const TAB_LINE = 'sift.organize.tabLine.';
+
 	let asked = $state(false);
 	$effect(() => {
 		void heldBoard.ensure().finally(() => (asked = true));
 	});
 
-	/* Opened by its address, before the board is read: the sentence keeps its line. Not the tab
-	   line, which a queue alone on its page never gets. */
+	/* Opened by its address, before the board is read: the sentence keeps its line, and the tab
+	   line too where this browser last saw the queue with one. A hint for the room only: no tab
+	   is drawn from it, and the board's answer puts a stale one right. */
 	const unread = $derived(
 		given === undefined && queue !== undefined && heldBoard.found === null && !asked
 	);
+	const hadTabs = $derived(unread && readStored(TAB_LINE + queue) === 'yes');
 
 	/* The board as last held, which every Organize screen already reads. */
 	const queues = $derived(heldBoard.found?.queues ?? []);
@@ -89,6 +95,12 @@
 				count: one.name === queue && litCount !== undefined ? litCount : (one.count ?? undefined)
 			}))
 	);
+
+	/* Kept for the next visit by address, each time the board has answered. */
+	$effect(() => {
+		if (given === undefined && queue !== undefined && heldBoard.found !== null)
+			writeStored(TAB_LINE + queue, tabs.length > 0 ? 'yes' : 'no');
+	});
 
 	/* Which tab is lit. A screen supplying its own band says so; otherwise it is this queue. */
 	const current = $derived(lit ?? queue ?? '');
@@ -125,6 +137,7 @@
 		<p class="lede">{@render lede()}</p>
 	{/if}
 {:else if unread}
+	{#if hadTabs}<div class="tab-line"><HeaderSkeleton look="tabs" tabs={2} /></div>{/if}
 	<p class="lede" aria-hidden="true"><Skeleton /></p>
 {/if}
 

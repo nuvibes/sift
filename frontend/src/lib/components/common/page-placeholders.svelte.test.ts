@@ -61,6 +61,16 @@ it('is busy once on a page whose parts are read apart, and the next takes over w
 	void unmount(second);
 });
 
+it('draws a setting with the line under its help where the pane says its rows have one', () => {
+	const plain = draw(RowSkeleton, { look: 'setting', rows: 2 });
+	expect(plain.querySelectorAll('.setting')).toHaveLength(2);
+	expect(plain.querySelector('.foot')).toBeNull();
+	if (drawn) void unmount(drawn);
+
+	const footed = draw(RowSkeleton, { look: 'setting', rows: 2, foot: true });
+	expect(footed.querySelectorAll('.setting.footed .foot')).toHaveLength(2);
+});
+
 it('fills the box it stands in only when asked', () => {
 	expect(draw(Skeleton, { shape: 'block' }).querySelector('.fill')).toBeNull();
 	draw(Skeleton, { shape: 'block', fill: true });
