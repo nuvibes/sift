@@ -19,7 +19,7 @@ import os
 import subprocess
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import cast
 
 import pytest
@@ -46,6 +46,7 @@ from sift.kernel.content import (
 )
 from sift.kernel.content import library as library_module
 from sift.kernel.content.dashboard_names import names_for_assets, names_for_roots
+from sift.kernel.content.library import keep_whole_places_named, named_after
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
@@ -87,6 +88,38 @@ async def rel_paths(database: Database) -> list[str]:
 
 
 # --- the rules, before any database is involved ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("place", "name"),
+    [
+        (PureWindowsPath("D:/media"), "media"),
+        (PureWindowsPath("D:/"), "D:"),
+        (PureWindowsPath("//10.0.0.9/Stash"), "Stash"),
+        (PureWindowsPath("//10.0.0.9/Stash/films"), "films"),
+        (PurePosixPath("/mnt/films"), "films"),
+        (PurePosixPath("/"), "/"),
+    ],
+)
+def test_a_whole_drive_or_share_is_named_without_its_computer(place: PurePath, name: str) -> None:
+    assert named_after(place) == name
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a share's path is a Windows one")
+async def test_a_whole_share_named_by_its_path_is_renamed_at_start(
+    library_store: LibraryStore, temp_db: Database, library: Path
+) -> None:
+    root = await library_store.create_root(name="Videos", abs_path=library)
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE library_roots SET name = ?, abs_path = ? WHERE id = ?",
+            ("\\\\10.0.0.9\\Stash\\", "\\\\10.0.0.9\\Stash\\", root.id),
+        )
+        await keep_whole_places_named(connection)
+        await keep_whole_places_named(connection)
+    assert (await library_store.roots())[0].name == "Stash"
+    folder = await library_store.root_folder(root.id)
+    assert folder is not None and folder.name == "Stash"
 
 
 def test_a_folder_inside_another_overlaps_it() -> None:

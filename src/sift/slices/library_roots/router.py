@@ -28,7 +28,12 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.config import Settings
 from sift.kernel.content import FolderRow, LibraryError, LibraryStore, Root, RootKind
-from sift.kernel.content.library import FolderMissing, FolderNotAnswering, FolderSilent
+from sift.kernel.content.library import (
+    FolderMissing,
+    FolderNotAnswering,
+    FolderSilent,
+    named_after,
+)
 from sift.kernel.db import Database
 from sift.kernel.hardware import machine_name
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
@@ -155,7 +160,7 @@ def _root_view(
     Not `placed`, it is named without where it sits on this computer."""
     return RootView(
         id=root.id,
-        name=folder_by_name(Path(root.abs_path).name or str(root.abs_path)),
+        name=folder_by_name(named_after(Path(root.abs_path))),
         path=blurred(str(root.abs_path), profile) if placed else "",
         kind=root.kind,
         vault=hidden,

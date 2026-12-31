@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapp
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
 from sift.kernel import lanes
@@ -34,6 +34,7 @@ from sift.kernel.db import (
     Row,
     after_commit,
     point_read,
+    register_schema_invariant,
 )
 from sift.kernel.forgetting import forget_gone_folders
 from sift.kernel.ids import is_id, new_id
@@ -161,6 +162,18 @@ def folder_from_row(row: Row) -> FolderRow:
 def overlaps(one: Path, other: Path) -> bool:
     """Whether two directories are the same, or one is inside the other, either way round."""
     return one == other or one in other.parents or other in one.parents
+
+
+def named_after(path: PurePath) -> str:
+    """What a library folder at this place is called: the directory's own name. A whole share is
+    called by the share's name and a whole drive by its letter, never by the computer it is on:
+    the name is read by everyone shown the folder."""
+    if path.name:
+        return path.name
+    drive = path.drive
+    if drive.startswith(("\\\\", "//")):
+        return drive.replace("/", "\\").rpartition("\\")[2] or str(path)
+    return drive or str(path)
 
 
 def check_name(name: str) -> str:
@@ -364,6 +377,21 @@ _REPOINT_ROOT = "UPDATE library_roots SET name = ?, abs_path = ? WHERE id = ? RE
 
 # The library's own folder row carries the same name; every other folder is relative to it.
 _RENAME_ROOT_FOLDER = "UPDATE folders SET name = ? WHERE root_id = ? AND parent_id IS NULL"
+_RENAME_ROOT = "UPDATE library_roots SET name = ? WHERE id = ?"
+
+
+async def keep_whole_places_named(connection: Connection) -> None:
+    """On every boot: a library folder that is a whole drive or share, named by an earlier
+    release with its full path, is called as `named_after` calls it."""
+    for row in await connection.execute_fetchall(_ROOTS):
+        place = Path(str(row["abs_path"]))
+        if place.name or str(row["name"]) == named_after(place):
+            continue
+        await connection.execute(_RENAME_ROOT, (named_after(place), row["id"]))
+        await connection.execute(_RENAME_ROOT_FOLDER, (named_after(place), row["id"]))
+
+
+register_schema_invariant("library_whole_places_named", keep_whole_places_named)
 
 
 # The no-op update makes the existing row come back, which DO NOTHING would not.
@@ -681,7 +709,7 @@ class LibraryStore:
             rows = list(
                 await connection.execute_fetchall(
                     _REPOINT_ROOT,
-                    (check_name(resolved.name or str(resolved)), str(resolved), root_id),
+                    (check_name(named_after(resolved)), str(resolved), root_id),
                 )
             )
             root = root_from_row(rows[0])

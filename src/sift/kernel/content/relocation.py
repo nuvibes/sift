@@ -20,6 +20,7 @@ from sift.kernel.content.library import (
     RootKind,
     RootOverlap,
     check_name,
+    named_after,
     overlaps,
     root_from_row,
     usable_directory,
@@ -123,7 +124,7 @@ async def relocate(
             written = list(
                 await connection.execute_fetchall(
                     _RELOCATE_ROOT,
-                    (check_name(path.name or str(path)), str(path), kind.value, root_id),
+                    (check_name(named_after(path)), str(path), kind.value, root_id),
                 )
             )
             root = root_from_row(written[0])

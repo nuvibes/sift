@@ -21,7 +21,7 @@ from sift.kernel.content import (
     Root,
     RootKind,
 )
-from sift.kernel.content.library import ask_folder
+from sift.kernel.content.library import ask_folder, named_after
 from sift.kernel.content.mounts import is_remote
 from sift.kernel.db import Database, IntegrityError, Params, in_clause
 from sift.kernel.filenames import InvalidFilename, check_folder_name
@@ -308,7 +308,7 @@ class LibraryService:
         choosing it."""
         remote = await ask_folder(abs_path, partial(is_remote, abs_path))
         root = await self._library.create_root(
-            name=abs_path.name or str(abs_path),
+            name=named_after(abs_path),
             abs_path=abs_path,
             kind=RootKind.NAS if remote else RootKind.LOCAL,
         )

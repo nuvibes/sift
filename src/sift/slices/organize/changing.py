@@ -33,6 +33,7 @@ from sift.kernel.content import (
     RootKind,
     check_name,
     check_not_reserved,
+    named_after,
     rehoming,
 )
 from sift.kernel.content.mounts import is_remote
@@ -105,7 +106,7 @@ class Asked:
 
     @property
     def name(self) -> str:
-        return check_name(self.target.name or str(self.target))
+        return check_name(named_after(self.target))
 
 
 async def _asked_resolved(typed: str) -> Path:
