@@ -468,27 +468,6 @@
    },
    "why": "rebuilding the search index and scanning a folder: a page or a row at a time"
   },
-  "delete:backlog_counts#053e288e": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 0
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
-  },
-  "delete:backlog_files#1b678fc3": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 0
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
-  },
-  "delete:backlog_terms#5c260a2c": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 0
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
-  },
   "delete:dedup_blocks#ebfda712@pass": {
    "stage": "db.write",
    "steps": {
@@ -805,6 +784,14 @@
    },
    "why": "the waiting walks of a library folder that has gone leave the queue, at most a set number a write, each sought by id"
   },
+  "delete:message_things#012f2b52": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 112,
+    "80000": 112
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/sharing/selection/revoke"
+  },
   "delete:messages#0d2bbe35": {
    "stage": "db.write",
    "steps": {
@@ -821,14 +808,6 @@
    },
    "why": "saying what was added: a page or a row at a time"
   },
-  "delete:messages#37621fd0": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 64,
-    "80000": 64
-   },
-   "why": "a share taken back takes its message back, a thing of a selection at a time, sought by the reader and the thing"
-  },
   "delete:messages#67e3bef3": {
    "stage": "db.write",
    "steps": {
@@ -836,6 +815,22 @@
     "80000": 16
    },
    "why": "the same kind about the same thing replaces the last one, on the user and thing index; flat with the library"
+  },
+  "delete:messages#bbf87c34": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/sharing/selection/revoke"
+  },
+  "delete:messages#e8a052ac": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/sharing/selection/revoke"
   },
   "delete:pack_entries#c136379d@pass": {
    "stage": "db.write",
@@ -1446,6 +1441,14 @@
    },
    "why": "hiding one file: its trigger also keeps a filing under way whole, about a tenth more steps at the larger size; several large moves can wait together, and each row written now asks which wait for its files: 3,648 steps more"
   },
+  "insert:asset_user_state#774b7534": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 17552,
+    "80000": 17296
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/assets/vault"
+  },
   "insert:asset_user_state#7f09d6b1": {
    "stage": "db.write",
    "steps": {
@@ -1487,14 +1490,6 @@
     "80000": 8960
    },
    "why": "a favorite on several files: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 896 steps more at 20,000 files and 896 at 80,000, so the added cost is by the files the write touches and not by the library; several large moves can wait together, and each row written now asks which wait for its files: 1,984 steps more"
-  },
-  "insert:asset_user_state#f367f4b3": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 17104,
-    "80000": 16848
-   },
-   "why": "a hide of several files: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 1,760 steps more at 20,000 files and 1,872 at 80,000, so the added cost is by the files the write touches and not by the library; several large moves can wait together, and each row written now asks which wait for its files: 4,048 steps more"
   },
   "insert:assets#dbb4a37d@pass": {
    "stage": "db.write",
@@ -1731,6 +1726,14 @@
     "80000": 16
    },
    "why": "the same for the acts whose object is the one going: by the object's index, 16 steps where there are none"
+  },
+  "insert:message_things#fc44cf61": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "new to the record, or written again since: asked by admin PUT /api/sharing/selection"
   },
   "insert:message_things#fc44cf61@pass": {
    "stage": "db.write",
@@ -7152,13 +7155,6 @@
    },
    "why": "reading files' kinds again: a page or a row at a time"
   },
-  "update:backlog_files#bfb14810": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 16
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
-  },
   "update:backlog_terms#db96fd1a": {
    "stage": "db.write",
    "steps": {
@@ -7325,13 +7321,12 @@
    },
    "why": "scanning a folder: a page or a row at a time"
   },
-  "update:jobs#03ea685f": {
+  "update:jobs#13ac62a7": {
    "stage": "db.write",
    "steps": {
     "20000": 32,
     "80000": 32
-   },
-   "why": "The watchdog's reclaim of a row out of attempts now passes over the jobs whose finished work is still waiting to be settled through a busy database (a short json_each list, empty but for that moment), so finished work is never failed for a lock its settle met."
+   }
   },
   "update:jobs#446ee1a4": {
    "stage": "db.write",
@@ -9086,14 +9081,13 @@
    "why": "which names on a page of presses are still told: by the lines of those presses: a debt, not a decision",
    "per": "library"
   },
-  "with:messages#58c16de1": {
+  "with:messages#28a987c1": {
    "stage": "db.read",
    "steps": {
-    "20000": 192,
-    "80000": 192
+    "20000": 224,
+    "80000": 224
    },
-   "why": "The same list as with:messages on the record, with one more arm: a message that things were added is listed while the reader may be shown any of them.",
-   "per": "page"
+   "why": "new to the record, or written again since: asked by admin GET /api/messages"
   },
   "with:music_pairs#78d4552b": {
    "stage": "db.read",
