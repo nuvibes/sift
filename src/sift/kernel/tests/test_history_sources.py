@@ -241,7 +241,7 @@ async def test_one_passs_naming_press_is_one_line_that_lists_everybody(
 
     named = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "named")
 
-    assert named.what == "Sift named 2 people in 01HX0000000000000000000501.mp4 from a folder name"
+    assert named.what == "Sift named 2 People in 01HX0000000000000000000501.mp4 from a folder name"
     # The moment the press FINISHED, so one act sits in one place in the order.
     assert named.at == NAMED_AT + 5
     # Nothing in `links`: the sentence names nobody, and a client looks for a link's name inside it.
@@ -251,7 +251,7 @@ async def test_one_passs_naming_press_is_one_line_that_lists_everybody(
     assert named.detail == (
         Detail(
             kind="person",
-            words="2 people",
+            words="2 People",
             links=(
                 Link(kind="person", id=PERSON, name="Neve Alder"),
                 Link(kind="person", id=OTHER_PERSON, name="Ada Lumen"),
@@ -282,7 +282,7 @@ async def test_a_stash_boxs_line_says_what_it_wrote_and_lists_it(
 ) -> None:
     """One press by one box is one line, and the lines it wrote are folded into it.
 
-    A line beside the box's own saying "A stash-box named 2 people" would be the same duplicate
+    A line beside the box's own saying "A stash-box named 2 People" would be the same duplicate
     attribution the receipt fold exists to end: the box's line already says it recognised the file,
     so what it wrote belongs there.
     """
@@ -300,15 +300,15 @@ async def test_a_stash_boxs_line_says_what_it_wrote_and_lists_it(
     box = said_of(events, "enriched")
     assert (
         box.what
-        == "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, and wrote 2 people, the Site Studio and 2 tags"
+        == "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, and wrote 2 People, the Site Studio and 2 Tags"
     )
     # THREE GROUPS, in the sentence's own order, each headed by the phrase the sentence used for it:
     # run together they would be five names with nothing saying which is a person and which a
     # tag.
     assert [(one.kind, one.words) for one in box.detail] == [
-        ("person", "2 people"),
+        ("person", "2 People"),
         ("site", "1 Site"),
-        ("tag", "2 tags"),
+        ("tag", "2 Tags"),
     ]
     assert [[link.name for link in one.links] for one in box.detail] == [
         ["Neve Alder", "Ada Lumen"],
@@ -316,7 +316,7 @@ async def test_a_stash_boxs_line_says_what_it_wrote_and_lists_it(
         ["poolside", "split screen"],
     ]
     # A count in the line is its group's heading word for word; one thing alone is named instead.
-    assert "2 people, the Site Studio and 2 tags" in box.what
+    assert "2 People, the Site Studio and 2 Tags" in box.what
 
 
 async def test_a_filing_with_no_site_left_is_counted_and_has_no_group_to_open_to(
@@ -454,7 +454,7 @@ async def test_two_applied_boxes_leave_the_rows_where_they_are(
 
     assert (
         said_of(events, "named").what
-        == "A stash-box named 2 people in 01HX0000000000000000000501.mp4"
+        == "A stash-box named 2 People in 01HX0000000000000000000501.mp4"
     )
     assert [one.what for one in events if one.kind == "enriched"] == [
         (
@@ -511,8 +511,8 @@ async def test_one_passs_tagging_press_is_one_line_too(
 
     tagged = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "tagged")
 
-    assert tagged.what == "Sift added 2 tags to 01HX0000000000000000000501.mp4 from a watermark"
-    assert [(one.kind, one.words) for one in tagged.detail] == [("tag", "2 tags")]
+    assert tagged.what == "Sift added 2 Tags to 01HX0000000000000000000501.mp4 from a watermark"
+    assert [(one.kind, one.words) for one in tagged.detail] == [("tag", "2 Tags")]
     assert [link.name for link in tagged.detail[0].links] == ["poolside", "split screen"]
 
 
@@ -527,7 +527,7 @@ async def test_a_single_tagging_says_its_pass_without_counting(
 
     assert (
         tagged.what
-        == "Sift added the tag poolside to 01HX0000000000000000000501.mp4 from a watermark"
+        == "Sift added the Tag poolside to 01HX0000000000000000000501.mp4 from a watermark"
     )
     assert _others(tagged) == (Link(kind="tag", id=TAG, name="poolside"),)
 

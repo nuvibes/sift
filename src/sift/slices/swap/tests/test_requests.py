@@ -721,7 +721,7 @@ async def test_a_file_says_who_declined_it_to_an_admin_alone(rig: Rig) -> None:
         return [say.text_of(one.pieces) for one in history if one.kind == "swap_declined"]
 
     assert await said_to(admin) == [
-        f"You declined a swap of solo.mp4 that guest {guest_name(guest)} asked for"
+        f"You declined a Swap of solo.mp4 that guest {guest_name(guest)} asked for"
     ]
     assert await said_to(guest) == []
 

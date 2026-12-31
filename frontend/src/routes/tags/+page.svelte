@@ -352,7 +352,7 @@
 		<!-- The box and the Add, in the one shape every entity wall wears (see `WallControls`). -->
 		<WallControls
 			noun="Tag"
-			plural="tags"
+			plural="Tags"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
 			maxlength={64}

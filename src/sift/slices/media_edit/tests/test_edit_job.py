@@ -646,7 +646,7 @@ async def test_a_disk_with_no_room_is_refused_before_anything_is_written(
     monkeypatch.setattr(
         shutil, "disk_usage", lambda _: type("Usage", (), {"free": 0, "total": 0, "used": 0})()
     )
-    with pytest.raises(WaitingForSpace, match=r"^Waiting for space, .* has less than \d"):
+    with pytest.raises(WaitingForSpace, match=r"^The disk needs more than \d"):
         await run_edit(
             asset_id=original.asset.id,
             steps=[step(operation="rotate", turn="right")],

@@ -148,8 +148,8 @@ def test_each_person_is_read_in_turn_and_the_end_says_what_was_kept(tmp_path: Pa
 
     assert faces.read == ["Ada Lumen", "Wren Halloway"]
     assert context.notes[0] == READING
-    assert context.notes[1] == "Importing 1 of 2 people\u2026"
-    assert context.notes[-1] == "Kept 2 faces from 2 people."
+    assert context.notes[1] == "Importing 1 of 2 People\u2026"
+    assert context.notes[-1] == "Kept 2 faces from 2 People."
     assert context.progress[-1] == 1.0
     assert asked == [context.queue], "the pass over facial fingerprints was not asked for"
 
@@ -376,7 +376,7 @@ def test_the_report_counts_the_files_that_are_no_photo_and_a_folder_that_holds_n
         (
             2,
             "2 folders with fewer than 5 usable photos: Ada Lumen and Wren Halloway.",
-            "Kept 4 faces from 2 people.",
+            "Kept 4 faces from 2 People.",
         ),
     ],
 )
@@ -401,4 +401,4 @@ def test_a_folder_with_too_few_usable_photos_is_said_and_named(
 
 def test_the_report_groups_the_thousands() -> None:
     tally = Tally(people=1_234, added=12_345)
-    assert tally.said() == "Kept 12,345 faces from 1,234 people."
+    assert tally.said() == "Kept 12,345 faces from 1,234 People."

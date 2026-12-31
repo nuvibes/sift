@@ -283,7 +283,7 @@ async def test_a_collection_and_a_song_are_named_to_who_may_see_them_and_to_nobo
         for kind, key, otherwise in (
             ("collection", shelf, "a Collection"),
             ("collection", own, "a Collection"),
-            ("song", song, "a song"),
+            ("song", song, "a Song"),
         )
     )
 
@@ -291,21 +291,21 @@ async def test_a_collection_and_a_song_are_named_to_who_may_see_them_and_to_nobo
         return text_of((await _read(temp_db, access, viewer, payload)).title)
 
     assert await said(actors.admin, ours) == "Add to the Collection harbor"
-    assert await said(actors.admin, played) == "Add to the song dunes"
+    assert await said(actors.admin, played) == "Add to the Song dunes"
     linked = (await _read(temp_db, access, actors.admin, ours)).title
     assert [(one.kind, one.id) for one in linked if one.id] == [("collection", shelf)]
     # A guest's own is told to the guest and not to an admin.
     assert await said(actors.guest, theirs) == "Add to the Collection orchard"
     assert await said(actors.admin, theirs) == "Add to a Collection"
     assert await said(actors.guest, ours) == "Add to a Collection"
-    assert await said(actors.guest, played) == "Add to a song"
+    assert await said(actors.guest, played) == "Add to a Song"
 
     for kind, key in (("collection", shelf), ("song", song)):
         await hide(temp_db, kind, key, actors.admin.id)
     opened = replace(actors.admin, show_hidden=True)
     for reader in (actors.admin, replace(actors.admin, concealment=Concealment.PLACEHOLDER)):
         assert await said(reader, ours) == "Add to a Collection"
-        assert await said(reader, played) == "Add to a song"
+        assert await said(reader, played) == "Add to a Song"
     assert await said(opened, ours) == "Add to the Collection harbor"
 
 

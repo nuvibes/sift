@@ -740,7 +740,7 @@ async def test_moving_a_folder_onto_something_already_there_is_refused_by_name(
     (base / "Holidays").mkdir()
     (base / "Trips").mkdir()
 
-    with pytest.raises(LibraryWriteRefused, match='named "Trips" is already in that folder'):
+    with pytest.raises(LibraryWriteRefused, match='named "Trips" already exists in that folder'):
         await move_directory(base / "Holidays", base / "Trips")
 
 

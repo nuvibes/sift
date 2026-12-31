@@ -815,7 +815,7 @@ async def test_no_room_on_the_disk_stops_it_before_it_starts(
         free = 1
 
     monkeypatch.setattr(shutil, "disk_usage", lambda _path: NoRoom)
-    with pytest.raises(WaitingForSpace, match=r"^Waiting for space, .* has less than \d"):
+    with pytest.raises(WaitingForSpace, match=r"^The disk needs more than \d"):
         await run_compress(
             asset_id=original.asset.id,
             filename="clip-10MB.mp4",

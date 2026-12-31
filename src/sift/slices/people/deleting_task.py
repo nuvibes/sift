@@ -28,7 +28,7 @@ log = get_logger(__name__)
 DELETE_PEOPLE: Final = "delete_people"
 DELETE_SITES: Final = "delete_sites"
 _TYPES: Final = {PERSON: DELETE_PEOPLE, SITE: DELETE_SITES}
-_ONE_AND_MORE: Final = {PERSON: ("person", "people"), SITE: ("Site", "Sites")}
+_ONE_AND_MORE: Final = {PERSON: ("Person", "People"), SITE: ("Site", "Sites")}
 
 
 async def start(queue: JobQueue, kind: str, *, by: str | None) -> None:

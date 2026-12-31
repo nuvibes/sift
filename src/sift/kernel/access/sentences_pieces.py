@@ -171,7 +171,7 @@ def files(count: int) -> str:
 
 
 def people(count: int) -> str:
-    return plural(count, "person", "people")
+    return plural(count, "Person", "People")
 
 
 def tags(count: int) -> str:

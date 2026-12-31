@@ -107,7 +107,7 @@ async def test_a_person_named_under_a_shared_folder_is_told_once(
     await _person(temp_db, "Esme Wrenfield", world.solo)
     assert await tell_what_arrived(temp_db) == 2
     # Beside the one not read yet: one line, counted now.
-    assert await _said(temp_db, actors.guest) == ["3 people were added to what's shared with you"]
+    assert await _said(temp_db, actors.guest) == ["3 People were added to what's shared with you"]
     (three,) = await _told(temp_db, actors.guest)
     each = things_of(three, {}, await members_named(temp_db, (three,)))
     assert sorted((piece.text, piece.kind) for piece in each) == [
@@ -347,7 +347,7 @@ async def test_many_people_are_one_row_and_leave_the_other_unread_messages(
 
     assert await tell_what_arrived(temp_db) == messages.MOST_UNREAD + 20
 
-    assert await _said(temp_db, actors.guest) == ["520 people were added to what's shared with you"]
+    assert await _said(temp_db, actors.guest) == ["520 People were added to what's shared with you"]
     rows = await temp_db.fetch_all(
         "SELECT kind FROM messages WHERE user_id = ? ORDER BY kind", (actors.guest.id,)
     )
@@ -530,11 +530,11 @@ async def test_each_kind_is_told_in_its_own_words_and_leads_to_its_page(
 
     assert {kind: (line[0].text, line[0].href) for kind, line in lines.items()} == {
         "collection": ("2 Collections", "/collections"),
-        "person": ("2 people", "/people"),
+        "person": ("2 People", "/people"),
         "photo_set": ("2 Photo Sets", "/photo-sets"),
         "site": ("2 Sites", "/sites"),
-        "song": ("2 songs", "/songs"),
-        "tag": ("2 tags", "/tags"),
+        "song": ("2 Songs", "/songs"),
+        "tag": ("2 Tags", "/tags"),
     }
     assert {"".join(piece.text for piece in line[1:]) for line in lines.values()} == {
         " were added to what's shared with you"

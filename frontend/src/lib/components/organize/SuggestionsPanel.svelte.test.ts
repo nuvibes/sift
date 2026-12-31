@@ -196,7 +196,7 @@ it('says a search that found nobody, rather than that nothing is left to confirm
 	}));
 	await render('?who=Quill');
 
-	expect(host.textContent).toContain('No people match "Quill".');
+	expect(host.textContent).toContain('No People match "Quill".');
 	expect(host.textContent).not.toContain('Nothing to confirm');
 });
 

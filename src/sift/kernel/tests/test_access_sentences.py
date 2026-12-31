@@ -83,7 +83,7 @@ def test_a_person_named_from_file_names_says_so() -> None:
 def test_a_box_asked_again_by_nobody_says_it_had_nothing_new() -> None:
     actor, line = say.box_line("StashDB", pressed=None, filled=[], again=True, whom=TAG)
     assert actor == ""
-    assert text_of(line) == "StashDB was asked about the tag poolside again and had nothing new"
+    assert text_of(line) == "StashDB was asked about the Tag poolside again and had nothing new"
 
 
 def test_a_username_that_arrived_before_it_was_recorded_says_so() -> None:
@@ -379,7 +379,7 @@ def test_a_delete_that_recorded_no_file_counts_it() -> None:
         == "You deleted 1 file, which Jane Roe was in"
     )
     assert text_of(say.deleted_on("You", TAG, None, {})) == (
-        "You deleted 1 file, which had the tag poolside"
+        "You deleted 1 file, which had the Tag poolside"
     )
 
 
@@ -401,7 +401,7 @@ def test_an_act_that_recorded_nothing_it_was_about_says_the_thing_has_no_name() 
 
 def test_a_merge_that_named_nobody_says_what_kind_was_merged() -> None:
     kept = say.merged_line("You", others=(), here=PERSON, into=None, brought=None, kind="person")
-    assert text_of(kept.pieces) == "You merged a person into Jane Roe"
+    assert text_of(kept.pieces) == "You merged a Person into Jane Roe"
     gone = say.merged_line("You", others=(), here=None, into=None, brought=None, kind=None)
     assert text_of(gone.pieces) == "You merged an unnamed thing into an unnamed thing"
 
@@ -865,8 +865,8 @@ def test_a_one_time_step_over_the_library_says_its_counts_on_a_page_and_in_the_f
 @pytest.mark.parametrize(
     ("verb", "line"),
     [
-        ("kept_from_swaps", "You kept the folder Beach days out of swaps"),
-        ("allowed_in_swaps", "You let the folder Beach days into swaps again"),
+        ("kept_from_swaps", "You kept the folder Beach days out of Swaps"),
+        ("allowed_in_swaps", "You let the folder Beach days into Swaps again"),
         ("kept_local", "You turned off stash-box lookups for the folder Beach days"),
         ("allowed", "You turned on stash-box lookups for the folder Beach days"),
     ],

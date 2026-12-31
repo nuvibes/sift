@@ -358,7 +358,7 @@ it.each([
 	['on a phone', true]
 ])('says under the name what a canceled task had done, %s', (_where, phone) => {
 	phoneWidth.yes = phone;
-	const note = 'Deleted 192 files from disk. Stopped with 808 files still to do.';
+	const note = 'Deleted 192 files from disk. Stopped with 808 files remaining.';
 	draw(job('one', { subject: null, name: 'Delete 1,000 files', state: 'canceled', note }));
 	expect(words(host.querySelector('.words'))).toBe('Delete 1,000 files');
 	open();

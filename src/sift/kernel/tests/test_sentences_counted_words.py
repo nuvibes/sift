@@ -15,8 +15,8 @@ from sift.kernel.access import sentences_things
     ("words", "one", "more"),
     [
         (say.files, "file", "files"),
-        (say.people, "person", "people"),
-        (say.tags, "tag", "tags"),
+        (say.people, "Person", "People"),
+        (say.tags, "Tag", "Tags"),
         (say.usernames, "username", "usernames"),
     ],
 )

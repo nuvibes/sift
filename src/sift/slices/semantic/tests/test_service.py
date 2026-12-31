@@ -750,7 +750,7 @@ async def test_a_model_can_be_installed_from_a_file_the_operator_already_has(
     source = tmp_path / "vocabulary.model"
     source.write_bytes(b"not the real vocabulary")
 
-    with pytest.raises(WeightError, match=r"isn't the .* Sift expects"):
+    with pytest.raises(WeightError, match=r"isn't the correct .* model"):
         await service.install_from_file("vocabulary", source)
 
     assert not semantic_weights.store(service.settings).installed(

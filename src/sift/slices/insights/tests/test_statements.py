@@ -201,7 +201,7 @@ PINNED = [
     (SAID[12][1], "You spent 5 hours in Theater, mostly on your Saved Layout 'Nine up'."),
     (SAID[14][1], "14 files you came back to three times or more."),
     (SAID[16][1], "You looked through 36 Photo Sets."),
-    (SAID[59][1], "You viewed files that hold 12 songs."),
+    (SAID[59][1], "You viewed files with 12 Songs."),
     (SAID[17][1], "You opened Sift 38 times this week."),
     (
         SAID[21][1],

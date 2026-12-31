@@ -40,10 +40,10 @@ it('counts a Photo Set in pictures', () => {
 it('joins counts on one line with an em dash, the mark the server writes for the same line', () => {
 	expect(COUNTS_SEPARATOR).toBe(' \u2014 ');
 	expect(joinCounts(filesSaid(8354), peopleSaid(397))).toBe(
-		`${(8354).toLocaleString()} files \u2014 397 people`
+		`${(8354).toLocaleString()} files \u2014 397 People`
 	);
 	expect(joinCounts('4 files', '')).toBe('4 files');
-	expect(peopleSaid(1)).toBe('1 person');
+	expect(peopleSaid(1)).toBe('1 Person');
 	expect(peopleSaid(1397)).toBe(`${(1397).toLocaleString()} people`);
 });
 

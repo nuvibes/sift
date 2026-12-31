@@ -1458,7 +1458,7 @@ def test_a_draw_from_a_search_with_too_many_filters_is_refused_in_the_searchs_wo
     answer = client.get("/api/assets/random", params={"q": f"{most} media:video"})
 
     assert answer.status_code == 422
-    assert f"more than {MAX_TERMS} filters" in answer.json()["detail"]
+    assert f"up to {MAX_TERMS} filters" in answer.json()["detail"]
 
 
 def test_a_draw_from_a_filter_nothing_can_read_finds_nothing_rather_than_any_file(

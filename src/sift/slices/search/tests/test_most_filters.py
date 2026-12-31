@@ -238,9 +238,9 @@ def test_a_filter_past_the_most_is_refused_where_it_is_saved(
 
     assert saved("Few", "|".join(_some(MAX_TERMS)))[0] == 204
     code, said = saved("Many", "|".join(_some(MAX_TERMS + 1)))
-    assert (code, f"at most {MAX_TERMS} filters" in said) == (422, True)
+    assert (code, f"up to {MAX_TERMS} filters" in said) == (422, True)
     code, said = saved("Long", "a" * (MAX_VALUE + 1))
-    assert (code, f"at most {MAX_VALUE} characters" in said) == (422, True)
+    assert (code, f"up to {MAX_VALUE} characters" in said) == (422, True)
     assert [one["name"] for one in client.get("/api/search/saved").json()["items"]] == ["Few"]
 
 

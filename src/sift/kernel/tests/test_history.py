@@ -158,7 +158,7 @@ async def test_each_source_says_who_did_it_in_the_apps_own_words(
     assert said["enriched"] == (
         Actor.STASH_BOX,
         "StashDB",
-        "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, and wrote the tag poolside",
+        "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, and wrote the Tag poolside",
     )
 
 

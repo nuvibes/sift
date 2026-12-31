@@ -161,7 +161,7 @@ async def test_a_cancel_ends_a_folders_wait_at_once(
     await run(await claimed())
 
     assert (await _row(job_queue, said.job_id)).note == (
-        f"Deleted {FILES - 1} files from disk. Stopped with 1 file still to do."
+        f"Deleted {FILES - 1} files from disk. Stopped with 1 file remaining."
     )
     assert len(held.tried) == 2, "the page, and the one try the wait began with"
 
@@ -405,7 +405,7 @@ async def test_a_selection_stopped_in_its_wait_says_what_is_left_and_finishes_it
     if why == STOP_TO_CANCEL:
         await selections._run(context, deleter, access)
         note = (await _row(job_queue, context.job.id)).note
-        assert note == "Deleted 40 copies of 38 files from disk. Stopped with 2 files still to do."
+        assert note == "Deleted 40 copies of 38 files from disk. Stopped with 2 files remaining."
         return
     with pytest.raises(JobCanceled):
         await selections._run(context, deleter, access)

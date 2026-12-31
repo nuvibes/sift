@@ -314,7 +314,7 @@ describe('a delete', () => {
 	});
 
 	it('leaves a stopped delete to its note: what stayed was only not reached', async () => {
-		const note = 'Deleted 1 file from disk. Stopped with 9 files still to do.';
+		const note = 'Deleted 1 file from disk. Stopped with 9 files remaining.';
 		const left = [{ asset_id: 'f1', name: 'f1.mp4' }];
 		await handed('disk', { state: 'canceled', note, gone: ['f0'], left });
 		expect(ended()?.[1]).toBe(note);

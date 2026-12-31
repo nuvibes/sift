@@ -250,7 +250,7 @@ def test_several_things_of_a_kind_each_say_it_where_one_kept_no_name(client: Tes
     (line,) = ledger(client)["items"]
 
     words = "".join(one["text"] for one in line["pieces"])
-    assert words == "Sift hid a tag that was deleted and the tag dunes (since deleted)"
+    assert words == "Sift hid a Tag that was deleted and the Tag dunes (since deleted)"
 
 
 def test_a_subject_that_is_gone_has_a_name_and_no_address(client: TestClient) -> None:
@@ -1017,7 +1017,7 @@ def test_a_press_of_two_acts_on_two_people_stays_one_folded_line(client: TestCli
     (one,) = ledger(client)["items"]
 
     assert one["folded"] == 2
-    assert "".join(piece["text"] for piece in one["pieces"]) == "FansDB filled in 2 people"
+    assert "".join(piece["text"] for piece in one["pieces"]) == "FansDB filled in 2 People"
 
 
 @pytest.mark.parametrize(
@@ -1108,7 +1108,7 @@ def test_a_filing_taken_off_on_a_stash_box_answer_names_the_box(client: TestClie
     ]
 
     assert len(lines) == 1
-    assert lines[0].startswith("Sift removed the tag poolside")
+    assert lines[0].startswith("Sift removed the Tag poolside")
     assert lines[0].endswith(" from FansDB's answer")
 
 

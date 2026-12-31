@@ -325,7 +325,7 @@ async def test_making_a_picture_bigger_is_refused_and_says_why(
         original.asset.id, asking(operation=Operation.RESIZE, width=1600), viewer=admin
     )
     assert answer.allowed is False
-    assert "800 pixels across" in (answer.reason or "")
+    assert "800 pixels wide" in (answer.reason or "")
 
 
 async def test_making_a_picture_smaller_is_the_ordinary_case(
@@ -586,7 +586,7 @@ async def test_a_gif_longer_than_the_ceiling_is_refused(
         viewer=admin,
     )
     assert answer.allowed is False
-    assert "GIF can be at most 15 seconds" in (answer.reason or "")
+    assert "GIF can be up to 15 seconds long" in (answer.reason or "")
 
 
 async def test_a_gif_is_named_after_the_format_it_is_about_to_be(
@@ -616,9 +616,9 @@ def test_a_ceiling_names_the_format_the_way_the_menu_names_it() -> None:
     "A AVIF can be at most 60 seconds", and "A WEBP" beside a menu that says WebP. Both the
     article and the spelling come from one table."""
     for gif_format, opening in (
-        ("gif", "A GIF can be at most 15 seconds."),
-        ("webp", "A WebP can be at most 60 seconds."),
-        ("avif", "An AVIF can be at most 60 seconds."),
+        ("gif", "A GIF can be up to 15 seconds long."),
+        ("webp", "A WebP can be up to 60 seconds long."),
+        ("avif", "An AVIF can be up to 60 seconds long."),
     ):
         said = editor_module._too_long(Operation.GIF, LONGEST_GIF_MS[gif_format] + 1, gif_format)
         assert said is not None
@@ -1038,9 +1038,9 @@ async def test_a_list_whose_later_step_is_refused_refuses_the_whole_thing(
 
     answer = await editor.verdict(original.asset.id, asked, viewer=admin)
     assert answer.allowed is False
-    assert "only 400 pixels across" in (answer.reason or "")
+    assert "only 400 pixels wide" in (answer.reason or "")
 
-    with pytest.raises(Refused, match="400 pixels across"):
+    with pytest.raises(Refused, match="400 pixels wide"):
         await editor.start(original.asset.id, asked, viewer=admin)
     assert await job_queue.claim("test") is None, "a refused list must queue nothing at all"
 

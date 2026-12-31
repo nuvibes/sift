@@ -194,7 +194,7 @@ describe('a wall with nobody on it', () => {
 		await shown();
 
 		expect(mocks.identifiedPeople).toHaveBeenCalledWith(expect.anything(), null, 'marram');
-		expect(host.textContent).toContain('No people match "marram".');
+		expect(host.textContent).toContain('No People match "marram".');
 		expect(host.textContent).not.toContain('Nobody recognized yet');
 	});
 

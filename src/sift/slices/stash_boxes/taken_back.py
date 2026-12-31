@@ -288,8 +288,8 @@ def _words(boxes: Sequence[str], taken: TakenBack) -> tuple[str, str]:
     title = f"Undid the {answers} {which or 'a stash-box'} gave about {files}"
     parts: list[str] = []
     for key, one, many in (
-        ("people", "person", "people"),
-        ("tags", "tag", "tags"),
+        ("people", "Person", "People"),
+        ("tags", "Tag", "Tags"),
         ("accounts", "username", "usernames"),
     ):
         if counts[key]:
@@ -298,9 +298,9 @@ def _words(boxes: Sequence[str], taken: TakenBack) -> tuple[str, str]:
     gone: list[str] = []
     for key, one, many in (
         ("accounts_removed", "username", "usernames"),
-        ("people_removed", "person", "people"),
+        ("people_removed", "Person", "People"),
         ("sites_removed", "Site", "Sites"),
-        ("tags_removed", "tag", "tags"),
+        ("tags_removed", "Tag", "Tags"),
     ):
         if counts[key]:
             gone.append(f"{counts[key]:,} {one if counts[key] == 1 else many}")

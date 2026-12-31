@@ -191,7 +191,9 @@ async def test_a_folder_gone_between_the_gate_and_the_read_is_one_finding(
     admin = await create_user(temp_db, role=Role.ADMIN)
     said = await lines_for(temp_db, access, admin, {row.id: row.payload})
     [folder] = [one for one in said[row.id].note if one.kind == "folder"]
-    assert text_of(said[row.id].note).startswith("shoot stopped answering partway through")
+    assert text_of(said[row.id].note).startswith(
+        "Sift lost its connection to shoot during the scan"
+    )
     assert await library_store.folder_at(root.id, "shoot") == await library_store.get_folder(
         str(folder.id)
     )

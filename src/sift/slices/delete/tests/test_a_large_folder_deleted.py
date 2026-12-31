@@ -199,9 +199,7 @@ async def test_a_stop_keeps_what_went_and_the_next_run_does_the_rest(
     job = await job_queue.get(said.job_id)
     assert job is not None
     if raises is None:
-        assert (
-            job.note == f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files still to do."
-        )
+        assert job.note == f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files remaining."
         return
     assert "note" not in job.payload["said"], "the next run would show it as it goes on"
     monkeypatch.setattr(JobContext, "stopping", lambda _self: None)

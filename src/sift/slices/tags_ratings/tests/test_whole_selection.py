@@ -106,8 +106,8 @@ def test_several_tags_come_off_less_what_was_unticked(client: TestClient, librar
     done = _done(client, selected["id"], job)
 
     assert (done["title"], done["note"]) == (
-        "Remove 2 tags from 1 file",
-        "Removed 2 tags from 1 file.",
+        "Remove 2 Tags from 1 file",
+        "Removed 2 Tags from 1 file.",
     )
     left = read(db_path(client), "SELECT DISTINCT asset_id FROM asset_tags")
     assert left == [{"asset_id": library.private}]

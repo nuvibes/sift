@@ -636,7 +636,7 @@ async def test_a_share_with_a_group_is_one_line_however_many_guests_it_holds(
     assert len(lines) == 2
     assert sum("the group Friends" in one for one in lines) == 1
     assert sum("with guest " in one for one in lines) == 1
-    assert "You shared the tag poolside with the group Friends" in lines
+    assert "You shared the Tag poolside with the group Friends" in lines
     # Nobody added, nothing said.
     await access.add_to_group(
         group.id, [first], said=lambda added: joined(added) if added else None

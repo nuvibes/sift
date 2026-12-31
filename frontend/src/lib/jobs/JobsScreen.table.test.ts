@@ -284,7 +284,7 @@ describe('a row of the table', () => {
 			...{ failure: null, at_least: false, cap: 1000 }
 		};
 		const gone = { type: 'delete_files', name: 'Delete 90 files from disk', steps };
-		const note = 'Deleted 64 files from disk. Stopped with 26 files still to do.';
+		const note = 'Deleted 64 files from disk. Stopped with 26 files remaining.';
 		page = queuePage({ jobs: [run('d1', { ...gone, note })], total: 1, paused: true });
 		await open();
 		press('Show more: the details of Delete 90 files from disk').click();

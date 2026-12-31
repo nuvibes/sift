@@ -150,7 +150,7 @@ async def test_a_start_hands_a_delete_cut_short_to_its_task_which_finishes_and_n
     assert [sorted(one) for one in told.queued] == [sorted(files), []]
     assert told.released == (1 if kind == PERSON else 0)
     assert context.noted == (
-        "Finished deleting 1 person." if kind == PERSON else "Finished deleting 1 Site."
+        "Finished deleting 1 Person." if kind == PERSON else "Finished deleting 1 Site."
     )
     running = await job_queue.get(context.job.id)
     assert running is not None and 0 < running.progress <= 0.99
@@ -182,7 +182,7 @@ async def test_several_are_counted_and_one_begun_meanwhile_is_taken_too(
     await deleting_task.start(job_queue, PERSON, by=admin.id)
     context = await _context(job_queue)
     await registered_handlers()[context.job.type](context)
-    assert context.noted == "Finished deleting 3 people."
+    assert context.noted == "Finished deleting 3 People."
     kept = await job_queue.get(context.job.id)
     assert kept is not None
     assert sorted(kept.payload[SAID]["which"]["ids"]) == sorted([*going, late])

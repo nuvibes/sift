@@ -213,7 +213,7 @@ async def test_what_keeps_a_file_out_is_never_named_to_a_reader_who_cannot_see_i
     await hide(library.db, "person", ids["person"], library.admin.id)
     named = await refusal.refused_by(library.access, library.db, library.admin, "asset", ids["p1"])
     assert named == [RefusedBy(kind="person", id=None, name=None, mark="swap")]
-    assert refusal.why_by(named) == "Kept out by a person"
+    assert refusal.why_by(named) == "Kept out by a Person"
     opened = await library.access.load_viewer(library.admin.id, show_hidden=True)
     assert opened is not None
     (seen,) = await refusal.refused_by(library.access, library.db, opened, "asset", ids["p1"])

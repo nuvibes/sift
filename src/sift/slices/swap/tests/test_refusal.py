@@ -126,9 +126,9 @@ def test_what_keeps_a_thing_out_is_named_and_one_not_seen_is_said_by_its_kind() 
     unseen = RefusedBy(kind="folder", id=None, name=None, mark="swap")
     assert refusal.why_by([]) == ""
     assert refusal.why_by([orla]) == "Kept out by Orla Tennant"
-    assert refusal.why_by([beach]) == "Kept out by the tag beach"
+    assert refusal.why_by([beach]) == "Kept out by the Tag beach"
     assert refusal.why_by([unseen]) == "Kept out by a folder"
-    assert refusal.why_by([orla, beach]) == "Kept out by Orla Tennant and the tag beach"
+    assert refusal.why_by([orla, beach]) == "Kept out by Orla Tennant and the Tag beach"
     assert refusal.why_by([orla, beach, unseen]) == "Kept out by Orla Tennant and 2 more things"
 
 

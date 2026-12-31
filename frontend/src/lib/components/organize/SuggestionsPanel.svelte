@@ -297,7 +297,7 @@
 		<PanelLoading of="decisions" />
 	{:else if people.length === 0 && addressWords}
 		<!-- A search that found nobody says so. -->
-		<Empty scope="page" icon="search">{emptyWallSays('people', addressWords, false, '')}</Empty>
+		<Empty scope="page" icon="search">{emptyWallSays('People', addressWords, false, '')}</Empty>
 	{:else if people.length === 0}
 		<Empty scope="page" icon="person" title="Nothing to confirm">
 			Faces that look like People you've already named appear here.

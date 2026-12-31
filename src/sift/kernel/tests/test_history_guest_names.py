@@ -132,7 +132,7 @@ async def test_a_box_line_names_nothing_the_guest_may_not_be_shown(
         guest = await _as(access, actors.guest, vault_open=open_)
         said = await _box_said(temp_db, guest)
         assert not said & _ADMINS_NAMES
-        assert {"harbour network", "a tag", "a username"} <= {text for _, _, text in said}
+        assert {"harbour network", "a Tag", "a username"} <= {text for _, _, text in said}
         assert not {one for one in said if one[1] in (NETWORK, TAG, JOINED)}
 
 
@@ -189,8 +189,8 @@ async def test_a_file_s_history_names_no_person_or_tag_the_guest_may_not_be_show
         )
         texts = {"".join(one.text for one in line) for line in lines}
         assert texts == {
-            "Another user removed a person from 01HX0000000000000000000881.mp4",
-            "Another user removed a tag from 01HX0000000000000000000881.mp4",
+            "Another user removed a Person from 01HX0000000000000000000881.mp4",
+            "Another user removed a Tag from 01HX0000000000000000000881.mp4",
         }
         assert not [one for line in lines for one in _pieces(line) if one.id in (UNSEEN, TAG)]
 

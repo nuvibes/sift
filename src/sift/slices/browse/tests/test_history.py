@@ -136,7 +136,7 @@ def test_a_tag_put_on_by_hand_becomes_a_line_with_the_moment_it_was_decided(
     events = client.get(f"/api/assets/{library.shared}/history").json()["items"]
 
     assert [event["kind"] for event in events] == ["added", "tagged"]
-    assert events[1]["what"] == "The tag poolside was added to shared.mp4"
+    assert events[1]["what"] == "The Tag poolside was added to shared.mp4"
     assert events[1]["at"] == _EPOCH + 60
     assert events[1]["actor"] == "somebody"
 

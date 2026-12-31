@@ -196,8 +196,8 @@
 		<!-- The box every wall wears, with no Add: a loop is cut in the player from a playing
 		     video, so there is nothing an Add could open. -->
 		<WallControls
-			noun="loop"
-			plural="loops"
+			noun="Loop"
+			plural="Loops"
 			bind:term
 			onsettled={(typed) => {
 				settled = typed.trim();

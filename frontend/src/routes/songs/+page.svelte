@@ -384,7 +384,7 @@
 		<!-- The Add and the search, in the one shape every entity wall wears. -->
 		<WallControls
 			noun="Song"
-			plural="songs"
+			plural="Songs"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
 			onadd={session.isAdmin ? () => void goto('/songs/new') : undefined}

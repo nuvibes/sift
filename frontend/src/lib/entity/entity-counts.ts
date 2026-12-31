@@ -27,7 +27,7 @@ export function withCopies(files: string, count: number, copies: number): string
 }
 
 export function peopleSaid(count: number): string {
-	return count === 1 ? '1 person' : `${count.toLocaleString()} people`;
+	return count === 1 ? '1 Person' : `${count.toLocaleString()} People`;
 }
 
 export const COUNTS_SEPARATOR = ' \u2014 ';

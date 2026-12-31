@@ -762,7 +762,7 @@ it('lists the people waiting on the sheet and sends them apart, and refuses who 
 	rowOf('Neve Arbor').click();
 	flushSync();
 	[...sheet.querySelectorAll<HTMLButtonElement>('button')]
-		.find((one) => one.textContent?.trim() === 'Export 2 people')!
+		.find((one) => one.textContent?.trim() === 'Export 2 People')!
 		.click();
 	await vi.waitFor(() => expect(exportPack).toHaveBeenCalledTimes(1), { interval: 1 });
 	// The file's own name is the library's, so another library's file never replaces it.

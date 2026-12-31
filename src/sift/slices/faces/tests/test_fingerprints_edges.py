@@ -387,7 +387,7 @@ async def test_the_pass_does_nothing_with_faces_off(
 
 def test_activity_says_who_was_given_fingerprints_and_how_many_wait_for_an_answer() -> None:
     assert face_jobs._placed(made=0, claimed=2, asked=1200) == (
-        "Added fingerprints to 2 people already here, 1,200 waiting for your input"
+        "Added fingerprints to 2 People already here, 1,200 waiting for your input"
     )
 
 

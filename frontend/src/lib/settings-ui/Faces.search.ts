@@ -174,8 +174,8 @@ export const COPY = {
 				? `All ${everyone.toLocaleString()} ${everyone === 1 ? 'Person is' : 'People are'} included. Deselect anyone you want to leave out.`
 				: 'Nobody is included yet. Select everyone you want to include.',
 		/** The sheet's own press, saying who the file will carry: one person by name, more counted. */
-		pickConfirm: (going: number, only = '1 person') =>
-			going === 1 ? `Export ${only}` : `Export ${going.toLocaleString()} people`,
+		pickConfirm: (going: number, only = '1 Person') =>
+			going === 1 ? `Export ${only}` : `Export ${going.toLocaleString()} People`,
 		pictures: 'Include their face pictures',
 		picturesHelp: 'Let Sift libraries with a different facial recognition model use the file too.',
 		picturesMore:

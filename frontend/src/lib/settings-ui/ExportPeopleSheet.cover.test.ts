@@ -109,6 +109,6 @@ it('says the list could not be read, and opens nothing', async () => {
 	await sheet.choose();
 	flushSync();
 
-	expect(onproblem).toHaveBeenLastCalledWith("Sift couldn't load the list of people. Try again.");
+	expect(onproblem).toHaveBeenLastCalledWith("Sift couldn't load the list of People. Try again.");
 	expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

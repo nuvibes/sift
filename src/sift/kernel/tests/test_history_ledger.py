@@ -355,7 +355,7 @@ async def test_a_tag_s_own_thread_says_it_was_kept_local(
 
     events = await history_of_tag(temp_db, actors.admin, TAG)
 
-    assert said(events)[-1] == "You turned off stash-box lookups for the tag poolside"
+    assert said(events)[-1] == "You turned off stash-box lookups for the Tag poolside"
     assert events[-1].kind == "kept_local"
 
 
@@ -1080,7 +1080,7 @@ async def test_a_removal_on_a_two_box_take_back_names_the_box_whose_answer_named
 
     on_the_tag = removal_lines(await history_of_tag(temp_db, actors.admin, TAG))
 
-    assert on_the_tag == ["Sift removed the tag poolside from solo.mp4 from FansDB's answer"]
+    assert on_the_tag == ["Sift removed the Tag poolside from solo.mp4 from FansDB's answer"]
 
 
 async def test_a_removal_on_a_one_box_take_back_names_that_box_on_the_files_page(
@@ -1109,13 +1109,13 @@ async def test_a_removal_with_no_receipt_falls_back_to_the_files_one_applied_ans
     await tag_taken_off(temp_db, world.solo, boxes=None)
 
     assert removal_lines(await history_of_tag(temp_db, actors.admin, TAG)) == [
-        "Sift removed the tag poolside from solo.mp4 from FansDB's answer"
+        "Sift removed the Tag poolside from solo.mp4 from FansDB's answer"
     ]
 
     await temp_db.execute("UPDATE asset_stash_box_matches SET state = 'applied'")
 
     assert removal_lines(await history_of_tag(temp_db, actors.admin, TAG)) == [
-        "Sift removed the tag poolside from solo.mp4 from a stash-box answer"
+        "Sift removed the Tag poolside from solo.mp4 from a stash-box answer"
     ]
 
 
@@ -1131,7 +1131,7 @@ async def test_a_removal_both_answers_named_by_another_name_names_both_boxes(
     await tag_taken_off(temp_db, world.solo, boxes=["FansDB", "StashDB"])
 
     assert removal_lines(await history_of_tag(temp_db, actors.admin, TAG)) == [
-        "Sift removed the tag poolside from solo.mp4 from FansDB's and StashDB's answers"
+        "Sift removed the Tag poolside from solo.mp4 from FansDB's and StashDB's answers"
     ]
 
 

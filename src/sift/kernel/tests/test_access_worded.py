@@ -252,7 +252,7 @@ async def test_each_thing_is_said_as_it_is_now(library: Database, actors: Actors
         ),
         "01HX0000000000000000000467": (
             Named("person", NAMELESS_GONE),
-            "a person that was deleted",
+            "a Person that was deleted",
         ),
         "01HX0000000000000000000468": (Named("person", "", recorded="Rowan Pike"), "Rowan Pike"),
         "01HX0000000000000000000469": (Named("shoot", SHOOT), "a shoot"),
@@ -323,8 +323,8 @@ async def test_a_thing_said_with_its_kind_leads_the_line_with_its_link(
         (Named("person", DELETED, recorded="wren"), "wren (since deleted) was kept"),
         (Named("person", "", recorded="wren"), "wren was kept"),
         (Named("folder", "", recorded="harbor lane/pier"), "harbor lane/pier was kept"),
-        (Named("person", DELETED), "A person that was deleted was kept"),
-        (Named("tag", DELETED, recorded="wren", kind_said=True), "The tag wren (since deleted)"),
+        (Named("person", DELETED), "A Person that was deleted was kept"),
+        (Named("tag", DELETED, recorded="wren", kind_said=True), "The Tag wren (since deleted)"),
     ],
 )
 async def test_a_name_with_no_link_leads_the_line_as_it_is_spelled(

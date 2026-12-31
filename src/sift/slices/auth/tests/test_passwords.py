@@ -23,7 +23,7 @@ def test_a_strong_password_is_accepted() -> None:
 
 
 def test_a_short_password_is_rejected() -> None:
-    with pytest.raises(PasswordPolicyError, match="at least 10"):
+    with pytest.raises(PasswordPolicyError, match="10 characters or more"):
         validate_password("Ab1!xyz")  # 7 characters, every class present
 
 

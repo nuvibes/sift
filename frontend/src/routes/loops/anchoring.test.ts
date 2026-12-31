@@ -156,7 +156,7 @@ describe('the Loops wall and the mark in its address', () => {
 
 describe('the Loops search box keeps its words in the address', () => {
 	function box(drawn: HTMLElement): HTMLInputElement | null {
-		return drawn.querySelector<HTMLInputElement>('input[placeholder="Search loops"]');
+		return drawn.querySelector<HTMLInputElement>('input[placeholder="Search Loops"]');
 	}
 
 	it('arrives filtered by the words in its address, with them in the box', async () => {

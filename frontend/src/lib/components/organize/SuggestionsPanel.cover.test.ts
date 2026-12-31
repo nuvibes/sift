@@ -105,5 +105,5 @@ it('says there is nothing to confirm where nobody was searched for', async () =>
 	await draw();
 
 	expect(document.body.textContent).toContain('Nothing to confirm');
-	expect(document.body.textContent).not.toContain('No people match');
+	expect(document.body.textContent).not.toContain('No People match');
 });

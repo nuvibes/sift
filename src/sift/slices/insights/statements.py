@@ -470,10 +470,10 @@ def photo_sets(looked_through: int) -> Line | None:
 
 
 def songs(heard: int) -> Line | None:
-    """ "You viewed files that hold 12 songs." """
+    """ "You viewed files with 12 Songs." """
     if heard <= 0:
         return None
-    return said(f"You viewed files that hold {counted(heard, 'song', 'songs')}.")
+    return said(f"You viewed files with {counted(heard, 'Song', 'Songs')}.")
 
 
 def opened(period: Period, pickups: int) -> Line | None:

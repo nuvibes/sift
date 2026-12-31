@@ -50,7 +50,7 @@ def test_a_filter_naming_only_the_deleted_tag_goes_and_one_holding_more_stays(
         {"field": "tags", "value": world.tag_beach, "name": None}
     ]
     assert _lines(client) == [
-        "You deleted the saved filter Only beach because the tag in the filter was deleted"
+        "You deleted the saved filter Only beach because the Tag in the filter was deleted"
     ]
     assert (Audience.of_user(owner), About.MINE) in told
     [event] = read(
@@ -96,7 +96,7 @@ def test_two_filters_one_delete_took_are_one_line(client: TestClient, world: Wor
     assert client.delete(f"/api/tags/{world.tag_beach}").status_code == 204
 
     assert _lines(client) == [
-        "You deleted 2 saved filters because the tag in each filter was deleted"
+        "You deleted 2 saved filters because the Tag in each filter was deleted"
     ]
 
 
@@ -185,7 +185,7 @@ def test_another_users_filter_goes_and_the_line_names_who_deleted(
     sign_in(client, "admin", who="owner")
     assert _kept(client) == {}
     assert _lines(client) == [
-        "search-admin-tidier deleted the saved filter Mine because the tag in the filter was deleted"
+        "search-admin-tidier deleted the saved filter Mine because the Tag in the filter was deleted"
     ]
 
 
@@ -238,7 +238,7 @@ def test_only_the_owner_reads_the_name_of_a_saved_filter(client: TestClient, wor
     assert client.delete(f"/api/tags/{world.tag_city}").status_code == 204
 
     assert _lines(client) == [
-        "You deleted a saved filter because the tag in the filter was deleted"
+        "You deleted a saved filter because the Tag in the filter was deleted"
     ]
     assert "Harbour errands" not in _feed(client)
     sign_in(client, "admin", who="owner")
@@ -254,7 +254,7 @@ def test_a_fold_names_only_the_readers_own_filters(client: TestClient, world: Wo
     assert client.delete(f"/api/tags/{world.tag_city}").status_code == 204
 
     assert _lines(client) == [
-        "You deleted 2 saved filters because the tag in each filter was deleted"
+        "You deleted 2 saved filters because the Tag in each filter was deleted"
     ]
     assert "Tidy city" in _feed(client)
     assert "Harbour errands" not in _feed(client)

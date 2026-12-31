@@ -330,7 +330,7 @@ def test_a_guest_is_told_what_a_guest_was_told_before(client: TestClient, librar
     items = client.get(f"/api/assets/{library.shared}/history").json()["items"]
 
     said = [one["what"] for one in items if one["kind"] != "added"]
-    assert said == ["Another user named 2 people in shared.mp4"]
+    assert said == ["Another user named 2 People in shared.mp4"]
     assert all(one["undo"] is None for one in items)
 
 

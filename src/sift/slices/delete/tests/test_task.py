@@ -366,7 +366,7 @@ async def test_the_task_is_titled_and_partly_done_when_a_file_stayed(
 
 def test_a_stopped_task_says_what_it_did_not_reach() -> None:
     said = task.note_of(Removal(1, 0, None, None, False), "disk", left=4)
-    assert plain(said) == "Deleted 1 file from disk. Stopped with 4 files still to do."
+    assert plain(said) == "Deleted 1 file from disk. Stopped with 4 files remaining."
 
 
 async def test_a_task_whose_asker_is_no_longer_an_admin_deletes_nothing_and_says_so(

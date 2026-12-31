@@ -251,7 +251,7 @@
 				label="Tag"
 				icon="shoppingmode"
 				kind="tag"
-				plural="tags"
+				plural="Tags"
 				inline
 				ask={askTags}
 				onpick={(choice) => {

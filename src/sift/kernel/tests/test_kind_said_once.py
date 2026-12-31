@@ -87,7 +87,7 @@ def test_a_named_thing_keeps_its_kind_before_it() -> None:
             object_kind="tag",
             object_piece=mention(tag),
         ).what
-        == "You removed the tag poolside from a.mp4"
+        == "You removed the Tag poolside from a.mp4"
     )
     assert (
         say.feed_line(
@@ -97,5 +97,5 @@ def test_a_named_thing_keeps_its_kind_before_it() -> None:
             object_kind="tag",
             object_piece=mention(_nameless("tag")),
         ).what
-        == "You removed a tag from a.mp4"
+        == "You removed a Tag from a.mp4"
     )

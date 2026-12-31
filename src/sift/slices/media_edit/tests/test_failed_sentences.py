@@ -58,7 +58,7 @@ async def test_a_disk_that_fills_while_the_file_is_written_is_waited_out(
 ) -> None:
     full = await _tool_says(monkeypatch, "ffmpeg failed: No space left on device")
     assert isinstance(full, WaitingForSpace) and held_for(full) == ROOM_WAIT
-    assert re.fullmatch(r"Waiting for space, .*\.", str(full))
+    assert str(full) == "The disk is full. This task continues when you free up disk space."
     # The tool's own words are never passed off as a sentence for a person.
     other = await _tool_says(monkeypatch, "ffmpeg failed: no such filter")
     assert stored(other) == "FFmpegError: ffmpeg failed: no such filter"

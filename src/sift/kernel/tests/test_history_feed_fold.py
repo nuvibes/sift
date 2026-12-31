@@ -352,7 +352,7 @@ def test_a_folded_press_of_face_matches_says_recognized_once() -> None:
         subjects=[("asset", say.thing("asset", "a1", "one.jpg"))],
         subject_counts={"asset": 8},
     )
-    assert matched.what == "Sift recognized 4 people in 8 files"
+    assert matched.what == "Sift recognized 4 People in 8 files"
 
 
 @pytest.mark.parametrize(
@@ -361,7 +361,7 @@ def test_a_folded_press_of_face_matches_says_recognized_once() -> None:
         (
             4,
             say.learning_run("one"),
-            "Sift added faces in 192 files to the reference pictures of 4 people",
+            "Sift added faces in 192 files to the reference pictures of 4 People",
         ),
         (
             1,
@@ -369,7 +369,7 @@ def test_a_folded_press_of_face_matches_says_recognized_once() -> None:
             "Sift added faces in 192 files to the reference pictures of Anouk Vestergaard",
         ),
         # Written before what a pass learned had a line of its own: the line may hold both.
-        (4, "one", "Sift recognized 4 people in 192 files"),
+        (4, "one", "Sift recognized 4 People in 192 files"),
     ],
 )
 def test_a_fold_of_learned_faces_says_the_reference_pictures(

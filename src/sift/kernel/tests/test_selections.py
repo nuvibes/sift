@@ -437,11 +437,11 @@ async def test_a_second_action_is_refused_with_the_name_of_the_first(
     # Once its row names something, the refusal does too, as the message over it says it.
     context = await _claimed(job_queue)
     await temp_db.execute("UPDATE tags SET name = 'dunes' WHERE id = ?", (world.tag,))
-    said: list[Run] = ["Add ", ThingKept("tag", world.tag, "a tag"), " to 2 files"]
+    said: list[Run] = ["Add ", ThingKept("tag", world.tag, "a Tag"), " to 2 files"]
     await context.keep({"title": plain(said), **kept_lines(title=said)})
     with pytest.raises(SelectionRefused) as named:
         await actions.start(actors.admin, asked, "mark", {})
-    assert '"Add the tag dunes to 2 files"' in named.value.detail
+    assert '"Add the Tag dunes to 2 files"' in named.value.detail
 
     await actions.run(context)
     await job_queue.complete(first, "worker")

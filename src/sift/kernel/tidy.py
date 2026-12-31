@@ -520,7 +520,7 @@ class SettledFailures:
     noun = "task"
     nouns = "tasks"
     detail = "Delete the records of tasks that failed too many times."
-    lost = "This also deletes the reason each task failed. Sift won't try them again."
+    lost = "This also deletes the reason each task failed."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database
@@ -563,7 +563,7 @@ class RepackagedCopies:
         " them. They only appear here while Repair videos that stutter when skipping is"
         " off."
     )
-    lost = "This doesn't change your files. Sift creates a copy again if a video needs one."
+    lost = "Sift creates a copy again if a video needs one."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database

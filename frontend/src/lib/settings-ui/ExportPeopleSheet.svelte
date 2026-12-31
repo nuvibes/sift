@@ -61,7 +61,7 @@
 			choices = [...people, ...entries];
 			open = true;
 		} catch {
-			onproblem("Sift couldn't load the list of people. Try again.");
+			onproblem("Sift couldn't load the list of People. Try again.");
 		}
 	}
 

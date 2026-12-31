@@ -577,7 +577,7 @@ def test_every_status_line_in_the_table_names_its_code() -> None:
         if code.startswith("http-"):
             said = sentences.download_failed(code, "Sunsetter")
             assert said is not None
-            assert f"answered {code[len('http-') :]} " in said, said
+            assert f"returned {code[len('http-') :]} " in said, said
 
 
 def test_the_row_draws_the_sites_own_status_sentence_rather_than_the_table_line() -> None:

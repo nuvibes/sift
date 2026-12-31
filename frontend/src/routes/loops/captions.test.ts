@@ -159,7 +159,7 @@ describe('the Loops wall', () => {
 	it('asks for the marks by their own name once typing pauses', async () => {
 		const screen = await wall();
 		const box = screen.querySelector<HTMLInputElement>('input[type="search"]');
-		expect(box?.getAttribute('aria-label')).toBe('Search loops');
+		expect(box?.getAttribute('aria-label')).toBe('Search Loops');
 		box!.value = 'beach';
 		box!.dispatchEvent(new Event('input', { bubbles: true }));
 		await vi.waitFor(() => expect(server.asks.at(-1)?.called).toBe('beach'));

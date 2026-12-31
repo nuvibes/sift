@@ -183,7 +183,7 @@ def test_every_page_answering_and_holding_nothing_keeps_the_plain_sentence() -> 
     failure = _answered(200).why_nothing("https://gofile.io/d/abc", "GoFile")
     assert isinstance(failure, NothingFound)
     assert failure.code is None
-    assert str(failure).startswith("Nothing could be downloaded from GoFile")
+    assert str(failure).startswith("Sift couldn't find any files to download from GoFile")
 
 
 async def test_resolve_site_hands_the_session_a_listener(monkeypatch: pytest.MonkeyPatch) -> None:

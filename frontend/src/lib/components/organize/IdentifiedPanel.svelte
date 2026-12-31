@@ -90,7 +90,7 @@
 	/** Where the pager and the starter pictures' control go, both drawn by the route. */
 	let { onpaging, ontools }: { onpaging?: OnPaging; ontools?: OnTools } = $props();
 	$effect(() => {
-		onpaging?.(paging.asPager(people.length, total, 'people'));
+		onpaging?.(paging.asPager(people.length, total, 'People'));
 	});
 	/* The control, while there is anybody to set apart or a narrowing to step out of. */
 	$effect(() => {
@@ -350,7 +350,7 @@
 		<PanelLoading of="cards" />
 	{:else if people.length === 0 && addressWords}
 		<!-- A search that found nobody says so: a wall narrowed to nothing is not an empty one. -->
-		<Empty scope="page" icon="search">{emptyWallSays('people', addressWords, false, '')}</Empty>
+		<Empty scope="page" icon="search">{emptyWallSays('People', addressWords, false, '')}</Empty>
 	{:else if people.length === 0}
 		<Empty scope="page" icon="person" title="Nobody recognized yet">
 			People appear here after you name their faces. Start with a group in Unnamed faces.

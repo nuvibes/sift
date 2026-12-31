@@ -142,12 +142,12 @@ async def test_several_people_are_counted_with_no_one_s_clause(
 ) -> None:
     kept = {"was_on": 1, "files": [world.solo]}
     await _deleted(temp_db, actors, (("person", "Wren Halloway"), kept), (ADA, kept))
-    assert (await _line(temp_db, actors)).what == "You deleted 2 people"
+    assert (await _line(temp_db, actors)).what == "You deleted 2 People"
 
     await _deleted(temp_db, actors, (TAG, None))
     assert (await _line(temp_db, actors)).what in (
-        "You deleted 2 people and the tag poolside",
-        "You deleted the Tag poolside and 2 people",
+        "You deleted 2 People and the Tag poolside",
+        "You deleted the Tag poolside and 2 People",
     )
 
 
