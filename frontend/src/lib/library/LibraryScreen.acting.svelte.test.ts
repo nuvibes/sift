@@ -61,7 +61,7 @@ function json(body: unknown, status = 200): Response {
 function serving(
 	roots: unknown[],
 	folders: unknown[] = [TOP, INNER],
-	answers: Record<string, (sent: Sent) => Response> = {},
+	answers: Record<string, (sent: Sent) => Response | Promise<Response>> = {},
 	settings: unknown[] = []
 ) {
 	const sent: Sent[] = [];
@@ -133,8 +133,47 @@ beforeEach(() => {
 	}
 });
 
+it('keeps the folder chosen in Add a folder where the library folders are read late', async () => {
+	const incoming = { name: 'Incoming', path: 'C:\\Incoming' };
+	let read = () => {};
+	const late = new Promise<void>((done) => (read = done));
+	serving([root()], [TOP], {
+		'GET /library/roots': async () => {
+			await late;
+			return json({ roots: [root()] });
+		},
+		'GET /library/browse': ({ query }) => {
+			const inside = new URLSearchParams(query).has('path');
+			return json({
+				path: inside ? incoming.path : '',
+				entries: inside ? [] : [incoming],
+				breadcrumb: inside ? [incoming] : []
+			});
+		}
+	});
+	await open();
+	const named = (name: string) =>
+		[...document.querySelectorAll<HTMLButtonElement>('button')].find((one) => words(one) === name);
+	const next = () => document.querySelector<HTMLButtonElement>('form.add button[type="submit"]')!;
+	named('Add a folder')!.click();
+	await vi.waitFor(() => expect(document.querySelector('form.add .entry')).not.toBeNull());
+	document.querySelector<HTMLElement>('form.add .entry')!.click();
+	await vi.waitFor(() => expect(document.querySelector('form.add [aria-current]')).not.toBeNull());
+	expect(next().disabled, 'the rule step waits on the folders').toBe(true);
+
+	read();
+	await settle();
+
+	expect(words(document.querySelector('form.add [aria-current]'))).toBe('Incoming');
+	expect(next().disabled).toBe(false);
+	next().click();
+	await settle();
+	expect(document.querySelector('.rule-step')).not.toBeNull();
+});
+
 afterEach(() => {
 	if (mounted) void unmount(mounted);
+
 	mounted = null;
 	host?.remove();
 	document.body.innerHTML = '';

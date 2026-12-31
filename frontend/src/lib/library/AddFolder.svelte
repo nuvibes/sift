@@ -47,7 +47,7 @@
 	);
 
 	/* The last step: the folder about to be added, and where its finished files would go. Skipped for
-	   the first library folder, with no other to move files to. */
+	   the first library folder, with no other to move files to, which is known once they are read. */
 	const asksForRule = $derived(library.roots.length > 0);
 	const targets = new Picker();
 	const rules = new MoveRules();
@@ -80,7 +80,9 @@
 	async function openAdd() {
 		refused = undefined;
 		adding = null;
-		// Opened fresh each time, on the folders in Sift, never on the drives it was left on.
+		/* Opened fresh each time, on the folders in Sift, never on the drives it was left on. Nothing
+		   else opens the picker: a list that lands late would take it from under a folder chosen. */
+
 		picker.scope = 'granted';
 		await picker.openForSheet();
 		addOpen = true;
@@ -129,7 +131,6 @@
 		unread = null;
 		addOpen = false;
 		await library.readRoot(id, path);
-		await picker.open();
 	}
 
 	/* Under the picker the folder was chosen in, not in a toast that slides away. */
@@ -156,8 +157,6 @@
 			return;
 		}
 		addOpen = false;
-		// Back to the top.
-		await picker.open();
 	}
 </script>
 
@@ -316,7 +315,7 @@
 					type="submit"
 					tone="primary"
 					icon={asksForRule ? undefined : 'add'}
-					disabled={library.busy || picker.loading || !picker.selected}
+					disabled={library.busy || library.loading || picker.loading || !picker.selected}
 				>
 					<span class="adds">{adds}</span>
 				</Button>

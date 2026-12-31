@@ -143,11 +143,7 @@
 		relocating = true;
 	}
 
-	onMount(async () => {
-		// The roots first, then the picker, and only if this account may manage the library.
-		await library.load();
-		if (library.canManage) await picker.open();
-	});
+	onMount(() => void library.load());
 
 	/* What the local badge says, and it names the COMPUTER where the machine will say what it is
 	 * called. */
@@ -163,9 +159,6 @@
 	async function confirmRemove() {
 		if (removing) await library.removeRoot(removing);
 		removing = null;
-		/* The folder's grant goes with it on the server, once nothing else uses it, so the
-		   picker is read again to stop offering it. */
-		if (library.canManage) await picker.open();
 	}
 
 	/* Picking several folders together. Sharing or hiding a run of folders is the commonest

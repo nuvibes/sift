@@ -105,6 +105,7 @@ class QueueCore:
         self._anything_listeners: list[Callable[[], None]] = []
         #: Who is told a row was put off to a moment of its own (`listen_for_retime`).
         self._retime_listeners: list[Callable[[], None]] = []
+        self._end_listeners: list[Callable[[], None]] = []
         self._quiet_seen: tuple[int, QuietHold] | None = None
         #: The types at their cap as the last claim found them, and when: work of one wakes nobody,
         #: since the worker that ends the running one claims next.
@@ -221,6 +222,10 @@ class QueueCore:
         """Hear of a row queued to wait for a moment of its own, which an idle worker's wait for
         the next due row must now count. Returns the call that stops it."""
         return _listen(self._retime_listeners, listener)
+
+    def listen_for_ends(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Hear, once a write, that rows of any type settled. Returns the call that stops it."""
+        return _listen(self._end_listeners, listener)
 
 
 def _listen(

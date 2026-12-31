@@ -20,8 +20,9 @@ several at once where the target's storage takes them faster so (`flight`).
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import os
+import re
+import time
 from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
@@ -47,6 +48,7 @@ from sift.kernel.jobs import (
     register_handler,
 )
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.waking import first_of
 from sift.kernel.library_write import Room
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import system_path
@@ -96,6 +98,11 @@ LONGEST_WAIT = 3600
 #: How often the rules that move files as they finish are looked at, in seconds.
 LOOK_EVERY = 300.0
 
+#: Where a rule waits for tasks, how long after a look the next one that hears a task end may
+#: come: this long, or this many times what the look took, so an import is not looked at all day.
+HEARD_EVERY = 5.0
+HEARD_SHARE = 20
+
 #: How many files are asked about at a time.
 PAGE = 500
 
@@ -110,6 +117,10 @@ GAVE_WAY = "The rest of the files move after the other moves that are waiting."
 RULE_GONE = "That rule was deleted, so nothing was moved."
 FOLDER_GONE = "The folder, or the folder its files move to, is no longer in your library."
 NOBODY = "The person who started this task is no longer a user, so nothing was changed."
+#: Where `_waits_for`'s sentence begins in what a rule says, last of its sentences.
+WAITS_SAID = re.compile(
+    r" ?(?:1 file isn't|[\d,]+ files aren't) finished yet\. (?:It|They) can move"
+)
 MAKING_ROOM = "The disk is nearly full, so Sift is moving finished files to another folder. This download continues after that."
 #: What an Undo of a rule's moves says, of one file or many (`move_rows.put_back`).
 LEFT_AFTER_UNDO = (
@@ -207,6 +218,8 @@ class Mover:
         self._left = LeftBehind()
         #: How many files each rule waits for, as its last whole look found them.
         self._waiting: dict[str, int] = {}
+        #: A task ended since the last look began.
+        self._heard = asyncio.Event()
         #: Rules somebody pressed Move now for, whose run also takes the files an Undo put back.
         self._pressed: set[str] = set()
         #: Waits in a row per target library folder, for the Moves people pressed.
@@ -228,12 +241,17 @@ class Mover:
     # --- what is ready -------------------------------------------------------------------------
 
     async def ready(
-        self, placed: Placed, *, most: int | None = None, pressed: bool = False
+        self,
+        placed: Placed,
+        *,
+        most: int | None = None,
+        pressed: bool = False,
+        until: int | None = None,
     ) -> list[Ready]:
         """The finished files this rule moves, oldest first: never one a deeper rule moves, or one
         with anything lacking or under way, or one left for now (`left`), or, unless somebody
         `pressed`, one an Undo put back that has not changed since. An archive is one file, ready
-        once every picture indexed from it is."""
+        once every picture indexed from it is. Only those there by `until`, where it is given."""
         every = await self._rules.every_placed()
         ids = await self._tree.assets_present_under(placed.rule.folder_id)
         self._left.keep_only(placed.rule.id, set(ids))
@@ -249,6 +267,8 @@ class Mover:
             here: list[Ready] = []
             for asset_id, locations in (await self._content.locations_of(every_id)).items():
                 for location in _ruled(placed, every, locations):
+                    if until is not None and location.first_seen_at > until:
+                        continue
                     if location.archive_rel_path is not None:
                         archives.add((location.root_id, location.archive_rel_path))
                     elif asset_id in busy or asset_id in unfinished:
@@ -344,9 +364,15 @@ class Mover:
         """Queue each rule that moves files as they finish and has one ready; how many."""
         now = self._organizer.now()
         queued = 0
-        for placed in await self._rules.every_placed():
+        every = await self._rules.every_placed()
+        kept = {placed.rule.id for placed in every}
+        self._waiting = {one: files for one, files in self._waiting.items() if one in kept}
+        for placed in every:
             rule = placed.rule
-            if rule.timing is not Timing.FINISHED or rule.wait_until > now:
+            if rule.wait_until > now:
+                continue
+            if rule.timing is not Timing.FINISHED:
+                queued += await self._still_owed(placed)
                 continue
             if await self.ready(placed, most=1):
                 await self._queue_rule(rule, by=None)
@@ -357,6 +383,23 @@ class Mover:
                     await self._tidy(placed, [])
                 await self._rules.say(rule.id, said, now=now)
         return queued
+
+    async def _still_owed(self, placed: Placed) -> bool:
+        """Whether a rule that moves only when pressed was queued for the files its last press found
+        unfinished, which move once they are. What it says holds how many still are."""
+        rule = placed.rule
+        before = WAITS_SAID.search(rule.said or "")
+        if before is None:
+            return False
+        if await self.ready(placed, until=rule.said_at):
+            await self._queue_rule(rule, by=None)
+            return True
+        said = " ".join(
+            one for one in ((rule.said or "")[: before.start()], self._waits_for(rule.id)) if one
+        )
+        if said != rule.said:
+            await self._rules.say(rule.id, said or None, now=rule.said_at)
+        return False
 
     async def make_room(self, path: Path, wanted: int) -> Room | None:
         """Move finished files off the disk holding `path`, oldest first, for whatever is waiting
@@ -391,17 +434,37 @@ class Mover:
             return False
 
     async def keep_going(self, stop: asyncio.Event, *, every: float = LOOK_EVERY) -> None:
-        """Settle moves a stop interrupted, and look for files ready to move, until told to stop."""
-        while not stop.is_set():
-            try:
-                await self._organizer.settle_moves()
-                if self.changer is not None:
-                    await self.changer.settle()
-                await self.look()
-            except Exception:
-                log.exception("organize.looking_failed")
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), every)
+        """Settle moves a stop interrupted, and look for files ready to move, until told to stop:
+        now and then, and once a task has ended where a rule waits for one."""
+        unlisten = self._queue.listen_for_ends(self._heard.set)
+        try:
+            while not stop.is_set():
+                began = time.monotonic()
+                self._heard.clear()
+                await self._settle_and_look()
+                gap = min(every, max(HEARD_EVERY, HEARD_SHARE * (time.monotonic() - began)))
+                await first_of([stop], gap)
+                await self._until_heard(stop, began + every)
+        finally:
+            unlisten()
+
+    async def _until_heard(self, stop: asyncio.Event, until: float) -> None:
+        """Wait for a stop, the time given, or a task's end while a rule waits for one. A press can
+        leave files waiting at any moment, and the end of its own task is heard as well."""
+        while not stop.is_set() and (left := until - time.monotonic()) > 0:
+            await first_of([stop, self._heard], left)
+            if any(self._waiting.values()):
+                return
+            self._heard.clear()
+
+    async def _settle_and_look(self) -> None:
+        try:
+            await self._organizer.settle_moves()
+            if self.changer is not None:
+                await self.changer.settle()
+            await self.look()
+        except Exception:
+            log.exception("organize.looking_failed")
 
     async def queue_move(
         self, asset_ids: Sequence[str], *, folder_id: str, by: str, location_id: str | None
@@ -478,11 +541,14 @@ class Mover:
             return Ended(Ending.NO_LONGER_APPLIES, RULE_GONE if rule is None else FOLDER_GONE)
         root = await self._library.get_root(placed.target.root_id)
         pressed = self._use_press(rule_id, context.job.requested_by)
-        ready = await self.ready(placed, pressed=pressed)
+        # Files of its last press, finished since: none that came after it.
+        owed = placed.rule.timing is Timing.PRESSED and not pressed
+        until = placed.rule.said_at if owed else None
+        ready = await self.ready(placed, pressed=pressed, until=until)
         left = self._left.stayed(rule_id)
         if not ready:
             await self._tidy(placed, [])
-            await self._rules.say(rule_id, self._said(rule_id), now=self._organizer.now())
+            await self._rules.say(rule_id, self._said(rule_id), now=until or self._organizer.now())
             return Ended(
                 Ending.NOTHING_TO_DO, left.words() or self._waits_for(rule_id) or NOTHING_READY
             )
@@ -521,7 +587,7 @@ class Mover:
             raise
         await self._touched(tally.assets)
         said = self._said(rule_id, tally.stayed)
-        await self._rules.say(rule_id, said, now=self._organizer.now())
+        await self._rules.say(rule_id, said, now=until or self._organizer.now())
         await self._tidy(placed, tally.out)
         return tally.ended()
 

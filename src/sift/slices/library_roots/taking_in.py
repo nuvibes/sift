@@ -70,7 +70,6 @@ from sift.slices.library_roots.asking_for_probes import (
 from sift.slices.library_roots.moved_files import MovedFiles
 from sift.slices.library_roots.service import LibraryService, TakenWhole
 from sift.slices.library_roots.sweeping import _folder_for
-from sift.slices.library_roots.turn_apart import turn_apart
 from sift.slices.library_roots.walking import _STILL_EXTENSIONS, NO_MOVES, Walked, _root_answer
 
 if TYPE_CHECKING:
@@ -339,6 +338,9 @@ async def _ingest_checked(
     copied: bool,
 ) -> Ingested | None:
     """The rows of one file that passed the gate, or None while it cannot be read whole."""
+    # Loaded with the first file taken in, not at the start.
+    from sift.slices.library_roots.turn_apart import turn_apart
+
     try:
         return await context.content.ingest(
             checked,
@@ -886,6 +888,8 @@ async def _take_in_member(
     A member the gate refuses for what it is, not for a moment, is counted into `refused` by its
     reason: its bytes cannot change while the archive does not.
     """
+    from sift.slices.library_roots.turn_apart import turn_apart
+
     unchanged = await _unchanged_since_last_scan(
         context,
         root_id=root_id,

@@ -20,9 +20,9 @@ from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
+    Ended,
     JobCanceled,
     JobContext,
-    JobFailedPermanently,
     JobQueue,
     SystemCapabilities,
     job_context,
@@ -30,7 +30,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.workspaces import Workspaces
 from sift.slices.delete import gone, service, task
 from sift.slices.delete.service import Deleter, Removal
-from sift.slices.delete.tests.conftest import CORPUS, Library
+from sift.slices.delete.tests.conftest import CORPUS, PARTLY, Library, noted
 from sift.slices.delete.unlinking import PAGE_FILES, PAGE_FIRST
 from sift.testing.fixtures import create_user
 from sift.testing.library import hidden_row
@@ -79,8 +79,8 @@ async def _files(add_file: Add, library: Library, count: int) -> list[str]:
     return ids
 
 
-async def _run(context: JobContext, deleter: Deleter, access: Repository) -> None:
-    await task.delete_files(context, deleter=deleter, access=access)
+async def _run(context: JobContext, deleter: Deleter, access: Repository) -> Ended | None:
+    return await task.delete_files(context, deleter=deleter, access=access)
 
 
 async def test_a_task_deletes_every_file_and_says_so(
@@ -191,8 +191,7 @@ async def test_a_copy_unlinked_before_a_stop_is_forgotten_and_one_moved_is_kept(
     journal = context.workspace / "unlinking.json"
     journal.write_text(json.dumps([ours_list[0].id]), encoding="utf-8")
 
-    with pytest.raises(JobFailedPermanently):
-        await _run(context, deleter, access)
+    assert await _run(context, deleter, access) == PARTLY
 
     assert await deleter.gone_of(ids) == [ids[0]]
     job = await job_queue.get(context.job.id)
@@ -332,7 +331,7 @@ def test_a_delete_is_titled_in_its_confirms_words(count: int, mode: Any, said: s
     assert plain(task.title_of(count, mode)) == said
 
 
-async def test_the_task_is_titled_and_fails_when_a_file_stayed(
+async def test_the_task_is_titled_and_partly_done_when_a_file_stayed(
     context_of: Any,
     deleter: Deleter,
     access: Repository,
@@ -345,10 +344,9 @@ async def test_the_task_is_titled_and_fails_when_a_file_stayed(
     context = await context_of(ids)
     assert context.job.payload["title"] == "Delete 2 files from disk"
 
-    with pytest.raises(JobFailedPermanently) as failed:
-        await _run(context, deleter, access)
+    assert await _run(context, deleter, access) == PARTLY
 
-    assert str(failed.value) == (
+    assert await noted(context) == (
         "Deleted 1 file from disk. 1 file has moved or is gone. If a file was moved, the next scan finds it."
     )
 

@@ -98,7 +98,6 @@ from sift.slices.delete.refusals import (
     said_of_many,
     why_kept,
 )
-from sift.slices.delete.together import stayed_after_one_wait
 from sift.slices.delete.unlinking import (
     PAGE_FILES,
     PAGE_FIRST,
@@ -229,6 +228,9 @@ class Deleter:
     ) -> list[str]:
         """Delete files `remove` found open from the disk, each tried again until it goes or the one
         wait for all of them is over; those that stayed. `may_go` is asked before each try."""
+        # Loaded here: only a delete that met an open file needs it.
+        from sift.slices.delete.together import stayed_after_one_wait
+
         remove = partial(self.remove, mode="disk", actor=actor, waits=False, again=True)
         wait = replace(while_pressed(), tasks=self._tasks)
         return await stayed_after_one_wait(asset_ids, remove, wait=wait, may_go=may_go)

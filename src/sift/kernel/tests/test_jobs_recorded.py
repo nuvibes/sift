@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from sift.kernel.jobs import JobQueue, JobState
+from sift.kernel.jobs import Ending, JobQueue, JobState
 from sift.kernel.jobs.tuning import SETTLED_RETENTION_SECONDS
 from sift.kernel.tests.jobs_helpers import WORKER
 
@@ -22,6 +22,7 @@ async def _recorded(queue: JobQueue, *, failed: bool = False, by: str | None = "
         started_at=int(queue._now()) - 5,
         note="Deleted 1 file from disk.",
         error="2 files failed." if failed else None,
+        ending=None if failed else Ending.PARTLY,
     )
 
 
@@ -39,7 +40,7 @@ async def test_a_recorded_run_is_settled_with_what_it_did_and_who_pressed(
     assert (job.units, job.progress, job.requested_by) == (3, 1.0, "user-1")
     assert job.started_at == job.created_at
     assert job.started_at is not None and job.updated_at >= job.started_at
-    assert (job.parent_id, job.error) == (None, None)
+    assert (job.parent_id, job.error, job.ending) == (None, None, Ending.PARTLY)
 
 
 @pytest.mark.integration

@@ -27,10 +27,10 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import (
     STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
+    Ended,
     Job,
     JobCanceled,
     JobContext,
-    JobFailedPermanently,
     JobQueue,
     JobState,
     SystemCapabilities,
@@ -43,7 +43,7 @@ from sift.slices.delete import folder_task, service
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.task import MOST_WHILE_WAITING
 from sift.slices.delete.tests import test_a_large_folder_deleted as handed
-from sift.slices.delete.tests.conftest import Library
+from sift.slices.delete.tests.conftest import PARTLY, Library, noted
 from sift.slices.delete.tests.test_a_delete_in_pages import _filed
 from sift.slices.delete.tests.test_a_large_selection_goes_exactly import at_one_moment
 from sift.slices.delete.unlinking import PAGE_FILES
@@ -68,8 +68,8 @@ async def filed(
 
 @pytest.fixture
 def run(deleter: Deleter, access: Repository, forgets: Any) -> Callable[[JobContext], Any]:
-    async def ran(context: JobContext) -> None:
-        await folder_task.delete_folder(
+    async def ran(context: JobContext) -> Ended | None:
+        return await folder_task.delete_folder(
             context, deleter=deleter, access=access, forgets=lambda: forgets
         )
 
@@ -615,18 +615,17 @@ async def test_a_file_held_open_is_counted_beside_those_that_went(
     monkeypatch.setattr(service, "_unlink", held)
     context = await claimed()
 
-    with pytest.raises(JobFailedPermanently) as failed:
-        await run(context)
+    assert await run(context) == PARTLY
 
     row = await _row(job_queue, said.job_id)
     assert (
         row.note
-        == str(failed.value)
+        == await noted(context)
         == (f"Deleted {FILES - 1} files from disk. 1 file is open in another program and stayed.")
     )
     assert _names(managed.path / "harbor") == {"clip03.mp4"} == await _listed(temp_db, "harbor")
     lines = (await lines_for(temp_db, access, admin, {"row": row.payload}))["row"]
-    assert text_of(lines.error) == (
+    assert text_of(lines.note) == (
         f"Deleted {FILES - 1} files from disk. clip03.mp4 is open in another program and stayed."
     )
 
@@ -696,8 +695,7 @@ async def test_a_drive_that_goes_away_part_way_loses_no_file_from_sift(
 
     monkeypatch.setattr(service, "_unlink", gone)
 
-    with pytest.raises(JobFailedPermanently):
-        await run(context)
+    assert await run(context) == PARTLY
 
     assert _names(away / "harbor") == await _listed(temp_db, "harbor") != set()
     assert await library_store.get_folder(folder.id) is not None

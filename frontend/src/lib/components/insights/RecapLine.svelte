@@ -24,7 +24,7 @@
 </script>
 
 {#if recap}
-	<span class="line">
+	<span class="line" data-stands-for-days>
 		<a class="open" href="/insights/recaps/{encodeURIComponent(recap.id)}">
 			{recap.title} is ready
 		</a>

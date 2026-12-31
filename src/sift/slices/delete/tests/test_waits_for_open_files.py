@@ -22,7 +22,6 @@ from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
     JobCanceled,
     JobContext,
-    JobFailedPermanently,
     JobQueue,
     JobState,
 )
@@ -31,7 +30,7 @@ from sift.slices.delete.clearing import Clearing
 from sift.slices.delete.service import Deleter, _Tally
 from sift.slices.delete.tests import test_a_large_folder_goes_exactly as folders
 from sift.slices.delete.tests import test_task as selections
-from sift.slices.delete.tests.conftest import Library
+from sift.slices.delete.tests.conftest import PARTLY, Library, noted
 from sift.slices.delete.unlinking import HeldWait
 
 FILES, _again, _names, _row = folders.FILES, folders._again, folders._names, folders._row
@@ -122,7 +121,7 @@ async def test_a_folder_goes_whole_once_its_open_files_are_closed(
     assert held.bars == [(FILES - 2) / FILES, (FILES - 1) / FILES]
 
 
-async def test_a_folder_with_a_file_open_past_the_wait_fails_as_it_did(
+async def test_a_folder_with_a_file_open_past_the_wait_ends_partly_done(
     press: Any,
     claimed: Any,
     run: Any,
@@ -135,10 +134,9 @@ async def test_a_folder_with_a_file_open_past_the_wait_fails_as_it_did(
     await press(filed[0], admin)
     context = await claimed()
 
-    with pytest.raises(JobFailedPermanently) as failed:
-        await run(context)
+    assert await run(context) == PARTLY
 
-    assert str(failed.value) == (
+    assert await noted(context) == (
         f"Deleted {FILES - 1} files from disk. 1 file is open in another program and stayed."
     )
     assert _names(managed.path / "harbor") == {"clip03.mp4"}
@@ -242,9 +240,9 @@ async def test_a_file_refused_for_another_reason_in_the_wait_is_not_tried_again(
     await press(filed[0], admin)
     context = await claimed()
 
-    with pytest.raises(JobFailedPermanently, match="couldn't delete the file from the disk"):
-        await run(context)
+    assert await run(context) == PARTLY
 
+    assert "couldn't delete the file from the disk" in str(await noted(context))
     assert refused == ["clip03.mp4"]
 
 
@@ -372,7 +370,7 @@ async def test_a_selection_waits_for_its_open_files_and_counts_each_copy_once(
     assert held.bars == [37 / 40, 38 / 40]
 
 
-async def test_a_selection_with_files_open_past_the_wait_fails_as_it_did(
+async def test_a_selection_with_files_open_past_the_wait_ends_partly_done(
     context_of: Any,
     deleter: Deleter,
     access: Repository,
@@ -382,10 +380,9 @@ async def test_a_selection_with_files_open_past_the_wait_fails_as_it_did(
 ) -> None:
     context = await _of_a_selection(context_of, content_store, managed, held)
 
-    with pytest.raises(JobFailedPermanently) as failed:
-        await selections._run(context, deleter, access)
+    assert await selections._run(context, deleter, access) == PARTLY
 
-    assert str(failed.value) == (
+    assert await noted(context) == (
         "Deleted 40 copies of 38 files from disk. 2 are open in another program and stayed."
     )
     assert held.tried.count("many2.mp4") == 1 + TRIES - 1
@@ -436,10 +433,9 @@ async def test_a_file_of_a_selection_changed_during_the_wait_stays(
         held.free()
 
     held.then = written_to
-    with pytest.raises(JobFailedPermanently) as failed:
-        await selections._run(context, deleter, access)
+    assert await selections._run(context, deleter, access) == PARTLY
 
-    assert str(failed.value) == (
+    assert await noted(context) == (
         "Deleted 42 copies of 39 files from disk. 1 file failed. The file changed on the disk since Sift last looked, so it stayed."
     )
     assert (managed.path / "many2.mp4").read_bytes() == b"another film altogether"
@@ -506,8 +502,7 @@ async def test_sifts_own_tasks_let_go_of_a_file_being_deleted(
         return gone
 
     monkeypatch.setattr(JobQueue, "cancel", noted)
-    with pytest.raises(JobFailedPermanently):
-        await run(context)
+    assert await run(context) == PARTLY
 
     assert _names(managed.path / "harbor") == {"clip03.mp4"}
     assert sorted(stopped) == sorted(ids.values())

@@ -15,7 +15,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root
 from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import Ended, Ending, JobContext, JobQueue
 from sift.slices.delete import unlinking
 from sift.slices.delete.service import Deleter
 from sift.slices.library_roots.service import LibraryService
@@ -149,3 +149,14 @@ def no_wait_for_open_files(monkeypatch: pytest.MonkeyPatch) -> None:
     """A file held open is tried again once and not for half a minute, but where a test says so."""
     monkeypatch.setattr(unlinking, "HELD_WAIT_SECONDS", 0.0)
     monkeypatch.setattr(unlinking, "PRESS_WAIT_SECONDS", 0.0)
+
+
+#: How a delete ends that took some of its files and left others.
+PARTLY = Ended(Ending.PARTLY)
+
+
+async def noted(context: JobContext) -> str | None:
+    """What a delete's row says of it."""
+    row = await context.queue.get(context.job.id)
+    assert row is not None
+    return row.note

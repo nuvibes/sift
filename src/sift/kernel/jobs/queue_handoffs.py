@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.db import Connection, Row
-from sift.kernel.jobs.queue_core import QueueCore
+from sift.kernel.jobs.queue_core import QueueCore, _tell
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import Subject
@@ -145,6 +145,8 @@ class HandOffs(QueueCore):
             announce_now(EVERY_ADMIN, About.ENDED)
 
     async def _tell_settled(self, rows: Sequence[Row]) -> None:
+        if rows:
+            _tell(self._end_listeners)
         told: list[Callable[[str], Awaitable[None]]] = []
         for row in rows:
             for listener, once in self._settled_listeners.get(str(row["type"]), ()):

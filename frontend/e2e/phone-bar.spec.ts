@@ -33,6 +33,17 @@ const PHONES = [
 
 const SNAP = { width: 960, height: 900 };
 
+/** A file on a wall, as the server lists it. */
+const A_FILE = {
+	id: 'm1',
+	media_type: 'image',
+	mime_type: 'image/jpeg',
+	filename: 'reef.jpg',
+	width: 1600,
+	height: 900,
+	added_at: 1
+};
+
 /** Every visible control on the top bar, as boxes. */
 async function barControls(page: Page) {
 	return page.locator('header.topbar button:visible').evaluateAll((buttons) =>
@@ -221,6 +232,39 @@ for (const phone of PHONES) {
 			await expect(sheet.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
 			await page.keyboard.press('Escape');
 			await expect(sheet).toBeHidden();
+		});
+
+		test('the files coming in leave the wall where it is under a recap that is ready', async ({
+			page
+		}) => {
+			const week = {
+				id: '01HQ00000000000000000000RC',
+				period: 'week:2026-W39',
+				title: 'Your week',
+				span: '',
+				made_at: 1,
+				cards: 3
+			};
+			await page.route('**/api/insights/recaps', (route) =>
+				route.fulfill({ json: { recaps: [week], announced: week } })
+			);
+			let letGo = () => {};
+			const held = new Promise<void>((done) => (letGo = done));
+			await page.route(/\/api\/assets\?/, async (route) => {
+				await held;
+				await route.fulfill({
+					json: { items: [A_FILE], total: 2902, total_bytes: 1.5e9, limit: 50, offset: 0 }
+				});
+			});
+			await page.goto('/browse');
+			const header = page.locator('.page-header');
+			await expect(header.getByRole('link', { name: 'Your week is ready' })).toBeVisible();
+			await page.evaluate(() => document.fonts.ready.then(() => undefined));
+			await expect(header.locator('.count')).toHaveCount(0);
+			const before = await header.boundingBox();
+			letGo();
+			await expect(header.locator('.count')).toBeVisible();
+			expect((await header.boundingBox())!.height).toBe(before!.height);
 		});
 
 		test("a wall's Add stays whole on the line under its title", async ({ page }) => {

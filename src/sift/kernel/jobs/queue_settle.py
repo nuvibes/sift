@@ -48,8 +48,8 @@ RETURNING id, parent_id, type, started_at, note, requested_by
 _RECORD_SETTLED = """
 INSERT INTO jobs (id, parent_id, type, state, priority, payload, progress, attempts, max_attempts,
                   error, note, created_at, updated_at, units, started_at, requested_by, timing,
-                  root_id)
-VALUES (?, NULL, ?, ?, ?, ?, 1.0, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  root_id, ending)
+VALUES (?, NULL, ?, ?, ?, ?, 1.0, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id, parent_id, type, started_at, note, requested_by, error
 """
 
@@ -462,9 +462,11 @@ class Settling(HandOffs):
         requested_by: str | None = None,
         note: str | None = None,
         error: str | None = None,
+        ending: Ending | None = None,
     ) -> str:
         """Write down a run that finished inside a request, so it is listed as any run is: done,
-        or failed with `error`. Never claimed or retried; pruned as any settled row. Its id."""
+        `ending` as it did, or failed with `error`. Never claimed or retried; pruned as any settled
+        row. Its id."""
         body = dict(payload)
         _check_payload(body)
         job_id = new_id()
@@ -489,6 +491,7 @@ class Settling(HandOffs):
                     requested_by,
                     None if requested_by is None else AT_NOW,
                     job_id,
+                    ending,
                 ),
             )
             await self._record_runs(connection, rows, str(state))

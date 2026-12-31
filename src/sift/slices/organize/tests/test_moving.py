@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -240,7 +241,8 @@ async def test_the_folders_below_the_ruled_one_are_kept_at_the_target(
     assert task.units == [1] and task.reported == [1.0]
     assert ended == Ended(None, f"Moved 1 file ({size_said(added.location.size_bytes or 0)}).")
     assert told == [[added.asset.id]]
-    assert (await mover.rules.get(rule.id)) == rule
+    after = await mover.rules.get(rule.id)
+    assert after is not None and replace(after, said_at=rule.said_at) == rule
 
 
 async def test_a_file_with_work_queued_or_something_lacking_stays_and_a_finished_one_goes(

@@ -85,6 +85,8 @@ class Rule:
     target_folder_id: str
     timing: Timing
     said: str | None = None
+    #: When it was last set, or a run of it last said something.
+    said_at: int = 0
     waits: int = 0
     wait_until: int = 0
     #: Each copy read back whole and compared; off, only its size and both ends are.
@@ -149,6 +151,7 @@ def _rule(row: Row) -> Rule:
         target_folder_id=str(row["target_folder_id"]),
         timing=Timing(str(row["timing"])),
         said=row["said"],
+        said_at=int(row["updated_at"]),
         waits=int(row["waits"]),
         wait_until=int(row["wait_until"]),
         checked=bool(row["checked"]),

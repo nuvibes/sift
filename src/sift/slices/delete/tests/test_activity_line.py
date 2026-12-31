@@ -90,9 +90,9 @@ def test_a_file_put_in_hidden_leaves_the_name_and_the_counts(
     (library / "sets" / "inside.mp4").unlink()
     both = [AN_ASSET, AN_ASSET_INSIDE]
     client.post("/api/assets/delete", json={"asset_ids": both, "mode": "disk"})
-    assert _listed(client)[0]["reason"].startswith(
-        "Deleted clip.mp4 from disk. inside.mp4 has moved or is gone."
-    )
+    [before] = _listed(client)
+    assert (before["state"], before["ending"], before["reason"]) == ("done", "partly", None)
+    assert before["note"].startswith("Deleted clip.mp4 from disk. inside.mp4 has moved or is gone.")
 
     hide_for(client.app.state.database.path, "asset", AN_ASSET_INSIDE, user_id)  # type: ignore[attr-defined]
 
@@ -101,9 +101,7 @@ def test_a_file_put_in_hidden_leaves_the_name_and_the_counts(
         "Delete 1 file from disk",
         "Deleted clip.mp4 from disk.",
     )
-    assert listed["reason"] == "Deleted clip.mp4 from disk."
-    [folded] = client.get("/api/jobs", params={"fold": True, "type": "delete_files"}).json()["jobs"]
-    assert folded["steps"]["failure"]["reason"] == "Deleted clip.mp4 from disk."
+
     assert "inside" not in str(listed) and "2" not in listed["name"]
 
 

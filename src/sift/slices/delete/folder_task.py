@@ -26,6 +26,8 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.job_lines import MOST_KEPT, SAID, Kept, Run, kept, plain
 from sift.kernel.jobs import (
     STOP_TO_CANCEL,
+    Ended,
+    Ending,
     JobContext,
     JobFailedPermanently,
     JobQueue,
@@ -176,6 +178,8 @@ class _Ended:
 
     note: Sequence[Run]
     failed: Sequence[Run] | None = None
+    #: Some of its files went and some stayed.
+    partly: bool = False
     keeps: Mapping[str, Any] = field(default_factory=dict)
     stayed: Sequence[str] = ()
     handed_back: bool = False
@@ -193,7 +197,7 @@ async def delete_folder(
     deleter: Deleter,
     access: Repository,
     forgets: Callable[[], ForgetGoneSeam],
-) -> None:
+) -> Ended | None:
     """Carry out a folder delete handed to a task. Canceled, it keeps what it did and says
     so; a pause, or Sift stopping, leaves the files not yet reached for its next run."""
     called_off = asyncio.Event()
@@ -215,6 +219,7 @@ async def delete_folder(
         context.put_down()
     if ended.failed is not None:
         raise JobFailedPermanently(plain(ended.failed))
+    return Ended(Ending.PARTLY) if ended.partly else None
 
 
 def _with_title(context: JobContext, added: dict[str, Any]) -> dict[str, Any]:
@@ -277,7 +282,9 @@ async def _stretch(
     except DeleteRefused as refused:
         if not (isinstance(refused, NotFound) and await deleter.folder_is_gone(folder_id)):
             said = [*_went(count), f" {refused}"]
-            return _Ended(said, failed=said, keeps=count.said())
+            nothing_went = count.deleted == 0
+            failed = said if nothing_went else None
+            return _Ended(said, failed, not nothing_went, keeps=count.said())
         if count.deleted == 0:
             return _Ended(["The folder is no longer in Sift."])
         # The stretch before a stop had taken the folder itself.
@@ -386,10 +393,12 @@ async def _ended(
         note.append(
             " The folder is still on your disk because it holds something Sift doesn't index."
         )
-    failed = note if why and not cleared.left else None
+    stays = bool(why) and not cleared.left
+    failed = note if stays and count.deleted == 0 else None
     # What is left to do is kept for a row that may be tried again, and is a long list.
     done: dict[str, Any] = {} if cleared.left or why or cleared.changed else {"files": {}}
-    return _Ended(note, failed, {**count.said(), **done}, removal.stayed)
+    partly = failed is None and (stays or (bool(cleared.changed) and not cleared.left))
+    return _Ended(note, failed, partly, {**count.said(), **done}, removal.stayed)
 
 
 def register(
@@ -397,8 +406,8 @@ def register(
 ) -> None:
     """Claim the folder delete. Called once, at boot, by whoever built the deleter."""
 
-    async def handle(context: JobContext) -> None:
-        await delete_folder(context, deleter=deleter, access=access, forgets=forgets)
+    async def handle(context: JobContext) -> Ended | None:
+        return await delete_folder(context, deleter=deleter, access=access, forgets=forgets)
 
     # One at a time, as a delete of files is.
     register_handler(DELETE_FOLDER, handle, name=_NAME, family=Family.OTHER, alone=True)

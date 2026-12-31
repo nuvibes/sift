@@ -34,6 +34,8 @@ from sift.kernel.access.job_lines import MOST_KEPT, Counted, Run, kept, plain
 from sift.kernel.access.sentences_pieces import files
 from sift.kernel.jobs import (
     STOP_TO_CANCEL,
+    Ended,
+    Ending,
     JobContext,
     JobFailedPermanently,
     JobQueue,
@@ -159,6 +161,7 @@ async def record(
     """Write down a delete carried out while the request waited, as its row on Activity: titled,
     noted and ended as the task's would be. Its files are kept by id, never by name."""
     title, note, error = _lines(removal, mode, total=total, held=held)
+    partly = Ending.PARTLY if error is None and removal.skipped else None
     return await queue.record_settled(
         DELETE_FILES,
         {
@@ -172,17 +175,19 @@ async def record(
         requested_by=actor.id,
         note=plain(note),
         error=None if error is None else plain(error),
+        ending=partly,
     )
 
 
 def _lines(
     removal: Removal, mode: Mode, *, total: int, held: Held, left: int = 0
 ) -> tuple[list[Run], list[Run], list[Run] | None]:
-    """A delete's title and note, and why it failed: its note again, where a file stayed."""
+    """A delete's title and note, and why it failed: its note again, where nothing went and a file
+    stayed. One that deleted some and kept others is partly done."""
     ids = (*removal.went, *removal.stayed) if total == 1 else removal.stayed
     title = title_of(total, mode, ids, held=_together(held, *(set(held) - {EXTRA})))
     note = note_of(removal, mode, left=left, held=held)
-    return title, note, note if removal.skipped and not left else None
+    return title, note, note if removal.skipped and not removal.removed and not left else None
 
 
 def _together(held: Held, *parts: str) -> dict[str, int]:
@@ -438,6 +443,8 @@ class _Ended:
 
     note: Sequence[Run]
     failed: Sequence[Run] | None = None
+    #: Some went and some stayed.
+    partly: bool = False
     names: Mapping[str, Any] = field(default_factory=dict)
     #: The work still to do, for a stretch a pause or Sift's own stop ended.
     handed_back: Mapping[str, Any] | None = None
@@ -447,7 +454,7 @@ class _Ended:
 
 async def delete_files(
     context: JobContext, *, deleter: Deleter, access: Repository, whole: Whole | None = None
-) -> None:
+) -> Ended | None:
     """Carry out a delete handed to a task. Canceled, it keeps what it did and says so; a
     pause, or Sift stopping, keeps the files not yet reached for its next run."""
     called_off = asyncio.Event()
@@ -467,6 +474,7 @@ async def delete_files(
     await context.set_note(plain(ended.note))
     if ended.failed is not None:
         raise JobFailedPermanently(plain(ended.failed))
+    return Ended(Ending.PARTLY) if ended.partly else None
 
 
 async def _stretch(
@@ -690,14 +698,15 @@ async def _ended(
         "total": total,
         **_carried(went_only, went_held, by_sift=None),
     }
-    return _Ended(note, failed, names, handed_back, run_again)
+    partly = failed is None and removal.skipped > 0 and not left
+    return _Ended(note, failed, partly, names, handed_back, run_again)
 
 
 def register(*, deleter: Deleter, access: Repository, whole: Whole | None = None) -> None:
     """Claim the delete task. Called once, at boot, beside the task that clears gone entries."""
 
-    async def handle(context: JobContext) -> None:
-        await delete_files(context, deleter=deleter, access=access, whole=whole)
+    async def handle(context: JobContext) -> Ended | None:
+        return await delete_files(context, deleter=deleter, access=access, whole=whole)
 
     # One at a time: a second press waits behind the first rather than racing it for the writer.
     register_handler(DELETE_FILES, handle, name=_NAME, family=Family.OTHER, alone=True)

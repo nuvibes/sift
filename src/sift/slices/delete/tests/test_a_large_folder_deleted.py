@@ -20,6 +20,7 @@ from sift.kernel.jobs import (
     STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
     STOP_TO_PAUSE,
+    Ended,
     JobCanceled,
     JobContext,
     JobFailedPermanently,
@@ -32,7 +33,7 @@ from sift.slices.delete import folder_task, service
 from sift.slices.delete.refusals import DeleteRefused
 from sift.slices.delete.router import FolderDeleted, delete_folder
 from sift.slices.delete.service import Deleter
-from sift.slices.delete.tests.conftest import Library
+from sift.slices.delete.tests.conftest import PARTLY, Library
 from sift.slices.delete.tests.test_a_delete_in_pages import _filed
 from sift.slices.delete.unlinking import PAGE_FILES
 from sift.testing.fixtures import create_user, hide
@@ -104,8 +105,10 @@ async def filed(
     return await _filed(content_store, library_store, managed, PAGE_FILES + 5)
 
 
-async def _run(context: JobContext, deleter: Deleter, access: Repository, forgets: Forgets) -> None:
-    await folder_task.delete_folder(
+async def _run(
+    context: JobContext, deleter: Deleter, access: Repository, forgets: Forgets
+) -> Ended | None:
+    return await folder_task.delete_folder(
         context, deleter=deleter, access=access, forgets=lambda: forgets
     )
 
@@ -237,7 +240,7 @@ async def test_a_file_in_a_locked_hidden_refuses_the_press_and_the_task(
     assert await deleter.gone_of(ids) == []
 
 
-async def test_a_file_held_open_fails_the_row_and_the_folder_stays(
+async def test_a_file_held_open_leaves_the_row_partly_done_and_the_folder_stays(
     press: Any,
     claimed: Any,
     filed: tuple[FolderRow, list[str]],
@@ -259,8 +262,8 @@ async def test_a_file_held_open_fails_the_row_and_the_folder_stays(
 
     monkeypatch.setattr(service, "_unlink", held)
 
-    with pytest.raises(JobFailedPermanently):
-        await _run(await claimed(), deleter, access, forgets)
+    context = await claimed()
+    assert await _run(context, deleter, access, forgets) == PARTLY
 
     assert len(await deleter.gone_of(ids)) == len(ids) - 1
     assert [one.name for one in (managed.path / "harbor").iterdir()] == ["clip03.mp4"]

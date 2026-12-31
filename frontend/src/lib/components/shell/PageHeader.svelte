@@ -66,7 +66,7 @@
 			<span class="count">{withSize(counted(count), count, bytes)}</span>
 		{/if}
 
-		{@render status?.()}
+		{#if status}<span class="status">{@render status()}</span>{/if}
 
 		<!-- Always rendered, so the row's height holds with or without controls. -->
 		<div class="controls">{@render controls?.()}</div>
@@ -146,6 +146,11 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* The passing lines stand in the row themselves. */
+	.status {
+		display: contents;
+	}
+
 	.controls {
 		display: flex;
 		align-items: center;
@@ -170,6 +175,16 @@
 			flex-wrap: wrap;
 		}
 
+		/* A line that stands for days takes the one under the title from the start: beside it, the
+		   count that comes with the files pushed it down, and the files with it. */
+		.status:has(> :global([data-stands-for-days])) {
+			display: flex;
+			flex: 1 0 100%;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: var(--space-3);
+		}
+
 		.controls {
 			flex: 1 0 100%;
 			margin-left: 0;
@@ -192,6 +207,10 @@
 	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
 		.row {
 			flex-wrap: nowrap;
+		}
+
+		.status:has(> :global([data-stands-for-days])) {
+			display: contents;
 		}
 
 		h1 {
