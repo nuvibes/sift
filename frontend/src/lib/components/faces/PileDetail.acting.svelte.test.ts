@@ -331,7 +331,7 @@ describe('a discarded group', () => {
 		server.status = 'ignored';
 		const recount = vi.spyOn(heldBoard, 'recount');
 		await open();
-		expect(buttons().some((one) => words(one) === 'Add as person')).toBe(false);
+		expect(buttons().some((one) => words(one) === 'Add as Person')).toBe(false);
 
 		button('Restore').click();
 		await settle();
@@ -376,7 +376,7 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 			'This group looks like Fenn Marchetti, from a facial fingerprints file.'
 		);
 
-		button('Create a person').click();
+		button('Create a Person').click();
 		await settle();
 
 		expect(paths()).toEqual(['/faces/fingerprints/e1/person']);
@@ -384,7 +384,7 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 			(one) => one.textContent === 'Fenn Marchetti'
 		);
 		expect(link?.closest('p')?.textContent).toContain('is now in People');
-		expect(buttons().some((one) => words(one) === 'Create a person')).toBe(false);
+		expect(buttons().some((one) => words(one) === 'Create a Person')).toBe(false);
 	});
 
 	it('asks about somebody here of that name, and says whom the faces went to', async () => {
@@ -399,7 +399,7 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 		};
 		await open();
 
-		button('Create a person').click();
+		button('Create a Person').click();
 		await settle();
 		dialogButton('Add to Fenn Marchetti').click();
 		await settle();
@@ -419,13 +419,13 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 		};
 		await open();
 
-		button('Create a person').click();
+		button('Create a Person').click();
 		await settle();
 		dialogButton('Cancel').click();
 		await settle();
 
 		expect(said).toEqual([]);
-		expect(button('Create a person').disabled).toBe(false);
+		expect(button('Create a Person').disabled).toBe(false);
 	});
 
 	it('says so when the person could not be created, and keeps asking', async () => {
@@ -435,11 +435,11 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 		};
 		await open();
 
-		button('Create a person').click();
+		button('Create a Person').click();
 		await settle();
 
 		expect(said).toContain("Sift couldn't create that Person");
-		expect(buttons().some((one) => words(one) === 'Create a person')).toBe(true);
+		expect(buttons().some((one) => words(one) === 'Create a Person')).toBe(true);
 	});
 });
 

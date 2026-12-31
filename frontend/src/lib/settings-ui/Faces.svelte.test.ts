@@ -741,7 +741,7 @@ it('lists the people waiting on the sheet and sends them apart, and refuses who 
 
 	host
 		.querySelector<HTMLButtonElement>(
-			'[id="faces.pack-export"] button[aria-label="Choose people"]'
+			'[id="faces.pack-export"] button[aria-label="Choose People"]'
 		)!
 		.click();
 	await vi.waitFor(
@@ -810,7 +810,7 @@ it('exports everyone with one press, or everyone but the people left out', async
 	await vi.waitFor(() => expect(saved).toHaveLength(1), { interval: 1 });
 	expect(saved[0]).toMatch(/^Home Movies facial fingerprints \d{4}-\d{2}-\d{2}\.zip$/);
 
-	row.querySelector<HTMLButtonElement>('button[aria-label="Choose people"]')!.click();
+	row.querySelector<HTMLButtonElement>('button[aria-label="Choose People"]')!.click();
 	await vi.waitFor(
 		() => expect(document.body.textContent).toContain('Choose who goes in the export'),
 		{ interval: 1 }
@@ -862,7 +862,7 @@ it('exports only the people picked, the other way round, and remembers the way',
 
 	host
 		.querySelector<HTMLButtonElement>(
-			'[id="faces.pack-export"] button[aria-label="Choose people"]'
+			'[id="faces.pack-export"] button[aria-label="Choose People"]'
 		)!
 		.click();
 	await vi.waitFor(
@@ -907,7 +907,7 @@ it('opens the sheet the way it was left, with nobody ticked', async () => {
 
 	host
 		.querySelector<HTMLButtonElement>(
-			'[id="faces.pack-export"] button[aria-label="Choose people"]'
+			'[id="faces.pack-export"] button[aria-label="Choose People"]'
 		)!
 		.click();
 	await vi.waitFor(
@@ -930,7 +930,7 @@ it("marks who has under twenty confirmed faces on the export's sheet, with their
 	await draw(true, {});
 
 	const row = host.querySelector('[id="faces.pack-export"]')!;
-	row.querySelector<HTMLButtonElement>('button[aria-label="Choose people"]')!.click();
+	row.querySelector<HTMLButtonElement>('button[aria-label="Choose People"]')!.click();
 	await vi.waitFor(
 		() => expect(document.body.querySelector('[role="dialog"] .thin')).not.toBeNull(),
 		{
@@ -992,7 +992,7 @@ it('lists who is waiting for a matching face, and creates or removes one with a 
 		[...group.querySelectorAll<HTMLButtonElement>('button')].find(
 			(one) => one.textContent?.trim() === words
 		)!;
-	button('Create a person').click();
+	button('Create a Person').click();
 	await vi.waitFor(() => expect(mocks.makePersonFromFingerprints).toHaveBeenCalledWith('e1'), {
 		interval: 1
 	});
@@ -1163,7 +1163,7 @@ it('says a file whose faces were all here already brought nothing, rather than a
 it('draws the folder import as one press with no switch for making people', async () => {
 	await draw(true, {});
 	expect(host.querySelector('[id="faces.folder-create"]')).toBeNull();
-	expect(host.textContent).not.toContain("Create a person for each name this library doesn't have");
+	expect(host.textContent).not.toContain("Create a Person for each name this library doesn't have");
 	expect(host.querySelector('[id="faces.folder-import"] .control button')).not.toBeNull();
 });
 

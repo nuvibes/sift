@@ -1210,7 +1210,7 @@ describe('the list coming out from under the bar', () => {
 
 describe('a wall with a search box of its own', () => {
 	/*
-	 * Search people, Search tags and the other walls' boxes keep their words in `q`, and this box
+	 * Search People, Search tags and the other walls' boxes keep their words in `q`, and this box
 	 * follows `q`, so without the claim typing "nat" into the wall's box writes "nat" here too. The
 	 * wall's words narrow that wall and nothing else; this box keeps its own text.
 	 */

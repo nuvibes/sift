@@ -207,7 +207,7 @@ async function pickTwoPeople(page: Page): Promise<string[]> {
 	for (const name of names) await made(page, '/api/people', { name, vault: false });
 	await page.goto('/people');
 	// Narrowed to the two: other runs' People can fill the wall's first page.
-	await page.getByRole('searchbox', { name: 'Search people' }).fill(`Aaa menu ${stamp}`);
+	await page.getByRole('searchbox', { name: 'Search People' }).fill(`Aaa menu ${stamp}`);
 	await expect(page.locator('.card')).toHaveCount(names.length);
 	for (const name of names) {
 		await page.locator('.card', { hasText: name }).click({ modifiers: ['ControlOrMeta'] });

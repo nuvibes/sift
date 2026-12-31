@@ -110,7 +110,7 @@ test('a person created in one browser appears on a wall open in another', async 
 		await expect(watcher.getByRole('heading', { name: 'People' }).first()).toBeVisible();
 
 		// Narrowed first: a new person with no files sorts to the end of a paged wall.
-		await watcher.getByRole('searchbox', { name: 'Search people' }).fill('Live Check');
+		await watcher.getByRole('searchbox', { name: 'Search People' }).fill('Live Check');
 		// Read before the write, or the first request could carry the new person.
 		await expect(watcher.getByText(name)).toHaveCount(0);
 

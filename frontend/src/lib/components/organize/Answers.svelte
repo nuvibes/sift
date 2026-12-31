@@ -17,7 +17,7 @@
 		why?: string;
 	}
 
-	/** An affirmative that opens a chooser first ("Add as person"). */
+	/** An affirmative that opens a chooser first ("Add as Person"). */
 	export interface Door {
 		label: string;
 		icon?: IconName;

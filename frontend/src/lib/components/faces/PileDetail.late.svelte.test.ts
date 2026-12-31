@@ -177,7 +177,7 @@ it('keeps the newest answer about who a group looks like', async () => {
 it('does not say the open group is the person made from the last one', async () => {
 	offers = [offer('one', 'Elina Sorrel')];
 	await open();
-	await press('Create a person');
+	await press('Create a Person');
 	await go('two');
 	out[0].land({ person_id: 'p1' });
 	await settle();
@@ -271,7 +271,7 @@ it("does not raise the last group's faces on the open one, once they are all rea
 		[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) =>
 			words(one).includes(named)
 		);
-	const naming = row('Add as person')!;
+	const naming = row('Add as Person')!;
 	naming.focus();
 	naming.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 	await vi.waitFor(() => expect(row('All 2 in this group')).toBeDefined());
@@ -286,7 +286,7 @@ it("does not raise the last group's faces on the open one, once they are all rea
 
 it('takes the bar down with the group it was raised over', async () => {
 	await open();
-	await press('Add as person');
+	await press('Add as Person');
 	expect(said()).toContain('2 faces selected');
 	await go('two');
 	expect(said()).not.toContain('selected');

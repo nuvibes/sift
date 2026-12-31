@@ -231,7 +231,7 @@
 {#snippet known()}
 	<div class="stack">
 		<NarrowBox
-			label="Search people Sift can recognize"
+			label="Search People Sift can recognize"
 			bind:value={lookingFor}
 			oninput={() => void readKnown()}
 		/>

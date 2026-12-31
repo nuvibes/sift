@@ -93,7 +93,7 @@ const chips = () =>
 describe("a guest's own offer", () => {
 	it('is picked from each kind of list, and bound out as it changes', async () => {
 		const bound = await draw({ pickOnly: true });
-		await choose('Choose people', 'Wren Hale');
+		await choose('Choose People', 'Wren Hale');
 		await choose('Choose Sites', 'lantern');
 		await choose('Choose Tags', 'pier');
 		await choose('Choose Collections', 'Summer');
@@ -119,7 +119,7 @@ describe("a guest's own offer", () => {
 			pickOnly: true,
 			initial: [{ kind: 'person', id: 'p1', name: 'Wren Hale' }]
 		});
-		await choose('Choose people', 'Wren Hale');
+		await choose('Choose People', 'Wren Hale');
 		expect(bound.chosen).toEqual([{ kind: 'person', id: 'p1' }]);
 		await choose('Choose facial fingerprints', 'Wren Hale');
 		expect(bound.chosen).toHaveLength(2);
@@ -202,7 +202,7 @@ describe('the way a swap goes', () => {
 		await draw();
 		expect(words(host)).toContain('What to offer');
 		await way('Receive');
-		expect(button('Choose people', host)).toBeUndefined();
+		expect(button('Choose People', host)).toBeUndefined();
 		await way('Exchange');
 		expect(words(host)).toContain('What to send');
 		expect(words(host)).toContain('Start the exchange');
@@ -220,6 +220,6 @@ describe('the way a swap goes', () => {
 			}
 		});
 		expect(words(host)).toContain('Hollis');
-		expect(button('Choose people', host)).toBeUndefined();
+		expect(button('Choose People', host)).toBeUndefined();
 	});
 });

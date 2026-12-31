@@ -208,7 +208,7 @@
 			</Button>
 		</div>
 		{#if everyoneOpen}
-			<NarrowBox bind:value={find} label="Search the people offered" placeholder="Search people" />
+			<NarrowBox bind:value={find} label="Search the people offered" placeholder="Search People" />
 			<ul class="people">
 				{#each everyone as row (row.index)}
 					<li>

@@ -64,7 +64,7 @@ const listed = () => [...document.querySelectorAll('.rows button')].map((one) =>
 const FAILED = "Sift couldn't load the list. Try again.";
 
 it('lists what the open sheet asks for, whichever answer comes last', async () => {
-	await press('Choose people');
+	await press('Choose People');
 	await press('Cancel');
 	await press('Choose Tags');
 	out['/tags'].land(page('t1', 'pier'));
@@ -76,7 +76,7 @@ it('lists what the open sheet asks for, whichever answer comes last', async () =
 });
 
 it('says nothing over the open sheet about a list no longer asked for', async () => {
-	await press('Choose people');
+	await press('Choose People');
 	await press('Cancel');
 	await press('Choose Tags');
 	out['/people'].refuse(new Error('no'));
@@ -85,7 +85,7 @@ it('says nothing over the open sheet about a list no longer asked for', async ()
 });
 
 it('takes the failure away when a list is asked for again', async () => {
-	await press('Choose people');
+	await press('Choose People');
 	out['/people'].refuse(new Error('no'));
 	await settle();
 	expect(words(document.body)).toContain(FAILED);

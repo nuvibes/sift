@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* A person whose facial fingerprints are thin, said where they are chosen to leave this library:
- * the export's Choose people sheet and a swap's facial fingerprints sheet. */
+ * the export's Choose People sheet and a swap's facial fingerprints sheet. */
 
 import type { PickChoice } from '$lib/components/common/verbs';
 

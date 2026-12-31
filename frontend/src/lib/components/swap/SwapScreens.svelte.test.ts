@@ -480,12 +480,12 @@ describe('what a swap carries, as a size', () => {
 			one.textContent?.replace(/\s+/g, ' ').trim()
 		);
 		expect(ways.map((one) => one?.split(' ')[0])).toEqual(['Send', 'Receive', 'Exchange']);
-		expect(where.textContent).toContain('Choose people');
+		expect(where.textContent).toContain('Choose People');
 		const receive = [...where.querySelectorAll<HTMLElement>('[role="radio"]')][1];
 		receive.click();
 		flushSync();
 		await tick();
-		expect(where.textContent).not.toContain('Choose people');
+		expect(where.textContent).not.toContain('Choose People');
 		expect(where.textContent).toContain('Save received files to');
 		expect(where.textContent).toContain('Start the');
 	});

@@ -54,10 +54,10 @@ describe("a group's question", () => {
 		expect(
 			fingerprintQuestion({ name: 'Liora Fenwick', source: 'Gallery', faces: 3, confirmed: 3 })
 		).toBe(
-			'This group looks like Liora Fenwick, from Gallery (3 confirmed faces). Create a person for them?'
+			'This group looks like Liora Fenwick, from Gallery (3 confirmed faces). Create a Person for them?'
 		);
 		expect(fingerprintQuestion({ name: 'Liora Fenwick', source: 'Gallery', faces: 4 })).toBe(
-			'This group looks like Liora Fenwick, from Gallery (4 faces). Create a person for them?'
+			'This group looks like Liora Fenwick, from Gallery (4 faces). Create a Person for them?'
 		);
 	});
 

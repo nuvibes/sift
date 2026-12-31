@@ -137,9 +137,9 @@
 	const PICKERS: readonly Picker[] = [
 		{
 			kind: 'person',
-			label: 'Choose people',
+			label: 'Choose People',
 			name: 'People',
-			title: 'Choose people to offer',
+			title: 'Choose People to offer',
 			subject: FILES_SUBJECT,
 			placeholder: "Person's name",
 			icon: 'person',

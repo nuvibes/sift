@@ -272,7 +272,7 @@ describe('where the menu opens', () => {
 describe('which side a chooser opens on', () => {
 	/* The side is the press's, read off the window when it opens. A chooser's rows arrive after it
 	   is placed, and its surface is capped at the room on the side it took, so the library's own
-	   flip never sees the list it is placing: Choose person near the window's foot would open
+	   flip never sees the list it is placing: Choose Person near the window's foot would open
 	   downwards with two rows showing and the whole screen above it free. */
 	const HEIGHT = 1000;
 	let was: number;

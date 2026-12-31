@@ -331,7 +331,7 @@
 				question: `Is ${quoted} a Site?`,
 				yes: 'Yes, a Site',
 				no: 'No, not a Site',
-				other: "No, it's one person",
+				other: "No, it's one Person",
 				refused: 'not a Site'
 			};
 		if (row.kind === 'username')
@@ -341,15 +341,15 @@
 					: `Is this the username ${quoted}?`,
 				yes: 'Yes, add to that username',
 				no: 'No, not that username',
-				other: "No, it's one person",
+				other: "No, it's one Person",
 				refused: 'not that username'
 			};
 		return {
 			question: `Is ${quoted} a person?`,
-			yes: 'Yes, a person',
-			no: 'No, not a person',
+			yes: 'Yes, a Person',
+			no: 'No, not a Person',
 			other: 'Someone else',
-			refused: 'not a person'
+			refused: 'not a Person'
 		};
 	}
 </script>

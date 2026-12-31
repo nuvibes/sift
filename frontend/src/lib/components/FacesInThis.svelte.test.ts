@@ -395,7 +395,7 @@ describe('a file never looked at for faces', () => {
 });
 
 describe('the cards on the strip', () => {
-	const PRESSES = ['Show the face group', 'Add as person', 'Clear the name', 'Discard', 'Delete'];
+	const PRESSES = ['Show the face group', 'Add as Person', 'Clear the name', 'Discard', 'Delete'];
 
 	it('carry the same presses whatever each face can take, the ones it cannot disabled', async () => {
 		vi.mocked(facesOf).mockResolvedValueOnce({

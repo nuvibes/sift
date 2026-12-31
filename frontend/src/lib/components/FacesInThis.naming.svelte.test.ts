@@ -154,7 +154,7 @@ const text = (words: unknown) =>
 				.join('');
 
 async function nameAs(person: string) {
-	verb('Add as person').click();
+	verb('Add as Person').click();
 	await settle();
 	[...document.querySelectorAll<HTMLButtonElement>('.sheet li button')]
 		.find((one) => words(one).includes(person))
@@ -308,7 +308,7 @@ describe('the faces on a phone', () => {
 		expect(items().map(first)).toEqual([
 			expect.stringMatching(/^Play from /),
 			'Show this Person',
-			'Add as person',
+			'Add as Person',
 			'Clear the name Wren Halloway',
 			'Delete',
 			'Discard'

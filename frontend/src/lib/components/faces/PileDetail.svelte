@@ -144,7 +144,7 @@
 			remove: (ids) => ((acting = ids), (confirmRemove = true))
 		}).map((verb) => ({ ...verb, disabled: busy }))
 	);
-	/* "Add as person" and Delete keep their words; the rest behind the door (`barShape`). */
+	/* "Add as Person" and Delete keep their words; the rest behind the door (`barShape`). */
 	const shape = $derived(barShape(verbs));
 
 	const onPage = $derived(faces.map((face) => face.track_id));
@@ -569,7 +569,7 @@
 						disabled={momentary(busy)}
 						onclick={() => void makeFromFingerprints(asked)}
 					>
-						Create a person
+						Create a Person
 					</Button>
 				{/if}
 			</div>
@@ -582,10 +582,10 @@
 					icon="person_add"
 					trailingLabel="More choices for these faces"
 					disabled={busy || faces.length === 0}
-					why={{ heading: 'Add as person', sentence: total === 0 ? GREYED.noFaces : '' }}
+					why={{ heading: 'Add as Person', sentence: total === 0 ? GREYED.noFaces : '' }}
 					onclick={nameThese}
 				>
-					Add as person
+					Add as Person
 					{#snippet menu()}
 						<VerbMenuItems verbs={pageRows} ids={picked} />
 					{/snippet}
@@ -659,7 +659,7 @@
 				scrolls={false}
 			>
 				<PickMenu
-					label="Add as person"
+					label="Add as Person"
 					icon="person_add"
 					kind="person"
 					plural="People"

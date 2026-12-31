@@ -121,8 +121,8 @@ async function nameThem(name: string) {
 
 describe('an answer the server refuses', () => {
 	const ANSWERS = [
-		['a yes', mocks.confirm, () => press('Yes, a person')],
-		['a no', mocks.reject, () => behind('No, not a person')],
+		['a yes', mocks.confirm, () => press('Yes, a Person')],
+		['a no', mocks.reject, () => behind('No, not a Person')],
 		['a name', mocks.say, () => nameThem('Esme Wrenfield')]
 	] as const;
 
@@ -138,7 +138,7 @@ describe('an answer the server refuses', () => {
 		]);
 		expect(mocks.decided).not.toHaveBeenCalled();
 		expect(mocks.suggestions).toHaveBeenCalledTimes(1);
-		expect(button('Yes, a person')?.disabled).toBe(false);
+		expect(button('Yes, a Person')?.disabled).toBe(false);
 	});
 
 	it.each(ANSWERS)('says %s was not saved where no reason came', async (_, ask, give) => {

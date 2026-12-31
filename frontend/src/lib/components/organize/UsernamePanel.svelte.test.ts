@@ -186,7 +186,7 @@ it('says the ID on the card when it is known', async () => {
 });
 
 /*
- * "Who is this?" opens the same picker Unnamed faces's "Add as person" opens.
+ * "Who is this?" opens the same picker Unnamed faces's "Add as Person" opens.
  *
  * What is asserted is what this card is responsible for: the picker is behind its own button,
  * picking somebody joins the username to them, and creating somebody makes them and then joins. The
@@ -213,7 +213,7 @@ describe('who is this, answered in the people picker', () => {
 	}
 
 	async function openThePicker(): Promise<void> {
-		press('Choose person');
+		press('Choose Person');
 		await settle();
 	}
 
@@ -307,7 +307,7 @@ describe('who is this, answered in the people picker', () => {
 	});
 });
 
-it('puts the act on the right: "Open the files" first, "Choose person" last', async () => {
+it('puts the act on the right: "Open the files" first, "Choose Person" last', async () => {
 	// Every card in Sift ends on its affirmative. The two sit in one row laid out left to right, so
 	// the order in the markup IS the order on screen.
 	mocks.list.mockResolvedValue({ items: [username()], total: 1 });
@@ -317,7 +317,7 @@ it('puts the act on the right: "Open the files" first, "Choose person" last', as
 	const words = [...host.querySelectorAll('.answers button')].map((one) =>
 		(one.textContent ?? '').trim()
 	);
-	expect(words).toEqual(['Open the files', 'Choose person']);
+	expect(words).toEqual(['Open the files', 'Choose Person']);
 });
 
 it('shows the name the site displays when there is one, and the username when there is not', async () => {

@@ -107,7 +107,7 @@
 	function tagTheMark(item: GridItem) {
 		tagging = {
 			id: item.id,
-			label: item.original_filename ?? 'this loop',
+			label: item.original_filename ?? 'this Loop',
 			on: item.tags ?? []
 		};
 	}
@@ -207,13 +207,13 @@
 		{#if naming}
 			{@const wanted = naming}
 			<form onsubmit={saveName}>
-				<Field label="What this loop is called" hideLabel>
+				<Field label="What this Loop is called" hideLabel>
 					{#snippet control({ id, describedBy })}
 						<TextInput
 							{id}
 							bind:value={named}
 							maxlength={120}
-							placeholder={wanted.was || 'Name this loop'}
+							placeholder={wanted.was || 'Name this Loop'}
 							autocomplete="off"
 							{describedBy}
 						/>
@@ -239,7 +239,7 @@
 			     every other wall means the file and somebody has learned that word here too. -->
 			<ContextMenuGroup>
 				<ContextMenuItem
-					label="Tag this loop"
+					label="Tag this Loop"
 					icon="shoppingmode"
 					onselect={() => tagTheMark(item)}
 				/>
@@ -258,7 +258,7 @@
 		{/if}
 		<ContextMenuGroup>
 			<ContextMenuItem
-				label="Rename this loop"
+				label="Rename this Loop"
 				icon="edit_square"
 				onselect={() => rename(item.id, item.name ?? '')}
 			/>
@@ -274,7 +274,7 @@
 	{@const mark = tagging}
 	<PickDialog
 		bind:open={() => tagging !== null, closeTagging}
-		title="Tag this loop"
+		title="Tag this Loop"
 		subject={mark.on.length
 			? `These Tags apply to the Loop, not to ${mark.label}. Already added: ${mark.on.map((one) => one.name).join(', ')}.`
 			: `These Tags apply to the Loop, not to ${mark.label}.`}

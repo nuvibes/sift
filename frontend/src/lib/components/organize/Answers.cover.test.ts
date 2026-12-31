@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const DOOR: Door = {
-	label: 'Add as person',
+	label: 'Add as Person',
 	icon: 'person',
 	menuLabel: 'Choose a Person',
 	menu: createRawSnippet(() => ({ render: () => '<p class="chooser">quillmoss</p>' }))
@@ -41,7 +41,7 @@ const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('button')];
 describe('a door with no other answer', () => {
 	it('is one button that opens the chooser under its own name', async () => {
 		draw();
-		expect(buttons().map(words)).toEqual(['Add as person']);
+		expect(buttons().map(words)).toEqual(['Add as Person']);
 		expect(document.querySelector('.chooser')).toBeNull();
 
 		pressWithMouse(buttons()[0]);

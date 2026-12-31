@@ -234,7 +234,7 @@ describe('the numbers agree with each other', () => {
 			onundo: vi.fn()
 		});
 		expect(said(card)).toContain(
-			'Undone: 30 files removed from the library and deleted from disk. 11 files are still in use. Undo again later to remove them.'
+			'Undone: 30 files removed from the library and deleted from disk. 11 files are still in use. Undo again later to remove the files.'
 		);
 		expect(card.querySelector('details')?.textContent).toContain(
 			'1 kept, already in your library before the Swap.'
@@ -291,7 +291,7 @@ describe('what a count stands for', () => {
 			one('sites', deleted('site', 'Clipyard'))
 		]);
 		const words = said(card);
-		expect(words).toContain('held.mp4 is still in use. Undo again later to remove it.');
+		expect(words).toContain('held.mp4 is still in use. Undo again later to remove the file.');
 		expect(words).toContain('mine.jpg was kept, already in your library before the Swap.');
 		expect(words).toContain('edited.jpg was kept, changed after the Swap.');
 		expect(words).toContain(
@@ -318,7 +318,7 @@ describe('what a count stands for', () => {
 			many('people', 4),
 			many('sites', 2)
 		]);
-		expect(said(card)).toContain('3 files are still in use. Undo again later to remove them');
+		expect(said(card)).toContain('3 files are still in use. Undo again later to remove the files');
 		expect(said(card)).toContain(
 			'Show which More about this The undo also deleted 4 People that the Swap'
 		);
@@ -377,7 +377,7 @@ describe('what a count stands for', () => {
 	it('a receipt from before the names were kept says its counts and opens nothing', () => {
 		const card = undone({ in_use: 1, kept: 2, changed: 3, people: 1, sites: 2 }, []);
 		expect(said(card)).toContain("1 couldn't be imported");
-		expect(said(card)).toContain('1 files are still in use. Undo again later to remove them.');
+		expect(said(card)).toContain('1 file is still in use. Undo again later to remove the file.');
 		expect(said(card)).toContain('2 kept, already in your library before the Swap.');
 		expect(said(card)).toContain('3 kept, changed after the Swap.');
 		expect(said(card)).toContain('The undo also deleted');
@@ -484,7 +484,7 @@ describe('the receipt read by its session', () => {
 		flushSync();
 		(document.querySelector('.confirm') as HTMLButtonElement).click();
 		await settle();
-		const begun = 'Undoing this Swap. You can follow it in Activity.';
+		const begun = 'Undoing this Swap. You can follow the Undo in Activity.';
 		expect(toasts.items.map((one) => one.message)).toEqual([begun]);
 		expect(said(where)).toContain(begun);
 		expect(said(where)).not.toContain('Undo this Swap');

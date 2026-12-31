@@ -10,7 +10,7 @@ export function fingerprintQuestion(offer: Asked): string {
 		return `This group looks like ${offer.name}, from a facial fingerprints file. Create a Person for them?`;
 	}
 	const held = offer.faces ? ` (${heldFaces(offer.faces, offer.confirmed)})` : '';
-	return `This group looks like ${offer.name}, from ${offer.source}${held}. Create a person for them?`;
+	return `This group looks like ${offer.name}, from ${offer.source}${held}. Create a Person for them?`;
 }
 
 /** A group that looks like somebody a facial fingerprints file holds, and who that is. */

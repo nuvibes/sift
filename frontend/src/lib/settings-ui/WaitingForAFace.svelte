@@ -133,7 +133,7 @@
 								)}
 							</span>
 						</span>
-						<!-- Remove first and Create a person last, at the row's end at every width:
+						<!-- Remove first and Create a Person last, at the row's end at every width:
 							     the act that makes something stands where every row's act stands. -->
 						<span class="presses">
 							<Button

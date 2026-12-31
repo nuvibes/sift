@@ -42,7 +42,7 @@
 
 	/** Every word that differs between the kinds, fixed here rather than by the caller. */
 	const WORDS: Record<MergeableKind, { one: string; many: string; find: string }> = {
-		person: { one: 'Person', many: 'People', find: 'Search people' },
+		person: { one: 'Person', many: 'People', find: 'Search People' },
 		site: { one: 'Site', many: 'Sites', find: 'Search Sites' },
 		song: { one: 'Song', many: 'Songs', find: 'Search Songs' }
 	};

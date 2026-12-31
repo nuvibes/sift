@@ -57,7 +57,7 @@ export function faceVerbs(handlers: FaceVerbHandlers): Verb[] {
 	if (handlers.name) {
 		verbs.push({
 			id: 'name',
-			label: 'Add as person',
+			label: 'Add as Person',
 			icon: 'person_add',
 			group: 'file',
 			primary: true,
@@ -143,7 +143,7 @@ export function pileVerbs(handlers: PileVerbHandlers): Verb[] {
 	if (handlers.name || handlers.nameElsewhere) {
 		verbs.push({
 			id: 'name',
-			label: 'Add as person',
+			label: 'Add as Person',
 			icon: 'person_add',
 			group: 'file',
 			primary: true,

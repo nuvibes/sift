@@ -125,7 +125,7 @@ test('a full-bleed screen visited once does not poison an unrelated one afterwar
 
 	// A person's page is full-bleed; its `.page` rule must not follow us back out.
 	// Narrowed first: other specs' People can fill the wall's first page.
-	await page.getByRole('searchbox', { name: 'Search people' }).fill(personName);
+	await page.getByRole('searchbox', { name: 'Search People' }).fill(personName);
 	// The search is written to the address after the typing, and would take a press back here.
 	await expect(page).toHaveURL(/[?&]q=/);
 	await expect(page.locator('.card')).toHaveCount(1);

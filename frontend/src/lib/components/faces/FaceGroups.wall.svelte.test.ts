@@ -119,7 +119,7 @@ async function pick(one: HTMLElement) {
 }
 
 async function nameFirstAs(person: string) {
-	await press('Add as person');
+	await press('Add as Person');
 	const row = () =>
 		[...document.querySelectorAll<HTMLElement>('.pick .item')].find((one) =>
 			words(one).includes(person)
@@ -261,7 +261,7 @@ describe('when a decision fails', () => {
 		calls.create.mockRejectedValue(new Error('down'));
 		await render();
 
-		await press('Create a person');
+		await press('Create a Person');
 
 		expect(calls.shown.mock.calls).toEqual([["Sift couldn't create that Person"]]);
 		expect(host.textContent).toContain('This group looks like Ada Lumen');

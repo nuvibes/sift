@@ -49,7 +49,7 @@ beforeEach(async () => {
 
 async function choose() {
 	const door = [...document.querySelectorAll<HTMLElement>('button')].find(
-		(one) => words(one) === 'Choose person'
+		(one) => words(one) === 'Choose Person'
 	)!;
 	pressWithMouse(door);
 	await vi.waitFor(() => {

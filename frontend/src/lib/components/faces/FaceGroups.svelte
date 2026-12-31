@@ -533,7 +533,7 @@
 					{:else if offer}
 						<Answers
 							yes={{
-								label: 'Create a person',
+								label: 'Create a Person',
 								icon: 'add',
 								run: () => void makeFromFingerprints(group, offer)
 							}}
@@ -551,7 +551,7 @@
 					{:else if status === 'open'}
 						<Answers
 							yes={{
-								label: 'Add as person',
+								label: 'Add as Person',
 								icon: 'person_add',
 								menu: picker,
 								menuLabel: 'Name this group',
@@ -575,7 +575,7 @@
 				-->
 				{#snippet picker()}
 					<PickMenu
-						label="Add as person"
+						label="Add as Person"
 						icon="person_add"
 						kind="person"
 						plural="People"

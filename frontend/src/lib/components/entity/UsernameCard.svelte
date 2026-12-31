@@ -6,7 +6,7 @@
 	 *
 	 * The picture and the name open the username's files (the Files wall filtered with
 	 * `?username=`, exactly the set the server filed under this row), and "Open the files" says so
-	 * for anybody who does not try the picture. "Choose person" opens the same picker "Add as
+	 * for anybody who does not try the picture. "Choose Person" opens the same picker "Add as
 	 * person" opens on Faces: `PickMenu` over the whole library, each person drawn by their face,
 	 * and its create row making somebody new from what was typed.
 	 *
@@ -92,10 +92,10 @@
 					scrolls={false}
 				>
 					{#snippet trigger({ props })}
-						<Button {...props} tone="primary" {busy} type="button">Choose person</Button>
+						<Button {...props} tone="primary" {busy} type="button">Choose Person</Button>
 					{/snippet}
 					<PickMenu
-						label="Add as person"
+						label="Add as Person"
 						icon="person_add"
 						kind="person"
 						plural="People"
@@ -136,7 +136,7 @@
 		gap: var(--space-2);
 	}
 
-	/* On a phone a wall is two cards across, about 150px at the narrowest, and "Choose person" can be wider
+	/* On a phone a wall is two cards across, about 150px at the narrowest, and "Choose Person" can be wider
 	   than that: pushed to the right edge it would run out of the card's left side. There the two
 	   presses are the card's full width, one above the other, and the words may take two lines. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {

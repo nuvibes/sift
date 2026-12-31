@@ -94,7 +94,7 @@ it('asks to make them a person, then links to the person made', async () => {
 	);
 
 	const press = [...host.querySelectorAll<HTMLButtonElement>('.offer button')].find((one) =>
-		one.textContent?.includes('Create a person')
+		one.textContent?.includes('Create a Person')
 	);
 	press?.click();
 	await vi.waitFor(() => expect(said()).toBe('Liora Fenwick is now in People'), { interval: 1 });
@@ -107,7 +107,7 @@ it('asks to make them a person, then links to the person made', async () => {
 it('asks nothing about fingerprints on a group no file looks like', async () => {
 	offered.items = [{ entry_id: 'entry-7', name: 'Liora Fenwick', pile_id: 'pile-9' }];
 	await visit();
-	await vi.waitFor(() => expect(host.textContent).toContain('Add as person'), { interval: 1 });
+	await vi.waitFor(() => expect(host.textContent).toContain('Add as Person'), { interval: 1 });
 
 	expect(host.querySelector('.offer')).toBeNull();
 	expect(host.textContent).not.toContain('fingerprints');

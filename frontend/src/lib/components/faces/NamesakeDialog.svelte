@@ -86,7 +86,7 @@
 				onlyWhy
 				shrinks
 				heading="Add these faces"
-				sentence={chosen ? '' : 'Choose a person first.'}
+				sentence={chosen ? '' : 'Choose a Person first.'}
 			>
 				<Act
 					class="confirm"

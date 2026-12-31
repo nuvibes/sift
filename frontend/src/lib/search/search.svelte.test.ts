@@ -656,7 +656,7 @@ describe('what the Filters screen may take apart', () => {
 
 describe('the query the top box reads out of an address', () => {
 	/*
-	 * A wall's own box (Search people, Search tags) keeps its words in `q`. The top box follows `q`,
+	 * A wall's own box (Search People, Search tags) keeps its words in `q`. The top box follows `q`,
 	 * so what is typed into the wall's box would appear in the top box as well. Where the screen has a
 	 * box of its own, the top box reads nothing from the address.
 	 */

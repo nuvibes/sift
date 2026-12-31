@@ -15,7 +15,7 @@ describe("the group's one control sits with the faces", () => {
 			source.indexOf('<ul class="faces"')
 		);
 		expect(bar, 'the control is not on the group\u2019s own row').toContain('<SplitButton');
-		expect(bar).toContain('Add as person');
+		expect(bar).toContain('Add as Person');
 	});
 
 	it('is not in the band the tabs are in', () => {

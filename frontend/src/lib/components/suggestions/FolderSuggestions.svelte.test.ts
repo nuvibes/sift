@@ -256,11 +256,11 @@ describe('answering a folder', () => {
 	it('refuses one permanently, and says so', async () => {
 		const root = await render();
 
-		await answer(root, 'No, not a person');
+		await answer(root, 'No, not a Person');
 
 		expect(rejectSuggestion).toHaveBeenCalledWith('claim-1');
 		expect(shown.mock.calls.at(-1)?.[0]).toContain(
-			"not a person. Sift won't ask about this name again."
+			"not a Person. Sift won't ask about this name again."
 		);
 	});
 });
@@ -343,11 +343,11 @@ describe('what the card asks', () => {
 			'The same face appears throughout this folder'
 		);
 		expect(card?.querySelector('.foot .split .lead button')?.textContent).toContain(
-			'Yes, a person'
+			'Yes, a Person'
 		);
 		// One button on the card answers the question; the other two are a menu away.
-		expect(button(root, 'No, not a person')).toBeUndefined();
-		expect(await behind(root, 'No, not a person')).toBeTruthy();
+		expect(button(root, 'No, not a Person')).toBeUndefined();
+		expect(await behind(root, 'No, not a Person')).toBeTruthy();
 		expect(await behind(root, 'Someone else')).toBeTruthy();
 	});
 
@@ -376,7 +376,7 @@ describe('what the card asks', () => {
 		expect(root.textContent).not.toContain('a person?');
 		expect(button(root, 'Yes, add to that username')).toBeTruthy();
 		// The third answer names the folder as a PERSON, so on a username row it says so.
-		expect(await behind(root, "No, it's one person")).toBeTruthy();
+		expect(await behind(root, "No, it's one Person")).toBeTruthy();
 
 		await answer(root, 'No, not that username');
 		expect(rejectSuggestion).toHaveBeenCalledWith('claim-1');

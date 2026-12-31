@@ -357,7 +357,7 @@
 								</Button>
 							{/snippet}
 							<PickMenu
-								label="Add as person"
+								label="Add as Person"
 								icon="person_add"
 								kind="person"
 								plural="People"

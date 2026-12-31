@@ -149,7 +149,7 @@ function button(root: HTMLElement, words: string): HTMLButtonElement | undefined
 /*
  * A verb the bar keeps behind its three dots, opened and read.
  *
- * The bar names a few verbs and puts the rest one press away: here "Add as person" and Delete keep
+ * The bar names a few verbs and puts the rest one press away: here "Add as Person" and Delete keep
  * their words and Discard and Restore are behind the door. Asking the bar for a button would find
  * nothing, which reads like the verb having been dropped.
  *
@@ -199,9 +199,9 @@ describe('naming a pile', () => {
 		expect(referenceStrengths).toHaveBeenCalledOnce();
 	});
 
-	/** Open the picker behind a card's own "Add as person", and let its first page land. */
+	/** Open the picker behind a card's own "Add as Person", and let its first page land. */
 	async function openTheList(root: HTMLElement): Promise<void> {
-		button(root, 'Add as person')?.click();
+		button(root, 'Add as Person')?.click();
 		flushSync();
 		for (let turn = 0; turn < 4; turn += 1) await tick();
 		flushSync();
@@ -391,7 +391,7 @@ describe('the question on a card', () => {
 		expect(card.querySelector('.foot .detail')?.textContent).toBe(
 			'3 faces that look like one Person'
 		);
-		expect(card.querySelector('.foot .split .lead button')?.textContent).toContain('Add as person');
+		expect(card.querySelector('.foot .split .lead button')?.textContent).toContain('Add as Person');
 
 		card
 			.querySelector('.foot .split .trail button')
@@ -434,7 +434,7 @@ describe('the fingerprints question on a card', () => {
 			'This group looks like Liora Fenwick, from a facial fingerprints file. Create a Person for them?'
 		);
 		expect(second.querySelector('.foot .split .lead button')?.textContent).toContain(
-			'Create a person'
+			'Create a Person'
 		);
 	});
 

@@ -168,9 +168,9 @@ async function press(one: HTMLElement) {
 	await settle();
 }
 
-/** The bar's Add as person, and the picker's people once they are read. */
+/** The bar's Add as Person, and the picker's people once they are read. */
 async function openThePicker() {
-	const add = [...bar()!.querySelectorAll('button')].find((one) => words(one) === 'Add as person');
+	const add = [...bar()!.querySelectorAll('button')].find((one) => words(one) === 'Add as Person');
 	await press(add!);
 	await vi.waitFor(() => expect(people().length).toBeGreaterThan(0));
 }
@@ -285,8 +285,8 @@ describe('naming the faces picked', () => {
 		tile('t2').dispatchEvent(
 			new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: 40 })
 		);
-		await vi.waitFor(() => expect(menuRows().map(words)).toContain('Add as person'));
-		await press(menuRows().find((one) => words(one) === 'Add as person')!);
+		await vi.waitFor(() => expect(menuRows().map(words)).toContain('Add as Person'));
+		await press(menuRows().find((one) => words(one) === 'Add as Person')!);
 		expect(pickedCount()).toBe(1);
 
 		await choose('Wren Halloway');

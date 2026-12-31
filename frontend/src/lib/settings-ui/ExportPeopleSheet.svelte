@@ -1,5 +1,5 @@
 <script lang="ts">
-	/* Settings > Faces: the sheet behind Choose people on the export row, which says who a file
+	/* Settings > Faces: the sheet behind Choose People on the export row, which says who a file
 	 * of facial fingerprints carries: the people Sift can recognize, then the people waiting for
 	 * a matching face. */
 	import {

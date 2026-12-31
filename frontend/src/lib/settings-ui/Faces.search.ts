@@ -144,7 +144,7 @@ export const COPY = {
 		/* Said while recognition is off: the switch's registered name goes between, as a link. */
 		exportNeedsSwitch: ['Export works while ', ' is on.'] as const,
 		couldNotRead: "Sift couldn't read who Sift can recognize. Reload the page to try again.",
-		/** Why a person in the Choose people sheet stays out: the marks a swap refuses too. */
+		/** Why a person in the Choose People sheet stays out: the marks a swap refuses too. */
 		keptOut: (mark: 'local' | 'swap') =>
 			mark === 'local'
 				? 'Not included because lookups are off'
@@ -160,7 +160,7 @@ export const COPY = {
 			"Save the facial fingerprints of everyone Sift can recognize to one file. This doesn't include your files.",
 		exportAction: 'Export',
 		/* The row's press sends everyone; this opens the sheet that chooses, either way round. */
-		choose: 'Choose people',
+		choose: 'Choose People',
 		pickTitle: 'Choose who goes in the export',
 		/** The two ways the sheet starts, chosen at its head and remembered for the account. */
 		wayLabel: 'Who to include',
@@ -208,11 +208,11 @@ export const COPY = {
 		from: (source: string, when: string) => `From ${source}, ${when}`,
 		none: 'Nobody is waiting for a matching face.',
 		/** The box over the list, named for a screen reader; it shows "Type to filter". */
-		search: 'Search people waiting for a matching face',
+		search: 'Search People waiting for a matching face',
 		noMatch: (typed: string) => `No one matches "${typed}".`,
 		/** How many the list holds as the box leaves it, as the list above says its own. */
 		count: (people: number) => `${people.toLocaleString()} ${people === 1 ? 'Person' : 'People'}.`,
-		create: 'Create a person',
+		create: 'Create a Person',
 		created: (name: string) => `Created ${name}.`,
 		joined: (name: string) => `Added the faces to ${name}.`,
 		open: 'Open',

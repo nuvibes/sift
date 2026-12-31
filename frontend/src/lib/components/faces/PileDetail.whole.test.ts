@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
- * The header's Add as person, over the whole page and over the whole group. The naming field lives
+ * The header's Add as Person, over the whole page and over the whole group. The naming field lives
  * on the bar, which rises over a selection, and a header row arrives with nothing picked: each item
  * has to raise the bar with its faces counted and the picker open. The server's answers are faked.
  */
@@ -85,12 +85,12 @@ async function choose(item: RegExp) {
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(PileDetail, { target: host, props: {} }) as Record<string, unknown>;
-	await vi.waitFor(() => expect(host.textContent).toContain('Add as person'), { interval: 1 });
+	await vi.waitFor(() => expect(host.textContent).toContain('Add as Person'), { interval: 1 });
 	host
 		.querySelector('button[aria-label="More choices for these faces"]')
 		?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	await settle();
-	const naming = row(/Add as person/);
+	const naming = row(/Add as Person/);
 	naming?.focus();
 	naming?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 	await settle();

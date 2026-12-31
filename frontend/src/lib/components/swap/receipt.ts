@@ -235,7 +235,7 @@ function landedHere(receipt: SwapReceipt): number {
 
 /** Said once the Undo is pressed, and on the card while it runs: it is a task on Activity. */
 export function undoingWords(receipt: SwapReceipt): string {
-	return `Undoing this ${receipt.two_way ? 'exchange' : 'Swap'}. You can follow it in Activity.`;
+	return `Undoing this ${receipt.two_way ? 'exchange' : 'Swap'}. You can follow the Undo in Activity.`;
 }
 
 /** What the Undo took away, said on the card after it. */
@@ -249,9 +249,14 @@ export function inUseLine(receipt: SwapReceipt, undo: ReceiptUndo): ReceiptLine 
 	if (undo.in_use === 0) return null;
 	const held = listedOf(receipt, 'in_use');
 	const pieces = held?.one
-		? [opening(held.one), { text: ' is still in use. Undo again later to remove it.' }]
+		? [opening(held.one), { text: ' is still in use. Undo again later to remove the file.' }]
 		: [
-				{ text: `${counted(undo.in_use)} files are still in use. Undo again later to remove them.` }
+				{
+					text:
+						undo.in_use === 1
+							? '1 file is still in use. Undo again later to remove the file.'
+							: `${counted(undo.in_use)} files are still in use. Undo again later to remove the files.`
+				}
 			];
 	return { pieces, opens: openedBy(held) };
 }

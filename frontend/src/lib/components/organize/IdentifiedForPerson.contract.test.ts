@@ -72,7 +72,7 @@ describe('the tab carries its own two answers', () => {
 	});
 
 	it("wears the group screen's control, on the tab line", () => {
-		/* Shaped like "Add as person" on a group (`PileDetail`). */
+		/* Shaped like "Add as Person" on a group (`PileDetail`). */
 		expect(source).toContain('`Yes (${leadCount.toLocaleString()})`');
 		expect(source).toContain("{ yes: true, id: 'yes', label: 'Yes'");
 		expect(source).toContain("{ yes: false, id: 'no', label: 'No'");

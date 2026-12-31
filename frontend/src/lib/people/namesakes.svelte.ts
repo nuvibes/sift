@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* "Create a person" from facial fingerprints, for every screen that offers it: where the server
+/* "Create a Person" from facial fingerprints, for every screen that offers it: where the server
    says somebody already answers to the name, the question is asked and the answer sent. */
 import { ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';

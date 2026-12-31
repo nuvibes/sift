@@ -27,7 +27,7 @@ const MODULES: Record<string, string> = {
 		"import { counted } from '$lib/entity/entity-counts';",
 		"import { COPY as OTHER } from './Other.search';",
 		'export const COPY = {',
-		"\tpack: { create: 'Create a person for each name', many: (n: number) => `${counted(n)} people` },",
+		"\tpack: { create: 'Create a Person for each name', many: (n: number) => `${counted(n)} people` },",
 		'\tborrowed: OTHER.word',
 		'} as const;',
 		"export const SEARCHABLE = [{ name: COPY.pack.create, section: 'faces' }];"
@@ -49,7 +49,7 @@ const pane = (markup: string) =>
 	].join('\n');
 
 it('reads a name through the constant the pane draws it from', () => {
-	expect(declared.has(said('Create a person for each name'))).toBe(true);
+	expect(declared.has(said('Create a Person for each name'))).toBe(true);
 	expect(
 		unfoundIn(pane('<LabelledRow label={COPY.pack.create} help="x" />'), declared, load)
 	).toEqual([]);

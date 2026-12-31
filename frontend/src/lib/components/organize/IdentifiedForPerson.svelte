@@ -417,7 +417,7 @@
 	}
 
 	/*
-	 * The tab's own answers, on the tab line, shaped like the group screen's "Add as person": what
+	 * The tab's own answers, on the tab line, shaped like the group screen's "Add as Person": what
 	 * is picked, this page, or the whole tab, which the server filters (`RunWrite`). A named face
 	 * is not asked about, so its tab has the No alone. One receipt a press.
 	 */

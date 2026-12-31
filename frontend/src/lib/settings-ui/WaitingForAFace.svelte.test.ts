@@ -81,7 +81,7 @@ it("creates the person, says so, and the toast's Open goes to their page", async
 	const onchanged = vi.fn();
 	const host = await draw(onchanged);
 
-	pressNamed(host, 'Create a person').click();
+	pressNamed(host, 'Create a Person').click();
 	await settle();
 
 	expect(held.make).toHaveBeenCalledWith('e1');
@@ -103,7 +103,7 @@ it('asks about somebody here of that name, and says whom the faces were added to
 	const onchanged = vi.fn();
 	const host = await draw(onchanged);
 
-	pressNamed(host, 'Create a person').click();
+	pressNamed(host, 'Create a Person').click();
 	await settle();
 	expect(held.show).not.toHaveBeenCalled();
 	pressNamed(document.querySelector('[role="alertdialog"]')!, 'Add to Wren Halloway').click();
@@ -118,7 +118,7 @@ it("says a refused create in the server's words", async () => {
 	held.make.mockRejectedValue(new ApiError(409, 'refused', 'Turn on facial recognition first.'));
 	const host = await draw();
 
-	pressNamed(host, 'Create a person').click();
+	pressNamed(host, 'Create a Person').click();
 	await settle();
 
 	expect(held.show).toHaveBeenCalledWith('Turn on facial recognition first.', { tone: 'error' });
@@ -180,14 +180,14 @@ it('narrows the list as the box is typed into, by any part of the name, and says
 	expect(host.textContent).toContain('No one matches "Quill".');
 });
 
-it('draws the list on the pane, Remove first and Create a person last', async () => {
+it('draws the list on the pane, Remove first and Create a Person last', async () => {
 	const host = await draw();
 
 	expect(host.querySelector('.held')).not.toBeNull();
 	const presses = [...host.querySelectorAll('.held li .presses button')].map((one) =>
 		one.textContent?.trim()
 	);
-	expect(presses).toEqual(['Remove', 'Create a person']);
+	expect(presses).toEqual(['Remove', 'Create a Person']);
 });
 
 it('draws a first five on the pane and more by a press, never scrolling it inside the pane', async () => {

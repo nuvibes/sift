@@ -144,7 +144,7 @@ test('the address carries where a wall was left, and a new question forgets it',
 
 	// A new question starts at the top, not at the anchor written for the old one.
 	asks.length = 0;
-	await page.getByRole('searchbox', { name: 'Search people' }).fill('zzzz');
+	await page.getByRole('searchbox', { name: 'Search People' }).fill('zzzz');
 	await expect.poll(() => asks.length, { timeout: 10_000 }).toBeGreaterThan(0);
 
 	expect(asks[0].from, 'a new search was anchored to the previous one').toBeNull();
