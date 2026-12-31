@@ -1103,29 +1103,29 @@
     "80000": 16
    }
   },
-  "delete:workbench_press_objects#0b3a5176": {
+  "delete:workbench_totals_owed#59c5a5f4": {
    "stage": "db.write",
    "steps": {
-    "20000": 1248,
-    "80000": 864
+    "20000": 80,
+    "80000": 80
    },
-   "why": "clears a press's objects once its totals are filed: rows owed, never the library"
+   "why": "a merge's page ends by settling whether a press's newest act and names still stand: each doubt kept once, by the acts the page moved"
   },
-  "delete:workbench_press_subjects#2f0cb1d0": {
+  "delete:workbench_totals_owed#dfdaf2d0": {
    "stage": "db.write",
    "steps": {
-    "20000": 432,
-    "80000": 304
+    "20000": 16,
+    "80000": 16
    },
-   "why": "clears a press's subjects once its totals are filed: rows owed, never the library"
+   "why": "a merge's page ends by settling whether a press's newest act and names still stand: an act done with a thing, by a few index seeks"
   },
-  "delete:workbench_totals_owed#c246f14d": {
+  "delete:workbench_totals_owed#f372e41a": {
    "stage": "db.write",
    "steps": {
-    "20000": 0,
-    "80000": 0
+    "20000": 992,
+    "80000": 672
    },
-   "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
+   "why": "a merge's page ends by settling whether a press's newest act and names still stand: an act about a thing, by a few index seeks and never the press"
   },
   "history.added": {
    "stage": "db.read",
@@ -2164,23 +2164,6 @@
     "80000": 2304
    },
    "why": "deleting face data: a page or a row at a time; several large moves can wait together, and each row written now asks which wait for its files: 480 steps more"
-  },
-  "insert:workbench_press_objects#89fe83aa": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 176,
-    "80000": 128
-   },
-   "why": "new to the record, or written again since: asked by admin POST /api/people/merge"
-  },
-  "insert:workbench_press_subjects#ff50e9d5": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 188256,
-    "80000": 744544
-   },
-   "why": "a merge's press has its totals counted again off every line of that press, in one write; by the lines it wrote: a debt, not a decision",
-   "per": "library"
   },
   "pragma:-#0110e23b": {
    "stage": "db.write",
@@ -4687,6 +4670,13 @@
     "80000": 16
    },
    "why": "scanning a folder: a page or a row at a time"
+  },
+  "select:library_roots#f750a4de": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 112,
+    "80000": 112
+   }
   },
   "select:loops#d1bff95e": {
    "stage": "db.read",
@@ -7345,6 +7335,14 @@
    },
    "why": "looking for near duplicates and finding files to scan for smaller faces: a page or a row at a time"
   },
+  "select:workbench_totals_owed#ca5ddd07": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "a merge's page ends by settling whether a press's newest act and names still stand: whether there is any"
+  },
   "settings.app_value": {
    "stage": "db.read",
    "steps": {
@@ -8133,10 +8131,10 @@
   "update:workbench_decision_subjects#fa04fe38": {
    "stage": "db.write",
    "steps": {
-    "20000": 3664,
-    "80000": 2448
+    "20000": 7216,
+    "80000": 4848
    },
-   "why": "The same write a merge already made as its last (the acts about the one going follow it to the one kept, the merge's own event apart), with its NOT IN written as NOT EXISTS so the pages that now move these acts before the last write and the last write share one rule"
+   "why": "The same write a merge already made as its last (the acts about the one going follow it to the one kept, the merge's own event apart); each act moved now carries its counts with it, so the press is no longer summed again after it"
   },
   "update:workbench_decisions#102601af@pass": {
    "stage": "db.write",
@@ -8162,6 +8160,14 @@
     "80000": 1600
    },
    "why": "new to the record, or written again since: asked by pass act_on_selection"
+  },
+  "update:workbench_totals_owed#b229bb2d": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "a merge's page ends by settling whether a press's newest act and names still stand: those that may not are summed again"
   },
   "with:acl_grants#1aca894c": {
    "stage": "db.read",
