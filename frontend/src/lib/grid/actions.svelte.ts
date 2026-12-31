@@ -18,7 +18,7 @@ import {
 } from '$lib/components/common/toast-pieces';
 import type { Choice } from '$lib/components/common/PickDialog.svelte';
 import { askedOf, settleTyped, type PickChoice } from '$lib/components/common/verbs';
-import { setHidden as applyHidden, type FilesHidden } from '$lib/library/hiding';
+import { inParts, setHidden as applyHidden, type FilesHidden } from '$lib/library/hiding';
 import { filesGone, filesLeaving, libraryChanges } from '$lib/library/changes.svelte';
 import { people } from '$lib/people/people.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
@@ -440,9 +440,10 @@ export class AssetActions<Item extends Actionable> {
 				return name ? thing('asset', id, name) : undefined;
 			},
 			set: (id, wanted) => api.put(`/assets/${id}/vault`, { body: { vault: wanted } }),
-			/* The whole selection in one request. */
-			setMany: (wanted, vault) =>
-				api.post<FilesHidden>('/assets/vault', { body: { asset_ids: wanted, vault } }),
+			/* The whole selection in as few requests as the server's limit of ids allows. */
+			setMany: inParts((wanted, vault) =>
+				api.post<FilesHidden>('/assets/vault', { body: { asset_ids: wanted, vault } })
+			),
 			forget: leaves ? (id) => this.#around.forget?.(id) : undefined,
 			restore: () => this.#readBack(),
 			stays: !leaves

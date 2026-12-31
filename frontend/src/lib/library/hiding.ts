@@ -1,6 +1,6 @@
 import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
-import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
+import { announceSkipped, inChunks, type BulkWriteDone } from '$lib/library/bulk';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import {
@@ -33,6 +33,32 @@ type SetVaultMany = (
 	ids: string[],
 	vault: boolean
 ) => Promise<BulkWriteDone & Partial<StillHidden> & Partial<Pick<FilesHidden, 'changed_ids'>>>;
+
+/** A write of many as however many requests the server's limit of ids takes, answered as one.
+ * It stops at the first request that leaves a file out, which says why. */
+export function inParts(send: SetVaultMany): SetVaultMany {
+	return async (ids, vault) => {
+		const parts = inChunks(ids);
+		if (parts.length <= 1) return await send(ids, vault);
+		let whole: Awaited<ReturnType<SetVaultMany>> | undefined;
+		for (const part of parts) {
+			const done = await send(part, vault);
+			whole = !whole
+				? done
+				: {
+						...done,
+						changed: whole.changed + done.changed,
+						still_hidden: (whole.still_hidden ?? 0) + (done.still_hidden ?? 0),
+						changed_ids:
+							whole.changed_ids && done.changed_ids
+								? [...whole.changed_ids, ...done.changed_ids]
+								: undefined
+					};
+			if (done.skipped > 0) break;
+		}
+		return whole!;
+	};
+}
 
 interface HideOptions {
 	/** What these are, in a sentence: "file", "folder", "person", "collection". */

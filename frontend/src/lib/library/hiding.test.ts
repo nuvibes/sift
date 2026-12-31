@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import { wordsOf } from '$lib/components/common/toast-pieces';
-import { setHidden } from '$lib/library/hiding';
+import { inParts, setHidden } from '$lib/library/hiding';
 
 /* Putting things in the vault, from wherever the menu is. */
 
@@ -206,6 +206,37 @@ describe('a kind that can be hidden a selection at a time', () => {
 		reason_many: null,
 		vault_locked: false
 	};
+
+	it('sends more files than one request may name as several, answered as one', async () => {
+		const ids = Array.from({ length: 1201 }, (_, at) => `f${at}`);
+		const send = vi.fn(async (part: string[]) => ({
+			...answered,
+			changed: part.length - 1,
+			still_hidden: 1,
+			changed_ids: part.slice(1)
+		}));
+
+		const done = await inParts(send)(ids, true);
+
+		expect(send.mock.calls.map(([part]) => part.length)).toEqual([500, 500, 201]);
+		expect(done.changed).toBe(1198);
+		expect(done.still_hidden).toBe(3);
+		expect(done.changed_ids).toHaveLength(1198);
+		expect(done.changed_ids?.[499]).toBe('f501');
+	});
+
+	it('stops at the request that leaves a file out', async () => {
+		const ids = Array.from({ length: 1201 }, (_, at) => `f${at}`);
+		const send = vi
+			.fn()
+			.mockResolvedValueOnce({ ...answered, changed: 500 })
+			.mockResolvedValueOnce({ ...answered, changed: 3, skipped: 497, reason: 'why' });
+
+		const done = await inParts(send)(ids, true);
+
+		expect(send).toHaveBeenCalledTimes(2);
+		expect([done.changed, done.skipped, done.reason]).toEqual([503, 497, 'why']);
+	});
 
 	it('sends the whole selection once instead of once per file', async () => {
 		const set = vi.fn();
