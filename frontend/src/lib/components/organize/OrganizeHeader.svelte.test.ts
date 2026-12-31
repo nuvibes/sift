@@ -173,9 +173,9 @@ it('keeps the room its tabs and its sentence took when this browser last read th
 	drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
 	flushSync();
 	// Two numbers of pixels and nothing else: how tall its tabs and its sentence stood.
-	expect(localStorage.getItem('sift.organize.headRoom.faces')).toMatch(/^\d+,\d+,\d+$/);
+	expect(localStorage.getItem('sift.room.organize.head.faces')).toMatch(/^\d+,\d+,\d+$/);
 	void unmount(drawn);
-	localStorage.setItem('sift.organize.headRoom.faces', `88,61,${window.innerWidth}`);
+	localStorage.setItem('sift.room.organize.head.faces', `88,61,${window.innerWidth}`);
 
 	const board = await unreadBoard();
 	try {
@@ -197,7 +197,7 @@ it('keeps the room its tabs and its sentence took when this browser last read th
 
 it('holds one line and no tab line for a hint that is no pair of numbers', async () => {
 	localStorage.clear();
-	localStorage.setItem('sift.organize.headRoom.faces', 'yes');
+	localStorage.setItem('sift.room.organize.head.faces', 'yes');
 	const board = await unreadBoard();
 	try {
 		drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
@@ -211,7 +211,7 @@ it('holds one line and no tab line for a hint that is no pair of numbers', async
 
 it('does not use a hint taken at another width', async () => {
 	localStorage.clear();
-	localStorage.setItem('sift.organize.headRoom.faces', `88,61,${window.innerWidth + 400}`);
+	localStorage.setItem('sift.room.organize.head.faces', `88,61,${window.innerWidth + 400}`);
 	const board = await unreadBoard();
 	try {
 		drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });

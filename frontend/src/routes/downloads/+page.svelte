@@ -38,7 +38,12 @@
 	} from './DownloadRow.svelte';
 	import PasteBox from './PasteBox.svelte';
 	import DownloadOptions from './DownloadOptions.svelte';
-	import { rememberRows, rememberedRows } from '$lib/shell/remembered.svelte';
+	import {
+		rememberRoom,
+		rememberRows,
+		rememberedRoom,
+		rememberedRows
+	} from '$lib/shell/remembered.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import { openAsset } from '$lib/player/asset-view';
 	import { session } from '$lib/shell/session.svelte';
@@ -105,6 +110,16 @@
 	const QUEUE_ROWS = 'downloads.queue';
 	$effect(() => {
 		if (queue.loaded) rememberRows(QUEUE_ROWS, queue.total);
+	});
+
+	/* How tall the queue's first row stood, kept for the rows on their way: a row that failed
+	   says why under its address and is taller than the rest. See `rememberedRoom`. */
+	const ROW_ROOM = 'downloads.row';
+	let rowsHeld = $state<HTMLElement>();
+	$effect(() => {
+		const first = queue.shown.length > 0 ? rowsHeld?.querySelector('.line') : null;
+		if (first instanceof HTMLElement && first.offsetHeight > 0)
+			rememberRoom(ROW_ROOM, first.offsetHeight);
 	});
 
 	const PAUSED_KEY = 'download.paused';
@@ -649,6 +664,7 @@
 					cells={stacked.yes ? STACKED : COLUMNED}
 					actions={narrow.yes ? PHONE_ACTIONS : DOWNLOAD_ACTIONS}
 					folds
+					room={rememberedRoom(ROW_ROOM)?.[0]}
 				/>
 			</Loading>
 		{/if}
@@ -668,43 +684,45 @@
 	{:else}
 		<!-- The list declares its columns once and every row obeys them. -->
 		{#key `${stacked.yes}:${narrow.yes}`}
-			<DataRows
-				items={queue.shown}
-				key={(item: DownloadItem) => item.id}
-				label="Downloads"
-				columns={downloadColumns(stacked.yes)}
-				actions={narrow.yes ? PHONE_ACTIONS : DOWNLOAD_ACTIONS}
-				folds
-			>
-				{#snippet row(item: DownloadItem)}
-					<DownloadRow
-						{item}
-						{now}
-						selected={selection.has(item.id)}
-						onselect={(id: string, on: boolean, event?: MouseEvent) =>
-							event
-								? selection.pick(
-										id,
-										event,
-										queue.shown.map((one) => one.id)
-									)
-								: selection.toggle(id)}
-						expanded={expanded === item.id}
-						onexpand={(id: string) => (expanded = expanded === id ? null : id)}
-						oncancel={(id) => queue.cancel(id)}
-						onpause={(id: string) => void queue.pause(id)}
-						onresume={(id: string) => void queue.resume(id)}
-						onretry={(id) => queue.retry(id)}
-						onfirst={(id) => queue.first(id)}
-						onanyway={(id) => queue.anyway(id)}
-						onremove={(id: string) => void removeOne(id)}
-						onopen={(assetId: string) => openAsset(assetId)}
-						oncookies={(site: string) => openCookies(site, item.id)}
-						narrow={stacked.yes}
-						phone={narrow.yes}
-					/>
-				{/snippet}
-			</DataRows>
+			<div class="rows-held" bind:this={rowsHeld}>
+				<DataRows
+					items={queue.shown}
+					key={(item: DownloadItem) => item.id}
+					label="Downloads"
+					columns={downloadColumns(stacked.yes)}
+					actions={narrow.yes ? PHONE_ACTIONS : DOWNLOAD_ACTIONS}
+					folds
+				>
+					{#snippet row(item: DownloadItem)}
+						<DownloadRow
+							{item}
+							{now}
+							selected={selection.has(item.id)}
+							onselect={(id: string, on: boolean, event?: MouseEvent) =>
+								event
+									? selection.pick(
+											id,
+											event,
+											queue.shown.map((one) => one.id)
+										)
+									: selection.toggle(id)}
+							expanded={expanded === item.id}
+							onexpand={(id: string) => (expanded = expanded === id ? null : id)}
+							oncancel={(id) => queue.cancel(id)}
+							onpause={(id: string) => void queue.pause(id)}
+							onresume={(id: string) => void queue.resume(id)}
+							onretry={(id) => queue.retry(id)}
+							onfirst={(id) => queue.first(id)}
+							onanyway={(id) => queue.anyway(id)}
+							onremove={(id: string) => void removeOne(id)}
+							onopen={(assetId: string) => openAsset(assetId)}
+							oncookies={(site: string) => openCookies(site, item.id)}
+							narrow={stacked.yes}
+							phone={narrow.yes}
+						/>
+					{/snippet}
+				</DataRows>
+			</div>
 		{/key}
 	{/if}
 
@@ -771,6 +789,11 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		inline-size: 100%;
+	}
+
+	/* Only so the first row can be found and measured: the rows lay out as before. */
+	.rows-held {
+		display: contents;
 	}
 
 	.act-slot {

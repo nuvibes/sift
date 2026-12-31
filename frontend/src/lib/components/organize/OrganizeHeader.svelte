@@ -12,7 +12,7 @@
 	 * every screen has a title, and the tabs sit under it with the lit tab's sentence after. */
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import { HeaderSkeleton, Skeleton } from '$lib/components/common';
-	import { readStored, writeStored } from '$lib/shell/remembered.svelte';
+	import { rememberRoom, rememberedRoom } from '$lib/shell/remembered.svelte';
 	import Tabs, { type TabLink } from '$lib/components/common/Tabs.svelte';
 	import { titleOf } from '$lib/organize/bands';
 	import { tabsFor } from '$lib/organize/bands';
@@ -59,12 +59,8 @@
 
 	/* A detail screen fetches the board too, or its middle crumb would read "Organize". */
 	/* How tall a queue's line of tabs and its sentence stood when this browser last read the
-	   board, by its name: two numbers of pixels and the window's width they were taken at, for
-	   the room they keep and nothing else. A height is true only near the width it was measured
-	   at, so one taken at another width is not used. */
-	const HEAD_ROOM = 'sift.organize.headRoom.';
-	const MOST_ROOM = 240;
-	const SAME_WIDTH = 40;
+	   board, by its name. See `rememberedRoom`. */
+	const HEAD_ROOM = 'organize.head.';
 	let tabLine = $state<HTMLElement>();
 	let ledeLine = $state<HTMLElement>();
 
@@ -80,15 +76,8 @@
 		given === undefined && queue !== undefined && heldBoard.found === null && !asked
 	);
 	const room = $derived.by(() => {
-		if (!unread) return null;
-		const kept = (readStored(HEAD_ROOM + queue) ?? '').split(',').map(Number);
-		const [tabs, lede, wide] = kept;
-		if (kept.length !== 3 || kept.some((one) => !Number.isFinite(one))) return null;
-		if (Math.abs(window.innerWidth - wide) > SAME_WIDTH) return null;
-		return {
-			tabs: Math.min(Math.max(tabs, 0), MOST_ROOM),
-			lede: Math.min(Math.max(lede, 0), MOST_ROOM)
-		};
+		const kept = unread ? rememberedRoom(HEAD_ROOM + queue, 2) : null;
+		return kept && { tabs: kept[0], lede: kept[1] };
 	});
 
 	const heldTabs = $derived(room !== null && room.tabs > 0);
@@ -119,10 +108,7 @@
 	$effect(() => {
 		if (given !== undefined || queue === undefined || heldBoard.found === null) return;
 		void [tabs.length, phoneWidth.yes];
-		writeStored(
-			HEAD_ROOM + queue,
-			`${tabLine?.offsetHeight ?? 0},${ledeLine?.offsetHeight ?? 0},${window.innerWidth}`
-		);
+		rememberRoom(HEAD_ROOM + queue, tabLine?.offsetHeight ?? 0, ledeLine?.offsetHeight ?? 0);
 	});
 
 	/* Which tab is lit. A screen supplying its own band says so; otherwise it is this queue. */

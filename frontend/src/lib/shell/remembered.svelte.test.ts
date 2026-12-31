@@ -68,3 +68,38 @@ describe("how many rows a list had, for its placeholder's room", () => {
 		expect(rememberedRows('some.list', 4)).toBe(4);
 	});
 });
+
+describe('how tall something stood, for the room its placeholder keeps', () => {
+	it('gives nothing where this browser has never drawn it', async () => {
+		localStorage.clear();
+		const { rememberedRoom } = await import('./remembered.svelte');
+		expect(rememberedRoom('some.wall')).toBeNull();
+	});
+
+	it('gives back the heights kept, with the width they were taken at beside them', async () => {
+		localStorage.clear();
+		const { rememberRoom, rememberedRoom } = await import('./remembered.svelte');
+		rememberRoom('some.wall', 636.4);
+		expect(localStorage.getItem('sift.room.some.wall')).toBe(`636,${window.innerWidth}`);
+		expect(rememberedRoom('some.wall')).toEqual([636]);
+
+		rememberRoom('some.head', 88, 61);
+		expect(rememberedRoom('some.head', 2)).toEqual([88, 61]);
+		// Asked for as another number of parts, it is not this thing's hint.
+		expect(rememberedRoom('some.head')).toBeNull();
+	});
+
+	it('does not use a height taken at another width, or one that is no number', async () => {
+		const { rememberedRoom } = await import('./remembered.svelte');
+		localStorage.setItem('sift.room.some.wall', `636,${window.innerWidth + 400}`);
+		expect(rememberedRoom('some.wall')).toBeNull();
+		localStorage.setItem('sift.room.some.wall', `tall,${window.innerWidth}`);
+		expect(rememberedRoom('some.wall')).toBeNull();
+	});
+
+	it('holds no more than a screen and a half', async () => {
+		const { rememberedRoom } = await import('./remembered.svelte');
+		localStorage.setItem('sift.room.some.wall', `90000,${window.innerWidth}`);
+		expect(rememberedRoom('some.wall')).toEqual([1200]);
+	});
+});

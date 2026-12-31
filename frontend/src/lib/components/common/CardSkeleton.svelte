@@ -104,6 +104,8 @@
 	}
 
 	.card {
+		/* As tall as the wall's cards stood last time, where the wall keeps that. */
+		min-block-size: var(--card-room, 0);
 		display: flex;
 		flex-direction: column;
 		border: 1px solid transparent;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { CardSkeleton, Empty, Loading, Problem } from '$lib/components/common';
+	import { rememberRoom, rememberedRoom } from '$lib/shell/remembered.svelte';
 	import { cardsToFill, rowsToFill } from '$lib/components/common/to-fill';
 	/* The wall of cards and its toolbar: a plain CSS grid, since entities are dozens at one
 	   shape and need none of the media grid's virtualising. */
@@ -58,6 +59,9 @@
 		measure?: (element: HTMLElement) => (() => void) | void;
 		/** What this wall's cards carry under their marks, so the ones on their way are as tall. */
 		cardHolds?: 'line' | 'answers';
+		/** A name for this wall, where a card's height is the read's answer: the first card's
+		 *  height is kept under it, and the cards on their way stand as tall. See `rememberedRoom`. */
+		room?: string;
 		/** Floats over the wall (the selection bar), in the frame's floating slot. */
 		floating?: Snippet;
 		/**
@@ -97,6 +101,7 @@
 		pager,
 		measure,
 		cardHolds,
+		room,
 		floating,
 		inside = false,
 		rows = false,
@@ -115,6 +120,15 @@
 	const NARROWEST = 200;
 	const CARD_SHAPE = 3 / 2;
 	const ROW_HEIGHT = 64;
+	/* How tall this wall's first card stood last time, for the ones on their way. */
+	let wallBox = $state<HTMLElement>();
+	const cardRoom = room === undefined ? null : (rememberedRoom(`wall.${room}`)?.[0] ?? null);
+	$effect(() => {
+		const first = drawn > 0 ? wallBox?.firstElementChild : null;
+		if (room !== undefined && first instanceof HTMLElement && first.offsetHeight > 0)
+			rememberRoom(`wall.${room}`, first.offsetHeight);
+	});
+
 	const waiting = $derived(
 		rows ? rowsToFill(ROW_HEIGHT) : cardsToFill(chosenWidth ?? NARROWEST, CARD_SHAPE)
 	);
@@ -135,6 +149,7 @@ to the frame's footer, absent when the screen pages nothing. -->
 				class:sized={chosenWidth !== null}
 				class:indexed
 				style:--card-width={chosenWidth === null ? undefined : `${chosenWidth}px`}
+				style:--card-room={cardRoom === null ? undefined : `${cardRoom}px`}
 			>
 				{#each Array.from({ length: waiting }, (_, at) => at) as at (at)}
 					<CardSkeleton shape={rows ? 'row' : 'card'} more={cardHolds} />
@@ -156,6 +171,7 @@ to the frame's footer, absent when the screen pages nothing. -->
 			aria-busy={held || undefined}
 			style={chosenWidth === null ? undefined : `--card-width: ${chosenWidth}px`}
 			{@attach (element) => measure?.(element)}
+			bind:this={wallBox}
 		>
 			{@render children()}
 		</div>

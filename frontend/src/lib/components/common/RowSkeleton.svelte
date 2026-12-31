@@ -45,6 +45,8 @@
 		foot?: boolean;
 		/** A setting whose control is a fact (a version): on a phone it stands under the words. */
 		fact?: boolean;
+		/** How tall a row of the list stood last time, in pixels, where the list keeps that. */
+		room?: number | null;
 	}
 
 	let {
@@ -60,7 +62,8 @@
 		fine = false,
 		look = 'list',
 		foot = false,
-		fact = false
+		fact = false,
+		room = null
 	}: Props = $props();
 
 	const items = $derived(Array.from({ length: rows }, (_, at) => String(at)));
@@ -94,7 +97,7 @@
 	</span>
 {/snippet}
 
-<div class="list" aria-hidden="true" inert>
+<div class="list" aria-hidden="true" inert style:--row-room={room ? `${room}px` : undefined}>
 	{#if look === 'setting'}
 		{#each items as at (at)}
 			<div class="setting" class:footed={foot} class:facted={fact}>
@@ -269,6 +272,11 @@
 	}
 
 	/* No two rows alike, as no two names are. */
+	/* A row as tall as the list's rows stood last time. */
+	.list :global(.line) {
+		min-block-size: var(--row-room, auto);
+	}
+
 	.list :global(.line:nth-child(3n + 2) .name) {
 		inline-size: 55%;
 	}
