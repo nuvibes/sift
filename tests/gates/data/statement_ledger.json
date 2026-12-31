@@ -5454,6 +5454,14 @@
     "80000": 0
    }
   },
+  "select:merged_lines#25ae3bde": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "the lines on one page of App History that a merge brought over, each by its key"
+  },
   "select:merging#0bfd7acb@pass": {
    "stage": "db.read",
    "steps": {
