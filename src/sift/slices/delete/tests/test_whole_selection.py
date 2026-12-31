@@ -28,7 +28,7 @@ from sift.kernel.selections import Kept, SelectionAsked, Selections, every_file,
 from sift.kernel.selections.store import GONE
 from sift.slices.delete import gone, task, whole_selection
 from sift.slices.delete.service import Deleter
-from sift.slices.delete.tests.conftest import Library
+from sift.slices.delete.tests.conftest import PARTLY, Library
 from sift.slices.delete.tests.test_api import (  # noqa: F401 (fixtures)
     AN_ASSET,
     app,
@@ -162,8 +162,8 @@ async def test_a_stop_hands_the_selection_back_and_never_its_files(
     # The row alone carries what stayed, as the task's own folder may be cleared with the cache.
     elsewhere = replace(capabilities, workspaces=Workspaces(tmp_path / "elsewhere"))
     again = JobContext(job=half, worker_id="worker", queue=job_queue, capabilities=elsewhere)
-    with pytest.raises(JobFailedPermanently):
-        await task.delete_files(again, deleter=deleter, access=access, whole=lambda: selections)
+    ended = await task.delete_files(again, deleter=deleter, access=access, whole=lambda: selections)
+    assert ended == PARTLY
 
     done = await job_queue.get(context.job.id)
     assert done is not None and done.note is not None

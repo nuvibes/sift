@@ -28,7 +28,7 @@ from sift.kernel.tidy import CLEAR_GONE
 from sift.slices.delete import gone, task
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.tests import test_activity_line as activity
-from sift.slices.delete.tests.conftest import Library
+from sift.slices.delete.tests.conftest import PARTLY, Library
 from sift.slices.delete.tests.test_api import AN_ASSET, AN_ASSET_INSIDE, _seed_a_subtree, sign_in
 from sift.slices.delete.tests.test_gone import _deleted as _deleted_by_hand
 from sift.slices.delete.tests.test_task import _many
@@ -148,8 +148,7 @@ async def test_a_large_delete_counts_for_each_admin_what_their_own_hidden_did_no
     assert (await _read(temp_db, access, admin, context.payload))[0] == "Delete 2 files from disk"
     assert (await _read(temp_db, access, other, context.payload))[0] == "Delete 4 files from disk"
 
-    with pytest.raises(Exception, match="have moved"):
-        await task.delete_files(context, deleter=deleter, access=access)
+    assert await task.delete_files(context, deleter=deleter, access=access) == PARTLY
 
     ended = await job_queue.get(context.job.id)
     assert ended is not None
@@ -157,13 +156,13 @@ async def test_a_large_delete_counts_for_each_admin_what_their_own_hidden_did_no
     assert await _read(temp_db, access, other, ended.payload) == (
         "Delete 4 files from disk",
         "Deleted 2 files from disk. 2" + moved,
-        "Deleted 2 files from disk. 2" + moved,
+        "",
     )
     one = "1 file has moved or is gone. If a file was moved, the next scan finds it."
     assert await _read(temp_db, access, admin, ended.payload) == (
         "Delete 2 files from disk",
         "Deleted 1 file from disk. " + one,
-        "Deleted 1 file from disk. " + one,
+        "",
     )
     opened = await _read(temp_db, access, replace(admin, show_hidden=True), ended.payload)
     assert opened == await _read(temp_db, access, other, ended.payload)

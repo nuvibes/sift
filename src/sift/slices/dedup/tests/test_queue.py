@@ -33,7 +33,7 @@ from sift.slices.dedup.queue import (
     _first_files,
 )
 from sift.slices.dedup.service import RECLAIM_QUEUE, WORKBENCH_QUEUE, DedupService
-from sift.slices.dedup.tests.conftest import Library, Recorder
+from sift.slices.dedup.tests.conftest import Library, NoneHeld, Recorder
 from sift.slices.dedup.tests.test_dedup import dials, set_fingerprint
 from sift.slices.workbench.store import Store
 from sift.testing.fixtures import FakeClock
@@ -389,7 +389,7 @@ async def test_undo_refuses_a_decision_that_deleted_a_file(
     assert await panel.reverse(admin, written[0].id, written[0].payload) is False
 
 
-class _Deletes:
+class _Deletes(NoneHeld):
     """A removal seam that really takes the file's row away, as the real deleter does.
 
     The recording one above leaves every row where it was, so a receipt that read the names AFTER

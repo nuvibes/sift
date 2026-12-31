@@ -595,14 +595,15 @@ async def test_a_file_is_on_its_way_until_the_library_is_told(
 ) -> None:
     """A task that finds no file at the old path meanwhile waits for the new one, and does not fail."""
     stored = await add_file(managed, "clip.mp4")
+    old = (stored.location.root_id, stored.location.rel_path)
     told = content_store.relocate
     meanwhile: list[bool] = []
 
     async def telling(*args: Any, **kwargs: Any) -> Any:
-        meanwhile.append(file_gone._on_its_way(stored.location))
+        meanwhile.append(file_gone.on_its_way(*old))
         return await told(*args, **kwargs)
 
     monkeypatch.setattr(content_store, "relocate", telling)
     await organizer.rename(stored.asset.id, new_name="named.mp4", actor=admin)
 
-    assert (meanwhile, file_gone._on_its_way(stored.location)) == ([True], False)
+    assert (meanwhile, file_gone.on_its_way(*old)) == ([True], False)

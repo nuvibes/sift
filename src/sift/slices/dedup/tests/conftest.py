@@ -16,7 +16,7 @@ or not the code tried to.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -60,7 +60,13 @@ class Asked:
 class NoneHeld:
     """The half of the removal seam that waits for open files, where none is open."""
 
-    async def remove_held(self, asset_ids: Sequence[str], **_asked: object) -> list[str]:
+    async def remove_held(
+        self,
+        asset_ids: Sequence[str],
+        *,
+        actor: Viewer,
+        may_go: Callable[[str], Awaitable[bool]],
+    ) -> list[str]:
         raise AssertionError(f"nothing was open: {asset_ids}")
 
 
