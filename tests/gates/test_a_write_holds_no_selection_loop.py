@@ -65,8 +65,8 @@ BOUNDED: dict[str, str] = {
         " holds the writer for that and one grant more"
     ),
     "slices/sharing/groups.py::share::reached": "the guests of one group, a message each",
-    "slices/sharing/groups.py::_tell_what_is_shared::owed[start:start + TOLD_PER_WRITE]": (
-        "100 messages a write"
+    "slices/sharing/groups.py::_tell_what_is_shared::page": (
+        "100 messages a write, of a kind one message cannot hold together"
     ),
     "kernel/content/backlog.py::_ensure::list(known.items())": "the terms of one query",
     "kernel/content/identity_fields.py::set_links::cleaned": "the links of one release",
