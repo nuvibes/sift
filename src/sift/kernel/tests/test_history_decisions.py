@@ -64,6 +64,7 @@ from sift.kernel.tests.history_helpers import (
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import Preview, Workbench
 from sift.testing.fixtures import Actors
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
@@ -527,12 +528,7 @@ async def test_a_library_with_no_workbench_still_has_a_history(
     tables are genuinely absent and a query naming them is a hard error rather than an empty
     answer. Guarded on both, because the statement names both."""
     await make_file(temp_db)
-    for table in ("workbench_decision_subjects", "workbench_decisions"):
-        # From the fixed tuple above, not from anything read: this is a test taking tables away to
-        # prove the read stands without them.
-        await temp_db.execute(
-            f"DROP TABLE IF EXISTS {table}"  # nosemgrep: sift-no-string-built-sql
-        )
+    await without_the_record(temp_db)
 
     assert [
         event.kind for event in await history_of_asset(temp_db, access, actors.admin, ASSET)

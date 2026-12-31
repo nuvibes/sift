@@ -41,6 +41,7 @@ from sift.kernel.presses import Pressed, carry_into_the_ledger, pressed_job
 from sift.kernel.vocabulary import LEDGER_QUEUE, VIA_FACES, VIA_FINGERPRINT, Subject
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import Actors, World, create_user
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
@@ -487,8 +488,7 @@ async def test_a_catalog_with_no_ledger_beside_it_still_lets_the_old_record_go(
     await temp_db.execute(
         "INSERT INTO pass_presses VALUES (?, 'faces', 'someone', 1, 2)", (world.solo,)
     )
-    await temp_db.execute("DROP TABLE workbench_decision_subjects")
-    await temp_db.execute("DROP TABLE workbench_decisions")
+    await without_the_record(temp_db)
 
     async with temp_db.write() as connection:
         assert await carry_into_the_ledger(connection) == 0

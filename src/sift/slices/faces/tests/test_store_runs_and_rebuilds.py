@@ -29,6 +29,7 @@ from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person, person_vector
 from sift.slices.faces.tests.test_store import _proposal_folder, record
 from sift.slices.faces.tuning import MIN_PIXELS
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.integration
 
@@ -67,8 +68,7 @@ async def test_a_library_without_the_record_has_no_run_standing_to_take_back(
 ) -> None:
     """The record's tables belong to another part of Sift; where they are not, an Undo of a
     naming finds nothing to take back rather than failing on a table that is not there."""
-    await temp_db.execute("DROP TABLE IF EXISTS workbench_decision_subjects")
-    await temp_db.execute("DROP TABLE IF EXISTS workbench_decisions")
+    await without_the_record(temp_db)
 
     assert await store.standing_recognitions("01HX00000000000000PERSON1", "") == []
 

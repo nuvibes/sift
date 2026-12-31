@@ -37,6 +37,7 @@ from sift.kernel.access.history_person import history_of_person
 from sift.kernel.access.viewer import Effect, ObjectType
 from sift.kernel.db import Database
 from sift.testing.fixtures import Actors, hide
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
@@ -988,8 +989,7 @@ async def test_a_library_with_no_workbench_still_has_a_history(
         "INSERT INTO asset_person_refusals (asset_id, person_id, refused_at) VALUES (?, ?, ?)",
         ("01HX0000000000000000000692", PERSON, NAMED_AT + 10),
     )
-    for table in ("workbench_decision_subjects", "workbench_decisions"):
-        await temp_db.execute(f"DROP TABLE {table}")  # nosemgrep: sift-no-string-built-sql
+    await without_the_record(temp_db)
 
     events = await history_of_person(temp_db, actors.admin, PERSON)
     on_file = await history_of_asset(temp_db, access, actors.admin, "01HX0000000000000000000692")

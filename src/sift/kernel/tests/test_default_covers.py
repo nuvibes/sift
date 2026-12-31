@@ -29,6 +29,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import World, create_user
 from sift.testing.logs import uncached_log
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
@@ -532,8 +533,7 @@ async def test_the_step_gives_back_on_a_library_with_no_ledger_and_says_it_in_th
         "UPDATE tags SET cover_asset_id = ?, cover_by_default = ? WHERE id = ?",
         (world.solo, world.solo, world.tag),
     )
-    await temp_db.execute("DROP TABLE workbench_decision_subjects")
-    await temp_db.execute("DROP TABLE workbench_decisions")
+    await without_the_record(temp_db)
 
     async with temp_db.write() as connection:
         taken = await take_back_tags_and_sites(connection)

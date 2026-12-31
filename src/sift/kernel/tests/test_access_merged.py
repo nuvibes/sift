@@ -28,6 +28,7 @@ from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import Subject
 from sift.testing.fixtures import create_user
+from sift.testing.no_record import without_the_record
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.anyio
@@ -404,9 +405,8 @@ async def test_a_library_that_keeps_no_record_has_no_act_to_move(
 ) -> None:
     """The record is a feature's own table: without it a merge has nothing to page through, and
     the lines kept of merges start empty."""
-    for table in ("workbench_decision_subjects", "workbench_decisions", "merged_lines"):
-        # nosemgrep: sift-no-string-built-sql (one of the three names above)
-        await temp_db.execute("DROP TABLE " + table)
+    await without_the_record(temp_db)
+    await temp_db.execute("DROP TABLE merged_lines")
 
     assert await acts_of(temp_db, "person", GONE) == 0
     async with temp_db.write() as connection:

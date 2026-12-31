@@ -32,6 +32,7 @@ from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures
 )
 from sift.slices.workbench.store import Decision
 from sift.slices.workbench.store import Store as WorkbenchStore
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.integration
 
@@ -339,8 +340,7 @@ async def test_nobody_is_asked_about_a_name_of_somebody_known_by_starters_alone(
 async def test_a_library_without_the_record_has_nothing_unlearned_and_no_group_name_taken_back(
     store: Store, temp_db: Database, ada: str
 ) -> None:
-    await temp_db.execute("DROP TABLE IF EXISTS workbench_decision_subjects")
-    await temp_db.execute("DROP TABLE IF EXISTS workbench_decisions")
+    await without_the_record(temp_db)
 
     assert await store.files_unlearned() == {}
     assert await store.group_names_taken_back(ada) == set()

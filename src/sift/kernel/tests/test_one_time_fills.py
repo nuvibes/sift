@@ -14,6 +14,7 @@ from sift.kernel.db import Connection, Database
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.vocabulary import Subject
 from sift.testing.fixtures import create_user
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
@@ -79,8 +80,7 @@ async def test_a_library_that_keeps_no_record_has_only_its_files_to_go_by(
     library: Database,
 ) -> None:
     """The record is a feature's own table: without it nothing that went is known by name."""
-    await library.execute("DROP TABLE workbench_decision_subjects")
-    await library.execute("DROP TABLE workbench_decisions")
+    await without_the_record(library)
 
     async with library.write() as connection:
         await gone_from_hidden.initialize(connection, 0)

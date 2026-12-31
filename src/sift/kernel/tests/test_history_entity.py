@@ -49,6 +49,7 @@ from sift.slices.stash_boxes.service import StashBoxService
 from sift.slices.tags_ratings.enrich import TagWriter
 from sift.slices.tags_ratings.service import TagService
 from sift.testing.fixtures import Actors, hide
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
@@ -1377,7 +1378,6 @@ async def test_a_song_that_is_not_there_has_no_history_and_one_without_the_recor
     assert await history_of_song(temp_db, actors.admin, MISSING) == []
     await make_song(temp_db, kind="sift", via=VIA_MUSIC_LOOKUP, user=None)
     await name_song_on(temp_db, "01HX0000000000000000000781", source="acoustid", at=PUT_AT)
-    await temp_db.execute("DROP TABLE workbench_decision_subjects")
-    await temp_db.execute("DROP TABLE workbench_decisions")
+    await without_the_record(temp_db)
 
     assert [one.kind for one in await history_of_song(temp_db, actors.admin, SONG)] == ["added"]

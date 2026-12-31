@@ -24,6 +24,7 @@ from sift.kernel.ledger import record_event
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import Subject
 from sift.testing.fixtures import Actors, World
+from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
@@ -121,8 +122,7 @@ async def test_a_sites_usernames_say_who_added_them_and_a_box_made_site_names_it
 async def test_every_thread_draws_without_the_tables_a_feature_never_made(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    await temp_db.execute("DROP TABLE workbench_decision_subjects")
-    await temp_db.execute("DROP TABLE workbench_decisions")
+    await without_the_record(temp_db)
     await temp_db.execute("DROP TABLE stash_box_kept")
 
     threads = [
