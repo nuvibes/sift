@@ -6,12 +6,14 @@ and the grants must not go while the files they kept from a guest can still be o
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
 
 import pytest
 
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.held_follows import follow_again, still_hidden_through
 from sift.kernel.access.viewer import Role
 from sift.kernel.content import LibraryStore, Root
 from sift.kernel.db import Database
@@ -35,6 +37,11 @@ _PLACED = (
 
 
 _TIDE_NOW = "SELECT id FROM folders WHERE rel_path = 'tide'"
+#: A person showing the place again, as the write itself.
+_SHOWN = {
+    "folder": "UPDATE folder_user_state SET hidden = 0 WHERE folder_id = ? AND user_id = ?",
+    "root": "UPDATE root_user_state SET hidden = 0 WHERE root_id = ? AND user_id = ?",
+}
 
 
 class Library(NamedTuple):
@@ -137,6 +144,74 @@ async def test_an_admins_hidden_keeps_a_folders_files_through_its_removal_and_re
 
     assert await made.shown(made.admin) == kept
     assert await made.shown(made.guest) == {made.tide, made.cove}
+
+
+@pytest.mark.parametrize("hidden", ["folder", "root"])
+async def test_a_place_shown_again_shows_its_files_that_stand_under_it_again(
+    library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch, hidden: str
+) -> None:
+    """Removed and added again, the place is hidden still and each file has a hide of its own.
+    Showing the place shows the files that are under it again; one that is elsewhere stays."""
+    made, folders = library
+    await hide(
+        made.db, hidden, folders["tide"] if hidden == "folder" else made.root.id, made.admin.id
+    )
+    await made.removed_and_added_again(monkeypatch)
+    read = _TIDE_NOW if hidden == "folder" else "SELECT id FROM library_roots"
+    now = await made.db.fetch_one(read)
+    assert now is not None
+    # One more file that the folder held, now in the folder beside it.
+    left_it: list[str] = []
+    if hidden == "folder":
+        left_it = await some_files(made.db, 1)
+        cove = await made.db.fetch_one("SELECT id, root_id FROM folders WHERE rel_path = 'cove'")
+        assert cove is not None
+        await made.db.execute(
+            _PLACED, (new_id(), left_it[0], cove["root_id"], cove["id"], "cove/b.jpg", "b.jpg")
+        )
+        await made.db.execute(
+            "INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)"
+            " VALUES (?, ?, 1, 0, 0)",
+            (left_it[0], made.admin.id),
+        )
+        await made.db.execute(
+            "INSERT INTO held_carried (user_id, asset_id, held, at, through)"
+            " VALUES (?, ?, 'hidden', 0, ?)",
+            (made.admin.id, left_it[0], now["id"]),
+        )
+    await made.db.execute(_SHOWN[hidden], (now["id"], made.admin.id))
+    assert await made.shown(made.admin) == ({made.cove} if hidden == "folder" else set())
+
+    back = await follow_again(made.db, made.admin.id, hidden, now["id"], "hidden")
+
+    files = {made.tide} if hidden == "folder" else {made.tide, made.cove}
+    assert back == len(files)
+    assert await made.shown(made.admin) == {made.tide, made.cove}
+    left = await made.db.fetch_all("SELECT asset_id FROM held_carried")
+    assert [one["asset_id"] for one in left] == left_it
+    viewer = await made.access.load_viewer(made.admin.id)
+    assert viewer is not None
+    opened = replace(viewer, show_hidden=True)
+    assert await still_hidden_through(made.db, opened, now["id"]) == len(left_it)
+
+
+async def test_a_restrict_lifted_from_a_folder_added_again_lets_the_guest_see_its_files(
+    library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made, folders = library
+    await made.db.execute(_GRANT, (new_id(), "folder", folders["tide"], made.guest.id, "restrict"))
+    await made.removed_and_added_again(monkeypatch)
+    now = await made.db.fetch_one(_TIDE_NOW)
+    assert now is not None
+    await made.db.execute(
+        "DELETE FROM acl_grants WHERE object_type = 'folder' AND object_id = ?", (now["id"],)
+    )
+    assert await made.shown(made.guest) == {made.cove}
+
+    assert await follow_again(made.db, made.guest.id, "folder", now["id"], "restricted") == 1
+
+    assert await made.shown(made.guest) == {made.tide, made.cove}
+    assert not await made.db.fetch_all("SELECT 1 FROM held_carried")
 
 
 @pytest.mark.parametrize("hidden", ["folder", "root"])

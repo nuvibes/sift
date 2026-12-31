@@ -239,8 +239,8 @@ def test_a_hidden_folder_conceals_everything_in_it(client: TestClient, library: 
 
 
 def _in_a_folder_that_goes(client: TestClient, library: Library) -> None:
-    """Hide the folder, then remove a folder inside it: both files stay on record, in another
-    folder that is not hidden."""
+    """Hide the folder, then remove a folder inside it and the copies it leaves in the folder:
+    both files stay on record, in another folder that is not hidden."""
     inner = new_id()
     placed = (
         "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
@@ -265,7 +265,13 @@ def _in_a_folder_that_goes(client: TestClient, library: Library) -> None:
         ],
     )
     assert set_folder_vault(client, library.clips, True).json() == {"still_hidden": 0}
-    write(db_path(client), [("DELETE FROM folders WHERE id = ?", (inner,))])
+    write(
+        db_path(client),
+        [
+            ("DELETE FROM folders WHERE id = ?", (inner,)),
+            ("DELETE FROM asset_locations WHERE folder_id = ?", (library.clips,)),
+        ],
+    )
 
 
 def test_a_folder_brought_back_says_how_many_files_that_left_it_stay_hidden(
@@ -283,6 +289,33 @@ def test_a_folder_brought_back_says_how_many_files_that_left_it_stay_hidden(
 
     assert lock(client) == 204
     assert grid_ids(client) == [library.elsewhere, library.first]
+
+
+def test_a_folder_brought_back_shows_a_file_that_is_under_it_again(
+    client: TestClient, library: Library
+) -> None:
+    """One of the two files is put back in the folder: it comes back with the folder, and only
+    the one that is still elsewhere is counted as hidden by itself."""
+    sign_in_with_pin(client)
+    _in_a_folder_that_goes(client, library)
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path,"
+                " filename, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'clips/a.mp4',"
+                " 'a.mp4', 0, 0)",
+                (new_id(), library.first, library.root, library.clips),
+            )
+        ],
+    )
+    assert unlock(client) == 200
+
+    assert set_folder_vault(client, library.clips, False).json() == {"still_hidden": 1}
+
+    assert lock(client) == 204
+    assert library.first in grid_ids(client)
+    assert len(grid_ids(client)) == 2
 
 
 def test_a_folder_shown_with_hidden_locked_says_nothing_of_what_is_in_hidden(
@@ -308,10 +341,11 @@ def test_what_another_user_still_has_hidden_is_not_counted(
     assert set_folder_vault(client, library.clips, False).json() == {"still_hidden": 0}
 
 
-def test_a_library_folder_brought_back_says_how_many_files_that_left_it_stay_hidden(
+def test_a_library_folder_brought_back_shows_files_that_moved_inside_it(
     client: TestClient, library: Library
 ) -> None:
-    """A copy that leaves a hidden library folder leaves its file a hide of its own."""
+    """A copy that leaves a folder of a hidden library folder leaves its file a hide of its own;
+    the file is still in that library folder, so it comes back with it."""
     sign_in_with_pin(client)
     change = f"/api/library/roots/{library.root}"
     assert client.patch(change, json={"vault": True}).json()["still_hidden"] == 0
@@ -331,9 +365,9 @@ def test_a_library_folder_brought_back_says_how_many_files_that_left_it_stay_hid
     )
     assert unlock(client) == 200
 
-    assert client.patch(change, json={"vault": False}).json()["still_hidden"] == 2
-    assert set_asset_vault(client, library.first, False).status_code == 204
-    assert client.patch(change, json={"vault": False}).json()["still_hidden"] == 1
+    assert client.patch(change, json={"vault": False}).json()["still_hidden"] == 0
+    assert lock(client) == 204
+    assert sorted(grid_ids(client)) == sorted([library.first, library.second, library.elsewhere])
 
 
 # --- locked placeholders ----------------------------------------------------------------------

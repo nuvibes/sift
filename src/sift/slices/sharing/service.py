@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from sift.kernel.access import (
     AccessError,
@@ -21,6 +21,7 @@ from sift.kernel.access import (
     visibility_withdrawing,
 )
 from sift.kernel.access.granted import folder_of_root
+from sift.kernel.access.held_follows import follow_again
 from sift.kernel.access.job_lines import Kept
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import NAME_NOW
@@ -70,6 +71,12 @@ _WORDS: dict[ObjectType, str] = {
     ObjectType.PHOTO_SET: "Photo Set",
     ObjectType.SITE: "Site",
     ObjectType.SONG: "song",
+}
+
+#: The places a hold is carried from, as `held_follows` names them.
+_PLACES: dict[ObjectType, Literal["folder", "root"]] = {
+    ObjectType.FOLDER: "folder",
+    ObjectType.ROOT: "root",
 }
 
 #: One seek by id, never the whole user list: this runs on every press.
@@ -236,8 +243,21 @@ class SharingService:
         )
         if effect is Effect.SHARE:
             await take_back(self._db, subject_user_id, _about(object_type, object_id))
+        await self._restrict_lifted([(object_type, object_id)], subject_user_id, effect)
         await self._fold_soon()
         return await self.grants_on(object_type, object_id)
+
+    async def _restrict_lifted(
+        self, things: Sequence[Shared], subject_user_id: str, effect: Effect
+    ) -> None:
+        """A restrict on a folder or a library folder taken back: the files Sift kept private as
+        they left it, and that stand under it again, are no longer private by themselves."""
+        if effect is not Effect.RESTRICT:
+            return
+        for object_type, object_id in things:
+            kind = _PLACES.get(object_type)
+            if kind is not None and object_id is not None:
+                await follow_again(self._db, subject_user_id, kind, object_id, "restricted")
 
     async def share_many(
         self, viewer: Viewer, things: Sequence[Shared], subject_user_id: str, effect: Effect
@@ -290,6 +310,8 @@ class SharingService:
             raise NoSuchObject(f"there's no such {_WORDS[missing[0]]}: {missing[1]}")
         guest = Named("login", subject_user_id, await self._username(subject_user_id))
         await self._selection.press(viewer, wanted, guest, effect, back=back)
+        if back:
+            await self._restrict_lifted(wanted, subject_user_id, effect)
 
     async def finish_taking(self, users: Sequence[str]) -> None:
         """For the task a large press is handed to: every file left to take, taken,

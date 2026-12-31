@@ -12,17 +12,23 @@ left to write; they are what holds the rule for a writer that does not call it."
 
 from __future__ import annotations
 
+import asyncio
+import json
+import time
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from sift.kernel.access import gone_from_hidden
 from sift.kernel.access.viewer import Viewer
+from sift.kernel.cache_stamp import bump_cache_stamp
+from sift.kernel.changes import About, announce
 from sift.kernel.db import (
     Connection,
     Database,
     register_schema_initializer,
     register_schema_invariant,
 )
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.log import get_logger
 from sift.kernel.sql_splice import splice
 
@@ -245,6 +251,63 @@ async def still_hidden_through(database: Database, viewer: Viewer, place_id: str
         return 0
     row = await database.fetch_one(_STILL_HIDDEN, (viewer.id, place_id))
     return 0 if row is None else int(row["files"])
+
+
+# The files a place's hold was carried to that have a copy under that place again.
+_BACK_UNDER = """
+SELECT c.asset_id FROM held_carried c
+ WHERE c.user_id = :user AND c.held = :held AND c.through = :place AND EXISTS ({{UNDER}})
+ LIMIT :most"""
+_UNDER = {
+    "folder": "SELECT 1 FROM folder_ancestry d CROSS JOIN asset_locations l"
+    " ON l.folder_id = d.folder_id AND l.asset_id = c.asset_id WHERE d.ancestor_id = :place",
+    "root": "SELECT 1 FROM asset_locations l WHERE l.root_id = :place AND l.asset_id = c.asset_id",
+}
+_BACK = {kind: splice(_BACK_UNDER, UNDER=under) for kind, under in _UNDER.items()}
+_GIVE_WAY = {
+    "hidden": "UPDATE asset_user_state SET hidden = 0, hidden_at = NULL, updated_at = :now"
+    " WHERE user_id = :user AND hidden = 1"
+    " AND asset_id IN (SELECT value FROM json_each(:files))",
+    "restricted": "DELETE FROM acl_grants WHERE object_type = 'item' AND effect = 'restrict'"
+    " AND subject_user_id = :user AND object_id IN (SELECT value FROM json_each(:files))",
+}
+_UNMARK = (
+    "DELETE FROM held_carried WHERE user_id = :user AND held = :held"
+    " AND asset_id IN (SELECT value FROM json_each(:files))"
+)
+_FIRST_PAGE, _MOST_PAGE, _HOLD_MS = 50, 2000, 25
+
+
+async def follow_again(
+    database: Database,
+    user_id: str,
+    kind: Literal["folder", "root"],
+    place_id: str,
+    held: Literal["hidden", "restricted"],
+) -> int:
+    """A person showed this place again, or lifted its restrict: the files it was carried to
+    that stand under it again go with it, a paced page a write. How many. One that left the
+    place keeps its own hold."""
+    pacer = PagePacer(_FIRST_PAGE, most=_MOST_PAGE, target_ms=_HOLD_MS)
+    asked: dict[str, object] = {"user": user_id, "held": held, "place": place_id}
+    back = 0
+    while True:
+        async with database.write() as connection:
+            began = time.monotonic()
+            rows = list(
+                await connection.execute_fetchall(_BACK[kind], {**asked, "most": pacer.size})
+            )
+            files = json.dumps([str(row["asset_id"]) for row in rows])
+            if rows:
+                page = {"user": user_id, "held": held, "files": files, "now": int(time.time())}
+                await connection.execute(_GIVE_WAY[held], page)
+                await connection.execute(_UNMARK, page)
+                announce(await bump_cache_stamp(connection, user_id), About.LIBRARY)
+        if not rows:
+            return back
+        back += len(rows)
+        pacer.held((time.monotonic() - began) * 1000)
+        await asyncio.sleep(pacer.pause)
 
 
 @dataclass(frozen=True, slots=True)

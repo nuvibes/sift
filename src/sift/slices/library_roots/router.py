@@ -22,7 +22,7 @@ from sift.kernel.access import (
     Viewer,
 )
 from sift.kernel.access.catalog import marked_folders
-from sift.kernel.access.held_follows import still_hidden_through
+from sift.kernel.access.held_follows import follow_again, still_hidden_through
 from sift.kernel.access.history_sources import folder_ids
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
@@ -413,6 +413,7 @@ async def change_root(
         await library.set_root_hidden(viewer.id, root_id, hidden=body.vault)
     view = _root_view(root, hidden=root_id in await library.hidden_roots(viewer.id))
     if body.vault is False:
+        await follow_again(database, viewer.id, "root", root_id, "hidden")
         view.still_hidden = await still_hidden_through(database, viewer, root_id)
     return view
 

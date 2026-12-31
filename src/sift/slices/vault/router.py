@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
-from sift.kernel.access.held_follows import still_hidden_through
+from sift.kernel.access.held_follows import follow_again, still_hidden_through
 from sift.kernel.db import Database
 from sift.kernel.log import security_event
 from sift.kernel.selections import Actions, actions_of
@@ -157,5 +157,7 @@ async def set_folder_vault(
         await require_vault_pin(request, viewer)
     if not await wiring.access(request).set_folder_vault(viewer, folder_id, vault=body.vault):
         raise _missing()
+    if not body.vault:
+        await follow_again(database, viewer.id, "folder", folder_id, "hidden")
     still = 0 if body.vault else await still_hidden_through(database, viewer, folder_id)
     return FolderVaultWritten(still_hidden=still)
