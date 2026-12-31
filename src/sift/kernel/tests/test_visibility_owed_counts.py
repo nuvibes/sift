@@ -556,7 +556,8 @@ async def test_a_large_hide_shows_nothing_from_its_answer_on_and_stages_no_file(
     library: Library, before: str
 ) -> None:
     """Before any page has run: nothing of the folder is shown and every count is exact. Each file
-    is written three times: its row, what is owed of it, and the covers it may move."""
+    is written four times: its row, what is owed of it, the covers it may move, and the file as
+    one App History has still to count."""
     lib, database, root = library
     if before == "hidden once":
         for hidden in (True, False):
@@ -571,7 +572,7 @@ async def test_a_large_hide_shows_nothing_from_its_answer_on_and_stages_no_file(
         await connection.execute(*hidden_row("root", root, lib.admin))
         # The rest is the folder's own row, the reader named as owed and then caught up, and
         # their library total.
-        assert connection.total_changes - changes <= 3 * held["n"] + 4
+        assert connection.total_changes - changes <= 4 * held["n"] + 4
     left = await database.fetch_one(_STILL_SHOWN, (lib.admin, root))
     assert left is not None and left["n"] == 0
     assert await _owing(database) == {lib.admin}
