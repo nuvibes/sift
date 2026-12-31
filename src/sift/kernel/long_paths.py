@@ -27,6 +27,11 @@ _IN_TEXT = re.compile(
 #: The first length some call refuses (creating a folder).
 EXTENDED_FROM = 248
 
+#: The answers that mean nothing is there, the ones `Path.exists` reads so.
+_NOT_THERE = frozenset({errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP})
+#: No disk in the drive, a name that can't be one, a link that leads nowhere.
+_NOT_THERE_ON_WINDOWS = frozenset({21, 123, 1921})
+
 #: The longest ordinary path with long paths off.
 LONGEST_PATH = 259
 LONGEST_NAME = 255
@@ -63,6 +68,20 @@ def stat_whole(path: Path) -> os.stat_result:
 def there(path: Path) -> bool:
     """Whether the disk has something at `path`; a refusal to say reads as no. Blocking."""
     return os.path.exists(system_path(path))
+
+
+def mode_of(path: Path) -> int | None:
+    """What the disk has at `path`, as its mode; None where nothing is there. A refusal to say is
+    raised, as `Path.exists` and `Path.is_file` raise it. Blocking."""
+    try:
+        return stat_whole(path).st_mode
+    except ValueError:
+        return None
+    except OSError as failure:
+        code = getattr(failure, "winerror", None)
+        if failure.errno in _NOT_THERE or code in _NOT_THERE_ON_WINDOWS:
+            return None
+        raise
 
 
 def tool_path(path: str | os.PathLike[str]) -> str:

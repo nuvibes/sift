@@ -16,6 +16,7 @@ from pathlib import Path
 
 from blake3 import blake3
 
+from sift.kernel.long_paths import open_whole
 from sift.kernel.threads import in_turn
 from sift.slices.swap.device import Device
 from sift.slices.swap.transfer import (
@@ -41,7 +42,7 @@ def staged_digests(path: Path, size: int) -> tuple[str, str]:
     """A staged file's whole BLAKE3 and its pieces' digest, from one read. Blocking."""
     whole, pieces = blake3(), blake3()
     if size:
-        with path.open("rb") as handle:
+        with open_whole(path, "rb") as handle:
             while block := handle.read(CHUNK_SIZE):
                 whole.update(block)
                 pieces.update(chunk_digest(block))

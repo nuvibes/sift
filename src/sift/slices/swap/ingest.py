@@ -48,6 +48,7 @@ from sift.kernel.ingress import (
 from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY, JobContext
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import open_whole, plain_path, system_path, system_tree
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.vocabulary import VIA_SWAP, Subject
@@ -356,13 +357,13 @@ async def land(
     await _refuse_unless_as_offered(session, received)
     taken = [person for person in received.people if person.taken]
     scratch = await asyncio.to_thread(
-        tempfile.TemporaryDirectory, prefix="swap-strip-", dir=received.staged.parent
+        tempfile.TemporaryDirectory, prefix="swap-strip-", dir=system_tree(received.staged.parent)
     )
     try:
         try:
             stripped = await strip(
                 received.staged,
-                Path(scratch.name),
+                Path(plain_path(scratch.name)),
                 stem=file_stem(received),
                 suffix=file_suffix(received),
                 settings=settings,
@@ -782,7 +783,7 @@ _DIGEST_CHUNK = 4 * 1024 * 1024
 def whole_digest(path: Path) -> str:
     """The BLAKE3 of the whole file, hex. Blocking."""
     hasher = blake3()
-    with path.open("rb") as handle:
+    with open_whole(path, "rb") as handle:
         while chunk := handle.read(_DIGEST_CHUNK):
             hasher.update(chunk)
     return hasher.hexdigest()
@@ -810,13 +811,14 @@ def _what_it_is(path: Path) -> MediaType | None:
 
 def _named(source: Path, target: Path) -> Path:
     """Give the stripped copy its landing name in the strip's own scratch directory. Blocking."""
-    os.replace(source, target)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+    # nosemgrep: sift-no-file-removal-outside-delete-trash
+    os.replace(system_path(source), system_path(target))
     return target
 
 
 def _copied(source: Path, target: Path) -> Path:
     """The staged bytes, copied unchanged under the landing name, a block at a time. Blocking."""
-    shutil.copyfile(source, target)
+    shutil.copyfile(system_path(source), system_path(target))
     return target
 
 

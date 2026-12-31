@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import errno
 import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -321,3 +322,35 @@ async def test_a_folder_nothing_could_open_is_not_created(deep: Path, off: None)
 
     assert str(refused.value) == FOLDER_TOO_LONG
     assert os.listdir(system_path(deep)) == []
+
+
+@pytest.mark.parametrize(
+    ("failure", "raised"),
+    [
+        (FileNotFoundError(2, "not there"), False),
+        (NotADirectoryError(20, "a file on the way"), False),
+        (ValueError("embedded null character"), False),
+        (PermissionError(13, "Access is denied"), True),
+        (OSError(5, "the device answers with an error"), True),
+    ],
+)
+def test_what_is_at_a_path_is_said_as_a_path_itself_says_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: Exception, raised: bool
+) -> None:
+    """A refused look is no absence: `Path.exists` raises it, and so does this."""
+    (tmp_path / "a").write_bytes(b"")
+    kept = long_paths.mode_of(tmp_path / "a")
+    assert kept is not None and stat.S_ISREG(kept)
+
+    def failing(*_args: object, **_kwargs: object) -> os.stat_result:
+        raise failure
+
+    monkeypatch.setattr(os, "stat", failing)
+    if raised:
+        with pytest.raises(type(failure)):
+            tmp_path.exists()
+        with pytest.raises(type(failure)):
+            long_paths.mode_of(tmp_path)
+    else:
+        assert not tmp_path.exists()
+        assert long_paths.mode_of(tmp_path) is None

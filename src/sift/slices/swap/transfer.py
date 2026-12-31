@@ -83,6 +83,18 @@ from blake3 import blake3
 from sift.kernel import lanes, media, places
 from sift.kernel.config import Settings
 from sift.kernel.ingress import ALLOWED_MEDIA, MediaType, classify, read_ends
+from sift.kernel.long_paths import (
+    drop_scratch,
+    mode_of,
+    open_whole,
+    plain_path,
+    read_bytes,
+    stat_whole,
+    system_path,
+    system_tree,
+    tool_path,
+    write_bytes,
+)
 from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.subprocess import Priority
 from sift.slices.swap.heif_strip import CannotStrip as CannotStrip
@@ -174,7 +186,7 @@ def chunk_digest(data: bytes) -> bytes:
 def digest_file(path: Path) -> str:
     """The whole file's BLAKE3, hex. Blocking: call it off the loop."""
     hasher = blake3()
-    with path.open("rb") as handle:
+    with open_whole(path, "rb") as handle:
         while block := handle.read(CHUNK_SIZE):
             hasher.update(block)
     return hasher.hexdigest()
@@ -189,7 +201,7 @@ async def heard_digest(path: Path) -> str:
 def read_chunk(path: Path, index: int, size: int, chunk_size: int = CHUNK_SIZE) -> bytes:
     """One chunk of a stripped file. Blocking."""
     length = chunk_length(size, index, chunk_size)
-    with path.open("rb") as handle:
+    with open_whole(path, "rb") as handle:
         handle.seek(index * chunk_size)
         data = handle.read(length)
     if len(data) != length:
@@ -205,8 +217,8 @@ def write_chunk(path: Path, index: int, data: bytes, chunk_size: int = CHUNK_SIZ
     one file write their first chunks at the same moment, and a look followed by a truncating
     create lets the second create empty the chunk the first has just written.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o666)
+    os.makedirs(system_path(path.parent), exist_ok=True)
+    fd = os.open(system_path(path), os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o666)
     with os.fdopen(fd, "r+b") as handle:
         handle.seek(index * chunk_size)
         handle.write(data)
@@ -216,7 +228,7 @@ def sync_file(path: Path) -> None:
     """Every chunk written to a staged file, on the disk. Blocking. A file removed meanwhile (the
     file failed on another stream) has nothing to sync."""
     try:
-        fd = os.open(path, os.O_RDWR | getattr(os, "O_BINARY", 0))
+        fd = os.open(system_path(path), os.O_RDWR | getattr(os, "O_BINARY", 0))
     except FileNotFoundError:
         return
     try:
@@ -246,9 +258,9 @@ class Room:
 def _drive(place: Path) -> tuple[Path, int]:
     """The nearest folder of `place` that exists, and the device it is on."""
     probe = place
-    while not probe.exists() and probe.parent != probe:
+    while mode_of(probe) is None and probe.parent != probe:
         probe = probe.parent
-    return probe, os.stat(probe).st_dev
+    return probe, os.stat(system_path(probe)).st_dev
 
 
 def room_for(sizes: Iterable[int], *, staging: Path, landed: Path, at_once: int) -> Room:
@@ -267,7 +279,7 @@ def room_for(sizes: Iterable[int], *, staging: Path, landed: Path, at_once: int)
     else:
         needs = [(staged_at, whole + 2 * together, False), (landed_at, whole, True)]
     rooms = [
-        Room(need + ROOM_TO_SPARE, shutil.disk_usage(at).free, on_library)
+        Room(need + ROOM_TO_SPARE, shutil.disk_usage(system_path(at)).free, on_library)
         for at, need, on_library in needs
     ]
     return min(rooms, key=lambda room: room.free - room.needed)
@@ -589,10 +601,10 @@ def _kind_of(source: Path) -> MediaType:
 
 
 def _strip_picture(source: Path, destination: Path, name: str) -> None:
-    if source.stat().st_size > _PICTURE_CAP:
+    if stat_whole(source).st_size > _PICTURE_CAP:
         raise CannotStrip("this picture is too large to strip")
-    stripped = _PICTURE_STRIPS[name](source.read_bytes())
-    destination.write_bytes(stripped)
+    stripped = _PICTURE_STRIPS[name](read_bytes(source))
+    write_bytes(destination, stripped)
 
 
 #: What a stream copy may be larger than its source by: the tables another muxer writes.
@@ -617,13 +629,13 @@ def strip_argv(
         "-nostdin",
         "-y",
         "-i",
-        str(source),
+        tool_path(source),
         *STRIP_FLAGS,
         "-fs",
         str(limit),
         "-f",
         muxer,
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -639,21 +651,22 @@ def remove(path: Path) -> None:
     as a stripped copy, and a library file must not be one slip away from deletion."""
     if path.suffix not in OWN_SUFFIXES:
         raise ValueError("not a file a swap wrote")
-    path.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+    drop_scratch(path)
 
 
 def _begin(source: Path, workdir: Path) -> tuple[MediaType, Path, int]:
     """What the file is, a new empty temporary file for its stripped copy, and its size. Blocking."""
-    workdir.mkdir(parents=True, exist_ok=True)
+    os.makedirs(system_path(workdir), exist_ok=True)
     kind = _kind_of(source)
-    handle, name = tempfile.mkstemp(dir=workdir, suffix=".strip")
+    # Extended however short: the file's own name can be what passes the limit.
+    handle, name = tempfile.mkstemp(dir=system_tree(workdir), suffix=".strip")
     os.close(handle)
-    return kind, Path(name), source.stat().st_size
+    return kind, Path(plain_path(name)), stat_whole(source).st_size
 
 
 def _measure(path: Path) -> int:
     """A stripped copy's size. Blocking."""
-    return path.stat().st_size
+    return stat_whole(path).st_size
 
 
 #: Every format a swap can strip, and so send.
@@ -730,7 +743,7 @@ def _look(source: Path) -> tuple[bool, tuple[int, int]]:
 
 
 def _stamp(path: Path) -> tuple[int, int]:
-    info = path.stat()
+    info = stat_whole(path)
     return info.st_size, info.st_mtime_ns
 
 

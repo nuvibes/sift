@@ -22,6 +22,7 @@ from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import stat_whole
 from sift.kernel.vocabulary import VIA_SWAP, Subject
 from sift.slices.swap.handshake import PASTED_FIELD, SwapRefused
 from sift.slices.swap.store import LiveJob, SessionStore
@@ -168,7 +169,7 @@ def identity_of(path: Path) -> tuple[str, int]:
     # Here, not at the top: nothing at start reads a file's identity through a swap.
     from sift.kernel.content.hashing import _identity_settled
 
-    size = path.stat().st_size
+    size = stat_whole(path).st_size
     return _identity_settled(path, size), size
 
 

@@ -69,7 +69,11 @@
     "slices/performance/uncached.py",
     "slices/player/router.py",
     "slices/player/service.py",
-    "slices/swap/receipt.py"
+    "slices/swap/ingest.py",
+    "slices/swap/leftovers.py",
+    "slices/swap/pieces.py",
+    "slices/swap/receipt.py",
+    "slices/swap/transfer.py"
   ],
   "own": {
     "client.py": "the built client",
@@ -176,10 +180,6 @@
     "slices/faces/references.py",
     "slices/stash_migration/deciding.py",
     "slices/stash_migration/reader.py",
-    "slices/stash_migration/service_read.py",
-    "slices/swap/ingest.py",
-    "slices/swap/leftovers.py",
-    "slices/swap/pieces.py",
-    "slices/swap/transfer.py"
+    "slices/stash_migration/service_read.py"
   ]
 }

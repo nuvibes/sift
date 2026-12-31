@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel import long_paths
 from sift.kernel.config import Settings
 from sift.slices.swap import diff, ingest, transfer
 from sift.slices.swap.heif_strip import _boxes
@@ -85,10 +86,12 @@ async def test_a_file_sift_does_not_know_goes_to_the_gate_never_whole_in_memory(
     into = tmp_path / "scratch"
     into.mkdir()
 
-    def never(_self: Path) -> bytes:
+    def never(*_args: object) -> bytes:
         raise AssertionError("the whole file was read into memory")
 
     monkeypatch.setattr(Path, "read_bytes", never)
+    # What `long_paths.read_bytes` opens a file by, whoever calls it.
+    monkeypatch.setattr(long_paths, "open_whole", never)
     passed_on = await ingest.strip(source, into, stem="clip", settings=settings)
     assert passed_on == into / "clip.bin"
     assert passed_on.stat().st_size == source.stat().st_size
