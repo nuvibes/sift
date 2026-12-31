@@ -195,28 +195,29 @@ def _register_faces_and_meaning(
             cannot_run=face_service.cannot_scan,
         )
     )
-    products.register(
-        importing.Product(
-            key="meaning",
-            family=Family.IDENTIFY,
-            label="Smart Search",
-            help="What each file shows, so Smart Search can find it.",
-            switched_on=meaning_switched_on,
-            lack=meaning.lack,
-            lacking_among=meaning.waiting_among,
-            build=partial(semantic.describe_file, service=meaning),
-            frames=semantic.frame_requests,
-            # A deleted file cannot reach its own descriptions (they live in a table that takes
-            # no foreign key), so each run of the Build drops them first.
-            before_run=meaning.prune_index,
-            governed_by=semantic.SEMANTIC_DESCRIBE,
-            doing="Describing",
-            # A file described since it was last read is not described again (`describe_asset`),
-            # so a press offers it only where the description is missing or out of date.
-            again=False,
-            cannot_run=partial(meaning_cannot_run, meaning),
-        )
+    product = importing.Product(
+        key="meaning",
+        family=Family.IDENTIFY,
+        label="Smart Search",
+        help="What each file shows, so Smart Search can find it.",
+        switched_on=meaning_switched_on,
+        lack=meaning.lack,
+        lacking_among=meaning.waiting_among,
+        build=partial(semantic.describe_file, service=meaning),
+        frames=semantic.frame_requests,
+        # A deleted file cannot reach its own descriptions (they live in a table that takes
+        # no foreign key), so each run of the Build drops them first.
+        before_run=meaning.prune_index,
+        governed_by=semantic.SEMANTIC_DESCRIBE,
+        doing="Describing",
+        # A file described since it was last read is not described again (`describe_asset`),
+        # so a press offers it only where the description is missing or out of date.
+        again=False,
+        cannot_run=partial(meaning_cannot_run, meaning),
     )
+    products.register(product)
+    # A switch to new models describes the files a run by hand would.
+    meaning.follow_folders(partial(products.within, product))
 
 
 def _register_watermarks(products: importing.ProductRegistry, app: FastAPI, wanted: Wanted) -> None:

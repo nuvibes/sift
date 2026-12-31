@@ -7,7 +7,7 @@ import asyncio
 import contextlib
 import contextvars
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
@@ -19,7 +19,15 @@ import numpy as np
 from sift.kernel import media
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore, Lack, Owes, Reach, VerdictProduct
+from sift.kernel.content import (
+    ContentStore,
+    Lack,
+    Owes,
+    Reach,
+    VerdictProduct,
+    Within,
+    owes_product,
+)
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobHeld
 from sift.kernel.ledger import Actor
@@ -168,6 +176,10 @@ class Readiness:
     by_another_model: bool = False
 
 
+async def _every_folder_wants_it() -> Within | None:
+    return None
+
+
 class SemanticService:
     """The feature, as one object the routes and the jobs both talk to."""
 
@@ -206,6 +218,7 @@ class SemanticService:
         #: The embedder whose word model a prepare has already asked for, loaded or not.
         self._prepared_for: Embedder | None = None
         self._writer: DescriptionWriter | None = None
+        self._within: Callable[[], Awaitable[Within | None]] = _every_folder_wants_it
 
     @property
     def settings(self) -> Settings:
@@ -700,22 +713,21 @@ class SemanticService:
         """The library's files, for the routes that count what the switch-over has left."""
         return self._content
 
+    def follow_folders(self, within: Callable[[], Awaitable[Within | None]]) -> None:
+        """Where the folders' answers come from: a switch-over leaves out a file only in a
+        folder Smart Search is off for, as a run by hand does."""
+        self._within = within
+
     async def switch_lack(self) -> Lack:
-        """What a switch-over describes, and waits for: files the set read has described, also
-        before they were last read, and the set every device runs has not. A file neither could
-        describe waits as it did and holds nothing up."""
+        """What a switch-over describes: every file a run by hand would that the set every
+        device runs has not described, whether or not the set read has."""
         chosen = await self.library_set()
         target = self._records.lack(weights.revision_of(chosen.beside or weights.STANDARD))
-        read = self._records.ever(weights.revision_of(chosen.reading))
-        return Lack(
-            f"({target.condition}) AND ({read.condition})",
-            (*target.params, *read.params),
-            product=VerdictProduct.MEANING,
-        )
+        return replace(target, product=VerdictProduct.MEANING, within=await self._within())
 
     async def held_back(self) -> int:
         """Files the set read has described and the set written beside has not, whatever keeps
-        them from it (`held_by_reach`). Nought with no switch-over under way."""
+        them from it: the ones search would lose. Nought with no switch-over under way."""
         chosen = await self.library_set()
         if chosen.beside is None:
             return 0
@@ -733,12 +745,17 @@ class SemanticService:
         )
 
     async def held_by_reach(self) -> dict[Reach, list[str]]:
-        """The files `held_back` counts, by what keeps the new set from describing each."""
+        """The files the switch waits for: the untried (OPEN), and the tried that search would
+        lose (TRIED). And those search loses without a wait, by why: GONE and REFUSED."""
         reach = await self._content.reach_of(await self.held_back_ids(), VerdictProduct.MEANING)
         found: dict[Reach, list[str]] = {}
         for asset_id in sorted(reach):
-            found.setdefault(reach[asset_id], []).append(asset_id)
-        return found
+            if reach[asset_id] in (Reach.GONE, Reach.REFUSED):
+                found.setdefault(reach[asset_id], []).append(asset_id)
+        untried, tried = await self._beside_left()
+        return found | {
+            kind: ids for kind, ids in ((Reach.OPEN, untried), (Reach.TRIED, tried)) if ids
+        }
 
     async def held_back_for(self, viewer: Viewer) -> HeldBack:
         """The files the switch waits for and the ones it does not, counted among this viewer's."""
@@ -777,18 +794,12 @@ class SemanticService:
         return await self.switch_lack()
 
     async def beside_owes(self) -> Owes | None:
-        """The switch-over's work for the Activity row: the files the set read described that the
-        new set has not, and those it has; None with none under way."""
+        """The switch-over's work for the Activity row: the files the new set has not described,
+        and those it has; None with none under way. A file not read yet is its import's."""
         lack = await self.beside_lack()
         if lack is None:
             return None
-        chosen = await self.library_set()
-        target = self._records.lack(weights.revision_of(chosen.beside or weights.STANDARD))
-        read = self._records.ever(weights.revision_of(chosen.reading))
-        made = Lack(
-            f"({read.condition}) AND NOT ({target.condition})", (*read.params, *target.params)
-        )
-        return Owes(lack, made)
+        return replace(owes_product(lack, VerdictProduct.MEANING), coming=None)
 
     async def beside_page(
         self, *, after: str, limit: int, again: bool = True
@@ -807,17 +818,26 @@ class SemanticService:
         return untried, page.last, page.done
 
     async def beside_waiting(self) -> tuple[bool, list[str]]:
-        """Whether a file the switch waits for has not been tried yet, and else the ones that were:
+        """Whether a file has not been tried yet, and else the tried ones that search would lose:
         both empty once the new set has described every file it can."""
+        untried, tried = await self._beside_left(first_untried=True)
+        return (True, []) if untried else (False, tried)
+
+    async def _beside_left(self, *, first_untried: bool = False) -> tuple[list[str], list[str]]:
+        """The files the new set has not tried, and the tried ones the set read has described;
+        `first_untried` stops at the first page with an untried one."""
+        untried: list[str] = []
         tried: list[str] = []
         after, done = "", False
-        while not done:
+        while not done and not (first_untried and untried):
             page, after, done = await self.beside_page(after=after, limit=WAITING_PAGE)
             reach = await self._content.reach_of(page, VerdictProduct.MEANING)
-            if Reach.OPEN in reach.values():
-                return True, []
+            untried += [one for one in page if reach.get(one) is Reach.OPEN]
             tried += [one for one in page if reach.get(one) is Reach.TRIED]
-        return False, tried
+        if tried:
+            found_now = set(await self.held_back_ids())
+            tried = [one for one in tried if one in found_now]
+        return untried, tried
 
     async def not_described_beside(self, asset_id: str) -> None:
         """Write down that a task could not describe this file with the new set: tried, so no
@@ -846,14 +866,17 @@ class SemanticService:
         else:
             waiting = (await self._content.count_lacking_visible(viewer.id, [lack])).files
         frames, files = await self._store.counted(reading)
+        described = await self._records.described_count(revision)
+        # Not said until the files are counted, nor where no set has described one to go by.
+        whole = 0 if waiting is None or not files else described + waiting
         return SwitchState(
             reading=chosen.reading,
             target=target,
             under_way=chosen.beside is not None,
-            described=await self._records.described_count(revision),
+            described=described,
             waiting=waiting,
             download_bytes=await asyncio.to_thread(weights.download_bytes, target, self._settings),
-            disk_bytes=frames * FRAME_BYTES + files * FILE_BYTES,
+            disk_bytes=whole * (frames * FRAME_BYTES + files * FILE_BYTES) // max(files, 1),
             clearing=old if chosen.reading == target else 0,
             held_back=await self.held_back(),
         )

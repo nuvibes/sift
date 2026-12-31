@@ -1023,3 +1023,13 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
     assert await timed(Ledger(4.0), request) == time_left.measured(60.0, 4.0, 2)
     # The kinds as this run's minutes priced them, not the live price alone.
     assert await timed(Ledger(4.0, moved=15.0), request) == time_left.measured(150.0, 4.0, 2)
+
+
+def test_the_running_service_asks_the_folders_as_a_run_by_hand_does(client: TestClient) -> None:
+    from sift.kernel import wiring
+    from sift.slices.semantic import SERVICE
+    from sift.slices.semantic import service as semantic
+
+    running = wiring.part_of_app(client.app, SERVICE)  # type: ignore[arg-type]
+
+    assert running._within is not semantic._every_folder_wants_it

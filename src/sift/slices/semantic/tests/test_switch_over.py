@@ -9,6 +9,7 @@ one row; after it the old set is cleared a batch a write.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ import pytest
 
 from sift.kernel.access import Repository
 from sift.kernel.config import Settings, libraries_folder
-from sift.kernel.content import ContentStore
+from sift.kernel.content import ContentStore, Reach, Within
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.slices.semantic import needed, weights
@@ -27,7 +28,7 @@ from sift.slices.semantic import schema as semantic_schema
 from sift.slices.semantic import settings as semantic_settings
 from sift.slices.semantic.frames import Moment
 from sift.slices.semantic.records import LibrarySet, Records
-from sift.slices.semantic.service import SemanticService
+from sift.slices.semantic.service import FILE_BYTES, FRAME_BYTES, SemanticService
 from sift.slices.semantic.store import DIMENSION, VectorStore
 from sift.slices.semantic.tests.test_schema import (
     _INDEXED_BY_FILE,
@@ -424,7 +425,7 @@ async def test_the_new_set_waits_for_its_download_without_spending_an_attempt(
 async def test_a_file_waiting_for_the_download_is_not_one_that_was_tried(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    from sift.kernel.content import Reach, VerdictProduct
+    from sift.kernel.content import VerdictProduct
     from sift.kernel.jobs import JobHeld
     from sift.slices.semantic import jobs
 
@@ -447,15 +448,19 @@ async def test_what_the_pane_is_told(
     from sift.kernel.access import Role, Viewer
 
     service = wired.service
-    ids = await files(content_store, settings, tmp_path, 2)
-    for asset_id in ids:
+    ids = await files(content_store, settings, tmp_path, 3)
+    for asset_id in ids[:2]:
         await service.describe_asset(asset_id)
     admin = Viewer(id="admin", role=Role.ADMIN, show_hidden=True)
 
     offered = await service.switch_state(admin)
+    while offered is not None and offered.waiting is None:  # The kept count, built behind.
+        await asyncio.sleep(0.01)
+        offered = await service.switch_state(admin)
     assert offered is not None and not offered.under_way
     assert (offered.reading, offered.target, offered.described) == ("compact", "standard", 0)
-    assert offered.disk_bytes > 2 * 2 * DIMENSION * 4
+    # The third file too, which no set has described.
+    assert (offered.waiting, offered.disk_bytes) == (3, 3 * (FRAME_BYTES + FILE_BYTES))
     assert offered.download_bytes == weights.download_bytes(weights.STANDARD, settings)
 
     await service.begin_switch()
@@ -739,8 +744,6 @@ async def test_what_the_switch_waits_for_is_named_or_listed_to_who_may_see_it(
 async def test_the_space_a_second_set_takes_is_what_the_pane_says(temp_db: Database) -> None:
     """Measured: a second set written beside the first grows the database by about what the
     pane tells the person, frames and files alike."""
-    from sift.slices.semantic.service import FILE_BYTES, FRAME_BYTES
-
     await temp_db.initialize_schema()
     store = VectorStore(temp_db)
     rng = np.random.default_rng(7)
@@ -766,11 +769,13 @@ async def test_the_space_a_second_set_takes_is_what_the_pane_says(temp_db: Datab
     assert 0.85 * said <= grew <= 1.15 * said, (grew, said)
 
 
-async def test_a_file_neither_set_could_describe_holds_nothing_up(
+@pytest.mark.regression
+async def test_a_switch_describes_every_file_and_waits_for_none_search_never_found(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    """About ninety files of a real library are described by no set: the pass leaves them out
-    and switches without them, and they wait as they did."""
+    """A file the old set never described is handed out like the rest. Where the new set can't
+    describe it either, search loses nothing by the switch, so it holds nothing up."""
+    from sift.kernel.access import Role, Viewer
     from sift.slices.semantic import jobs
 
     service = wired.service
@@ -779,14 +784,49 @@ async def test_a_file_neither_set_could_describe_holds_nothing_up(
     await service.begin_switch()
     queue = Queue()
     walk = Context(queue)
+    admin = Viewer(id="admin", role=Role.ADMIN, show_hidden=True)
 
     await jobs.switch_walk(walk, service=service)  # type: ignore[arg-type]
-    assert walk.children == [ids[0]]
+    assert sorted(walk.children) == sorted(ids)
+    assert await service.beside_waiting() == (True, [])
+    assert set((await service.held_by_reach())[Reach.OPEN]) == set(ids)
     await jobs.describe_beside(Context(queue, {"asset_id": ids[0]}), service=service)  # type: ignore[arg-type]
+    await service.not_described_beside(ids[1])
+    assert await service.beside_waiting() == (False, [])
+    assert (await service.held_back_for(admin)).unseen is False
     await jobs.switch_check(Context(queue), service=service)  # type: ignore[arg-type]
 
     assert await service.library_set() == LibrarySet(reading=weights.STANDARD)
     assert await service.waiting_among(ids) == {ids[1]}
+
+
+async def test_a_switch_leaves_out_the_folders_smart_search_is_off_for(
+    wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    """The files a run by hand would describe, and no others: the walk, the bar, the count and
+    what the switch waits for ask the folders alike."""
+    from sift.kernel.access import Role, Viewer
+
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 3)
+    await service.describe_asset(ids[0])
+
+    async def not_the_first_two() -> Within:
+        return Within("a.id NOT IN (?, ?)", (ids[0], ids[1]))
+
+    service.follow_folders(not_the_first_two)
+    await service.begin_switch()
+
+    page, _, _ = await service.beside_page(after="", limit=10)
+    assert page == [ids[2]]
+    assert await _moved(service, content_store) == (0, 1)
+    assert await service.held_by_reach() == {Reach.OPEN: [ids[2]]}
+    state = await service.switch_state(Viewer(id="nobody", role=Role.GUEST, show_hidden=True))
+    assert state is not None and state.waiting == 0
+
+    await service.describe_beside(ids[2])
+    assert await service.beside_waiting() == (False, [])
+    assert await _moved(service, content_store) == (1, 0)
 
 
 async def _moved(service: SemanticService, store: ContentStore) -> tuple[int, int]:
@@ -818,8 +858,8 @@ async def test_a_switch_over_walks_again_by_itself_once_asked_for_and_not_cancel
 async def test_the_bar_counts_as_moved_only_what_the_new_set_described(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    """The switch-over's whole is the files the set read described: one never described has not
-    moved, so it is neither done nor waiting on this bar."""
+    """The switch-over's whole is every file: one the old set described has not moved, and one
+    no set described waits beside it."""
     from sift.slices.semantic import jobs
 
     service = wired.service
@@ -828,10 +868,10 @@ async def test_the_bar_counts_as_moved_only_what_the_new_set_described(
         await service.describe_asset(asset_id)
     await service.begin_switch()
 
-    assert await _moved(service, content_store) == (0, 2)
+    assert await _moved(service, content_store) == (0, 3)
 
     await jobs.describe_beside(Context(Queue(), {"asset_id": ids[0]}), service=service)  # type: ignore[arg-type]
-    assert await _moved(service, content_store) == (1, 1)
+    assert await _moved(service, content_store) == (1, 2)
 
 
 async def test_a_file_the_new_set_cannot_open_now_never_lets_the_switch_happen_by_itself(
@@ -1004,7 +1044,7 @@ async def test_a_guest_is_told_only_of_the_files_they_may_see(
     temp_db: Database,
 ) -> None:
     """A guest's waiting files and the switch-over's are counted among their own files only:
-    of four, they see one described and one not."""
+    of four, they see one described and one not, and the switch-over describes both."""
     from sift.kernel.access import Role, Viewer
     from sift.testing.fixtures import create_user
 
@@ -1022,7 +1062,7 @@ async def test_a_guest_is_told_only_of_the_files_they_may_see(
 
     assert await service.waiting_count(viewer) == 1
     state = await service.switch_state(viewer)
-    assert state is not None and state.waiting == 1
+    assert state is not None and state.waiting == 2
 
 
 # --- the models a switch-over describes with ----------------------------------------------------

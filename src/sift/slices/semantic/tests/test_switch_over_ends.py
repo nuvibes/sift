@@ -205,6 +205,33 @@ async def test_an_import_asks_for_nothing_with_no_switch_over_under_way(
 
 
 @pytest.mark.regression
+async def test_a_switch_describes_a_library_no_set_described(
+    library: Library, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    """It switched at once, with every file described by neither set, and said they all were."""
+    made = await files(content_store, settings, tmp_path, 3)
+    await library.service.begin_switch()
+
+    await jobs.ask_for_walk(library.queue, library.service, requested_by="somebody")
+    await library.run()
+
+    assert [await library.has(one) for one in made] == [(False, True)] * 3
+    assert await library.service.library_set() == SWITCHED
+    assert await library.note() == jobs.SWITCHED
+
+
+async def test_a_switch_with_no_file_to_describe_claims_none(library: Library) -> None:
+    await library.service.begin_switch()
+
+    await jobs.ask_for_walk(library.queue, library.service, requested_by="somebody")
+    await library.run()
+
+    assert await library.service.library_set() == SWITCHED
+    (walk,) = await library.ran(jobs.SEMANTIC_SWITCH)
+    assert walk["note"] == jobs.SWITCHED_WITH_NOTHING
+
+
+@pytest.mark.regression
 async def test_no_number_of_walks_strands_a_file_that_can_be_described(
     library: Library,
     ids: list[str],
@@ -229,7 +256,7 @@ async def test_no_number_of_walks_strands_a_file_that_can_be_described(
     await jobs.ask_for_walk(library.queue, library.service, requested_by="somebody")
     await library.run()
     assert await library.service.library_set() == SWITCHED
-    assert await library.note() == "Every file was described with the new models, so Sift switched."
+    assert await library.note() == jobs.SWITCHED
 
 
 async def test_a_file_read_again_since_the_old_set_described_it_is_handed_out(

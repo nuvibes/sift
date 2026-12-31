@@ -155,7 +155,7 @@ async def _switch(
         SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH, SEMANTIC_SWITCH_CHECK
     )
     held_off = await on_hold(queue, service)
-    stuck = state.held_back > 0 and not running and not held_off
+    stuck = state.under_way and not running and not held_off
     held = await service.held_back_for(viewer) if stuck else HeldBack()
     only = (await _held_back(service, viewer, limit=1)).files if held.tried == 1 else []
     return SemanticSwitch(

@@ -64,6 +64,9 @@ SWITCH_ON_HOLD = (
 
 SWITCH_CANNOT_RUN = "Describing with the new models waits until Smart Search can run."
 
+SWITCHED = "Every file that Sift can describe has a new description, so Sift switched."
+SWITCHED_WITH_NOTHING = "There were no files to describe, so Sift switched to the new models."
+
 #: Once a second rather than once a chunk, so the write lock is not held for the download.
 _PROGRESS_TICK = 1.0
 
@@ -257,11 +260,11 @@ async def _switch(context: JobContext, *, service: SemanticService) -> None:
     await service.switch_now()
     await context.queue.enqueue_when_settled(SEMANTIC_CLEAR, delay=0)
     left = _not_waited_for(len(held.get(Reach.GONE, ())), len(held.get(Reach.REFUSED, ())))
-    await context.set_note(
-        f"Sift switched to the new models. It didn't wait for {left}."
-        if left
-        else "Every file was described with the new models, so Sift switched."
-    )
+    if left:
+        said = f"Sift switched to the new models. It didn't wait for {left}."
+    else:
+        said = SWITCHED if await service.described_count() else SWITCHED_WITH_NOTHING
+    await context.set_note(said)
 
 
 def _not_waited_for(gone: int, refused: int) -> str:
