@@ -80,7 +80,7 @@ async def test_the_checks_row_names_the_proxy_and_forgets_it_on_the_next_check()
 
     service = UpdateService(_NoSettings(), fetch)
     assert await service.check() == (
-        f"{UNREAD}: the proxy the computer running Sift is set to use didn't let the connection through. "
+        f"{UNREAD}: the proxy on the computer running Sift blocked the connection. "
         "Check the proxy settings on the computer running Sift."
     )
     assert await service.check() == f"{UNREAD}."

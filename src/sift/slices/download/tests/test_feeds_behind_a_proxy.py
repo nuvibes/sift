@@ -322,9 +322,7 @@ async def test_a_proxy_that_wants_a_sign_in_is_named_and_the_password_is_never_l
     _configure(monkeypatch, "environment", f"proxy.example:{proxy.port}")
     service = UpdateService(_NoSettings(), partial(_update_check))
     said = await service.check()
-    assert said.startswith(
-        f"{UNREAD}: the proxy the computer running Sift is set to use asks for a sign-in."
-    )
+    assert said.startswith(f"{UNREAD}: the proxy on the computer running Sift requires a sign-in.")
     monkeypatch.setattr(tools, "YTDLP_RELEASE_FEED", FEED)
     with pytest.raises(system_proxy.ProxyTrouble) as raised:
         await tools.fetch_latest_ytdlp()
