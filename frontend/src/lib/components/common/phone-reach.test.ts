@@ -164,6 +164,16 @@ describe('a link that is words', () => {
 		expect(phone).toMatch(/:where\(:has\(> \.word-link\)\) \{\s*isolation: isolate;/);
 	});
 
+	it('is not under the ring of a word that acts on the line below, nor is another such word', () => {
+		// Two on neighbouring lines stand 24px apart and each ring is 48px, so the lower one's lies
+		// over the upper one's words unless every word stands over every ring.
+		const phone = phoneRules(button);
+		const at = phone.indexOf(':where(.quiet, .link) > .label {');
+		expect(at).toBeGreaterThan(-1);
+		const rule = phone.slice(at, phone.indexOf('}', at));
+		expect(rule).toMatch(/position: relative;\s*z-index: 1;/);
+	});
+
 	it('has the room for its ring on the last line of the sharing list, which would cut it', () => {
 		expect(phoneRules(shareDialog)).toMatch(
 			/\.signin-off \{\s*padding-block-end: var\(--space-2\);/

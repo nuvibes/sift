@@ -228,6 +228,45 @@ test('a hold still raises the menu of a field, where pasting is', async ({ page 
 	expect(await refused(field, 'touch')).toBe(false);
 });
 
+test('a word that acts is pressed on its own line, with another on the line below', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 420, height: 900 });
+	await page.goto('/settings/tasks');
+	const drawn = page.locator('button.btn:has(> .label)').first();
+	await expect(drawn).toBeAttached();
+	const met = await drawn.evaluate((button) => {
+		// Two presses dressed as links by the button's own styles, each in a line of its own.
+		const block = document.createElement('div');
+		block.style.cssText = 'position: fixed; inset: 200px auto auto 40px; z-index: 9999;';
+		const words = ['upper', 'lower'].map((name) => {
+			const line = document.createElement('p');
+			line.style.cssText = 'margin: 0; line-height: 24px;';
+			const press = document.createElement('button');
+			press.className = button.className.replace(/\b(primary|secondary|ghost)\b/, 'link');
+			press.value = name;
+			const label = button.querySelector('.label')!.cloneNode() as HTMLElement;
+			label.textContent = 'Try again';
+			press.append(label);
+			line.append(press);
+			block.append(line);
+			return label;
+		});
+		document.body.append(block);
+		const boxes = words.map((label) => label.getBoundingClientRect());
+		const at = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('button')?.value;
+		return {
+			apart: boxes[1].top - boxes[0].top,
+			top: boxes.map((box) => at(box.x + box.width / 2, box.top + 2)),
+			middle: boxes.map((box) => at(box.x + box.width / 2, box.y + box.height / 2)),
+			foot: boxes.map((box) => at(box.x + box.width / 2, box.bottom - 2)),
+			below: at(boxes[1].x + boxes[1].width / 2, boxes[1].bottom + 10)
+		};
+	});
+	const own = ['upper', 'lower'];
+	expect(met).toEqual({ apart: 24, top: own, middle: own, foot: own, below: 'lower' });
+});
+
 test('Save stays over the keyboard while a PIN is typed', async ({ page }) => {
 	await page.goto('/more');
 	await page.getByRole('button', { name: 'Set a PIN to use Hidden' }).click();

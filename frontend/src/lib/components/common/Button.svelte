@@ -279,6 +279,13 @@
 			inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
 			inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
 		}
+
+		/* Two word tones on neighbouring lines overlap by their rings, so the words stand over every
+		   ring, whichever block either is in. */
+		:where(.quiet, .link) > .label {
+			position: relative;
+			z-index: 1;
+		}
 	}
 
 	/* Part of the sentence: no padding, no minimum, its size and face. */

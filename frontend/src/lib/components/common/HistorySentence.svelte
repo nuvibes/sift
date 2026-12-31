@@ -307,17 +307,12 @@
 	}
 
 	/* A finger's reach on a phone. The two under the line stand close together, so each takes the
-	   height itself; the fold's words in the line stand over the rings of the links beside it. */
+	   height itself. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.each summary,
 		.away {
 			margin-block: 0;
 			padding-block: calc((var(--touch-target) - 1lh) / 2);
-		}
-
-		.line :global(.link > .label) {
-			position: relative;
-			z-index: 1;
 		}
 	}
 
