@@ -275,6 +275,37 @@ async def test_a_file_hidden_by_one_and_taken_from_another_in_one_write(library:
         await _as_before(database, lib.admin, guest)
 
 
+async def test_showing_a_thing_of_many_files_reads_none_of_them(library: Library) -> None:
+    """Its files are decided after the press: a list of them made there is made for nothing."""
+    lib, database, root = library
+    [folder] = await database.fetch_all(
+        "SELECT folder_id AS id, COUNT(*) AS files FROM asset_locations WHERE root_id = ?"
+        " GROUP BY 1 ORDER BY 2 DESC LIMIT 1",
+        (root,),
+    )
+    steps = 0
+
+    def one() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    with pytest.raises(RuntimeError, match="measured"):
+        async with database.write() as connection:
+            await connection.execute(*hidden_row("folder", folder["id"], lib.admin))
+            # Counted as many, which its show is then decided after the press for.
+            await connection.execute(
+                "UPDATE viewer_entity_counts SET permitted = 5000 WHERE kind = 'folder'"
+                " AND user_id = ? AND object_id = ?",
+                (lib.admin, folder["id"]),
+            )
+            await connection.set_progress_handler(one, 1)
+            await connection.execute(*hidden_row("folder", folder["id"], lib.admin, hidden=False))
+            await connection.set_progress_handler(lambda: 0, 0)
+            raise RuntimeError("measured")
+    assert 0 < steps < 3 * folder["files"]
+
+
 async def test_files_owed_and_waiting_on_a_move_are_read_without_moving_the_total(
     library: Library,
 ) -> None:

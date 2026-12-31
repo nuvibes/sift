@@ -136,7 +136,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 54
+VERSION = 55
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -683,7 +683,16 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (51, 52, _alone(add_up_large_losses)),
         (1, 53, _alone(keep_the_total_whole)),
         (53, 54, _alone(pass_over_copies_nobody_has)),
+        (54, 55, _alone(list_no_file_for_a_show)),
     )
+
+
+async def list_no_file_for_a_show(connection: Connection) -> None:
+    """The version 55 step, safe to run again: the triggers rewritten so a thing shown again reads
+    none of its files for what only a hide does. Nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.shows_list_nothing")
 
 
 async def pass_over_copies_nobody_has(connection: Connection) -> None:

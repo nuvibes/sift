@@ -697,13 +697,17 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
         # Read twice and never staged: a staged row costs as much as the one it hides. A list holds
         # a file once however often it is named, so it is not made distinct first.
         files = reach(row).replace(f"SELECT DISTINCT {row}.user_id AS user_id,", "SELECT", 1)
-        # None of a hide its press pages, as a limit: a filter reads every file to keep none.
         paged = visibility_hiding.paged(row, kind, column)
-        files += f" LIMIT CASE WHEN {paged} THEN 0 ELSE -1 END"
+
+        # None of a hide its press pages, and none of a show, as a limit: a filter reads every
+        # file to keep none.
+        def only(holds: str) -> str:
+            return f"{files} LIMIT CASE WHEN {paged} THEN 0 ELSE -({holds}) END"
+
         here = f"CASE WHEN {paged} THEN 0 ELSE {when} END"
         return [
-            *visibility_owing.lost(f"= {row}.user_id", files, here, still_theirs=True),
-            _filled(_CONCEALED, ROW=row, FILES=files),
+            *visibility_owing.lost(f"= {row}.user_id", only(when), here, still_theirs=True),
+            _filled(_CONCEALED, ROW=row, FILES=only(f"{row}.hidden = 1")),
         ]
 
     def over(row: str, when: str) -> str:
