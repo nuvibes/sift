@@ -206,6 +206,9 @@
 			{ "verb": "Repair", "why": "putting a damaged library right, on the banner that says it is damaged" },
 			{ "verb": "Approve", "why": "answering a request another User made: Approve or Decline" },
 			{ "verb": "Decline", "why": "the same request's other answer, where Discard would read as throwing something away" },
+			{ "verb": "Use", "why": "putting what is selected into the record: Use selected details, Use everything from a stash-box" },
+			{ "verb": "Receive", "scope": "swap_screens", "why": "accepting the files a Swap offers: Receive selected files, Receive 3 files" },
+			{ "verb": "Preview", "why": "seeing a sample before the work: Preview a few seconds" },
 			{ "verb": "See", "why": "opening something to read: See what's new, See this week's recap" }
 		],
 		"replaces": [
@@ -686,9 +689,9 @@
 
 	"_capital_names_why": "Swap, Song and Tag keep their capital wherever they stand for the thing, as Site and Collection do. Counted per file like plainer_words.",
 	"capital_names": [
-		{ "pattern": "\\b(?:a|an|the|this|that|each|every|any|your|no|one|another|last|past|new|first|next|per) swaps?\\b|\\bswaps\\b", "case": true, "instead": "Swap, or Swaps (the act keeps its small letter: swap files, swap again)", "example": "No guest has asked for a swap." },
+		{ "pattern": "\\b(?:[Aa]n?|[Tt]he|[Tt]his|[Tt]hat|[Ee]ach|[Ee]very|[Aa]ny|[Yy]our|[Nn]o|[Oo]ne|[Aa]nother|[Ll]ast|[Pp]ast|[Nn]ew|[Ff]irst|[Nn]ext|per) swaps?\\b|\\bswaps\\b", "case": true, "instead": "Swap, or Swaps (the act keeps its small letter: swap files, swap again)", "example": "No guest has asked for a swap." },
 		{ "pattern": "(?<![\\w/{.-])songs?(?![\\w/-])", "case": true, "instead": "Song, or Songs", "example": "Files that share a song" },
-		{ "pattern": "\\b(?:a|the|this|that|these|each|every|any|no|one|another|new|same|of|its|their|your|with|by) tags?\\b|(?<![\\w/{.-])tags(?![\\w/-])", "case": true, "instead": "Tag, or Tags (the act keeps its small letter: tag files)", "example": "Add a tag to the file" }
+		{ "pattern": "\\b(?:[Aa]|[Tt]he|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ny|[Nn]o|[Oo]ne|[Aa]nother|[Nn]ew|same|of|its|their|[Yy]our|with|by) tags?\\b|(?<![\\w/{.-])tags(?![\\w/-])", "case": true, "instead": "Tag, or Tags (the act keeps its small letter: tag files)", "example": "Add a tag to the file" }
 	],
 
 	"_phrasing_why": "The shapes of a sentence that read as stiff rather than said by a person: a verb nobody says for the act, a stand-in for the plain word, a sentence with its subject left out, a rule said as a slogan, a sentence too long to take in in one go. Ratcheted per file like the lists above: a count may only fall. Each entry says what to write instead and carries a sentence of that shape as its example.",
