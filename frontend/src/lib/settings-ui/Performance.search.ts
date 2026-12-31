@@ -3,7 +3,7 @@
 import type { Searchable } from './search';
 import { sayDuration } from '$lib/shell/duration';
 import { sayWindow } from '$lib/shell/when';
-import { CALCULATING } from '$lib/jobs/calculating';
+import { ESTIMATING } from '$lib/jobs/estimating';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 
 /* The two hand-drawn blocks' addresses, so a search result and a link can ring them the way a
@@ -75,9 +75,9 @@ export const COPY = {
 				? `The last benchmark took ${sayDuration(seconds) ?? 'a moment'}. It never takes more than 10 minutes, and uses most of the computer running Sift.`
 				: 'The benchmark takes up to 10 minutes, and uses most of the computer running Sift.',
 		/* Whole minutes counted down from this device's last full run, or from the most a first one
-		   can take; the last one in Activity's words, and Activity's Calculating before a figure. */
+		   can take; the last one in Activity's words, and Activity's Estimating before a figure. */
 		left: (seconds?: number | null, most = false): string => {
-			if (seconds === null || seconds === undefined) return `Time left: ${CALCULATING}`;
+			if (seconds === null || seconds === undefined) return `Time left: ${ESTIMATING}`;
 			if (seconds < 60) return `${capitalized(sayWindow(seconds, seconds))} left.`;
 			const minutes = Math.ceil(seconds / 60);
 			const said = `${counted(minutes)} ${minutes === 1 ? 'minute' : 'minutes'} left.`;

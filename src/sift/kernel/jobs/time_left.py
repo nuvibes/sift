@@ -229,7 +229,7 @@ BATCH_GAP_SECONDS = 120.0
 #: Ticks further apart than this count as this much busy time: the process was not running.
 TICK_AT_MOST = 15.0
 #: What a row with work due says while no rate of its own has been measured yet.
-MEASURING = "Measuring."
+MEASURING = "Estimating."
 #: A rate is read over at most this share of the time it prices, within the minutes held: an hour
 #: of a day's work, not its newest ten minutes, whose swings would move the finish by hours.
 RATE_OVER_SHARE = 0.1

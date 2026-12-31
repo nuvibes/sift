@@ -212,7 +212,7 @@ async def test_an_import_read_from_a_share_is_held_to_the_bar(temp_db: Database)
     assert all((one["held"] or 0) >= replay.MARK_SHARE for one in MARKED[name].values())
     tight = {family: one["tight"] for family, one in replay.marked(record, said).items()}
     assert all((tight[family] or 0) >= floor for family, floor in TIGHT_FLOOR.items())
-    # Before a pass has measured a pace of its own it says "Measuring.", not the hours the read's
+    # Before a pass has measured a pace of its own it says "Estimating.", not the hours the read's
     # pace on the share would price its files at.
     ends = replay.ends(record)
     first = {
@@ -246,7 +246,7 @@ async def test_an_hour_of_a_share_paced_import_holds_its_words_and_its_files(
         "scan": 10,
         "generate": 7,
     }
-    # The first two minutes say "Measuring." until the read has a pace of its own, and a pass
+    # The first two minutes say "Estimating." until the read has a pace of its own, and a pass
     # until its cost a task has settled: two minutes more for Generate.
     assert {family: round(one["said"] or 0) for family, one in steady.items()} == {
         "scan": 97,
@@ -451,7 +451,7 @@ def _a_file_at_a_time() -> replay.Recording:
 
 async def test_a_pass_fed_a_file_at_a_time_keeps_its_time_between_them(temp_db: Database) -> None:
     """Its queue is empty between two files of an import: each time, the range was let go and two
-    minutes of Calculating began again, so it never said one."""
+    minutes of Estimating began again, so it never said one."""
     said = await replay.replay(_a_file_at_a_time(), temp_db, workers=12)
     shown = [one.quick is not None for one in said if one.family == "generate"]
     assert sum(a != b for a, b in pairwise(shown)) == 1, "a time once shown stays"

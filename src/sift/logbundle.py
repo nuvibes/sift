@@ -120,7 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         part.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
         # The reason alone: the error's own text names the path.
         parser.exit(
-            1, f"Couldn't write the log archive: {error.strerror or type(error).__name__}\n"
+            1, f"Sift couldn't save the log's .zip file: {error.strerror or type(error).__name__}\n"
         )
     return 0
 

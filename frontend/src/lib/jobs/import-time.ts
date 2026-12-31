@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* How long the import has left, as the rows on Tasks and Activity say it: read off `passes` and
  * `chores`, so the line over a wall never says another time than they do. */
-import { CALCULATING } from './calculating';
+import { ESTIMATING } from './estimating';
 import { chores, passes, sayLeft, type ChoreView, type JobsPage, type Pass } from './family';
 import { farEnd } from './standing';
 
@@ -20,8 +20,8 @@ function rowOf(one: Pass | ChoreView): Row {
 	const ends = one.when === '' ? null : farEnd(one.record.ends);
 	if (ends !== null) return { said: one.when, ends };
 	const pace = 'pace' in one ? one.pace : null;
-	if (one.when.startsWith(CALCULATING))
-		return { said: pace?.startsWith(CALCULATING) ? pace : one.when, ends };
+	if (one.when.startsWith(ESTIMATING))
+		return { said: pace?.startsWith(ESTIMATING) ? pace : one.when, ends };
 	return { said: `${one.title}: ${one.when || one.record.problem || one.now}`, ends };
 }
 

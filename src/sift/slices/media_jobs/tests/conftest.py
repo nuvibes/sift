@@ -23,7 +23,7 @@ from sift.testing.tools import stand_in_tool
 
 @pytest.fixture(autouse=True)
 def settled_at_once(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A pass's first figure is its range here: the two minutes a pass says Calculating while its
+    """A pass's first figure is its range here: the two minutes a pass says Estimating while its
     cost a task settles are the replay's to play, and the test of that rule's own."""
     from sift.slices.media_jobs import pooled
 

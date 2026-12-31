@@ -36,7 +36,7 @@ offers two sets.
 | **Recognizer** | ArcFace `w600k_r50`, from the InsightFace `buffalo_l` release |
 | **License** | **Non-commercial research only.** The InsightFace model zoo states: *"ALL models are available for non-commercial research purposes only."* InsightFace's code is MIT; its pretrained models aren't covered by that, and the restriction covers redistribution as well as commercial use. |
 | **Trained on** | The detector on WIDER FACE; the recognizer on WebFace600K, a subset of WebFace42M, which is faces gathered from the web. |
-| **Download** | The whole of each release archive, about 416 MB, for the two files in them (about 177 MB). |
+| **Download** | The whole .zip file of each release, about 416 MB, for the two files in them (about 177 MB). |
 | **Downloaded from** | The InsightFace v0.7 release on GitHub: `https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_s.zip` and `.../buffalo_l.zip` |
 
 This is why Sift doesn't ship them: putting them in a public installer would hand them on under

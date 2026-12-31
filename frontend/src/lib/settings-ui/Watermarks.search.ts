@@ -3,7 +3,7 @@
  * on the pane and the result a search finds cannot say two different things. */
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
-import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
+import { COUNTING_THE_LIBRARY } from '$lib/jobs/estimating';
 import type { WatermarkStatus } from '$lib/library/watermarks.svelte';
 
 /** The feature itself: the switch, where it stands, and when it runs. */

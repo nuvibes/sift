@@ -663,6 +663,8 @@
 
 	"_plainer_words_why": "The ordinary word for a thing in place of a coined one, and the endings that add nothing: a clause after a comma that says what the reader can already see, or reassures about something nobody asked. Counted per file while the copy is rewritten: a count may only fall.",
 	"plainer_words": [
+		{ "pattern": "\\barchives?\\b", "instead": ".zip file", "example": "An archive moves as one file" },
+		{ "pattern": "^Calculating\\b", "case": true, "instead": "Estimating", "example": "Calculating: counting the files in your library" },
 		{ "pattern": "\\b(?:un)?tick(?:s|ed|ing)?\\b", "instead": "select, or deselect", "example": "Sift ticks this for you" },
 		{ "pattern": "\\bown connection\\b", "instead": "your own IP address", "example": "Every Site uses your own connection." },
 		{ "pattern": "\\bface recognition\\b", "instead": "facial recognition", "example": "Turn on face recognition" },

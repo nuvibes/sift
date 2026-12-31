@@ -224,7 +224,7 @@ async def test_a_scan_counts_every_library_asked_for_and_names_only_what_the_vie
         ("New files", 3),
         ("Changed files", 1),
         ("Files back", 2),
-        ("Archives to look inside", 1),
+        (".zip files to open", 1),
         ("Files marked missing", 1),
     ]
     assert planned.names == ("one.mp4", "new.mp4")

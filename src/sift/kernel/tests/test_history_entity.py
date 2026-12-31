@@ -753,7 +753,7 @@ async def test_a_shelfs_sharing_is_an_admins_to_read(
         ("manual", Actor.SOMEBODY, "The Photo Set Pool shoot was created"),
         ("download", Actor.SIFT, "Sift created the Photo Set Pool shoot from a download"),
         ("folder", Actor.SIFT, "Sift created the Photo Set Pool shoot from a folder"),
-        ("archive", Actor.SIFT, "Sift created the Photo Set Pool shoot from an archive"),
+        ("archive", Actor.SIFT, "Sift created the Photo Set Pool shoot from a .zip file"),
     ],
 )
 async def test_how_a_photo_set_was_made_is_the_first_line(

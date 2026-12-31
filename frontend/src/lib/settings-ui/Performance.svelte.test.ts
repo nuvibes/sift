@@ -1065,7 +1065,7 @@ describe('testing this machine', () => {
 			const was = { ...MEASURED, measured, finished: measured };
 			await withTest({ ...was, running: true, job_id: 'job-9', seconds_left: null });
 			const left = panel()?.querySelector('[data-testid="benchmark-left"]')?.textContent?.trim();
-			expect(left).toBe('Time left: Calculating');
+			expect(left).toBe('Time left: Estimating');
 			const row = panel()?.querySelector('[id="performance.benchmark"]');
 			const cancel = [...(row?.querySelectorAll('button') ?? [])].find(
 				(one) => one.textContent?.trim() === COPY.measure.cancel

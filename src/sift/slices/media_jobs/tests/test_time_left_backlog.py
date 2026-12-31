@@ -14,7 +14,7 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.families import Family
 from sift.slices.importing.jobs import GENERATE, GENERATE_FILE, IDENTIFY, IDENTIFY_FILE
-from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT
+from sift.slices.media_jobs.activity_records import ESTIMATING_THE_COUNT
 from sift.slices.media_jobs.tests.backlog import Backlog, play
 from sift.slices.media_jobs.tests.replay import TICK
 
@@ -161,13 +161,13 @@ async def test_a_folder_run_still_weighing_itself_says_it_is_calculating(
         every=2,
     )
     assert run.said and all(
-        quick is None and unknown == CALCULATING_THE_COUNT
+        quick is None and unknown == ESTIMATING_THE_COUNT
         for _at, _left, quick, _slow, unknown in run.said
     )
 
 
 async def test_a_folder_run_states_a_range_once_its_kept_count_lands(temp_db: Database) -> None:
-    """Calculating for its first pages, then weighed whole by the count: a range, right."""
+    """Estimating for its first pages, then weighed whole by the count: a range, right."""
     (run,) = await play(
         [_identify(20_000, folders=True, weighing=True, kept_after=600)],
         temp_db,
@@ -175,7 +175,7 @@ async def test_a_folder_run_states_a_range_once_its_kept_count_lands(temp_db: Da
         before=ODD,
     )
     early = [one for one in run.said if one[0] < 600]
-    assert early and all(one[2] is None and one[4] == CALCULATING_THE_COUNT for one in early)
+    assert early and all(one[2] is None and one[4] == ESTIMATING_THE_COUNT for one in early)
     assert any(one[2] is not None for one in run.said), "not calculating for its whole life"
     assert _right(run) >= BAR
 
@@ -229,5 +229,5 @@ async def test_a_whole_run_says_calculating_until_the_library_is_counted(
 ) -> None:
     (run,) = await play([_identify(20_000, kept_after=600)], temp_db, minutes=20, before=ODD)
     early = [one for one in run.said if one[0] < 600]
-    assert early and all(one[2] is None and one[4] == CALCULATING_THE_COUNT for one in early)
+    assert early and all(one[2] is None and one[4] == ESTIMATING_THE_COUNT for one in early)
     assert _right(run) >= BAR

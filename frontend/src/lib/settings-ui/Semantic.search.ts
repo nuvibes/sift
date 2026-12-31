@@ -4,7 +4,7 @@
 import { STILL_CHECKING } from './still-checking';
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
-import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
+import { COUNTING_THE_LIBRARY } from '$lib/jobs/estimating';
 import { sayLeft } from '$lib/jobs/family';
 import { endSaid, type TaskRecord } from '$lib/jobs/standing';
 import type { SemanticStatus, SemanticSwitch } from '$lib/search/semantic.svelte';

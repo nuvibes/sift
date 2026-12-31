@@ -7,7 +7,7 @@ import type { components } from '$lib/api/schema';
 import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
 import { counted } from '$lib/entity/entity-counts';
 import { clockHour, NOT_ENOUGH_TO_SAY, sayAgo, sayWhen, sayWindow } from '$lib/shell/when';
-import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './calculating';
+import { ESTIMATING, ESTIMATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './estimating';
 import { COPY } from './JobsScreen.search';
 import { sayDuration } from './labels';
 import { leftOf } from './left';
@@ -73,8 +73,8 @@ const LATER: Record<Schemas['LaterFor'], (later: Later, now: number) => string> 
 /** Why nothing can say when the work ends. Empty where that is no answer anybody waits for. */
 const NO_END: Record<Schemas['NoEnd'], string> = {
 	counting: COUNTING_THE_LIBRARY,
-	first_files: CALCULATING_FIRST_FILES,
-	measuring: CALCULATING,
+	first_files: ESTIMATING_FIRST_FILES,
+	measuring: ESTIMATING,
 	stalled: 'Waiting for other tasks',
 	a_person: 'Waiting for the other person',
 	not_priced: ''
@@ -124,7 +124,7 @@ const STATES: Record<
 	idle: (record, _now, pass) => {
 		// What it has left is not known yet, so it is not said to have nothing.
 		if (record.ends?.unknown === 'counting')
-			return { word: CALCULATING, tone: 'plain', hint: COPY.stateHint.counting };
+			return { word: ESTIMATING, tone: 'plain', hint: COPY.stateHint.counting };
 		if (record.failed)
 			return { word: failedRuns(record.failed.runs), tone: 'warn', hint: COPY.stateHint.held };
 		const left = leftOf(record);
@@ -211,7 +211,7 @@ export function endSaid(ends: Ends | null | undefined, eco = false): string | nu
 	if (!ends) return null;
 	if (ends.unknown) return NO_END[ends.unknown];
 	const said = sayWindow(ends.quick, ends.slow, eco);
-	return said === NOT_ENOUGH_TO_SAY ? CALCULATING_FIRST_FILES : said;
+	return said === NOT_ENOUGH_TO_SAY ? ESTIMATING_FIRST_FILES : said;
 }
 
 /** The far end of a range, in seconds, or null with none: which of several ends last. */

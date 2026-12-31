@@ -29,7 +29,7 @@ from sift.slices.media_jobs.pass_row import FamilyOfWork
 #: What a row says in place of a time while it has stopped.
 STALLED = "Waiting for other work."
 #: What a row says while nothing of its work has finished to price it from.
-FIRST_FILES = "Calculating: waiting for the first files to finish"
+FIRST_FILES = "Estimating: waiting for the first files to finish"
 
 _STEADY = time_left.Steady()
 #: The same for the range of the files with a task now.
@@ -87,11 +87,11 @@ IDLE_FOR = 60.0
 POOL_HELD = [False]
 
 
-#: A pass says Calculating until this long after its first figure: its first minutes' tasks
+#: A pass says Estimating until this long after its first figure: its first minutes' tasks
 #: cost several times what the rest do, and a range priced from them was missed by hours.
 SETTLE_AFTER = 120.0
 #: Or this share of the time it has left, where that is less: a miss is as large as the run, and a
-#: run of eight minutes said Calculating for four of them.
+#: run of eight minutes said Estimating for four of them.
 SETTLE_SHARE = 1 / 8
 #: When each pass with work first had a figure (`time.monotonic`).
 FIRST_PRICED: dict[Family, float] = {}
@@ -749,7 +749,7 @@ def _shown(
     have no price yet (`_with_the_pictures`)."""
     if priced.seconds is None or (priced.at_least and bounds is None):
         # A pass running with a range shown keeps it, counted down: a poll whose figure dropped out
-        # (its rate between windows, another pass's run beginning) does not turn it to Calculating.
+        # (its rate between windows, another pass's run beginning) does not turn it to Estimating.
         if row.running > 0:
             _unsettled(answer, family, row, now, ledger)
             return
@@ -757,7 +757,7 @@ def _shown(
             update={
                 "quick_seconds": None,
                 "slow_seconds": None,
-                **_calculating(ledger, family),
+                **_estimating(ledger, family),
             }
         )
         return
@@ -959,7 +959,7 @@ async def _priced_each(
     recount: float | None = None,
     frames: Mapping[Key, float] | None = None,
 ) -> dict[str, FamilyOfWork]:
-    """Each row at its own pace measured across its runs, else "Measuring."; `alone` rows keep their
+    """Each row at its own pace measured across its runs, else "Estimating."; `alone` rows keep their
     own. The time of a row still `counting` is the least the files counted so far take. What each
     row was priced from goes in `figures`, for `say`. `recount` is given while the count is older than a run's end: a row then keeps what it showed."""
     figures = {} if figures is None else figures
@@ -1081,12 +1081,12 @@ def _unsettled(
         update |= {
             "quick_seconds": None,
             "slow_seconds": None,
-            **_calculating(ledger, measured or family),
+            **_estimating(ledger, measured or family),
         }
     answer[family.value] = row.model_copy(update=update)
 
 
-def _calculating(ledger: Ledger, family: Family) -> dict[str, object]:
+def _estimating(ledger: Ledger, family: Family) -> dict[str, object]:
     """What a row says while it has no range: that nothing of its work has finished yet, or that
     it is measuring. One answer for a row priced and a row whose count is being taken again, so
     the two never take turns on screen, and no clock: when a rate is quoted is the work's."""

@@ -3,7 +3,7 @@
 import { api, ApiError } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { isFinished } from '$lib/jobs/queue.svelte';
-import { CALCULATING } from '$lib/jobs/calculating';
+import { ESTIMATING } from '$lib/jobs/estimating';
 import { sayLeft } from '$lib/jobs/family';
 import { sayWindow } from '$lib/shell/when';
 import type { components } from '$lib/api/schema';
@@ -38,7 +38,7 @@ interface TidyRun {
 	fraction: number;
 	/** Under way, the count it has looked at; ended, what it deleted and kept, and why. */
 	note: string | null;
-	/** Under way, how long is left in Activity's words, or Calculating; ended, null. */
+	/** Under way, how long is left in Activity's words, or Estimating; ended, null. */
 	timeLeft: string | null;
 }
 
@@ -306,17 +306,17 @@ export class Tidy {
 	}
 
 	/** Time left from the pace this screen has watched, said only once it is a pace: at least
-	   `PACE_AFTER_MS` of it, over at least `PACE_FROM` of the work. Until then, Calculating. */
+	   `PACE_AFTER_MS` of it, over at least `PACE_FROM` of the work. Until then, Estimating. */
 	#timeLeft(jobId: string, state: string, fraction: number, at: number): string {
-		if (state !== 'running') return CALCULATING;
+		if (state !== 'running') return ESTIMATING;
 		const first = this.#firstSeen.get(jobId);
 		if (!first) {
 			this.#firstSeen.set(jobId, { at, fraction });
-			return CALCULATING;
+			return ESTIMATING;
 		}
 		const moved = fraction - first.fraction;
 		const took = at - first.at;
-		if (took < PACE_AFTER_MS || moved < PACE_FROM) return CALCULATING;
+		if (took < PACE_AFTER_MS || moved < PACE_FROM) return ESTIMATING;
 		const seconds = (((1 - fraction) / moved) * took) / 1000;
 		return sayLeft(sayWindow(seconds / RATIO, seconds * RATIO));
 	}

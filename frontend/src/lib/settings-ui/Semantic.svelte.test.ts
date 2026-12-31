@@ -100,7 +100,7 @@ const runs = vi.hoisted(() => {
 		done: 0,
 		left: 0,
 		fraction: null as number | null,
-		timeLeft: 'Calculating: waiting for the first files to finish',
+		timeLeft: 'Estimating: waiting for the first files to finish',
 		running: false,
 		stopped: false
 	};
@@ -242,7 +242,7 @@ beforeEach(() => {
 		done: 0,
 		left: 0,
 		fraction: null,
-		timeLeft: 'Calculating: waiting for the first files to finish',
+		timeLeft: 'Estimating: waiting for the first files to finish',
 		running: false,
 		stopped: false
 	});

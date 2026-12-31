@@ -103,7 +103,7 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
             raise ArchiveRefused("this .zip file needs a password, so Sift can't open it")
         if entry.file_size > MAX_MEMBER_BYTES:
             raise ArchiveRefused(
-                f"{entry.filename}, inside this archive, is too big for Sift to import"
+                f"{entry.filename}, inside this .zip file, is too big for Sift to import"
             )
         packed += entry.compress_size
         unpacked += entry.file_size

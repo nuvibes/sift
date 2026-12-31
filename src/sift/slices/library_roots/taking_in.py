@@ -500,7 +500,7 @@ def _unless_the_cache_is_full(error: Exception, what: str = "a file on a network
 
 
 #: What a full cache kept from being copied in, in the words of the wait.
-IN_AN_ARCHIVE = "a picture inside an archive"
+IN_AN_ARCHIVE = "a picture inside a .zip file"
 
 
 def _passes_will_read(ingested: Ingested) -> bool:
@@ -612,7 +612,7 @@ async def _in_a_format_left_out(
     return False
 
 
-#: The refusals of a picture inside an archive that say nothing about its bytes: the scratch file
+#: The refusals of a picture inside a .zip file that say nothing about its bytes: the scratch file
 #: could not be read, or the decoder did not answer. An empty member stays empty.
 _A_MOMENT = frozenset({Reason.UNREADABLE, Reason.TIMED_OUT})
 
@@ -860,7 +860,7 @@ async def _archive_members(
 
 
 def _member_rel_path(archive_rel_path: str, member: str) -> str:
-    """Where a picture inside an archive is recorded: the archive's path, then its name inside."""
+    """Where a picture inside a .zip file is recorded: the archive's path, then its name inside."""
     return f"{archive_rel_path}/{member}"
 
 

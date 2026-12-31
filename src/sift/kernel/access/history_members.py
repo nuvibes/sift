@@ -116,7 +116,7 @@ _ORIGINS: dict[str, tuple[Actor, str]] = {
     "manual": (Actor.SOMEBODY, ""),
     "download": (Actor.SIFT, " from a download"),
     "folder": (Actor.SIFT, " from a folder"),
-    "archive": (Actor.SIFT, " from an archive"),
+    "archive": (Actor.SIFT, " from a .zip file"),
     # A post read out of file names says names, not a download.
     "filename": (Actor.SIFT, " from the files' names"),
     # Reads old rows: proposing shoots is retired.

@@ -45,8 +45,8 @@ describe('what the plan will do, in words', () => {
 			rowNote({
 				...row,
 				state: 'refused',
-				reason: 'The picture is inside an archive, so the name stays the same.'
+				reason: "The picture is inside a .zip file, so Sift can't rename the picture."
 			})
-		).toBe('The picture is inside an archive, so the name stays the same.');
+		).toBe("The picture is inside a .zip file, so Sift can't rename the picture.");
 	});
 });

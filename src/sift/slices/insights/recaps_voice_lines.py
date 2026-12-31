@@ -408,7 +408,7 @@ LINES: Mapping[str, tuple[Phrasing, ...]] = {
         (
             "archive",
             "archive",
-            "Back from the archive",
+            "An old favorite",
             "You last viewed {file} more than {years} ago.",
         ),
         ("dusted", "dusted", "Found again", "You last viewed {file} {months} ago."),

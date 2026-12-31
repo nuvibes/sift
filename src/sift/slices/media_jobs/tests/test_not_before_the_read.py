@@ -30,7 +30,7 @@ from sift.slices.media_jobs.activity_families import (
     not_known_yet,
     pictured_in_the_read,
 )
-from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT
+from sift.slices.media_jobs.activity_records import ESTIMATING_THE_COUNT
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.share_pace import PACE_WINDOW_SECONDS, PACED_BY_SHARE, ShareWaits
@@ -102,13 +102,13 @@ def test_the_pictures_coming_from_the_read_are_generate_running() -> None:
 
 def test_where_the_read_cannot_say_neither_can_a_pass_after_it() -> None:
     measuring = _family("Scan", waiting=80, quick=120, slow=240).model_copy(
-        update={"quick_seconds": None, "slow_seconds": None, "time_unknown": "Measuring."}
+        update={"quick_seconds": None, "slow_seconds": None, "time_unknown": "Estimating."}
     )
     answer = {"scan": measuring, "generate": _family("Generate", waiting=230, quick=60, slow=100)}
 
     said = not_before_the_read(answer)["generate"]
 
-    assert (said.quick_seconds, said.slow_seconds, said.time_unknown) == (None, None, "Measuring.")
+    assert (said.quick_seconds, said.slow_seconds, said.time_unknown) == (None, None, "Estimating.")
 
 
 async def _nothing(_context: object) -> None:
@@ -174,7 +174,7 @@ async def test_while_a_folder_is_uncounted_nothing_from_the_scan_on_shows_a_time
     for family in ("scan", "generate", "fingerprint", "identify", "semantic"):
         row = families[family]
         assert (row.quick_seconds, row.slow_seconds) == (None, None), f"{family} shows a floor"
-        assert row.time_unknown == CALCULATING_THE_COUNT
+        assert row.time_unknown == ESTIMATING_THE_COUNT
 
 
 async def test_while_a_folder_read_before_is_listed_again_only_the_scan_row_waits_for_it() -> None:
@@ -189,7 +189,7 @@ async def test_while_a_folder_read_before_is_listed_again_only_the_scan_row_wait
         unread=FilesToRead(uncounted=2, read_before=2),
     )
 
-    assert families["scan"].time_unknown == CALCULATING_THE_COUNT
+    assert families["scan"].time_unknown == ESTIMATING_THE_COUNT
     for family in ("generate", "fingerprint", "identify", "semantic"):
         row = families[family]
         assert row.time_unknown is None, f"{family} waits for a listing it does not need"
@@ -205,12 +205,12 @@ async def test_one_folder_never_read_among_those_listed_again_holds_every_time()
     )
 
     for family in ("scan", "generate", "fingerprint", "identify", "semantic"):
-        assert families[family].time_unknown == CALCULATING_THE_COUNT
+        assert families[family].time_unknown == ESTIMATING_THE_COUNT
 
 
 def test_a_read_listing_a_folder_it_read_before_leaves_a_pass_its_own_range() -> None:
     measuring = _family("Scan", waiting=48, quick=None, slow=None).model_copy(
-        update={"time_unknown": "Measuring."}
+        update={"time_unknown": "Estimating."}
     )
     answer = {"scan": measuring, "generate": _family("Generate", waiting=230, quick=60, slow=100)}
 
@@ -218,7 +218,7 @@ def test_a_read_listing_a_folder_it_read_before_leaves_a_pass_its_own_range() ->
     reading = not_before_the_read(dict(answer))["generate"]
 
     assert (listing.quick_seconds, listing.time_unknown) == (60, None)
-    assert (reading.quick_seconds, reading.time_unknown) == (None, "Measuring.")
+    assert (reading.quick_seconds, reading.time_unknown) == (None, "Estimating.")
     # With files listed and not read yet a pass waits for the read, whatever folder is listed.
     assert _listing_again(FilesToRead(uncounted=1, read_before=1))
     assert not _listing_again(FilesToRead({"video": 4.0}, uncounted=1, read_before=1))
@@ -285,9 +285,9 @@ def test_while_a_folder_is_uncounted_no_row_says_a_time() -> None:
     answer = not_known_yet({"scan": read, "generate": blank}, counting=EVERY_ROW)
     assert (answer["scan"].quick_seconds, answer["scan"].time_unknown) == (
         None,
-        CALCULATING_THE_COUNT,
+        ESTIMATING_THE_COUNT,
     )
-    assert answer["generate"].time_unknown == CALCULATING_THE_COUNT
+    assert answer["generate"].time_unknown == ESTIMATING_THE_COUNT
     waiting = blank.model_copy(update={"reason": "Waiting for Generate."})
     kept = not_known_yet({"scan": read, "identify": waiting}, counting=EVERY_ROW)["identify"]
     assert (kept.reason, kept.time_unknown) == ("Waiting for Generate.", None)
@@ -296,7 +296,7 @@ def test_while_a_folder_is_uncounted_no_row_says_a_time() -> None:
 def test_a_pass_with_no_row_is_left_out_while_a_folder_is_uncounted() -> None:
     read = _family("Scan", waiting=20, quick=30, slow=60)
     answer = not_known_yet({"scan": read}, counting=EVERY_ROW)
-    assert list(answer) == ["scan"] and answer["scan"].time_unknown == CALCULATING_THE_COUNT
+    assert list(answer) == ["scan"] and answer["scan"].time_unknown == ESTIMATING_THE_COUNT
 
 
 class _Folders:

@@ -182,7 +182,7 @@ async def test_an_archives_pictures_wait_for_room_and_none_is_passed_over(
         monkeypatch.setattr("sift.kernel.archives.os.replace", _full)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
 
-    with pytest.raises(WaitingForSpace, match="a picture inside an archive"):
+    with pytest.raises(WaitingForSpace, match=r"a picture inside a \.zip file"):
         await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
 
     assert await _assets(temp_db) == 0

@@ -68,7 +68,7 @@ def test_a_share_chosen_in_turns_says_how_sure_and_why_not_wider() -> None:
 def test_archived_photos_never_read_alone_get_only_their_share() -> None:
     curve = StorageCurve(storage=SHARE, label="Photos", remote=True, archived_share=0.25)
     [said] = curve.archives_said()
-    assert "about 25% of the photos are inside archives" in said
+    assert "about 25% of the photos are inside .zip files" in said
 
 
 def test_wider_is_worse_where_its_seeks_were_slow_and_unknown_without_an_answer() -> None:

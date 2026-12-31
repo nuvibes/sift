@@ -29,7 +29,7 @@ const working = (quick: number, slow: number) =>
 	record({ state: 'working', running: 1, ends: range(quick, slow) });
 const scan = working(300, 900);
 const generate = working(900, 2100);
-const FIRST_FILES = 'Calculating: waiting for the first files to finish';
+const FIRST_FILES = 'Estimating: waiting for the first files to finish';
 
 describe('the time left of an import', () => {
 	it('is the time of the pass that ends last, whichever way round they are', () => {
@@ -64,7 +64,7 @@ describe('the time left of an import', () => {
 		[
 			'the pace is being measured',
 			record({ state: 'due', ends: noEnd('measuring') }),
-			'Calculating'
+			'Estimating'
 		],
 		['it waits for quiet hours', held('quiet_hours'), 'Generate: Waiting for quiet hours'],
 		['it is paused', held('paused'), 'Generate: Paused'],

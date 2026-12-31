@@ -275,7 +275,7 @@ class StorageCurve:
             return []
         said = [
             (
-                f"On {self.name}, about {self.archived_share:.0%} of the photos are inside archives. "
+                f"On {self.name}, about {self.archived_share:.0%} of the photos are inside .zip files. "
                 "Photos opened per second includes those photos."
             )
         ]
@@ -284,7 +284,7 @@ class StorageCurve:
             holds = at_wide >= at_half * NEAR_BEST
             said.append(
                 (
-                    f"Sift opened {at_wide:.1f} photos inside archives a second with {wide} "
+                    f"Sift opened {at_wide:.1f} photos inside .zip files a second with {wide} "
                     f"reads at the same time, and {at_half:.1f} with {half}. "
                 )
                 + (

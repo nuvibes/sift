@@ -201,7 +201,7 @@ def test_the_command_says_why_in_one_line_when_it_cannot(
 
     assert ended.value.code == 1
     said = capsys.readouterr().err
-    assert said.startswith("Couldn't write the log archive: ") and said.count("\n") == 1
+    assert said.startswith("Sift couldn't save the log's .zip file: ") and said.count("\n") == 1
 
 
 def test_a_command_missing_its_folder_is_refused_in_one_line(

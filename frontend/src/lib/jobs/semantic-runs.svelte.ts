@@ -3,7 +3,7 @@
 import { filesSaid } from '$lib/entity/entity-counts';
 import { ModelFetchWatch } from '$lib/jobs/model-fetch';
 import { passTime } from '$lib/jobs/family';
-import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
+import { ESTIMATING_FIRST_FILES } from '$lib/jobs/estimating';
 import { Queue } from '$lib/jobs/queue.svelte';
 import { settingChanges } from '$lib/library/changes.svelte';
 import {
@@ -67,9 +67,9 @@ class Describing {
 	#activity = new Queue();
 	#askedAt = 0;
 
-	/** How long is left as Activity's Time left says it for meaning: a range, or Calculating. */
+	/** How long is left as Activity's Time left says it for meaning: a range, or Estimating. */
 	get timeLeft(): string {
-		return passTime(this.#activity.page, 'semantic') ?? CALCULATING_FIRST_FILES;
+		return passTime(this.#activity.page, 'semantic') ?? ESTIMATING_FIRST_FILES;
 	}
 
 	/** How far through, as a fraction. Null when there is nothing to divide by: a fresh install

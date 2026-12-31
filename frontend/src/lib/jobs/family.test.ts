@@ -144,7 +144,7 @@ describe('how long one pass has left, for a screen that follows it', () => {
 		expect(passTime(pageOf(range(900, 2100), { stepping_back: true }), 'identify')).toBe(
 			'about 15 to 35 minutes, slower in eco mode'
 		);
-		expect(passTime(pageOf(noEnd('measuring')), 'identify')).toBe('Calculating');
+		expect(passTime(pageOf(noEnd('measuring')), 'identify')).toBe('Estimating');
 		expect(passTime(pageOf(noEnd('not_priced')), 'identify')).toBeNull();
 		expect(passTime(pageOf(range(1, 2)), 'scan')).toBeNull();
 		expect(passTime(null, 'identify')).toBeNull();

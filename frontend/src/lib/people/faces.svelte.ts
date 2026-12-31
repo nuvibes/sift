@@ -3,7 +3,7 @@
 import { accountTurn } from '$lib/shell/account-scoped';
 import { isFinished, Queue } from '$lib/jobs/queue.svelte';
 import { passTime } from '$lib/jobs/family';
-import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
+import { ESTIMATING_FIRST_FILES } from '$lib/jobs/estimating';
 import { asked, type PageAsk } from '$lib/grid/anchor';
 import { api, ApiError } from '$lib/api/client';
 import { hiddenMark } from '$lib/entity/art';
@@ -609,9 +609,9 @@ class Sweep {
 	#activity = new Queue();
 	#askedAt = 0;
 
-	/** How long is left as Activity's Time left says it for faces: a range, or Calculating. */
+	/** How long is left as Activity's Time left says it for faces: a range, or Estimating. */
 	get timeLeft(): string {
-		return passTime(this.#activity.page, 'identify') ?? CALCULATING_FIRST_FILES;
+		return passTime(this.#activity.page, 'identify') ?? ESTIMATING_FIRST_FILES;
 	}
 
 	/* Read Activity's rows again, at most every few seconds. */

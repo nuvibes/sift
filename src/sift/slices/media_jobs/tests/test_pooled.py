@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The read and each pass after it at its own measured pace, a pass taking its share of the read's
-workers once the read ends, "Measuring." before either, a floor while a walk counts or a kind is
+workers once the read ends, "Estimating." before either, a floor while a walk counts or a kind is
 unpriced, held steady, a stopped row said, each kept."""
 
 from __future__ import annotations
@@ -475,7 +475,7 @@ async def test_a_pass_still_measuring_says_so_with_no_clock(temp_db: Database) -
 
 async def test_a_running_pass_whose_figure_drops_out_keeps_its_range(temp_db: Database) -> None:
     """Identify showed "About 3 to 6 hours", then a poll priced nothing (its rate between windows):
-    the range stays, counted down, never Calculating; a pass running nothing has none to keep."""
+    the range stays, counted down, never Estimating; a pass running nothing has none to keep."""
     book = await _book(temp_db)
     now = time.monotonic()
     pooled._STEADY.show(Family.GENERATE, now, 12_000.0, 20_000.0)
@@ -502,11 +502,11 @@ async def test_a_count_older_than_a_runs_end_holds_the_shown_range_and_is_not_sc
     assert (held["generate"].quick_seconds, held["generate"].slow_seconds) == (96, 162)
     assert held["generate"].time_unknown is None
     assert not [one for one in logs if one["event"] == "ledger.said"]
-    # With no range shown yet: Calculating until the count lands.
+    # With no range shown yet: Estimating until the count lands.
     pooled._STEADY.forget(Family.GENERATE)
     fresh = await _priced_together(_answer(), WORK, KINDS, book, 4, False, recount=2.5)
-    # The words a priced row with no range says (`_calculating`), with no clock.
-    said = pooled._calculating(book, Family.GENERATE)
+    # The words a priced row with no range says (`_estimating`), with no clock.
+    said = pooled._estimating(book, Family.GENERATE)
     assert (fresh["generate"].time_unknown, fresh["generate"].no_end) == tuple(said.values())
     assert fresh["generate"].time_unknown == MEASURING
 
@@ -909,7 +909,7 @@ def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
 def test_a_short_pass_waits_an_eighth_of_what_it_has_left_to_say_its_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """200 files identified in eight minutes said Calculating for four, two of them this wait."""
+    """200 files identified in eight minutes said Estimating for four, two of them this wait."""
     monkeypatch.setattr(pooled, "SETTLE_AFTER", 120.0)
     rows = {Family.IDENTIFY: _row("Identify", ["face_scan"], 10, outstanding=2, running=2)}
     book: Any = SimpleNamespace(open_run=lambda _family: None)

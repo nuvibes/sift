@@ -329,7 +329,7 @@ describe('how long the scan has left', () => {
 			if (query.type === 'face_scan') return Promise.resolve({ jobs: [], total: 5 });
 			return Promise.resolve({ jobs: [], total: 0 });
 		});
-		expect(sweep.timeLeft).toBe('Calculating: waiting for the first files to finish');
+		expect(sweep.timeLeft).toBe('Estimating: waiting for the first files to finish');
 		vi.useFakeTimers();
 		try {
 			sweep.follow('run-1');

@@ -9,7 +9,7 @@ import {
 } from '@playwright/test';
 
 import { signIn, tipsSeen } from './admin';
-import { COUNTING_THE_LIBRARY } from '../src/lib/jobs/calculating';
+import { COUNTING_THE_LIBRARY } from '../src/lib/jobs/estimating';
 import { PORTS_IN_ORDER } from './launch';
 import { rewrite } from './routes';
 import { stillFor } from './settled';

@@ -10,7 +10,7 @@ const going = (waiting: number | null): Switch =>
 it('says it is still counting, with no share done, until the files left are known', () => {
 	expect(switchProgress(going(null))).toEqual({
 		fraction: null,
-		line: 'Calculating: counting the files in your library.'
+		line: 'Estimating: counting the files in your library.'
 	});
 	expect(switchProgress(going(90))).toEqual({ fraction: 0.25, line: '30 of 120 \u00b7 25%' });
 });

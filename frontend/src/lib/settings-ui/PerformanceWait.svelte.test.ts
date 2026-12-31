@@ -68,7 +68,7 @@ it('counts down every second, and each answer of the server sets it again', () =
 	expect(host.textContent).not.toContain(COPY.measure.quiet);
 });
 
-it('takes the same figure said again as a correction, and says Calculating without one', () => {
+it('takes the same figure said again as a correction, and says Estimating without one', () => {
 	props.read = 1;
 	draw();
 	vi.advanceTimersByTime(40_000);
@@ -79,7 +79,7 @@ it('takes the same figure said again as a correction, and says Calculating witho
 	expect(left()).toBe('2 minutes left.');
 	props.left = null;
 	flushSync();
-	expect(left()).toBe('Time left: Calculating');
+	expect(left()).toBe('Time left: Estimating');
 });
 
 it("cancels the run's job, and Skip says what it does", async () => {

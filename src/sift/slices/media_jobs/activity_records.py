@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 #: What the Scan row and every pass after it say in place of a time before the first count of
 #: what each has left lands, and while a folder is uncounted.
-CALCULATING_THE_COUNT = "Calculating: counting the files in your library"
+ESTIMATING_THE_COUNT = "Estimating: counting the files in your library"
 
 #: The types products are counted under: what the read's files are handed on to.
 _MADE = frozenset(PRODUCT_TYPES.values())
@@ -71,7 +71,7 @@ def counted_anew(
             ends = one.record.ends and counting
             left = {"left": Left(), "done": 0, "total": 0, "ends": ends, "would_take": None}
             record = one.record.model_copy(update=left)
-            words = {"time_unknown": CALCULATING_THE_COUNT, "record": record}
+            words = {"time_unknown": ESTIMATING_THE_COUNT, "record": record}
             found[key] = one.model_copy(update=time | none | words)
     return found
 

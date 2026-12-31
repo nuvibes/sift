@@ -7,7 +7,7 @@ import { counted, filesSaid } from '$lib/entity/entity-counts';
 import type { FaceSettings } from '$lib/people/faces.svelte';
 import { onRecord } from '$lib/shell/when';
 import { sayLeft } from '$lib/jobs/family';
-import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
+import { COUNTING_THE_LIBRARY } from '$lib/jobs/estimating';
 import { heldFaces } from '$lib/people/thin-fingerprints';
 
 /** The top of the pane: the switch and the status line. */

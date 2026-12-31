@@ -73,6 +73,7 @@ swap:
   '\banimation\b': 'GIF'
   '\banimations\b': 'GIFs'
   '\bany more(?=\s*(?:[.,;:!?]|$))': 'anymore'
+  '\barchives?\b': '.zip file'
   '\barrival\b': 'import'
   '\barrivals\b': 'imported files'
   '\barrive\b': 'are imported, as in "as files are imported"'

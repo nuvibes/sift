@@ -334,7 +334,7 @@ describe('a Cleanup task under way, and once it ends', () => {
 		expect(view.runs['gone-files']).toMatchObject({
 			fraction: 0.25,
 			note: 'Looked at 250 of 1,000 entries.',
-			timeLeft: 'Calculating'
+			timeLeft: 'Estimating'
 		});
 		expect(view.following).toBe(true);
 	});
@@ -350,12 +350,12 @@ describe('a Cleanup task under way, and once it ends', () => {
 		let now = start + 5 * SECOND;
 		await view.follow(() => now);
 		// A second of work is a guess, not a pace.
-		expect(view.runs['gone-files']?.timeLeft).toBe('Calculating');
+		expect(view.runs['gone-files']?.timeLeft).toBe('Estimating');
 		now = start + 40 * SECOND;
 		await view.follow(() => now);
 		// 0.2 of the work in 40 seconds leaves 0.7 of it: about 140 seconds, said as a range.
 		expect(view.runs['gone-files']?.timeLeft).toMatch(/left$/);
-		expect(view.runs['gone-files']?.timeLeft).not.toBe('Calculating');
+		expect(view.runs['gone-files']?.timeLeft).not.toBe('Estimating');
 	});
 
 	it('says what the last run deleted and kept once it ends, and stops asking', async () => {

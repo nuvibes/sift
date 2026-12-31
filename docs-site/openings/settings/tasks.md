@@ -4,7 +4,7 @@ Choose when each task runs, and see what Sift is working on. To open this page, 
 
 ## The tabs
 
-- **Tasks** shows every task with its status, progress, time left, last run and schedule. The **Task Queue** below it shows every individual run. Tasks show **Calculating** until Sift finishes counting the files in your folders.
+- **Tasks** shows every task with its status, progress, time left, last run and schedule. The **Task Queue** below it shows every individual run. Tasks show **Estimating** until Sift finishes counting the files in your folders.
 - <a id="activity.history"></a>**App History** shows everything you and Sift did in your library, with the most recent first. Click a name to open it.
 - <a id="activity.log"></a>**Logs** shows a detailed record of what Sift did. Start here if something goes wrong.
 

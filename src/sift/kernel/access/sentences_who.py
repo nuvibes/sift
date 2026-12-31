@@ -54,7 +54,7 @@ FROM_PASS: Mapping[str, str] = {
     "faces": "from a face",
     "stash": "from a stash-box answer",
     "produced": "while creating a copy",
-    "archive": "from an archive",
+    "archive": "from a .zip file",
     # Reads old rows: proposing shoots is retired.
     "shoot": "from a shoot",
     # A file that arrived from another install, and the People, Sites and Usernames it arrived

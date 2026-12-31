@@ -111,7 +111,7 @@ async def test_smart_search_alone_is_timed_by_the_tasks_that_describe_its_files(
     temp_db: Database, clock: replay.Clock
 ) -> None:
     """460 files described by themselves took 74 seconds and said 15 to 20 minutes, with
-    Calculating between: no task of its own type ever finishes to say what one costs."""
+    Estimating between: no task of its own type ever finishes to say what one costs."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=replay.FAMILIES)
     alone = ("meaning",)
@@ -127,7 +127,7 @@ async def test_a_count_a_moment_behind_the_queue_leaves_the_time_standing(
     temp_db: Database, clock: replay.Clock
 ) -> None:
     """The library's count is seconds older than the queue's: with more files counted than have a
-    task, the difference was priced as its own, had no price, and the row turned to Calculating
+    task, the difference was priced as its own, had no price, and the row turned to Estimating
     and back 23 times in 80 seconds."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=replay.FAMILIES)

@@ -3,7 +3,7 @@
  * read from the records the server sends (`standing`). Nothing here counts or judges. */
 
 import type { components } from '$lib/api/schema';
-import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './calculating';
+import { ESTIMATING, ESTIMATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './estimating';
 import { doneOf, partsTake, startsSaid, type JobsPage } from './family';
 import { COPY } from './JobsScreen.search';
 import type { Which } from './queue.svelte';
@@ -430,8 +430,8 @@ function countOf({ pass, key, record }: RowOfTask): Count | null {
 }
 
 const WAITS: ReadonlySet<string> = new Set([
-	CALCULATING,
-	CALCULATING_FIRST_FILES,
+	ESTIMATING,
+	ESTIMATING_FIRST_FILES,
 	COUNTING_THE_LIBRARY
 ]);
 
@@ -442,7 +442,7 @@ function leftSaid(lines: readonly RowOfTask[], now: number): string {
 	const said = ends
 		.sort((a, b) => (farEnd(b) ?? Infinity) - (farEnd(a) ?? Infinity))
 		.map((one) => endSaid(one) ?? '');
-	if (said.some((one) => WAITS.has(one))) return CALCULATING;
+	if (said.some((one) => WAITS.has(one))) return ESTIMATING;
 	const time = said.find((one) => /^[a-z]/.test(one));
 	if (time) return capital(time);
 	const later = lines.find(({ record }) => record.later)?.record.later;
@@ -494,7 +494,7 @@ function reasonsOf(
 		// The reading so far and what is still to read, while there is no whole to be done of.
 		key === 'scan' && end === COUNTING_THE_LIBRARY && record.done > 0 ? doneOf(key, record) : null,
 		// Why no time is said, where the cell says only that one is being worked out, or nothing.
-		/^[A-Z]/.test(end) && end !== CALCULATING ? end : null
+		/^[A-Z]/.test(end) && end !== ESTIMATING ? end : null
 	]
 		.filter((one): one is string => Boolean(one))
 		.map(sentence);

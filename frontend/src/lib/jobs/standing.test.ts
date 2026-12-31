@@ -90,9 +90,9 @@ describe('when a task ends', () => {
 		expect(endSaid(range(900, 2100))).toBe('about 15 to 35 minutes');
 		expect(endSaid(range(900, 2100), true)).toBe('about 15 to 35 minutes, slower in eco mode');
 		expect(endSaid(null)).toBeNull();
-		expect(endSaid(range(900, 300))).toBe('Calculating: waiting for the first files to finish');
-		expect(endSaid(noEnd('counting'))).toBe('Calculating: counting the files in your library');
-		expect(endSaid(noEnd('measuring'))).toBe('Calculating');
+		expect(endSaid(range(900, 300))).toBe('Estimating: waiting for the first files to finish');
+		expect(endSaid(noEnd('counting'))).toBe('Estimating: counting the files in your library');
+		expect(endSaid(noEnd('measuring'))).toBe('Estimating');
 		expect(endSaid(noEnd('stalled'))).toBe('Waiting for other tasks');
 		expect(endSaid(noEnd('a_person'))).toBe('Waiting for the other person');
 		expect(endSaid(noEnd('not_priced'))).toBe('');
@@ -124,8 +124,8 @@ describe('a pass as the line over a wall says it', () => {
 	it('keeps a long reason for no time apart from the word for it', () => {
 		const counting = generate(record({ state: 'working', ends: noEnd('counting') }));
 		expect([counting.when, counting.pace]).toEqual([
-			'Calculating',
-			'Calculating: counting the files in your library'
+			'Estimating',
+			'Estimating: counting the files in your library'
 		]);
 		const timed = generate(record({ state: 'working', ends: range(900, 2100) }));
 		expect([timed.when, timed.pace]).toEqual(['About 15 to 35 minutes', null]);

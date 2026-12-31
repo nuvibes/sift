@@ -38,7 +38,7 @@ from sift.kernel.jobs.task_state import (
     LastRun,
     NoEnd,
 )
-from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT, priced_rows, recorded
+from sift.slices.media_jobs.activity_records import ESTIMATING_THE_COUNT, priced_rows, recorded
 from sift.slices.media_jobs.activity_waits import LATER_WORDS as LATER_WORDS
 from sift.slices.media_jobs.activity_waits import NO_ROOM as NO_ROOM
 from sift.slices.media_jobs.activity_waits import NOTHING_WAITING as NOTHING_WAITING
@@ -80,10 +80,10 @@ _HOLD: dict[str, object] = {
     "no_end": None,
     "pace": None,
 }
-_CALCULATING: dict[str, object] = {
+_ESTIMATING: dict[str, object] = {
     "quick_seconds": None,
     "slow_seconds": None,
-    "time_unknown": CALCULATING_THE_COUNT,
+    "time_unknown": ESTIMATING_THE_COUNT,
     "no_end": NoEnd.COUNTING,
 }
 
@@ -273,7 +273,7 @@ async def _families(
 
 
 def _uncounted(answer: Mapping[str, FamilyOfWork]) -> dict[str, FamilyOfWork]:
-    return {key: one.model_copy(update=_CALCULATING) for key, one in answer.items()}
+    return {key: one.model_copy(update=_ESTIMATING) for key, one in answer.items()}
 
 
 def _ended_since(
@@ -530,7 +530,7 @@ def _why_no_time(row: FamilyOfWork, press: Presses, left: float) -> FamilyOfWork
         return row
     if press.weighing:
         # Pressed before its count was kept, and not weighed by its first page: no time yet.
-        return row.model_copy(update=_CALCULATING)
+        return row.model_copy(update=_ESTIMATING)
     if row.quick_seconds is None and left > 0:
         return row.model_copy(update={"time_unknown": FIRST_FILES, "no_end": NoEnd.FIRST_FILES})
     return row
@@ -932,7 +932,7 @@ def not_known_yet(
         row = answer.get(family.value)
         # A row with words of its own (waiting behind another pass, held) says them, no time.
         if row is not None and row.reason is None:
-            answer[family.value] = row.model_copy(update=_CALCULATING)
+            answer[family.value] = row.model_copy(update=_ESTIMATING)
     return answer
 
 

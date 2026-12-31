@@ -48,6 +48,6 @@ it('says what it said before when nothing is unread', () => {
 
 it('says it is counting, never that every file is scanned, before the first count', () => {
 	expect(watermarksStatusLine(status({ counted: false }), true, 'the CPU')).toBe(
-		`${READY} Calculating: counting the files in your library.`
+		`${READY} Estimating: counting the files in your library.`
 	);
 });

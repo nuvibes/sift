@@ -4,7 +4,7 @@ import { glanceOf, noEnd, pageOf, passOf, range, record } from '$lib/jobs/testin
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { api } from '$lib/api/client';
-import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
+import { ESTIMATING_FIRST_FILES } from '$lib/jobs/estimating';
 import { imports } from '$lib/library/imports.svelte';
 import ImportingLine from './ImportingLine.svelte';
 
@@ -114,7 +114,7 @@ describe('the importing line', () => {
 			importing: { files: 12, asset_id: null, name: null }
 		});
 		await settled();
-		expect(tip()).toBe(`Importing 12 files. ${CALCULATING_FIRST_FILES}.`);
+		expect(tip()).toBe(`Importing 12 files. ${ESTIMATING_FIRST_FILES}.`);
 	});
 
 	it('opens for the keyboard, on the link', () => {

@@ -123,7 +123,7 @@ vi.mock('$lib/people/faces.svelte', () => ({
 		left: 0,
 		failed: 0,
 		problem: null,
-		timeLeft: 'Calculating: waiting for the first files to finish',
+		timeLeft: 'Estimating: waiting for the first files to finish',
 		announceWith: () => {},
 		resume: async () => {},
 		follow: () => {}
@@ -256,7 +256,7 @@ it('says where recognition stands in one line, every number from the server', as
 
 it('says the figure once the library is counted, with no task and no setting changed', async () => {
 	await draw(true, { counted: false });
-	expect(line()).toContain('Calculating: counting the files in your library.');
+	expect(line()).toContain('Estimating: counting the files in your library.');
 
 	// A read that fails on the way is not the end of asking.
 	mocks.faceSettings.mockRejectedValueOnce(new Error('gone'));
@@ -1059,7 +1059,7 @@ it('marks a person facial fingerprints created with the file they came from', as
 
 it("says Activity's time left for faces: a range, or the row's own sentence", async () => {
 	const { COPY } = await import('./Faces.search');
-	expect(COPY.timeLeft('Calculating: 1:05')).toBe('Calculating: 1:05');
+	expect(COPY.timeLeft('Estimating: 1:05')).toBe('Estimating: 1:05');
 	expect(COPY.timeLeft('Waiting for other work.')).toBe('Waiting for other work');
 	expect(COPY.timeLeft('about 10 to 15 minutes')).toBe('About 10 to 15 minutes left');
 	expect(faces).not.toContain('estimating the time left');

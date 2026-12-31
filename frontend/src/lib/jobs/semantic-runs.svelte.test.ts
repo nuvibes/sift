@@ -256,14 +256,14 @@ describe('how long is left', () => {
 		families: { semantic: passOf('Smart Search', record({ state: 'working', ends })) }
 	});
 
-	it('says Calculating before Activity has a row to read', async () => {
+	it('says Estimating before Activity has a row to read', async () => {
 		activity.page = null;
 		semanticStatus.mockResolvedValue(
 			status({ described_files: 0, waiting_files: 100, running_jobs: 1 })
 		);
 		await attach();
 
-		expect(describing.timeLeft).toBe('Calculating: waiting for the first files to finish');
+		expect(describing.timeLeft).toBe('Estimating: waiting for the first files to finish');
 	});
 
 	it("says Activity's range for meaning, whatever the count did lately", async () => {

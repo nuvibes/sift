@@ -47,7 +47,7 @@ it('says what it said before when nothing is unread', () => {
 
 it('says it is counting, never a figure of nothing, before the first count', () => {
 	expect(semanticStatusLine(status({ counted: false }), true, 'the CPU')).toBe(
-		'Ready. Using the CPU. Calculating: counting the files in your library.'
+		'Ready. Using the CPU. Estimating: counting the files in your library.'
 	);
 });
 

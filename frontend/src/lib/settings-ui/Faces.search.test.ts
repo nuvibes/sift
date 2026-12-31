@@ -48,6 +48,6 @@ it('says what it said before when nothing is unread', () => {
 
 it('says it is counting before the first count, never a nought', () => {
 	expect(facesStatus(feature({ counted: false, never_scanned: 0 }), true, 'the CPU')).toBe(
-		'Ready. Using the CPU. Calculating: counting the files in your library.'
+		'Ready. Using the CPU. Estimating: counting the files in your library.'
 	);
 });

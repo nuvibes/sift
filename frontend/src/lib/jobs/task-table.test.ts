@@ -125,7 +125,7 @@ describe('the state of a row', () => {
 			'queued',
 			'3 files left'
 		],
-		['still counted', record({ ends: noEnd('counting') }), 'queued', 'Calculating']
+		['still counted', record({ ends: noEnd('counting') }), 'queued', 'Estimating']
 	] as const)('is one chip of a word or two: %s', (_name, standing, state, word) => {
 		expect(scan(standing as TaskRecord).chip).toEqual({ state, word });
 	});
@@ -236,7 +236,7 @@ describe('a stage whose tasks wait for the recognition models', () => {
 		const queued = stage(
 			record({ state: 'due', waiting: 1, parked: 5, left, ends: noEnd('first_files') })
 		);
-		expect(queued).toMatchObject({ chip: { word: 'Queued' }, left: 'Calculating', opens: false });
+		expect(queued).toMatchObject({ chip: { word: 'Queued' }, left: 'Estimating', opens: false });
 		const working = record({ state: 'working', running: 1, parked: 5, left, total: 6 });
 		expect(stage(working).chip?.word).toBe('In progress');
 	});
@@ -306,18 +306,18 @@ describe('the figures of a row', () => {
 		const counting = record({ state: 'working', done: 40, total: 60, ends: noEnd('counting') });
 		const read = scan({ ...counting, left: { queued: 20, coming: 0, on_request: 0 } });
 		expect(read.count).toEqual({ said: '40 files read', share: null });
-		expect(read.left).toBe('Calculating');
+		expect(read.left).toBe('Estimating');
 		expect(read.reasons).toEqual([
 			'40 files processed, 20 remaining.',
-			'Calculating: counting the files in your library.'
+			'Estimating: counting the files in your library.'
 		]);
 	});
 
 	it('hold a time or that one is worked out, and leave every other answer to the opened row', () => {
 		const working = (ends: TaskRecord['ends']) => scan(record({ state: 'working', ends }));
 		expect(working(range(7200, 18_000)).left).toMatch(/^About 2 to 5 hours$/);
-		expect(working(noEnd('measuring')).left).toBe('Calculating');
-		expect(working(noEnd('first_files')).left).toBe('Calculating');
+		expect(working(noEnd('measuring')).left).toBe('Estimating');
+		expect(working(noEnd('first_files')).left).toBe('Estimating');
 		expect(working(noEnd('stalled'))).toMatchObject({
 			...{ left: '', reasons: ['Waiting for other tasks.'] }
 		});

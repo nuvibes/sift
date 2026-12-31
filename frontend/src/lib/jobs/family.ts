@@ -1,6 +1,6 @@
 import type { components } from '$lib/api/schema';
 import { SLOWER_IN_ECO } from '$lib/shell/when';
-import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './calculating';
+import { ESTIMATING, ESTIMATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './estimating';
 import { endSaid, joined, stateOf, UP_TO_DATE, type TaskRecord, type Tone } from './standing';
 import { leftOf } from './left';
 import type { HistoryPiece } from '$lib/components/common/history';
@@ -130,7 +130,7 @@ export interface Pass {
 	now: string;
 	/** When all of its work ends, or nothing where nothing counts down. */
 	when: string;
-	/** What sets the pace, or the long Calculating sentence. */
+	/** What sets the pace, or the long Estimating sentence. */
 	pace: string | null;
 	record: TaskRecord;
 }
@@ -148,11 +148,11 @@ export function passes(page: JobsPage | null, now = 0): Pass[] {
 		if (!declared) return [];
 		const { record, label: title } = declared;
 		const time = endSaid(record.ends, eco) ?? '';
-		const long = time === CALCULATING_FIRST_FILES || time === COUNTING_THE_LIBRARY;
+		const long = time === ESTIMATING_FIRST_FILES || time === COUNTING_THE_LIBRARY;
 		return [
 			{
 				...{ id, title, record, now: stateOf(record, now, true).word },
-				when: long ? CALCULATING : standsAlone(time),
+				when: long ? ESTIMATING : standsAlone(time),
 				pace: record.state === 'off' ? null : (declared.pace ?? (long ? time : null))
 			}
 		];

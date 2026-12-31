@@ -11,7 +11,7 @@ from sift.kernel.jobs.ledger import Estimate
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs.activity_families import _families
-from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT
+from sift.slices.media_jobs.activity_records import ESTIMATING_THE_COUNT
 from sift.slices.media_jobs.job_types import PROBE
 from sift.slices.media_jobs.router import KindOfWork
 
@@ -119,7 +119,7 @@ async def test_a_walk_not_counted_yet_adds_nothing_and_says_so() -> None:
         "scan"
     ]
 
-    assert (row.done, row.total, row.time_unknown) == (4, 10, CALCULATING_THE_COUNT)
+    assert (row.done, row.total, row.time_unknown) == (4, 10, ESTIMATING_THE_COUNT)
 
 
 async def test_with_no_walk_the_row_is_unchanged() -> None:

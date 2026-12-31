@@ -53,7 +53,7 @@ async def test_each_family_says_its_own_time_and_calculating_while_the_walk_coun
     day = series.load("library-day.csv.gz")
     said = await series.play(day, temp_db)
     scored = series.scored(day, said, HOUR)
-    # Calculating while the walk counts, and Generate while two of its types have never finished.
+    # Estimating while the walk counts, and Generate while two of its types have never finished.
     assert {family: round(one["said"] or 0) for family, one in scored.items()} == {
         "scan": 56,
         "generate": 19,

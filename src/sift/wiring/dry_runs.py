@@ -154,7 +154,7 @@ class _DryRuns:
         if returned:
             lines.insert(3, tasks.PlanLine("Files back", returned))
         if archives:
-            lines.insert(-1, tasks.PlanLine("Archives to look inside", archives))
+            lines.insert(-1, tasks.PlanLine(".zip files to open", archives))
         # The files it would read, or where it reads none, the files it would mark missing.
         to_read = new + changed + archives
         names = tuple(reading[:NAMED]) if to_read else await self.files_named(viewer, going)
