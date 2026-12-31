@@ -5,6 +5,350 @@ release page and the Updates screen show it whole, or its first notes and a link
 it's long. Changes land under Unreleased and move into a version's section, dated, when that version
 is published.
 
+## 0.2.9 - 2026-12-31
+
+### ✨ Changes & Performance Improvements
+
+**Speed**
+
+- `dcf128493` **What you do in Sift no longer waits behind running tasks.** With twelve tasks
+  waiting to save, a change you made took 541 ms to save. It now takes 33 ms.
+- `13c55f4f5` **App History opens much faster when Hidden is locked.** With 1.1 million entries, the
+  first page took 10 seconds. It now takes 0.7 seconds.
+- `5ca2b7960` **App History opens much faster for guests.** With 60,000 files, the first page took
+  up to 358 ms. It now takes up to 13 ms.
+- `b4c9d23ab` `f10e7255c` **The History page of a Site, Tag, Song or Collection opens at least twice
+  as fast.** With 80,000 files, a Site's History took 314 ms and now takes 103 ms. A Tag's took 164
+  ms and now takes 77 ms.
+- `a194ad887` **Browse opens faster when you filter by many folders.** With 32 folders, the newest
+  files took 1.6 seconds to appear and now take 0.2 seconds. Filtering by more than about 64 folders
+  no longer shows an error.
+- `ea7a234c6` **Selecting several filters quickly no longer slows Browse down.** Sift stops the
+  previous search when you select another filter. Before, it finished every search first.
+- `d9b914f36` **Random opens faster for guests.** With 240,000 files, the first page took 74 ms and
+  now takes 5 ms. A guest's saved Random filters and old links show a new order once after this
+  update.
+- `0d21bcda1` **The first Smart Search after Sift starts is faster.** In the best case, a search
+  shortly after a start went from 890 ms to 145 ms.
+- `9a36d598b` **Sift processes files for Smart Search faster while other tasks are running.** On a
+  busy computer it went from 107 to 198 files a second.
+- `84af7f8e0` **Recaps opens faster.** With 471 recaps and Hidden locked, the list took 6.6 seconds.
+  It now takes 1.8 seconds.
+- `d45c2b4d1` **Updating the search index no longer holds up everything else.** Adding 600 files to
+  the index took 12.8 seconds and now takes 0.5 seconds. Other changes waited up to 1.3 seconds and
+  now wait up to 29 ms.
+- `9a7a2764b` **Open pages send far fewer requests while Sift imports files.** In two minutes of an
+  import, Browse sent 176 requests. It now sends 39.
+- `e3543e177` **`Settings > Folders` opens without waiting for your network folders.** Each network
+  folder could delay the list by up to 1.5 seconds.
+- `32c5da5a5` **The Faces and Smart Search settings no longer wait for the models to start.** On a
+  busy computer that could take up to a minute.
+
+**Large changes**
+
+- `8c8dc9c3c` **A guest sees a large share almost immediately, even while tasks are running.** 7,355
+  shared files reach the guest in under a second while eight tasks are saving.
+- `7513426b6` **Taking back a large share no longer keeps you waiting.** In a library of 200,000
+  files it takes 0.03 seconds. The guest can still see some of the files until the task in Activity
+  finishes.
+- `94c2a6061` **Sharing several things together is faster.** Sharing 500 files with a group of five
+  guests took 37 seconds. It now takes 3 seconds.
+- `b96fbfcd5` **You can keep using Sift while it removes a library folder.** While Sift removed a
+  folder of 35,000 files, other changes usually took 3 ms. The longest took 8.6 seconds.
+- `50dab8fe8` **Hiding a large folder no longer holds up everything else.** While Sift hid 56,000
+  files, other changes waited up to 1.1 seconds. They now wait up to 40 ms.
+- `252e88c12` **Unhiding a large folder no longer holds up everything else.** With 34,000 files,
+  other changes now wait up to 39 ms.
+- `b35e73588` **A second large move starts without waiting for the first.** Moving a folder of
+  15,800 files during another large move took 38 seconds to start. It now takes 0.7 seconds.
+- `7895ac9be` `a8dbdf09b` **Deleting a folder or Site during a large move no longer holds up
+  everything else.** Other changes waited up to 27 seconds for a folder and 29 seconds for a Site.
+  They now wait up to 0.3 seconds.
+- `45f010d90` **Merging People with a long History is much faster.** A merge with 2,000 History
+  entries took 65 seconds. It now takes 1.4 seconds.
+
+**Tasks and Activity**
+
+- `287ac6a81` **Tasks and Activity is now one table.** Each row shows a task's status, progress,
+  time left, last run and schedule. Every task also has the same name in the table, the Task Queue
+  and App History.
+- `30a72906c` **Tasks and Activity always agree about a task.** Its status, the files left and the
+  time left are now worked out once for every page.
+- `e8e700e34` **A task that only finishes some of its work now says Partly done.** A move that
+  leaves files where they were counts the files for each reason. A task with nothing to do no longer
+  adds a line to App History.
+- `2ac27f671` **A busy drive no longer holds up tasks for files on other drives.**
+- `9c22fad26` **Sift now gives more workers to the tasks that finish faster with them.** It measures
+  how long each kind of task takes, and adjusts while the tasks run.
+- `cb0bcc8c4` **Fast drives now read more files at the same time.** Sift uses the highest number of
+  simultaneous reads that doesn't slow the drive down.
+- `54a4a2746` **Every number in Concurrency is now Automatic or Manual.** Automatic uses the
+  benchmark's results. Numbers you set yourself stay Manual.
+- `650a59137` **Eco mode keeps to its limit.** Six background tools used more than 5 CPU cores
+  together in eco mode. They now use 1.2 cores.
+
+**Browsing**
+
+- `2ce9e0832` **New files appear on the page automatically while Sift imports them.** The files
+  you're looking at stay where they are, and your selection doesn't change.
+- `59c3b94bc` **Pages keep their layout while they load.** Placeholders have the same size and
+  position as the content that replaces them.
+- `52650ca4c` **Importing tiles are now off by default.** You can turn them on in
+  `Settings > Appearance > Importing tiles`.
+- `10cc4b997` **Right-clicking a file no longer selects it.** The menu acts on the file you
+  right-clicked, or on your selection if the file is part of it.
+- `b0cb484cc` **A file's History now shows the newest entry first.**
+- `e737d335f` **Changing the Smart Search models now processes every file Smart Search is on for.**
+  Before, it only processed the files that the previous models had already processed.
+
+**History and wording**
+
+- `317cee25b` **History now shows the current names of things.** If something was deleted, History
+  shows its last name. The entries for a rename or a merge keep the names from that time.
+- `several commits` **Pages, settings and messages are now in plainer sentences.** Names such as
+  Person, Tag and Song always start with a capital letter. When Sift doesn't know the time left yet,
+  it says Estimating instead of Calculating.
+
+**Faces and Smart Search**
+
+- `f3e2eeaa1` **Groups of faces that mostly aren't faces now come last.** The groups are still
+  listed, and every count stays the same.
+- `4f982d159` `c1dc9b10c` **Sift processes new files only once while the Smart Search models
+  change.** The files appear in Smart Search after the change. While the change is on hold, Sift
+  processes new files with your current models.
+
+### 🆕 Additions and New Features
+
+**Selecting files**
+
+- `b161e241c` **You can select every file that matches your filters, on every page.** You can then
+  tag, rate, favorite, pin, share, hide, move or delete those files, or add the files to People,
+  Sites, Collections, Photo Sets and Songs. Activity shows the task.
+- `ff9897435` **You can remove a Tag from every selected file in one step.** Add to shows the Tags
+  that all of your selected files already have, and selecting a Tag again removes it. This also
+  works for Collections, Photo Sets and Songs.
+
+**Tasks and Activity**
+
+- `42afe7743` **Tasks that run as files are imported now also process older files they missed.**
+  This starts by itself, including the first time you start Sift after this update. A run you cancel
+  stays canceled until you click Run now or change the task's settings.
+- `275f83e58` **You can run, pause, resume or cancel all of your tasks together.** Run all tells you
+  which tasks started, and why any others didn't.
+- `add67d557` **Activity shows when Sift is still updating what Users see.** This appears after you
+  share, hide or move at least 4,000 files.
+- `fe07a922a` **Browse shows how many files are being imported.** Point at the count to see the time
+  left.
+
+**Folders and moving files**
+
+- `several commits` **Sift now works with files whose full path is longer than Windows' limit of 260
+  characters.** You can scan, play, edit, delete, back up and swap these files without changing a
+  Windows setting.
+- `d9143d4e5` **You can choose where finished files move when you add a folder.** Sift saves the
+  rule before it scans the folder.
+- `14e3c2fea` **A Move finished files rule now removes the folders it empties.** A folder that still
+  contains any file stays. Undo creates the folders again and moves the files back.
+- `fa6d8ba53` **Sift warns you when a move would make files visible.** You see this before you move
+  files out of a hidden or restricted folder, and when you add a rule that does.
+- `4ac5437f3` **`Settings > Folders` shows which folders Sift can't change files in, and why.**
+- `b570cf3eb` **You can import a Stash library from a network share.** This also works with a drive
+  letter that's mapped to a network share.
+
+**Undo**
+
+- `0c939eb32` **You can undo adding a Person or Tag to files.** Undo only removes the files you
+  added at that time.
+- `91648cf92` **You can undo removing files from a Site.** Each file goes back to the username it
+  had.
+
+**Swaps**
+
+- `ffc2caadf` **Your default tunnel now covers every Swap.** Sift uses it when you start a Swap,
+  join one or approve a request. You can change it in `Settings > Swaps > Tunnels`.
+- `642cd581b` **You can see which files a Swap added before it lost the connection.**
+
+**Tunnels**
+
+- `988704c7a` **You can check which IP address a Site sees through a tunnel.** Click Check next to a
+  tunnel in `Settings > Sites and Tunnels`. The check contacts api.ipify.org, an outside service,
+  only through the tunnel.
+
+**Theater and the players**
+
+- `d6a66c2bf` **Pictures now play in Theater along with videos and GIFs.** Each picture shows for
+  two seconds, or for as long as the cell's timer is set to.
+- `5ace622e3` **Right-clicking an open file shows Sift's own menu.** It has the same options as the
+  file's menu in Browse.
+- `e6b02195f` **You can copy a frame by right-clicking the popout player.** The skip and volume keys
+  no longer bring up the popout player's controls.
+
+**Hidden and merging**
+
+- `428863a84` **When you unhide a folder, Sift shows how many files are still hidden.** These are
+  files that left the folder while it was hidden. A link opens Hidden.
+- `57d5e5e0e` **The page of a Person or Site shows when Sift is still merging files into it.** Only
+  admins see this.
+
+**Starting Sift**
+
+- `9d3ddee56` **The start screen shows how far Sift is with checking your library after an update.**
+  It also shows about how long is left.
+
+### 🪲 Fixes
+
+**Security**
+
+- `e9d1480a8` **Pages that only work on your home network can no longer be opened from outside it.**
+  A signed-in admin could open some of them with a changed address. Sift now refuses these requests.
+- `97586182e` **A media tool that starts slowly keeps its limited permissions.** On a busy computer,
+  a slow start could give the tool the same permissions as Sift until Sift restarted.
+- `5f5a09f94` **The speed test for tunnels no longer runs without a tunnel.** A request without a
+  tunnel used your own IP address. Sift now refuses it.
+- `86c3ca42d` **Sift's logs no longer include your Windows username when your user folder is in
+  another location.**
+- `6db06d5b2` **The proxy example in SECURITY.md now uses the port for outside connections.** If you
+  copied the old example, change the port in your proxy's settings.
+
+**Privacy**
+
+- `679a7d664` **Hidden and restricted files stay that way when their folder is removed.** The files
+  could become visible to you or your guests.
+- `d9b746e90` **A folder you remove and add again stays hidden or restricted.** New files in the
+  folder could be visible to guests you had restricted it from.
+- `a4bd9b92a` **Typing the name of a hidden Person or Song no longer reveals that it exists.** While
+  Hidden is locked, Sift treats the name as a new one.
+- `759ab78df` **The file counts in Smart Search and Watermarks settings leave out hidden files.**
+  They're included again while Hidden is unlocked.
+- `c59cbbb09` `79eea096f` **`Settings > Folders` no longer shows hidden folders while Hidden is
+  locked.** It showed the name and location of a hidden library folder. The page now tells you when
+  folders are missing from the list.
+- `d7d34cd2c` **App History no longer shows admins the names of a guest's own Collections.**
+- `f5ce453de` **A file disappears for a guest within a second when Sift adds a Tag you restricted.**
+  It could stay on the guest's screen for up to ten seconds.
+- `a757b746b` **A library folder that's a whole network share now shows the share's name.** Before,
+  it showed the address of the computer to everyone who could see the folder.
+
+**Moving and deleting**
+
+- `eefc45493` **Deleting a file with a long path now deletes it from your disk.** If the path was
+  longer than 260 characters, Sift removed the file from your library but left it on the disk.
+- `d75adac57` **Moving, renaming and deleting files no longer fails because Sift is using them.**
+  Sift stops its own tasks for those files first, then starts the tasks again.
+- `cbcefe537` **You can delete files from a folder that doesn't allow new files.**
+- `eb9bbc6eb` **Undo now works for files moved by a Move finished files rule.** The rule moved them
+  again shortly after. It now waits until a file changes or you click Move now.
+- `dd6a1e44e` **A Move finished files rule stops retrying a file it can't move.** Sift tries three
+  times, then once a day. The rule shows the reason.
+- `d4c5f4a85` **A drive that stops responding no longer blocks creating, renaming or moving a
+  folder.** Sift now shows an error instead of waiting forever.
+- `240bc715f` **Sharing many files adds one line to App History and sends the guest one message.**
+  Sharing more than 500 files also removed the guest's other unread messages.
+- `15246eef9` **Remove from Sift now lists everything a file loses.** If you add the file again, it
+  comes back without its Tags, People, ratings and sharing, among other things.
+- `22cf02340` **Hide, Compress and Run task work with more than 500 selected files.**
+
+**Tasks and scanning**
+
+- `cf417d200` **Cancel all no longer cancels scheduled tasks.** Backups and update checks stopped
+  running until Sift restarted.
+- `dee6cb40d` **Pausing now also stops tasks that are already running.** Resume continues them where
+  they stopped.
+- `991c389e7` **Tasks start as soon as quiet hours begin.** They could start up to two minutes late.
+- `2032d177a` **A scheduled task keeps its schedule if its last run was interrupted.**
+- `aad0910a7` **The time left no longer runs short while the Smart Search models change.** Sift now
+  measures the time for each frame it processes, not for each file. In a recorded run the time was
+  too short in 143 of 240 readings, and is now too short in 5.
+- `bf897353b` **A short task shows its time left sooner.** In a recorded run it appeared after 270
+  seconds. It now appears after 190 seconds.
+- `aad0910a7` **Fingerprints no longer shows a time left of several days.** It showed about 17 to 28
+  days for 30,000 pictures, because Sift counted 50 files as one.
+- `06774f462` **Tasks no longer fail because their file left your library.** Moving a folder of
+  10,000 files out of your library left about 19,000 failed tasks.
+- `42a427606` **Sift tries again when it can't open a file in time.** The file had no thumbnail
+  until a later scan.
+- `b60ae69a2` **One slow result no longer limits a fast drive in the benchmark.** Sift could end up
+  reading a fast SSD one file at a time.
+- `1531ad886` **Files that went missing before Sift read them no longer count as scanned.** Scan may
+  show a few files fewer after this update.
+- `1e3c9d080` **A .zip file you kept out of Photo Sets stays out when you add its folder again.**
+  Sift created the Photo Set again. You can still create it yourself from the .zip file.
+
+**Faces and Smart Search**
+
+- `8d871ed4e` **A slow start no longer turns off facial recognition and Smart Search.** On a busy
+  computer they stayed off until Sift restarted. Sift now tries again after a minute.
+- `9f4dea122` **Sift uses models you download or copy in on files that were already waiting.**
+- `d52f2eb85` **Changing the Smart Search models shows the same time left everywhere.** Smart Search
+  settings and Tasks could show two different times.
+- `7639a8054` **You can undo removing a Person from a file that no longer has a recognized face.**
+
+**Browse, filters and search**
+
+- `954aa4794` **The Rating filter lists each star once.** With five stars, every star was listed
+  twice with some of its files under each.
+- `953ecafc8` **Filter counts on a Person's page only include that Person's files.** They counted
+  your whole library. The same applies to Sites, Tags and every other page with files.
+- `77788b8f5` **Selecting two filters quickly now applies both.**
+- `aa9d5e49c` **Browse no longer goes blank after you pin a file.**
+- `646680429` **Choosing a cover for a Collection only shows that Collection's files.** It showed
+  every file in your library.
+- `a26c9376a` **Messages count the files that changed, not the files you selected.**
+- `f437a24d1` **Duplicates shows hidden files while Hidden is unlocked.**
+
+**History**
+
+- `a3ecfd241` **App History keeps the entries for files in a library folder you removed.** The
+  entries were missing until you cleaned up the library in Maintenance.
+- `4353b2966` **Renaming a folder is now called a rename in App History.** It was listed as a move.
+  Entries from before this update keep the old wording.
+
+**Theater and the players**
+
+- `907818c9e` **A video or picture continues when its drive reconnects.** You had to open the page
+  again.
+- `dc72b1dcc` **Insights no longer counts the same seconds twice when you leave a file.**
+
+**Guests**
+
+- `a894397dc` **A guest with no shared folders is no longer told to add one.** Only an admin can add
+  folders.
+- `13fb7b9fb` **Pointing at a folder shows guests how many of its files they can see.** Before, Sift
+  refused the request and added it to the security log.
+
+**Phones and small windows**
+
+- `130fa3456` **Moving the mouse over Rating in a small window no longer rates your files by
+  accident.**
+- `e3b9d1484` **The filter panel no longer covers your files on a small screen.**
+- `947cbb3a3` **Organize shows which cards need a larger screen.** On a phone, their Review button
+  opened a page that didn't work.
+
+**Settings and errors**
+
+- `d4c5f4a85` **Storage limits now use the same gigabyte as file sizes.** The limits for transmuxed
+  copies and free space were 7% larger than the number you set.
+- `a9d657e58` **People, sharing and password changes now tell you why Sift refused them.**
+- `d70d0607a` **Sift tells you when its database is damaged.** Some pages only said that something
+  went wrong.
+
+### 🗑️ Removals
+
+**Browsing**
+
+- `2ce9e0832` **The buttons for showing new and moved files are gone.** New files now appear
+  automatically.
+
+### Known limits
+
+- `9d3ddee56` **The first start after this update takes two to three minutes with about 300,000
+  files.** Sift checks the whole database before it updates it, as it did in 0.2.8. Later starts are
+  quick.
+- `b135b5121` **Sift can't move or rename a file to a path longer than 260 characters.** This works
+  if long paths are turned on in Windows.
+- `e2e1b0e8d` **Edit and Compress can't save a copy to a longer path on a network share or removable
+  drive.**
+
 ## 0.2.8 - 2026-12-29
 
 ### 🆕 Additions and New Features
