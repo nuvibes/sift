@@ -112,3 +112,43 @@ async def test_a_record_at_version_seventeen_is_labelled_once(record: Database) 
         await initialize_workbench(connection, 17)
     labels = await _labels(temp_db)
     assert len(set(labels.values())) == 3 and await _exact(temp_db)
+
+
+async def test_an_older_rename_recorded_as_a_move_is_called_a_rename(record: Database) -> None:
+    """The version 25 step: a person's new name for a folder in the same folder, and nothing else."""
+    temp_db = record
+    from sift.slices.workbench.schema import initialize_workbench
+
+    acts = [
+        (0, "user", "shore/dunes", "shore/sand", "renamed"),
+        (1, "user", "dunes", "sand", "renamed"),
+        (2, "user", "cliffs/dunes", "shore/dunes", "moved"),
+        (3, "user", "dunes", "shore/dunes", "moved"),
+        (4, "sift", "shore/dunes", "shore/sand", "moved"),
+    ]
+    for n, kind, now, before, _verb in acts:
+        await temp_db.execute(
+            "INSERT INTO workbench_decisions"
+            " (id, queue, title, detail, payload, decided_at, verb, actor_kind, actor_id)"
+            " VALUES (?, 'ledger', '', '', json_object('before', ?), ?, 'moved', ?, 'mover')",
+            (f"01HX{n:022d}", before, AT + n, kind),
+        )
+        await temp_db.execute(
+            "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id, name)"
+            " VALUES (?, 'folder', ?, ?)",
+            (f"01HX{n:022d}", f"folder{n}", now),
+        )
+    assert len(set((await _labels(temp_db)).values())) == 2
+
+    async with temp_db.write() as connection:
+        await initialize_workbench(connection, 24)
+        await initialize_workbench(connection, 24)
+
+    rows = await temp_db.fetch_all("SELECT id, verb FROM workbench_decisions")
+    assert {int(str(row["id"])[4:]): str(row["verb"]) for row in rows} == {
+        n: verb for n, _kind, _now, _before, verb in acts
+    }
+    # Each rename is a press of its own, apart from the moves it was folded with.
+    labels = await _labels(temp_db)
+    assert len({labels[0], labels[1], labels[2]}) == 3 and labels[2] == labels[3]
+    assert await _exact(temp_db)

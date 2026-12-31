@@ -15,7 +15,20 @@ from sift.kernel.migrations import column_exists
 from sift.kernel.sql_splice import splice
 
 COMPONENT = "workbench"
-VERSION = 24
+VERSION = 25
+
+# A new name in the same folder was recorded as a move before a rename had a word of its own: the
+# folder's path now and its path before share their parent.
+_RENAMES_SAID_AS_MOVES = """
+UPDATE workbench_decisions SET verb = 'renamed'
+ WHERE queue = 'ledger' AND verb = 'moved' AND actor_kind = 'user' AND json_valid(payload)
+   AND EXISTS (
+     SELECT 1 FROM workbench_decision_subjects s
+      WHERE s.decision_id = workbench_decisions.id AND s.kind = 'folder'
+        AND rtrim(s.name, replace(s.name, '/', ''))
+          = rtrim(json_extract(payload, '$.before'),
+                  replace(json_extract(payload, '$.before'), '/', '')))
+"""
 
 # `actor_kind` and `actor_id` outlive a deleted user; `object_name` is the name at the time.
 _CREATE_DECISIONS = splice(
@@ -99,6 +112,15 @@ _SUBJECT_INDEXES = (
 )
 
 
+async def _says_who_acted(connection: Connection) -> bool:
+    """Whether the record has the column an act's actor is read from (a test's own table may not)."""
+    return bool(
+        await connection.execute_fetchall(
+            "SELECT 1 FROM pragma_table_xinfo('workbench_decisions') WHERE name = 'actor_kind'", ()
+        )
+    )
+
+
 async def initialize_workbench(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         for statement in (
@@ -127,6 +149,8 @@ async def initialize_workbench(connection: Connection, on_disk: int) -> None:
         # per write (`history_press_totals.fill_owed`), and the closings' index with what the feed
         # narrows them on (24). One step: a key whose rule changed marks every act again.
         await keep_presses(connection)
+    if 0 < on_disk < 25 and await _says_who_acted(connection):
+        await connection.execute(_RENAMES_SAID_AS_MOVES)
 
 
 async def _add_client(connection: Connection) -> None:
