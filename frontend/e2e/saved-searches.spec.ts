@@ -94,7 +94,7 @@ test('a set of filters can be kept, applied, and deleted', async ({ page }) => {
 	await (await menuFor(page, 'Beach clips')).getByRole('menuitem', { name: 'Delete' }).click();
 	await expect(
 		page.getByText(
-			'No saved filters yet. To use the same filters again later, select some, then press Add to saved filters on the filters bar.'
+			'No saved filters yet. To use the same filters again later, select some, then click Add to saved filters on the filters bar.'
 		)
 	).toBeVisible();
 });

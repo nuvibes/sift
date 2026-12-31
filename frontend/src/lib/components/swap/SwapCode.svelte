@@ -52,7 +52,7 @@
 	{/if}
 	<p class="how">
 		Compare the code with the other person in your chat or on a call. If the codes are different,
-		someone else has the token, so press They don't match.
+		someone else has the token, so click They don't match.
 	</p>
 	{@render children?.()}
 	<div class="answers">

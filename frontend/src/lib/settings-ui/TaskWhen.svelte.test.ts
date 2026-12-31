@@ -50,7 +50,7 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		whens: [
 			{ value: 'work', label: 'As soon as there is work' },
 			{ value: 'quiet', label: 'During quiet hours' },
-			{ value: 'press', label: 'Only when you press Run now' }
+			{ value: 'press', label: 'Only when you click Run now' }
 		],
 		on: true,
 		cadence: 'During quiet hours',
@@ -296,7 +296,7 @@ it("draws the music task's When from the server's answer: press out of the box",
 	await draw(list(music('press')), { task: 'music' });
 
 	expect(host.querySelector('[data-task="music"]')?.textContent).toContain(
-		'Only when you press Run now'
+		'Only when you click Run now'
 	);
 });
 
@@ -307,7 +307,7 @@ it("draws the music task's When from the answer, never from a default of the row
 
 	const said = host.querySelector('[data-task="music"]')?.textContent ?? '';
 	expect(said).toContain('As soon as there is work');
-	expect(said).not.toContain('Only when you press Run now');
+	expect(said).not.toContain('Only when you click Run now');
 });
 
 it('says which switch is off and where to turn it on, and offers no press that would be refused', async () => {

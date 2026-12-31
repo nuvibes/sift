@@ -153,14 +153,14 @@ describe('what starts the files nothing is queued for', () => {
 
 	it('is the press for some and the import or quiet hours for the rest', () => {
 		expect(startsSaid(some, 'work', false)).toBe(
-			'4 start when you press Run now, 2 as files are imported.'
+			'4 start when you click Run now, 2 as files are imported.'
 		);
-		expect(startsSaid(some, 'press', false)).toBe('They start when you press Run now.');
+		expect(startsSaid(some, 'press', false)).toBe('They start when you click Run now.');
 		expect(startsSaid(some, undefined, false)).toBeNull();
 		expect(startsSaid(coming, 'work', false)).toBe('They start as files are imported.');
 		expect(startsSaid(coming, 'quiet', false)).toBe('They start during quiet hours.');
 		expect(startsSaid(record({ left: { on_request: 1 } }), 'work', false)).toBe(
-			'It starts when you press Run now.'
+			'It starts when you click Run now.'
 		);
 		expect(startsSaid(record(), 'work', false)).toBeNull();
 	});
@@ -174,8 +174,8 @@ describe('what starts the files nothing is queued for', () => {
 			);
 		expect([one(0), one(1), one(6349)]).toEqual([
 			null,
-			'1 more file starts when you press Run now.',
-			'6,349 more files start when you press Run now.'
+			'1 more file starts when you click Run now.',
+			'6,349 more files start when you click Run now.'
 		]);
 	});
 

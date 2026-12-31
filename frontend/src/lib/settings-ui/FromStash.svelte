@@ -45,7 +45,7 @@
 		blobs: "Stash's blobs folder",
 		blobsHelp: 'Choose the folder where Stash saves pictures, so Sift can import them too.',
 		blobsPickerTitle: "Choose Stash's blobs folder",
-		blobsPickerHelp: 'Open the folder where Stash keeps its pictures, then press Use this folder.',
+		blobsPickerHelp: 'Open the folder where Stash keeps its pictures, then click Use this folder.',
 		groups: (count: number) =>
 			count === 1
 				? '1 group, which becomes a Collection of its files'

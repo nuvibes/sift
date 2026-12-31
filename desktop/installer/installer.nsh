@@ -67,7 +67,7 @@ Var siftRemoveBox
   !define MUI_DIRECTORYPAGE_TEXT_DESTINATION "Folder"
   ; The progress page once it has finished, or stopped.
   !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "Sift is installed"
-  !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Press Next to finish."
+  !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Click Next to finish."
   !define MUI_INSTFILESPAGE_ABORTHEADER_TEXT "Sift wasn't installed"
   !define MUI_INSTFILESPAGE_ABORTHEADER_SUBTEXT "The installation didn't finish. Run the installer again."
   ; The finish page, the same for a first install and an update, so its words are true of both. Its
@@ -80,7 +80,7 @@ Var siftRemoveBox
   !define MUI_PAGE_HEADER_TEXT "Uninstalling Sift"
   !define MUI_PAGE_HEADER_SUBTEXT "This takes a moment."
   !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "Sift is uninstalled"
-  !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Press Next to finish."
+  !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Click Next to finish."
   !define MUI_FINISHPAGE_TITLE "Sift is uninstalled"
   !define MUI_FINISHPAGE_TEXT "Uninstalling Sift didn't change your photos and videos."
 !endif

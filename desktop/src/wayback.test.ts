@@ -201,7 +201,7 @@ describe('the library not where it was', () => {
 			'Download log',
 			'Quit'
 		]);
-		expect(dialogCalls[0]?.detail).toContain('connect it and press Start again');
+		expect(dialogCalls[0]?.detail).toContain('connect it and click Start again');
 		expect(dialogCalls[0]?.detail).toContain("Your old library doesn't change");
 		expect(appCalls.quit).toBe(1);
 	});

@@ -234,7 +234,7 @@ describe('Backup and restore', () => {
 					when: 'daily',
 					whens: [
 						{ value: 'daily', label: 'Every day' },
-						{ value: 'manual', label: 'Only when you press Run now' }
+						{ value: 'manual', label: 'Only when you click Run now' }
 					],
 					when_key: 'tasks.backup.when',
 					drawn_keys: ['backup.every_days'],

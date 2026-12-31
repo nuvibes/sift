@@ -226,12 +226,12 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 						drawn_keys: backupRow.drawn,
 						setting_keys: ['backup.every_days', 'backup.at'],
 						when_key: 'tasks.backup.when',
-						cadence: 'Only when you press Run now',
+						cadence: 'Only when you click Run now',
 						title: 'Back up the library',
 						when: backupRow.when,
 						whens: [
 							{ value: 'daily', label: 'Every day' },
-							{ value: 'manual', label: 'Only when you press Run now' }
+							{ value: 'manual', label: 'Only when you click Run now' }
 						],
 						off: null,
 						next_run: null,
@@ -510,7 +510,7 @@ it('answers a link to How often while the When leaves it out by ringing the When
 	try {
 		await expect(revealSetting('backup.every_days')).resolves.toBe(true);
 		expect(said).toHaveBeenCalledWith(
-			'\u201cHow often\u201d is hidden while \u201cBack up the library\u201d is set to \u201cOnly when you press Run now\u201d.'
+			'\u201cHow often\u201d is hidden while \u201cBack up the library\u201d is set to \u201cOnly when you click Run now\u201d.'
 		);
 		await vi.waitFor(() =>
 			expect(host.querySelector<HTMLElement>('[id="tasks.backup.when"]')?.dataset.siftFound).toBe(

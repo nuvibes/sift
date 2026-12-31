@@ -12,7 +12,7 @@ Choose when each task runs, and see what Sift is working on. To open this page, 
 
 - <a id="tasks.activity"></a>**Run all**, **Pause all**, **Resume all** and **Cancel all**: control every task at the same time. Each button shows how many it applies to. If some tasks can't start, **Run all** shows which ones and why. **Cancel all** shows you the list and asks you to confirm.
 - **A task's row**: point at the icon beside a task's name, or tap it, to see what the task does. Expand the row to see its parts, what it's waiting for and how its last run ended. Tasks that are **Blocked** or **Failed**, or that have failed files, expand automatically. Click **See each one and why** to see the failed files. You can use **Pause** and **Cancel** on any task in progress or in the queue. The three dots have **When to run**, **Parts to run**, **Run during quiet hours**, **Dry run** and **Settings**, depending on the task.
-- **When to run**: choose **As files are imported**, **On a schedule**, **During quiet hours** or **Only when you press Run now**, depending on the task.
+- **When to run**: choose **As files are imported**, **On a schedule**, **During quiet hours** or **Only when you click Run now**, depending on the task.
 - <a id="tasks.stages"></a>**Import tasks**: Scan, Generate, Fingerprint and Identify. Sift runs these on each file you import, in this order.
 - <a id="importing.scan-stage"></a>**Scan**: finds new, changed and deleted files in your library folders.
 - <a id="importing.generate-stage"></a>**Generate**: creates thumbnails, hover previews and scrubber strips. **Fingerprint** runs at the same time.

@@ -52,7 +52,7 @@ function task(id: string, over: Partial<TaskView> = {}): TaskView {
 		whens: [
 			{ value: 'work', label: 'As soon as there is work' },
 			{ value: 'quiet', label: 'During quiet hours' },
-			{ value: 'press', label: 'Only when you press Run now' }
+			{ value: 'press', label: 'Only when you click Run now' }
 		],
 		on: true,
 		cadence: 'As soon as there is work',

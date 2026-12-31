@@ -370,12 +370,12 @@ describe('the figures of a row', () => {
 		};
 		expect(row('identify', queuePage({ families })).reasons).toEqual([
 			'Identify faces takes about 10 to 20 minutes.',
-			'They start when you press Run now.',
+			'They start when you click Run now.',
 			'Describe files for Smart Search takes about 20 to 40 minutes.'
 		]);
 		const one = { ...families, semantic: passOf('x', record({ done: 5, total: 5 })) };
 		expect(row('identify', queuePage({ families: one })).reasons).toEqual([
-			'They start when you press Run now. A run takes about 10 to 20 minutes.'
+			'They start when you click Run now. A run takes about 10 to 20 minutes.'
 		]);
 	});
 

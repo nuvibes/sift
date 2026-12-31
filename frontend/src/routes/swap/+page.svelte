@@ -222,7 +222,7 @@
 		if (!session) return;
 		const sends = match && picksHere;
 		if (sends && offering.length === 0) {
-			problem = 'Choose what to send, then press They match.';
+			problem = 'Choose what to send, then click They match.';
 			return;
 		}
 		problem = null;
@@ -247,7 +247,7 @@
 	/* The guest cut off: dial now rather than at the next try. */
 	async function retry(): Promise<void> {
 		problem = null;
-		await wrote(retrySwap, "Sift couldn't try again. Press Try again now.");
+		await wrote(retrySwap, "Sift couldn't try again. Click Try again now.");
 	}
 
 	/* The other device as the screens name it: its name where there is one, its id grouped. */

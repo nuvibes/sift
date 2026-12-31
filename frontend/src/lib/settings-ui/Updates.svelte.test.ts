@@ -531,7 +531,7 @@ describe('the update switch', () => {
 		flushSync();
 	}
 
-	it('reads on from a When that starts on its own, and off from Only when you press Run now', async () => {
+	it('reads on from a When that starts on its own, and off from Only when you click Run now', async () => {
 		withWhen('work');
 		await settled();
 		const row = host.querySelector('[id="updates.check_for_new_versions"]');

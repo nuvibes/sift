@@ -17,11 +17,11 @@ function starting(pressed: number, others: number, when: string | undefined): st
 	const starts = when === undefined ? undefined : STARTS[when];
 	if (pressed + others === 0) return null;
 	const all = pressed + others === 1 ? 'It starts' : 'They start';
-	if (others === 0 || when === 'press') return `${all} when you press Run now.`;
+	if (others === 0 || when === 'press') return `${all} when you click Run now.`;
 	if (!starts) return null;
 	if (pressed === 0) return `${all} ${starts}.`;
 	const some = `${counted(pressed)} ${pressed === 1 ? 'starts' : 'start'}`;
-	return `${some} when you press Run now, ${counted(others)} ${starts}.`;
+	return `${some} when you click Run now, ${counted(others)} ${starts}.`;
 }
 
 const someRuns = (n: number) => (n === 1 ? 'the 1 run' : `the ${counted(n)} runs`);
@@ -176,7 +176,7 @@ export const COPY = {
 		`${parts} ${many ? 'take' : 'takes'} ${about}.`,
 	/* Beside work under way, the files it does not reach. */
 	startsMore: (n: number) =>
-		`${counted(n)} more ${n === 1 ? 'file starts' : 'files start'} when you press Run now.`,
+		`${counted(n)} more ${n === 1 ? 'file starts' : 'files start'} when you click Run now.`,
 	/* A scan while a folder is still being counted. */
 	reading: (read: number, left: number) =>
 		left > 0

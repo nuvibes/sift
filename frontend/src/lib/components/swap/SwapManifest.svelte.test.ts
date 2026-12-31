@@ -453,7 +453,7 @@ describe('the waiting steps', () => {
 		});
 		expect(words(at)).toContain("The other person's device: DESK-2F9A (ABCD-1234)");
 		expect(words(at)).toContain(
-			"Compare the code with the other person in your chat or on a call. If the codes are different, someone else has the token, so press They don't match."
+			"Compare the code with the other person in your chat or on a call. If the codes are different, someone else has the token, so click They don't match."
 		);
 	});
 });
