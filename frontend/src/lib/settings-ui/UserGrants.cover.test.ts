@@ -39,6 +39,12 @@ beforeEach(() => {
 		}
 		throw new Error(`unexpected read of ${path}`);
 	});
+	// The Share sheet's one read of who each thing is shared with.
+	vi.spyOn(api, 'post').mockImplementation(async (path: string, sent?: unknown) => {
+		if (path !== '/sharing/on') throw new Error(`unexpected write to ${path}`);
+		const asked = (sent as { body: { things: unknown[] } }).body.things;
+		return asked.map(() => ({ grants: [], groups: [] })) as never;
+	});
 	drawn = mount(UserGrants, { target: document.body, props: { user: 'u2' } }) as Record<
 		string,
 		unknown
@@ -71,7 +77,7 @@ it('opens the sharing of the one thing whose Edit sharing was pressed', async ()
 	expect(sheet.textContent).toContain('marram');
 	await vi.waitFor(() =>
 		expect(
-			vi.mocked(api.get).mock.calls.some((call) => JSON.stringify(call).includes('p1')),
+			vi.mocked(api.post).mock.calls.some((call) => JSON.stringify(call).includes('p1')),
 			'the sharing read is about another thing'
 		).toBe(true)
 	);
