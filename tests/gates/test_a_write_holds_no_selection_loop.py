@@ -147,7 +147,7 @@ BOUNDED: dict[str, str] = {
     "slices/faces/store_grouping.py::remember_grouping::rows": "one hand-made pile's faces",
     "slices/faces/store_models.py::remeasure_file::measured": "one file's faces",
     "slices/faces/store_piles.py::replace_piles::batch": "one batch of the paced replace",
-    "slices/faces/store_piles.py::weigh_piles::marks": (
+    "slices/faces/store_piles.py::weigh_piles::executemany marks": (
         "groups of ten or more whose mark changed since the last grouping: 30 of 22,834 held one"
     ),
     "slices/faces/store_references.py::add_references::faces": "64 faces a person",
