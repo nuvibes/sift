@@ -341,9 +341,10 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 ### Known limits
 
-- `9d3ddee56` **The first start after this update takes up to three minutes with a library of
-  318,000 files.** Sift checks the whole database before it updates it, as it did in 0.2.8. Later
-  starts are quick.
+- `9d3ddee56` **The first start after this update can take several minutes or longer with a large
+  library.** Sift checks the whole database before it updates it, and the start screen shows the
+  progress. In a test, the start took about 4 minutes with a 12.75 GB database, and takes longer
+  with a larger database or on a busier computer.
 - `b135b5121` **Sift can't move or rename a file to a path longer than 260 characters.** This works
   if long paths are turned on in Windows.
 - `e2e1b0e8d` **Edit and Compress can't save a copy to a longer path on a network share or removable
