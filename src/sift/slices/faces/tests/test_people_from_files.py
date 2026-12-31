@@ -747,7 +747,7 @@ async def test_the_run_matches_again_once_somebody_was_placed(
     await face_jobs.people_from_files(_Context(), service=service)  # type: ignore[arg-type]
 
     assert asked == [0], "one re-match for the run that placed somebody, none for the empty one"
-    assert notes == ["Added 1 person", "No faces matched these facial fingerprints"]
+    assert notes == ["Added 1 Person", "No faces matched these facial fingerprints"]
 
 
 def test_making_people_from_fingerprints_is_on_by_default() -> None:

@@ -340,7 +340,7 @@ async def test_a_filing_with_no_site_left_is_counted_and_has_no_group_to_open_to
         == "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, and wrote Neve Alder and the username harlowquin"
     )
     assert [(one.kind, one.words) for one in box.detail] == [
-        ("person", "1 person"),
+        ("person", "1 Person"),
         ("site", "1 Site"),
     ]
 
@@ -358,7 +358,7 @@ async def test_a_filing_with_no_handle_and_no_site_left_is_counted_and_opens_to_
     box = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "enriched")
 
     assert box.what.endswith("and wrote Neve Alder and 1 Site")
-    assert [(one.kind, one.words) for one in box.detail] == [("person", "1 person")]
+    assert [(one.kind, one.words) for one in box.detail] == [("person", "1 Person")]
 
 
 async def test_the_fields_the_rows_cannot_account_for_finish_the_box_s_sentence(
@@ -384,7 +384,7 @@ async def test_the_fields_the_rows_cannot_account_for_finish_the_box_s_sentence(
     # ONE GROUP and not three. The title and the details are counted in the sentence and have no
     # page to open to; only the person is a thing with an address. And no site: nothing filed this
     # file under one, and a group whose heading is not in the sentence is a group for nothing.
-    assert [(one.kind, one.words) for one in box.detail] == [("person", "1 person")]
+    assert [(one.kind, one.words) for one in box.detail] == [("person", "1 Person")]
 
 
 async def test_the_people_and_tags_are_counted_off_the_rows_and_never_twice(

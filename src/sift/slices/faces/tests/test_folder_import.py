@@ -330,7 +330,7 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
         tally.add(empty)
 
     assert tally.said() == (
-        "Kept 1 face from 1 person. 10 photos left out: 6 that can't be read, 2 "
+        "Kept 1 face from 1 Person. 10 photos left out: 6 that can't be read, 2 "
         "with no face, 1 too blurred, 1 almost the same as another. 6 folders with "
         "no usable photos: Folder 0, Folder 1, Folder 2, Folder 3, Folder 4 and 1 "
         "more. 1 folder with fewer than 5 usable photos: Ada Lumen. Sift "
@@ -349,7 +349,7 @@ def test_a_folder_is_to_check_for_too_few_photos_never_for_a_photo_left_out() ->
     ]
     tally.add(enough)
 
-    assert tally.said() == "Kept 5 faces from 1 person. 1 photo left out: 1 with no face."
+    assert tally.said() == "Kept 5 faces from 1 Person. 1 photo left out: 1 with no face."
 
 
 def test_the_report_counts_the_files_that_are_no_photo_and_a_folder_that_holds_no_photo() -> None:
@@ -371,7 +371,7 @@ def test_the_report_counts_the_files_that_are_no_photo_and_a_folder_that_holds_n
         (
             1,
             "1 folder with fewer than 5 usable photos: Ada Lumen.",
-            "Kept 2 faces from 1 person.",
+            "Kept 2 faces from 1 Person.",
         ),
         (
             2,

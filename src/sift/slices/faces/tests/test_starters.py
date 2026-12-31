@@ -441,7 +441,7 @@ async def test_a_run_of_starters_is_one_record_naming_who_got_them_and_from_whic
     (receipt,), total = await written.recent(limit=5, offset=0)
     assert total == 1
     assert receipt.queue == STARTERS_QUEUE
-    assert receipt.title == "Added 2 starter pictures from FansDB and StashDB for 1 person"
+    assert receipt.title == "Added 2 starter pictures from FansDB and StashDB for 1 Person"
     assert json.loads(receipt.payload) == {
         "references": {person: [first, second]},
         "boxes": ["FansDB", "StashDB"],

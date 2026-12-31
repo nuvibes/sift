@@ -210,5 +210,5 @@ async def test_the_closing_card_stays_without_the_person_a_reader_took_out(world
         return [one.label for one in out.cards[-1].figures]
 
     whole = labels(frozenset())
-    assert "Top person" in whole
-    assert labels(frozenset({HER})) == [one for one in whole if one != "Top person"]
+    assert "Top Person" in whole
+    assert labels(frozenset({HER})) == [one for one in whole if one != "Top Person"]

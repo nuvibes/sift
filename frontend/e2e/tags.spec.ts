@@ -127,14 +127,14 @@ test('a second tag with the same name in another case is refused', async ({ page
 	await expect(page).toHaveURL(/\/tags\/new$/);
 });
 
-test('the tag screen explains the gesture to somebody who has no tags yet', async ({ page }) => {
+test('the tag screen says how to add one to somebody who has no tags yet', async ({ page }) => {
 	// Served empty: other files create tags, so a real wall depends on the run's order.
 	await page.route('**/api/tags*', (route) =>
 		route.fulfill({ json: { items: [], total: 0, limit: 50, offset: 0 } })
 	);
 	await page.goto('/tags');
 
-	await expect(page.getByText(/drag files onto it/i)).toBeVisible();
+	await expect(page.getByText(/Select files in Browse, then add a Tag/)).toBeVisible();
 });
 
 test('the heart is on a tile and is saved, and the stars are not on a tile at all', async ({
