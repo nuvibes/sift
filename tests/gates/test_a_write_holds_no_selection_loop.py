@@ -137,6 +137,9 @@ BOUNDED: dict[str, str] = {
     "slices/faces/service_fingerprints.py::undo_fingerprints::aliases": (
         "the names one entry added; an undo receipt"
     ),
+    "slices/faces/store_piles.py::weigh_piles::executemany marks[start:start + MARKS_PER_WRITE]": (
+        "500 groups a write"
+    ),
     "slices/faces/store_found.py::replace_pass::zip(appearances, crops, strict=True)": (
         "one file's appearances"
     ),
@@ -147,9 +150,6 @@ BOUNDED: dict[str, str] = {
     "slices/faces/store_grouping.py::remember_grouping::rows": "one hand-made pile's faces",
     "slices/faces/store_models.py::remeasure_file::measured": "one file's faces",
     "slices/faces/store_piles.py::replace_piles::batch": "one batch of the paced replace",
-    "slices/faces/store_piles.py::weigh_piles::executemany marks": (
-        "groups of ten or more whose mark changed since the last grouping: 30 of 22,834 held one"
-    ),
     "slices/faces/store_references.py::add_references::faces": "64 faces a person",
     "slices/faces/store_references.py::add_recognized_references::faces": (
         "stops at the room a person has"

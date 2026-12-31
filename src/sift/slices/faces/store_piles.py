@@ -37,6 +37,9 @@ from sift.slices.faces.store_records import (
 #: of who may see a group, so this bounds how long the writer is held.
 FACES_PER_WRITE = 400
 
+#: Groups marked in one write: a weighing of every group may move any number of them.
+MARKS_PER_WRITE = 500
+
 
 def _batches(groups: Sequence[tuple[Any, Sequence[str]]]) -> list[list[tuple[int, int, int]]]:
     """The groups' faces in order, cut into writes of at most `FACES_PER_WRITE` faces each: each
@@ -140,12 +143,12 @@ class PilesStore(PicturesStore):
 
         asked = {"every": int(touched is None), "piles": json.dumps(list(touched or ()))}
         rows = await self._db.sweep_all(WEIGHED, asked, what="groups mostly not faces")
-        if rows:
+        marks = [(int(row["weak"]), str(row["id"])) for row in rows]
+        for start in range(0, len(marks), MARKS_PER_WRITE):
             async with self._db.write() as connection:
-                marks = [(int(row["weak"]), str(row["id"])) for row in rows]
-                await connection.executemany(MARK, marks)
+                await connection.executemany(MARK, marks[start : start + MARKS_PER_WRITE])
                 announce(EVERY_ADMIN, About.LIBRARY)
-        return len(rows)
+        return len(marks)
 
     async def replace_piles(
         self,
