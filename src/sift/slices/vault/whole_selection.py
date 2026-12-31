@@ -6,6 +6,7 @@ say which way the files went."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from typing import Final
 
@@ -21,7 +22,10 @@ def register_actions(actions: Actions, *, access: Repository) -> None:
     async def hide(press: Press) -> Sequence[str]:
         # Each page is decided against this person's Hidden as it is now, as a press on a few is.
         _, changed = await access.set_asset_vault_many(
-            press.viewer, list(press.files), vault=press.asked["vault"]
+            press.viewer,
+            list(press.files),
+            vault=press.asked["vault"],
+            at=press.carried.setdefault("at", int(time.time())),
         )
         return changed
 

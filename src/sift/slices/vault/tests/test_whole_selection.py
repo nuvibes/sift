@@ -5,11 +5,15 @@ sight once the task has reached it."""
 from __future__ import annotations
 
 import asyncio
+import time
+from itertools import count
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel import ledger
 from sift.kernel.db import Database
 from sift.kernel.selections import store
 from sift.slices.vault.tests.conftest import (
@@ -92,6 +96,28 @@ def test_everything_is_hidden_by_one_task_whose_words_say_no_way(
         " FROM workbench_decisions WHERE verb = 'hidden'",
     )
     assert (held["acts"], held["presses"]) == (len(everything), 1)
+
+
+def test_a_hide_is_one_press_however_long_its_pages_take(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The record's clock an hour on at every act, as a task paused between its pages finds it."""
+    sign_in_with_pin(client, "admin")
+    assert unlock(client) == 200
+    files = len(grid_ids(client))
+    began, reads = int(time.time()), count(1)
+    monkeypatch.setattr(ledger, "time", SimpleNamespace(time=lambda: began + 3600 * next(reads)))
+    selected = _select(client)
+
+    answer = _press(client, selected, True)
+    assert _done(client, selected["id"], answer.json()["job_id"])["state"] == "done"
+
+    [held] = _read(
+        client,
+        "SELECT COUNT(*) AS acts, COUNT(DISTINCT press_id) AS presses,"
+        " COUNT(DISTINCT decided_at) AS moments FROM workbench_decisions WHERE verb = 'hidden'",
+    )
+    assert (held["acts"], held["presses"], held["moments"]) == (files, 1, 1)
 
 
 def test_a_file_unticked_stays_on_the_wall(client: TestClient, library: Library) -> None:

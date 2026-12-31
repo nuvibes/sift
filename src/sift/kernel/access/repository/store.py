@@ -95,6 +95,8 @@ class Recording:
     verb: str
     subjects: tuple[Named, ...]
     object: Named | None = None
+    #: The moment of the press it is an act of, where that press writes over several pages.
+    at: int | None = None
 
 
 #: The record of a group write, built from the guests it reached; None records nothing.
@@ -160,10 +162,11 @@ class Repository(
         return True
 
     async def set_asset_vault_many(
-        self, viewer: Viewer, asset_ids: Sequence[str], *, vault: bool
+        self, viewer: Viewer, asset_ids: Sequence[str], *, vault: bool, at: int | None = None
     ) -> tuple[Actionable, list[str]]:
         """Put a selection in the vault or take it back out. Answers what it was allowed to touch,
-        and the files it changed: one already so is neither written nor recorded.
+        and the files it changed: one already so is neither written nor recorded. `at` is the
+        moment of a press this is one page of, so History tells the press as one.
 
         The list form of the write above, resolving the selection itself through `actionable_of`
         (the resolution IS the permission), so it allows exactly what the single write would. The
@@ -194,6 +197,7 @@ class Repository(
                         user_id=viewer.id,
                         verb="hidden" if vault else "revealed",
                         subjects=(Named("asset", one),),
+                        at=at,
                     )
                     for one in changed
                 ]
@@ -634,4 +638,5 @@ async def _record(connection: Connection, events: Sequence[Recording]) -> None:
                     name=one.object.name,
                 )
             ),
+            at=one.at,
         )
