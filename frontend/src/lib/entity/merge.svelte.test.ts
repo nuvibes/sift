@@ -140,3 +140,12 @@ it('says a merge handed to a task once, with where to follow it, and nothing of 
 	expect(begunWords(weighed({ job_id: null }), true)).toBeNull();
 	expect(begunWords(weighed())).toBeNull();
 });
+
+it('says on the page of the one kept that files still move to it, or what they wait for', async () => {
+	const { stillMerging } = await import('$lib/entity/merge.svelte');
+
+	expect(stillMerging('Jane Doe')).toBe('Sift is still merging files into Jane Doe');
+	expect(stillMerging('Jane Doe', true)).toBe(
+		'Merging into Jane Doe starts once Sift has checked the database'
+	);
+});

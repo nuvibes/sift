@@ -499,6 +499,10 @@ class PeopleBase:
         """Whether a delete was begun and is left to its task."""
         return any(each.id == one for each in await merging.deleting(self._db, kind))
 
+    async def merging_into(self, viewer: Viewer, kind: str, one: str) -> bool:
+        """Whether files of something merged into this one still move. A guest is told of none."""
+        return viewer.is_admin and bool(await merging.into(self._db, kind, one))
+
     async def _ensure_alias_on(
         self, connection: Connection, person_id: str, alias: str
     ) -> Alias | None:

@@ -22041,6 +22041,11 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /**
+             * Merging
+             * @default false
+             */
+            merging: boolean;
             /** Name */
             name: string;
             /**
@@ -26216,6 +26221,11 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /**
+             * Merging
+             * @default false
+             */
+            merging: boolean;
             /** Name */
             name: string;
             /** Notes */

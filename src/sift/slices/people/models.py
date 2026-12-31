@@ -64,6 +64,8 @@ class PersonView(Wire):
     rating: int | None = None
     #: Filled only on the person's own page.
     o_count: int = 0
+    #: Files of somebody merged in still move here, so the count climbs: an admin's own page alone.
+    merging: bool = False
     pinned: bool = False
     #: Per-tab counts on wall listings; an absent key is a cell not drawn.
     counts: dict[str, int] = Field(default_factory=dict)
@@ -191,6 +193,8 @@ class SiteView(Wire):
     site_url: str | None = None
     #: Filled only on the Site's own page.
     o_count: int = 0
+    #: As a person's.
+    merging: bool = False
     notes: AdminNote = None
     cover_asset_id: str | None = None
     #: Uploaded, never beside `cover_asset_id`; in the address so a new upload is refetched.

@@ -21436,6 +21436,11 @@
             "title": "Locked",
             "type": "boolean"
           },
+          "merging": {
+            "default": false,
+            "title": "Merging",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -21563,6 +21568,7 @@
           "favorite",
           "rating",
           "o_count",
+          "merging",
           "pinned",
           "counts",
           "pmv_creator",
@@ -31364,6 +31370,11 @@
             "title": "Locked",
             "type": "boolean"
           },
+          "merging": {
+            "default": false,
+            "title": "Merging",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -31468,6 +31479,7 @@
           "size_bytes",
           "site_url",
           "o_count",
+          "merging",
           "notes",
           "cover_asset_id",
           "cover_upload_id",

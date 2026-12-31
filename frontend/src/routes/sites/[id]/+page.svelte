@@ -9,6 +9,8 @@
 		sizeOf,
 		withSize
 	} from '$lib/entity/entity-counts';
+	import { stillMerging } from '$lib/entity/merge.svelte';
+	import { imports } from '$lib/library/imports.svelte';
 	import { untrack } from 'svelte';
 	/* One site, and the usernames on it. */
 	import { goto } from '$app/navigation';
@@ -464,7 +466,9 @@
 		const files = filesSized(site.asset_count, sizeOf(site));
 		/* This account's own O tally over everything the site reaches goes beside this line as
 		   the header's own drop and figure (`oCount`), not in its words. */
-		return joinCounts(files, peopleSaid(site.people_count));
+		const counts = joinCounts(files, peopleSaid(site.people_count));
+		if (!site.merging) return counts;
+		return joinCounts(counts, stillMerging(site.name, imports.queue?.checking_database));
 	}
 
 	/* The trail, handed to whichever grid is showing and drawn by the frame's band above the

@@ -263,6 +263,7 @@ async def read_site(
         update={
             "record": await service.site_record(site_id, viewer),
             "o_count": await access.o_count_of_site(viewer, found.id),
+            "merging": await service.merging_into(viewer, "site", found.id),
         }
     )
 

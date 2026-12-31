@@ -485,6 +485,7 @@ async def read_person(
     # the card and the page cannot say two different numbers for one person.
     cells = await access.card_counts(viewer, "person", [found.id])
     update["counts"] = cells.get(found.id, {})
+    update["merging"] = await service.merging_into(viewer, "person", found.id)
     if held is not None:
         update["record"] = dict(held.record)
     return view.model_copy(update=update)

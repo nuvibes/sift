@@ -82,7 +82,7 @@ async def _two_people(temp_db: Database, access: Repository) -> tuple[PeopleServ
 async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finished(
     temp_db: Database, access: Repository, small_pages: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _service, admin, going, kept = await _two_people(temp_db, access)
+    service, admin, going, kept = await _two_people(temp_db, access)
 
     async def moved(_rows: int) -> None:
         return None
@@ -91,6 +91,9 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
         temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
     )
 
+    assert await service.merging_into(admin, PERSON, kept)
+    guest = await create_user(temp_db, Role.GUEST)
+    assert not await service.merging_into(guest, PERSON, kept), "a guest is told of no merge"
     # The press: weighed, marked and recorded, with nothing moved yet.
     assert weighed is not None and weighed.files == FILES
     assert await merging.touching(temp_db, PERSON, [going])
@@ -519,6 +522,8 @@ def test_a_large_merge_of_sites_answers_with_its_task(
     assert answer.json()["job_id"] == "the-task"
     listed = [one["id"] for one in client.get("/api/sites").json()["items"]]
     assert gone not in listed and keep in listed
+    # The page of the one kept says its count is still climbing, and no other does.
+    assert client.get(f"/api/sites/{keep}").json()["merging"] is True
     again = client.post("/api/sites/merge", json={"sites": [gone], "into": keep})
     assert again.status_code == 404
 
@@ -571,6 +576,9 @@ def test_a_large_merge_answers_with_its_task_and_the_one_going_is_offered_nowher
     # Not on the wall, not behind her id, and not to be edited or merged a second time.
     listed = [one["id"] for one in client.get("/api/people").json()["items"]]
     assert jane not in listed and doe in listed
+    # The page of the one kept says her count is still climbing, and no other does.
+    assert client.get(f"/api/people/{doe}").json()["merging"] is True
+    assert client.get(f"/api/people/{joan}").json()["merging"] is False
     assert client.get(f"/api/people/{jane}").status_code == 404
     assert client.put(f"/api/people/{jane}", json={"name": "Janet"}).status_code == 404
     again = client.post("/api/people/merge", json={"people": [jane], "into": joan})
@@ -594,5 +602,6 @@ def test_a_small_merge_is_done_at_the_press_with_no_task(
 
     assert answer.status_code == 200, answer.text
     assert answer.json()["job_id"] is None
+    assert client.get(f"/api/people/{doe}").json()["merging"] is False
     assert client.get(f"/api/people/{jane}").status_code == 404
     assert [one["id"] for one in client.get(f"/api/assets/{library.shared}/people").json()] == [doe]

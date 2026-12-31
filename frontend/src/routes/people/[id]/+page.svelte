@@ -1,7 +1,9 @@
 <script lang="ts">
 	import type { Crumb } from '$lib/components/common';
 	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
-	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
+	import { filesSized, joinCounts, sizeOf } from '$lib/entity/entity-counts';
+	import { stillMerging } from '$lib/entity/merge.svelte';
+	import { imports } from '$lib/library/imports.svelte';
 	import { untrack } from 'svelte';
 	/* One person: their name, the vault flag, and the editor for the other names they go by. */
 	import { goto } from '$app/navigation';
@@ -608,8 +610,12 @@
 	/* What the header says under the name: how many files they are on. */
 	const countsLine = $derived.by(() => {
 		if (!person) return '';
-		if (person.asset_count === 0) return 'On no files';
-		return `On ${filesSized(person.asset_count, sizeOf(person))}`;
+		const files =
+			person.asset_count === 0
+				? 'On no files'
+				: `On ${filesSized(person.asset_count, sizeOf(person))}`;
+		if (!person.merging) return files;
+		return joinCounts(files, stillMerging(person.name, imports.queue?.checking_database));
 	});
 </script>
 

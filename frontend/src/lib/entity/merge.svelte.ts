@@ -96,13 +96,22 @@ export async function weighSeveral(
 	return asWeighed(kind, await api.post<Weighed>(weigh, { body: { [field]: ids, into } }));
 }
 
-/** What to say of a merge the server handed to a task, or null for one already done. No task
- * starts while Sift checks its database after a start (`checking`), which can take minutes. */
+/** Where a merge stands before its task begins. No task starts while Sift checks its database after
+ * a start, which can take minutes. */
+const startsLater = (into: string) =>
+	`Merging into ${into} starts once Sift has checked the database`;
+
+/** What the page of the one kept says beside its count while files still move to it. */
+export function stillMerging(into: string, checking = false): string {
+	return checking ? startsLater(into) : `Sift is still merging files into ${into}`;
+}
+
+/** What to say of a merge the server handed to a task, or null for one already done. */
 export function begunWords(merged: Weighed, checking = false): ToastWords | null {
 	if (!merged.job_id) return null;
-	const begins = checking ? ' starts once Sift has checked the database' : '';
+	const { into_name: into } = merged;
 	return [
-		`Merging into ${merged.into_name}${begins}. Open `,
+		`${checking ? startsLater(into) : `Merging into ${into}`}. Open `,
 		place('Activity', '/settings/tasks?show=now'),
 		' to follow it.'
 	];

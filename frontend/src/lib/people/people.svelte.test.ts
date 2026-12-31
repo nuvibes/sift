@@ -43,6 +43,7 @@ function person(overrides: Partial<Person> = {}): Person {
 		// This account's own O tally over their files. Only the person's own page fills it, so
 		// nought is what a row off the wall carries.
 		o_count: 0,
+		merging: false,
 		favorite: false,
 		pinned: false,
 		// Off, which is what a person nobody has ticked is, and a real answer rather than an
