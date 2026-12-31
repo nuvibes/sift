@@ -247,7 +247,7 @@ for (const width of [2286, 1100]) {
 test("the mark after a task's name says what it does, to a pointer", async ({ page }) => {
 	await open(page, 2286);
 	await page.getByRole('button', { name: 'About Scan' }).hover();
-	await expect(page.getByText('Finds new, changed and removed files')).toBeVisible();
+	await expect(page.getByText('Finds new, changed and deleted files')).toBeVisible();
 });
 
 test.describe('on a phone', () => {
@@ -256,7 +256,7 @@ test.describe('on a phone', () => {
 	test('a finger reaches every press, and what a task does', async ({ page }) => {
 		await open(page, 420);
 		await page.getByRole('button', { name: 'About Scan' }).tap();
-		await expect(page.getByText('Finds new, changed and removed files')).toBeVisible();
+		await expect(page.getByText('Finds new, changed and deleted files')).toBeVisible();
 
 		await page.getByRole('button', { name: 'More for Scan', exact: true }).tap();
 		for (const name of ['Run now', 'Pause', 'Cancel', 'When to run']) {

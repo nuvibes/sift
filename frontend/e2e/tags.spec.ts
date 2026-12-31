@@ -123,7 +123,7 @@ test('a second tag with the same name in another case is refused', async ({ page
 
 	await makeTag(page, name.toUpperCase());
 
-	await expect(page.getByText("There's already a tag called")).toBeVisible();
+	await expect(page.getByText('You already have a Tag called')).toBeVisible();
 	await expect(page).toHaveURL(/\/tags\/new$/);
 });
 

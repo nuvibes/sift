@@ -588,7 +588,7 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 			await share.click();
 			await link.click();
 			const question = page.getByRole('alertdialog');
-			await expect(question).toContainText('1 change');
+			await expect(question).toContainText('1 unsaved change');
 			await settled(question);
 			if (phone) await fromTheFoot(page, question, size);
 			await shot(page, `sharing-question-${size.width}`);

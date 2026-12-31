@@ -316,8 +316,8 @@ test('the sharing legend in Settings shows every mark the app can draw', async (
 	await page.locator('details.more', { has: legend }).locator('summary').click();
 	await expect(legend).toBeVisible();
 
-	await expect(legend).toContainText('guests you chose can see this item');
-	await expect(legend).toContainText('guests you chose can never see this item');
+	await expect(legend).toContainText('guests you chose can see this file');
+	await expect(legend).toContainText('guests you chose can never see this file');
 	await expect(legend).toContainText('some guests and restricted from others');
 	await expect(legend).toContainText('Press for more details.');
 	await expect(legend).toContainText('unlock Hidden with your PIN');
@@ -539,7 +539,7 @@ test('and pressing the crossed-out eye opens Hidden rather than Sharing', async 
 
 	const panel = page
 		.getByRole('dialog')
-		.filter({ hasText: 'Hiding something takes it off your own screens only' });
+		.filter({ hasText: 'Hidden files are only hidden from you.' });
 	await expect(panel).toBeVisible();
 	await expect(page.locator('.share-sheet')).toHaveCount(0);
 	await expect(page).not.toHaveURL(/\/asset\//);

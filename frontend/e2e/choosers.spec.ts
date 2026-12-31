@@ -85,7 +85,7 @@ test('Migrate from Stash chooses the database file, and reads that file, never i
 
 		// The folder alone is not an answer.
 		await dialog.getByRole('button', { name: 'Use this file' }).click();
-		await expect(dialog.getByText('Choose a file first')).toBeVisible();
+		await expect(dialog.getByText('Open the folder that contains the file')).toBeVisible();
 
 		await files.nth(1).click();
 		const read = page.waitForRequest(

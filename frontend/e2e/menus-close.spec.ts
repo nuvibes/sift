@@ -212,7 +212,7 @@ async function pickTwoPeople(page: Page): Promise<string[]> {
 	for (const name of names) {
 		await page.locator('.card', { hasText: name }).click({ modifiers: ['ControlOrMeta'] });
 	}
-	await expect(bar(page)).toContainText('2 people selected');
+	await expect(bar(page)).toContainText('2 People selected');
 	return names;
 }
 

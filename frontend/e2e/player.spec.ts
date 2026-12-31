@@ -169,7 +169,7 @@ test('a stream that answers 404 is never blamed on the codec or converted', asyn
 
 	await expect(page.getByText("Sift can't find this file")).toBeVisible();
 	expect(asked).toBe(2);
-	await expect(page.getByText('converting the file')).toHaveCount(0);
+	await expect(page.getByText('transcoding the file')).toHaveCount(0);
 	await expect(page.getByText('could play this file')).toHaveCount(0);
 	expect(segments).toEqual([]);
 });
@@ -191,8 +191,8 @@ test('a file that would stall says so instead of spinning, and offers to try any
 	await page.locator('.tile').first().click();
 
 	// Once: the corner mark does not repeat the stall sentence.
-	await expect(page.getByText('too slow to convert the video without pauses')).toHaveCount(1);
-	await expect(page.getByText('too slow to convert the video without pauses')).toBeVisible();
+	await expect(page.getByText('too slow to transcode the video without pauses')).toHaveCount(1);
+	await expect(page.getByText('too slow to transcode the video without pauses')).toBeVisible();
 	await expect(page.locator('video')).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'Play anyway' }).click();

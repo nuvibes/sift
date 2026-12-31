@@ -271,7 +271,7 @@ test('the settings screen offers the PIN and says what it is for', async ({ page
 
 	await expect(page.getByRole('heading', { name: 'Privacy' })).toBeVisible();
 	// The claim it must never overstate: it hides, it does not encrypt.
-	await expect(page.getByText(/(not|never|n't) encrypted/i).first()).toBeVisible();
+	await expect(page.getByText(/doesn't encrypt/).first()).toBeVisible();
 	await page.goto('/settings/profile');
 	// Exact: the form's own title "Change your PIN" contains it.
 	await expect(page.getByRole('heading', { name: 'PIN', exact: true })).toBeVisible();

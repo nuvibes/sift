@@ -202,5 +202,5 @@ test('the record is three panes and each draws its own half', async ({ page }) =
 
 	// Read when the pane opens, not with the file.
 	await strip.getByRole('tab', { name: /^History/ }).click();
-	await expect(sheet.getByRole('tabpanel')).toContainText('Nothing has been recorded');
+	await expect(sheet.getByRole('tabpanel')).toContainText('No history for holiday.jpg yet.');
 });

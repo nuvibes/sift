@@ -75,7 +75,7 @@ test('with nothing found, the sections say what they are for rather than looking
 	await page.goto('/organize/faces');
 
 	// Every install with no model sits here, so it explains rather than errs.
-	await expect(page.getByText(/one\s+answer\s+names\s+all\s+of\s+them/i)).toBeVisible();
+	await expect(page.getByText(/look\s+like\s+People\s+you've\s+already\s+named/)).toBeVisible();
 
 	// Discarded is a chip of Unnamed faces, and its own older address still opens it.
 	await page.goto('/organize/discarded-faces');

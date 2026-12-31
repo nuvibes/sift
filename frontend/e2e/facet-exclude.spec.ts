@@ -170,6 +170,6 @@ test('the tick that fills the search leaves its row under the pointer', async ({
 
 	await row.click();
 	await expect(row).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.locator('.limit')).toContainText("You've reached the 32 filters");
+	await expect(page.locator('.limit')).toContainText('You can use up to 32 filters.');
 	expect((await row.boundingBox())?.y).toBe(before?.y);
 });

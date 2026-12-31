@@ -179,9 +179,7 @@ test('a fresh install, with nothing handed to Sift yet, explains what to do', as
 	const pane = page.locator('.settings .pane');
 	// A region, not a heading: the screen's title already says "Folders".
 	await expect(pane.getByRole('region', { name: 'Your folders' })).toBeVisible();
-	await expect(
-		pane.getByText('No folders yet. Add a folder to import its photos and videos.')
-	).toBeVisible();
+	await expect(pane.getByText('Add a folder to import its photos and videos.')).toBeVisible();
 
 	// A regex: the icon font puts its ligature inside the button's text.
 	await expect(pane.getByRole('button', { name: /Add a folder/ })).toBeVisible();
@@ -301,7 +299,7 @@ test('a folder inside a folder Sift already reads is refused, in words', async (
 
 	await askToAdd(page, join(directory, 'clips'));
 
-	const refusal = page.getByText(/already watching/);
+	const refusal = page.getByText(/already in your library/);
 	await expect(refusal).toBeVisible();
 	await expect(refusal).toContainText('Outer');
 });

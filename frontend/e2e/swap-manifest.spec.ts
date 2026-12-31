@@ -136,7 +136,7 @@ test.describe('the swap as the Manifest', () => {
 		});
 		expect(made.ok(), await made.text()).toBeTruthy();
 		await page.goto('/swap?door=start');
-		await page.getByRole('button', { name: 'Choose people' }).click();
+		await page.getByRole('button', { name: 'Choose People' }).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByRole('searchbox').fill(name);
 		// The picker's choices are pressable rows in its list.
@@ -180,7 +180,9 @@ test.describe('the swap as the Manifest', () => {
 		const list = page.getByRole('list', { name: 'What the other person offered' });
 		await expect(list).toContainText('203 \u2192 612');
 		await expect(
-			page.getByText(/already have 32 identical files.*171 of these files look like files you have/)
+			page.getByText(
+				/already have 32 identical files.*171 of these files look like ones you already have/
+			)
 		).toBeVisible();
 		await page.getByRole('checkbox', { name: /^Take Bryn/ }).click();
 		await page.getByRole('checkbox', { name: 'Take Northlight Media' }).click();

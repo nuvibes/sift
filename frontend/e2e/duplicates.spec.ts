@@ -122,7 +122,7 @@ test('Delete other copies on this page keeps the marked file and deletes its re-
 			asked.getByRole('heading', { name: 'Delete the other copies on this page?', exact: true })
 		).toBeVisible();
 		await expect(asked).toContainText(
-			`Across 1 group, Sift keeps the marked file and permanently deletes the other 1 from your disk, freeing ${freed}. This can't be undone.`
+			`For 1 group, Sift keeps the marked file and permanently deletes the other 1 from your disk. This frees up ${freed}.`
 		);
 		// The question alone deletes nothing.
 		expect(readdirSync(directory).sort()).toEqual([again, clip].sort());
@@ -207,8 +207,8 @@ test('Delete other copies in one group deletes that group alone, and only once i
 		const press = mine.getByRole('button', { name: `Delete other copies and keep ${small}` });
 		const asked = page.getByRole('alertdialog');
 		const question =
-			`Sift keeps ${small} and permanently deletes the other 2 files from your disk, ` +
-			`freeing ${freed}. This can't be undone.`;
+			`Sift keeps ${small} and permanently deletes the other 2 files from your disk. ` +
+			`This frees up ${freed}.`;
 
 		await press.click();
 		await expect(
@@ -237,7 +237,7 @@ test('Delete other copies in one group deletes that group alone, and only once i
 			.getByRole('button', { name: `Delete other copies and keep ${other}`, exact: true })
 			.click();
 		await expect(asked).toContainText(
-			`Sift keeps ${other} and permanently deletes ${otherSmall} from your disk, freeing ${freedByOther}. This can't be undone.`
+			`Sift keeps ${other} and permanently deletes ${otherSmall} from your disk. This frees up ${freedByOther}.`
 		);
 		await asked.getByRole('button', { name: 'Cancel', exact: true }).click();
 		expect(readdirSync(directory).sort()).toEqual(left);

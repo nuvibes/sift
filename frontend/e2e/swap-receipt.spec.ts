@@ -172,7 +172,7 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 
 	// Again, for the two that were in use: the question names only those.
 	await card.getByRole('button', { name: 'Undo this Swap' }).click();
-	await expect(dialog).toContainText('2 files are removed from the library');
+	await expect(dialog).toContainText('2 files are removed from your library');
 	await dialog.getByRole('button', { name: 'Undo this Swap' }).click();
 	await expect(card).toContainText(
 		'Undone: 11 files removed from the library and deleted from disk.'

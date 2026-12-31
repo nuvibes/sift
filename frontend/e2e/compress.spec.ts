@@ -247,7 +247,9 @@ test('a file that cannot be made that small is named, with its reason and a size
 	const advisory = page.locator('.advisory');
 	await expect(advisory).toContainText('holiday.mp4 is 40s of 1920x1080 video');
 	await expect(advisory).toContainText('beach.mp4 is 30s of 1920x1080 video');
-	await expect(advisory).toContainText('The smallest size every file can reach is about 63 MB.');
+	await expect(advisory).toContainText(
+		'The smallest size Sift can compress every file to is about 63 MB.'
+	);
 });
 
 test('going ahead regardless is never pre-selected, and puts the refused files back', async ({
@@ -267,7 +269,9 @@ test('going ahead regardless is never pre-selected, and puts the refused files b
 
 	/* A pressed ROW rather than a checkbox, for the reason given on the test above. `aria-pressed`
 	   is what carries the state, so "never pre-selected" is that attribute reading false. */
-	const anyway = page.getByRole('button', { name: /anyway/i });
+	const anyway = page.getByRole('button', {
+		name: 'Compress every file as much as possible instead'
+	});
 	await expect(anyway).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.getByRole('button', { name: 'Nothing to compress' })).toBeDisabled();
 
@@ -287,7 +291,7 @@ test('a file the verb should never have run on is listed as skipped', async ({ p
 	);
 	await openThePanel(page);
 
-	await expect(page.getByText('1 file will be skipped')).toBeVisible();
+	await expect(page.getByText(/will be skipped\. A photograph/)).toBeVisible();
 	await expect(page.getByText('A photograph is resized rather than compressed.')).toBeVisible();
 });
 

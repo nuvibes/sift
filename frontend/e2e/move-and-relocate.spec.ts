@@ -123,7 +123,7 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	await expect(sheet).toBeVisible();
 
 	// First the folder whose files move, then where they go.
-	await expect(sheet.getByText('Origin folder')).toBeVisible();
+	await expect(sheet.getByText('Origin folder', { exact: true })).toBeVisible();
 	const next = sheet.getByRole('button', { name: 'Next' });
 	// On the list of folders nothing is chosen yet, and the sheet says what Next waits for.
 	await expect(next).toBeDisabled();
@@ -131,7 +131,7 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	await goInto(sheet, MEDIA_NAME);
 	await goInto(sheet, SOURCE);
 	await next.click();
-	await expect(sheet.getByText('Destination folder')).toBeVisible();
+	await expect(sheet.getByText('Destination folder', { exact: true })).toBeVisible();
 	// The second step opens on the folder that holds the first one's.
 	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
 	await goInto(sheet, TARGET);

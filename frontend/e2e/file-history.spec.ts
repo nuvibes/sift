@@ -78,7 +78,7 @@ test('the History pane reads oldest first and gains a line immediately after Add
 		sheet
 			.getByRole('tabpanel')
 			.locator('.history-row')
-			.or(sheet.getByText('Nothing has been recorded'))
+			.or(sheet.getByText(/^No history for/))
 			.first()
 	).toBeVisible();
 	/* By what each line says, never by how many there are: a file read a moment ago is still

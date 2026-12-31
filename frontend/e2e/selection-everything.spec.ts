@@ -64,7 +64,7 @@ test('a task acts on every file that matches, less the one unticked', async ({ p
 		await list.locator('input').fill(name);
 		await list.getByRole('menuitem', { name: `Create ${name}` }).click();
 		await expect(page.locator('.toast .message').last()).toHaveText(
-			`Added the tag ${name} to ${FILES} files`,
+			`Added the Tag ${name} to ${FILES} files`,
 			{ timeout: 60_000 }
 		);
 		const tagged = async () => {
