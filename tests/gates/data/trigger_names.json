@@ -268,6 +268,8 @@
     "vis_granting_delete",
     "vis_granting_insert",
     "vis_granting_update",
-    "vis_granting_update_was"
+    "vis_granting_update_was",
+    "vis_recompute_catch_up",
+    "vis_recompute_total"
   ]
 }
