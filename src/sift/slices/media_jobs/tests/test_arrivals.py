@@ -171,9 +171,7 @@ async def test_a_pass_nobody_runs_and_a_run_of_its_task_price_everything_waiting
     )
     book = await _ledger(temp_db)
     split = {"standing": {"facing": STANDING}, "arriving": {"facing": {"video": 36}}}
-    carried = [
-        LiveWork(type="carrying", pressed=False, products=("faces",), again=False, count=2, since=0)
-    ]
+    carried = [LiveWork(type="carrying", pressed=False, products=("faces",), count=2, since=0)]
 
     idle = await _identify(book, 2727, 0, **split)
     pressed = await _identify(book, 2727, 24, presses={Family.IDENTIFY: Presses(live=3)}, **split)

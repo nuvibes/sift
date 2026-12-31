@@ -77,7 +77,7 @@
 	{#if row.run}
 		<ContextMenuItem label={COPY.runNow} icon="play_arrow" onselect={onrun} />
 	{/if}
-	{#if row.chip?.state === 'failed' && Object.keys(row.refused).length > 0}
+	{#if row.unmade}
 		<ContextMenuItem label={COPY.tryAgain} icon="sync" onselect={onretry} />
 	{/if}
 	{#if row.which.length > 0}

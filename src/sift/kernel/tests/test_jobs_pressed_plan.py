@@ -17,7 +17,7 @@ async def test_pressed_work_is_read_from_the_runs_since_never_from_every_row_of_
     async with temp_db.read() as connection:
         rows = await connection.execute_fetchall(
             "EXPLAIN QUERY PLAN " + _PRESSED_SINCE,  # nosemgrep: sift-no-string-built-sql
-            ("$.again", json.dumps(["identify_file"]), floor_at(0)),
+            (json.dumps(["identify_file"]), floor_at(0)),
         )
     steps = [str(row[3]) for row in rows]
     assert steps[0] == "SEARCH top USING INDEX ix_jobs_tops_by_id (id>?)", steps

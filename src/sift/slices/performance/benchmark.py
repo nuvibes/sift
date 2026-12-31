@@ -249,7 +249,7 @@ def receipt_title(changes: Sequence[Changed]) -> str:
 
 
 def tasks_said(count: int) -> str:
-    return f"{count} {'task' if count == 1 else 'tasks'}"
+    return f"{count:,} {'task' if count == 1 else 'tasks'}"
 
 
 # --- what the screens read -----------------------------------------------------------------------

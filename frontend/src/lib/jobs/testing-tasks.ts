@@ -79,8 +79,15 @@ export const TASKS: TaskView[] = [
 	})
 ];
 
-const part = (type: string, caption: string, done: number, total: number, over = {}) => ({
-	...{ type, caption, done, total, on: true, paused: false },
+const part = (
+	type: string,
+	product: string,
+	caption: string,
+	done: number,
+	total: number,
+	over = {}
+) => ({
+	...{ type, product, caption, done, total, on: true, paused: false },
 	...over
 });
 
@@ -91,8 +98,8 @@ export const FAMILIES: Record<string, Schemas['PassView']> = {
 		record({ state: 'working', running: 2, left: { queued: 10 }, done: 40, total: 50 }),
 		{
 			parts: [
-				part('thumbnail', 'files with a thumbnail', 45, 50),
-				part('preview', 'files with a hover preview', 5, 10)
+				part('thumbnail', 'thumbnails', 'files with a thumbnail', 45, 50),
+				part('preview', 'previews', 'files with a hover preview', 5, 10)
 			]
 		}
 	),
@@ -101,14 +108,14 @@ export const FAMILIES: Record<string, Schemas['PassView']> = {
 		record({ state: 'working', running: 1, left: { queued: 5 }, done: 45, total: 50 }),
 		{
 			parts: [
-				part('fingerprint_file', 'files fingerprinted', 45, 50),
-				part('audio_fingerprint', 'files read for music', 0, 12, { on: false })
+				part('fingerprint_file', 'fingerprints', 'files fingerprinted', 45, 50),
+				part('audio_fingerprint', 'music', 'files read for music', 0, 12, { on: false })
 			],
 			runs: [{ task: 'generate', parts: ['fingerprints'] }]
 		}
 	),
 	identify: passOf('Identify', record({ state: 'idle', done: 50, total: 50 }), {
-		parts: [part('face_scan', 'files looked at for faces', 50, 50)]
+		parts: [part('face_scan', 'faces', 'files looked at for faces', 50, 50)]
 	}),
 	semantic: passOf(
 		'Describe files for Smart Search',
@@ -133,7 +140,7 @@ export function queuePage(over: Partial<JobsPage> = {}): JobsPage {
 	return {
 		...pageOf(FAMILIES, CHORES),
 		...{ total: 0, counts: {}, tallies: { all: 0 }, by_type: {}, names: {}, older: [], work: {} },
-		...{ failed_task: null, runs: { unfinished: 0, paused: 0 }, paused: false },
+		...{ failed_task: null, runs: { unfinished: 0, paused: 0, to_pause: 0 }, paused: false },
 		...{ stepping_back: false, turbo_mode: false, step_back_share: 25 },
 		...{ step_back_for: null, step_back_over: [] },
 		...over

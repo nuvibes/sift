@@ -20,6 +20,8 @@
 		/** One sentence on what it does, behind the mark at the end of its name. */
 		help?: string;
 		chip: Chip | null;
+		/** What stands beside the state, where the state alone leaves something out. */
+		beside?: string;
 		count?: Count | null;
 		left?: Snippet | string;
 		last?: Snippet;
@@ -46,6 +48,7 @@
 		name,
 		help = '',
 		chip,
+		beside = '',
 		count = null,
 		left = '',
 		last,
@@ -98,6 +101,7 @@
 	</div>
 	<div class="state" role="cell" data-live>
 		{#if chip}<Badge state={chip.state} label={chip.word} wraps />{/if}
+		{#if beside}<span>{beside}</span>{/if}
 	</div>
 	<div class="done" role="cell" data-live>
 		{#if count}
@@ -185,12 +189,13 @@
 		font: var(--text-body-sm);
 	}
 
-	/* The mark rides with the name's last word, and never opens a line. */
+	/* The mark rides with the name's last word, its press reaching past the column's edge, and never
+	   opens a line. */
 	.about {
 		display: inline-flex;
 		vertical-align: middle;
 		margin-block: calc(-1 * var(--space-2));
-		margin-inline-start: calc(-1 * var(--space-1));
+		margin-inline: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
 	}
 
 	.about :global(button.btn) {
@@ -204,25 +209,39 @@
 		min-inline-size: 0;
 	}
 
+	.state {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-half) var(--space-2);
+		padding-block: var(--space-1);
+	}
+
+	/* One line high: beside a count too long for both, the bar goes to a second line nobody sees,
+	   and the count is never cut or broken. */
 	.done {
 		display: flex;
+		flex-wrap: wrap-reverse;
 		align-items: center;
+		align-content: flex-end;
 		justify-content: flex-end;
-		gap: var(--space-3);
+		gap: var(--space-2);
+		block-size: 1lh;
+		overflow-block: clip;
 		min-inline-size: 0;
-		text-align: end;
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* One length on every row, so a share reads the same down the column. */
 	.bar {
-		flex: 1 1 0;
-		max-inline-size: calc(5 * var(--space-4));
+		flex: none;
+		inline-size: calc(10 * var(--space-1));
 		margin-inline-end: auto;
 	}
 
 	.figure {
 		flex: none;
-		max-inline-size: 100%;
+		white-space: nowrap;
 	}
 
 	.left {
@@ -281,12 +300,50 @@
 		}
 	}
 
+	/* Narrower still, the count stands under the state and the time left under the name. */
+	@container tasks (max-width: 44.99rem) {
+		.name,
+		.state {
+			grid-row: 1;
+		}
+
+		.left,
+		.done {
+			grid-row: 2;
+		}
+
+		.left {
+			grid-column: 1;
+			padding-inline-start: var(--space-6);
+		}
+
+		.done {
+			grid-column: 2;
+			justify-content: flex-start;
+		}
+
+		.acts {
+			grid-row: 1;
+			grid-column: 3;
+		}
+
+		.left:empty,
+		.done:not(:has(.figure)) {
+			display: none;
+		}
+
+		.task-row {
+			row-gap: var(--space-1);
+			padding-block: var(--space-1);
+		}
+	}
+
 	/* A phone: the name and its dots, the state and its count, the bar, then the times. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.task-row,
 		.task-row.part {
 			position: relative;
-			grid-template-columns: auto minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1fr) auto;
 			grid-template-areas: 'name name' 'state done' 'bar bar' 'left last';
 			column-gap: var(--space-4);
 			row-gap: var(--space-2);
@@ -305,6 +362,7 @@
 
 		.state {
 			grid-area: state;
+			padding-block: 0;
 		}
 
 		/* The bar takes a line of its own under the count. */
@@ -320,7 +378,7 @@
 		.bar {
 			display: block;
 			grid-area: bar;
-			max-inline-size: none;
+			inline-size: auto;
 			margin: 0;
 		}
 
@@ -348,6 +406,7 @@
 		}
 
 		.acts {
+			grid-area: auto;
 			position: absolute;
 			inset-block-start: var(--space-1);
 			inset-inline-end: 0;

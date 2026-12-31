@@ -77,7 +77,7 @@ async def test_a_music_run_is_fingerprints_and_not_generates(temp_db: Database) 
     register_handler(
         "making", _nothing, name="Making", family=Family.GENERATE, carries_products=True
     )
-    live = [LiveWork("making", False, ("music",), False, 916, 0, running=4)]
+    live = [LiveWork("making", False, ("music",), 916, 0, running=4)]
     rows = await _rows(
         temp_db,
         {"making": KindOfWork(done=0, outstanding=916, failed=0)},
@@ -110,7 +110,7 @@ async def test_a_pressed_run_of_a_sub_task_that_is_off_is_counted_in_its_row(
         "audio_fingerprint": KindOfWork(done=0, outstanding=0, failed=0, waiting=200, total=200),
         "making": KindOfWork(done=0, outstanding=200, failed=0),
     }
-    live = [LiveWork("making", False, ("music",), False, 200, 0, running=4)]
+    live = [LiveWork("making", False, ("music",), 200, 0, running=4)]
 
     row = (await _rows(temp_db, work, {}, live, board))["fingerprint"]
     assert (row.done, row.total) == (0, 200)
@@ -128,8 +128,8 @@ async def test_a_task_making_two_passes_products_runs_for_both(temp_db: Database
         "making", _nothing, name="Making", family=Family.GENERATE, carries_products=True
     )
     live = [
-        LiveWork("making", False, ("thumbnails", "fingerprints"), False, 9, 0, running=3),
-        LiveWork("making", False, ("thumbnails",), False, 1, 0, running=1),
+        LiveWork("making", False, ("thumbnails", "fingerprints"), 9, 0, running=3),
+        LiveWork("making", False, ("thumbnails",), 1, 0, running=1),
     ]
     rows = await _rows(temp_db, {"making": KindOfWork(done=0, outstanding=10, failed=0)}, {}, live)
     assert (rows["generate"].running, rows["fingerprint"].running) == (4, 3)

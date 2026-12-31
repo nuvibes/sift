@@ -75,6 +75,8 @@
 		job.steps?.failure && job.steps.count > 0 ? [] : (job.names?.reason ?? [])
 	);
 	const failed = $derived(linked.length > 0 || whyOf(job) !== null);
+	/* While the rest of a run goes on, how many of its steps failed. */
+	const failures = $derived(shown === 'failed' ? 0 : (job.steps?.by_state.failed ?? 0));
 	const waits = $derived(waitsFor(job));
 	const more = $derived(
 		[doing, waits, failed, job.names?.which.length, folds, locked, job.attempts > 1].some(Boolean)
@@ -233,6 +235,7 @@
 	title={subjectOf(job)}
 	{name}
 	chip={chipOf(job, shown)}
+	beside={failures > 0 ? COPY.stepsFailed(failures) : ''}
 	count={countOf(job, shown)}
 	{left}
 	{last}

@@ -122,8 +122,10 @@ export function countOf(job: Job, state: Job['state']): Count | null {
 			share: (done / steps.count) * 100
 		};
 	}
-	if (state !== 'running') return null;
 	const share = Math.round(job.progress * 100);
+	// Paused part way, it stands where it stopped.
+	if (state === 'paused' && share > 0) return { said: `${share}%`, share };
+	if (state !== 'running') return null;
 	return share > 0 ? { said: `${share}%`, share } : { said: '', share: null };
 }
 

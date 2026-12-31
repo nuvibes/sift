@@ -5,6 +5,7 @@ import { choreOf, held, pageOf, passOf, range, record } from './testing-records'
 
 const part = (type: string, done: number, total: number, over = {}) => ({
 	type,
+	product: type,
 	caption: `files of ${type}`,
 	done,
 	total,

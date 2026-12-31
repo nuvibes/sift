@@ -60,11 +60,7 @@ WORK = {
     "spotting": KindOfWork(done=0, outstanding=1, failed=0, waiting=1, total=1),
     "spotting_file": KindOfWork(done=0, outstanding=50, failed=0),
 }
-LIVE = [
-    LiveWork(
-        type="spotting_file", pressed=False, products=("faces",), again=False, count=50, since=0
-    )
-]
+LIVE = [LiveWork(type="spotting_file", pressed=False, products=("faces",), count=50, since=0)]
 
 
 async def _identify(temp_db: Database, pool: _Pool, **more: object) -> tuple[str | None, bool]:
@@ -120,7 +116,6 @@ async def test_a_pass_held_by_another_pass_s_carrier_is_not_said_paused(
             type="spotting_file",
             pressed=False,
             products=("meaning",),
-            again=False,
             count=9,
             since=0,
         )

@@ -14,6 +14,7 @@
 		Skeleton
 	} from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { counted } from '$lib/entity/entity-counts';
@@ -43,6 +44,7 @@
 	/* A pause of nothing yet still keeps what starts next from starting. */
 	const unfinished = $derived(runs?.unfinished ?? 0);
 	const paused = $derived(runs?.paused ?? 0);
+	const toPause = $derived(runs?.to_pause ?? 0);
 	const anyPaused = $derived(
 		queue.paused || paused > 0 || groups.some((one) => one.rows.some((row) => row.paused))
 	);
@@ -66,6 +68,12 @@
 			busy = false;
 		}
 	}
+
+	/* A task no pass or chore draws stands by its own record, read again with the queue's. */
+	const both = async (act: Promise<void>) => {
+		await act;
+		await taskList.load();
+	};
 
 	const runAll = () =>
 		doing(async () => {
@@ -131,7 +139,7 @@
 	greyed: string,
 	onclick: () => void
 )}
-	<Hint heading={label} sentence={greyed || tip}>
+	<Hint heading={label} sentence={greyed || tip} stretch={phoneWidth.yes}>
 		<Button
 			{icon}
 			aria-label="{label}, {counted(many)}"
@@ -164,10 +172,10 @@
 		{@render press(
 			words.pause,
 			'pause',
-			queue.paused ? 0 : unfinished,
-			words.pauses(unfinished),
+			toPause,
+			words.pauses(toPause),
 			queue.paused ? GREYED.allPaused : '',
-			() => void doing(() => queue.pause([{}], true), words.cannotPause)
+			() => void doing(() => both(queue.pause([{}], true)), words.cannotPause)
 		)}
 		{@render press(
 			words.resume,
@@ -175,7 +183,7 @@
 			paused,
 			words.resumes(paused),
 			anyPaused ? '' : GREYED.nonePaused,
-			() => void doing(() => queue.resumeAll(), words.cannotResume)
+			() => void doing(() => both(queue.resumeAll()), words.cannotResume)
 		)}
 		{@render press(
 			words.cancel,
@@ -263,6 +271,7 @@
 <style>
 	.all {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
@@ -272,6 +281,7 @@
 	}
 
 	.glance {
+		flex: 1 1 11rem;
 		margin: 0;
 		min-inline-size: 0;
 		color: var(--sift-ink-2);
@@ -281,7 +291,7 @@
 
 	.four {
 		display: flex;
-		flex: none;
+		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
 

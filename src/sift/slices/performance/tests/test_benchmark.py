@@ -61,6 +61,7 @@ from sift.slices.performance.benchmark import (
     ask_for_run,
     drain,
     run_benchmark,
+    tasks_said,
     undrain,
 )
 from sift.slices.performance.measure_models import RECOGNITION_SHARE_KEY
@@ -1359,6 +1360,7 @@ async def test_a_run_pauses_the_waiting_work_it_holds_back_and_its_end_starts_it
     assert drained.paused == 1 and await state(waiting) is JobState.PAUSED
     assert drained.said() == ["Sift paused 1 task while it measured and started it again after."]
     assert drained.holding() == "Sift paused 1 task until the benchmark is done."
+    assert tasks_said(2779) == "2,779 tasks"
     assert await state(later) is JobState.QUEUED
     await undrain(job_queue, drained)
     assert await state(waiting) is JobState.QUEUED

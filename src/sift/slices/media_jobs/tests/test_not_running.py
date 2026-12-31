@@ -150,6 +150,11 @@ def test_a_pass_whose_every_task_waits_for_its_moment_says_when_and_for_what() -
     assert row.later == Later(at=60, why=LaterFor.SETTLING, said=LATER_WORDS[LaterFor.SETTLING])
     assert row.quick_seconds is None
 
+    # With no file left there is nothing it waits for: the run finds that out when it starts.
+    done = {"identify": _rows()["identify"].model_copy(update={"waiting": 0})}
+    rests = not_running(done, _pool(3), {"identify_file": [settling]})["identify"]
+    assert (rests.later, rests.reason) == (None, None)
+
     def said_of(*away: Away) -> Later | None:
         two = {"scan": _row("Scan", ["scan"], outstanding=2, running=0)}
         return not_running(two, None, {"scan": list(away)})["scan"].later

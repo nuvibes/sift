@@ -15,6 +15,7 @@ function job(id: string, state: Job['state'], name: string, over: Partial<Job> =
 		state,
 		name,
 		type: 'face_scan',
+		product: 'faces',
 		attempts: 0,
 		max_attempts: 3,
 		created_at: 1_700_000_000,
@@ -55,6 +56,7 @@ function family(paused: boolean): Family {
 		parts: [
 			{
 				type: 'face_scan',
+				product: 'faces',
 				caption: 'files looked at for faces',
 				on: true,
 				paused: true,
@@ -63,6 +65,7 @@ function family(paused: boolean): Family {
 			},
 			{
 				type: 'watermark_read',
+				product: 'watermarks',
 				caption: 'files read for watermarks',
 				on: false,
 				paused: false,

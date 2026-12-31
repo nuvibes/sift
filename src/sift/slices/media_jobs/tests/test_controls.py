@@ -97,7 +97,7 @@ async def test_a_sub_task_switched_off_with_nothing_queued_is_drawn_and_counted_
     music_on = True
     assert await switched_off(board, kinds, work) == []
     (line,) = parts_off([*off, "nothing_counted"], work)
-    assert line.on is False and line.total == 15
+    assert (line.on, line.total, line.product) == (False, 15, "music")
     from sift.kernel.jobs.families import Family
 
     assert [one.task for one in runs(Family.FINGERPRINT, off)] == ["generate"]
@@ -268,25 +268,45 @@ def test_the_page_counts_the_runs_a_press_over_everything_reaches(client: TestCl
     assert client.get("/api/jobs").json()["runs"] is None, "the rail's read counts no runs"
     whole = runs()
     listed = client.get("/api/jobs", params={"fold": "true"}).json()["tallies"]
-    assert whole == {"unfinished": listed["queued"], "paused": 0}
+    assert whole == {"unfinished": listed["queued"], "paused": 0, "to_pause": listed["queued"]}
 
     client.post("/api/jobs/pause", json={"type": "dedup_scan"})
-    assert runs()["paused"] == 1
+    assert runs() == {**whole, "paused": 1, "to_pause": whole["to_pause"] - 1}
     assert runs(state="done")["paused"] == 1
     narrowed = client.get("/api/jobs", params={"type": "suggestion_scan"}).json()["runs"]
-    assert narrowed == {**whole, "paused": 1}
+    assert narrowed == runs()
     client.post("/api/jobs/pause", json={"type": "preview"})
     client.post("/api/jobs/pause", json={"family": "generate"})
     # The file whose previews and faces are both to come goes on with its faces.
     assert runs()["paused"] == 2
     client.post("/api/jobs/pause", json={})
-    assert runs()["paused"] == whole["unfinished"]
+    assert runs() == {**whole, "paused": whole["unfinished"], "to_pause": 0}
 
     # The whole queue's own Resume leaves what was paused one by one; Resume all starts that too.
     assert client.post("/api/jobs/resume", json={}).json()["types"] != []
     assert runs()["paused"] == 2
     assert client.post("/api/jobs/resume-all").json() == {"paused": False, "types": []}
     assert runs()["paused"] == 0
+
+
+def test_a_swap_under_way_is_counted_by_neither_a_pause_nor_a_resume(client: TestClient) -> None:
+    """A pause of every task lets a swap go on, so no press says it reaches it; Cancel all does."""
+    seed(client, "01HX00000000000000000000G1", state="queued", job_type="dedup_scan")
+    seed(client, "01HX00000000000000000000G2", state="queued", job_type="swap_session")
+    sign_in(client, "admin")
+
+    def runs() -> dict[str, int]:
+        found: dict[str, int] = client.get("/api/jobs", params={"fold": "true"}).json()["runs"]
+        return found
+
+    whole = runs()
+    assert whole["to_pause"] == whole["unfinished"] - 1 and whole["paused"] == 0
+    client.post("/api/jobs/pause", json={})
+    assert runs() == {**whole, "paused": whole["unfinished"] - 1, "to_pause": 0}
+    client.post("/api/jobs/resume-all")
+    # Paused by its own name it is held, and is counted.
+    client.post("/api/jobs/pause", json={"type": "swap_session"})
+    assert runs() == {**whole, "paused": 1, "to_pause": whole["to_pause"]}
 
 
 def test_one_task_resumed_while_every_task_is_paused_goes_on_alone(client: TestClient) -> None:
@@ -308,6 +328,7 @@ def test_one_task_resumed_while_every_task_is_paused_goes_on_alone(client: TestC
     assert not pause.holds("swap_session"), "what a person is watching goes on, as under the whole"
     page = client.get("/api/jobs", params={"fold": "true"}).json()
     assert page["runs"]["paused"] == page["runs"]["unfinished"] - 1
+    assert page["runs"]["to_pause"] == 1
 
     client.post("/api/jobs/resume-all")
     assert client.get("/api/jobs", params={"fold": "true"}).json()["runs"]["paused"] == 0

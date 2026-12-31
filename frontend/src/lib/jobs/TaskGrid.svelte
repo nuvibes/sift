@@ -42,8 +42,8 @@
 	/* Fixed tracks but the name's, so lists of one width line up whatever they hold. */
 	.task-grid {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 9.75rem 10.25rem 7.5rem 5.75rem 10.75rem 13rem;
-		column-gap: var(--space-4);
+		grid-template-columns: minmax(0, 1fr) 11.5rem 12rem 7.5rem 5.75rem 10.75rem 13rem;
+		column-gap: var(--space-2);
 	}
 
 	.heads {
@@ -70,10 +70,21 @@
 
 	@container tasks (max-width: 74.99rem) {
 		.task-grid {
-			grid-template-columns: minmax(0, 1fr) 9.25rem 8.25rem 7.5rem 6.5rem;
+			grid-template-columns: minmax(0, 1fr) 11.5rem 9.5rem 7rem 5.5rem;
 		}
 
 		.wide {
+			display: none;
+		}
+	}
+
+	@container tasks (max-width: 44.99rem) {
+		.task-grid {
+			grid-template-columns: minmax(0, 1fr) 9.25rem 6.5rem;
+		}
+
+		.done,
+		.left {
 			display: none;
 		}
 	}

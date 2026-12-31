@@ -56,6 +56,7 @@ beforeEach(() => {
 			asked.push(`${path}${url.search}`);
 			if (path === '/jobs') return reply(answers[`state=${url.searchParams.get('state')}`] ?? page);
 			if (path === '/tasks') return reply(tasks);
+			if (path === '/assets') return reply(answers.counted ?? { items: [], total: 0 });
 			return reply({}, 503);
 		})
 	);
@@ -102,6 +103,9 @@ function opened(title: string): string {
 	}
 	return text;
 }
+/** The tasks' own records have been read this often: a pause is read there as it is in the queue. */
+const tasksRead = (times: number) =>
+	vi.waitFor(() => expect(asked.filter((one) => one === '/tasks')).toHaveLength(times));
 const settle = async () => {
 	for (let turn = 0; turn < 10; turn += 1) await tick();
 	flushSync();
@@ -218,7 +222,9 @@ describe('a row of the table', () => {
 			families: { ...FAMILIES, generate: { ...FAMILIES.generate, record: failed } }
 		});
 		await open();
-		expect(opened('Generate')).toContain('12 files failed.');
+		expect(words(line('Generate')!.querySelector('.state'))).toMatch(
+			/^Up to date\s*12 files failed$/
+		);
 		press('See each one and why');
 		press('Try again: Generate').click();
 		await vi.waitFor(() => expect(posted).toHaveLength(1));
@@ -230,6 +236,38 @@ describe('a row of the table', () => {
 		await vi.waitFor(() =>
 			expect(asked.filter((one) => one === '/importing/build').length).toBeGreaterThan(1)
 		);
+	});
+
+	it('counts a file several products failed on once, and says nothing until it is known', async () => {
+		const failed = record({ refused: { thumbnails: 14, previews: 7 }, done: 50, total: 50 });
+		page = queuePage({
+			families: { ...FAMILIES, generate: { ...FAMILIES.generate, record: failed } }
+		});
+		answers = { counted: { items: [], total: 15 } };
+		await open();
+		expect(words(line('Generate')!.querySelector('.state'))).toBe('Up to date');
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words(line('Generate')!.querySelector('.state'))).toContain('15 files failed');
+		});
+		const [read] = asked.filter((one) => one.startsWith('/assets?'));
+		expect(new URLSearchParams(read.split('?')[1]).get('q')).toBe(
+			'left_out:thumbnails OR left_out:previews'
+		);
+		expect(opened('Generate')).toMatch(/Files with a thumbnail\s*14 files failed/);
+		expect(opened('Generate')).toMatch(/Files with a hover preview\s*7 files failed/);
+	});
+
+	it('keeps what failed in the opened row while the task works again', async () => {
+		const again = { ...FAMILIES.generate.record, refused: { thumbnails: 12 } };
+		page = queuePage({
+			families: { ...FAMILIES, generate: { ...FAMILIES.generate, record: again } }
+		});
+		await open();
+		expect(words(line('Generate')!.querySelector('.state'))).toBe('In progress');
+		press('Show more: the details of Generate').click();
+		flushSync();
+		expect(opened('Generate')).toContain('12 files failed. See each one and why');
 	});
 
 	it('leads from a failed run to the failed runs of the queue', async () => {
@@ -253,6 +291,7 @@ describe('a row of the table', () => {
 		await vi.waitFor(() =>
 			expect(posted[0]).toEqual({ path: '/jobs/pause', body: { family: 'scan' } })
 		);
+		await tasksRead(2);
 	});
 });
 
@@ -372,9 +411,9 @@ describe('the four presses over the page', () => {
 	const many = () => [...host.querySelectorAll('.four button')].map((one) => words(one));
 
 	it('say what they reach: tasks for Run all, runs for the others', async () => {
-		page = queuePage({ runs: { unfinished: 5, paused: 2 }, counts: { queued: 1494 } });
+		page = queuePage({ runs: { unfinished: 5, paused: 2, to_pause: 2 }, counts: { queued: 1494 } });
 		await open();
-		expect(many()).toEqual(['Run all 3', 'Pause all 5', 'Resume all 2', 'Cancel all 5']);
+		expect(many()).toEqual(['Run all 3', 'Pause all 2', 'Resume all 2', 'Cancel all 5']);
 	});
 
 	it('are greyed where there is nothing for them, and a pause of an idle queue is not', async () => {
@@ -394,15 +433,17 @@ describe('the four presses over the page', () => {
 
 	it('pause the whole queue, and resume whatever was paused', async () => {
 		await open();
-		page = queuePage({ paused: true, runs: { unfinished: 5, paused: 5 } });
+		page = queuePage({ paused: true, runs: { unfinished: 5, paused: 5, to_pause: 0 } });
 		press(/^Pause all/).click();
 		await vi.waitFor(() => {
 			flushSync();
 			expect(many().slice(1, 3)).toEqual(['Pause all 0', 'Resume all 5']);
 		});
 		expect(words(host)).toContain('All tasks are paused: none starts until you resume them.');
+		await tasksRead(2);
 		press(/^Resume all/).click();
 		await vi.waitFor(() => expect(posted).toHaveLength(2));
+		await tasksRead(3);
 		expect(posted).toEqual([
 			{ path: '/jobs/pause', body: {} },
 			{ path: '/jobs/resume-all', body: null }
@@ -448,7 +489,7 @@ describe('the four presses over the page', () => {
 		const whole = { ...steps, state: 'queued' as const, subject: null, subject_id: null };
 		const big = run('a', { subject: 'made-a', steps: { ...whole, failure: null } });
 		page = queuePage({
-			...{ runs: { unfinished: 7, paused: 0 }, counts: { queued: 2005, done: 9 } },
+			...{ runs: { unfinished: 7, paused: 0, to_pause: 7 }, counts: { queued: 2005, done: 9 } },
 			tallies: { queued: 7, all: 7 }
 		});
 		answers = {
@@ -477,7 +518,7 @@ describe('the four presses over the page', () => {
 	});
 
 	it('say so when they could not', async () => {
-		page = queuePage({ runs: { unfinished: 1, paused: 1 } });
+		page = queuePage({ runs: { unfinished: 1, paused: 1, to_pause: 0 } });
 		await open();
 		refuse = true;
 		press(/^Run all/).click();
@@ -495,7 +536,11 @@ describe('a run of the queue', () => {
 	it('is paused with the task it is all of, and a run that shares its kind is only canceled', async () => {
 		page = queuePage({
 			jobs: [run('j1'), run('j2', { type: 'scan', name: 'Scan', subject: 'made-a' })],
-			...{ total: 2, tallies: { queued: 2, all: 2 }, runs: { unfinished: 2, paused: 0 } }
+			...{
+				total: 2,
+				tallies: { queued: 2, all: 2 },
+				runs: { unfinished: 2, paused: 0, to_pause: 2 }
+			}
 		});
 		await open();
 		const queue = host.querySelector('[role="table"][aria-label="Task Queue"]')!;

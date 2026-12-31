@@ -21533,7 +21533,7 @@ export interface components {
             done: number;
             /**
              * On
-             * @description False for a sub-task switched off with none of its work queued: drawn, and left out of its family's status, count and time left.
+             * @description False for a sub-task nothing starts by itself (switched off, or run only on a press) with none of its work queued: left out of its family's status, count and time left, and no word on whether it is turned off.
              * @default true
              */
             on: boolean;
@@ -21543,6 +21543,11 @@ export interface components {
              * @default false
              */
             paused: boolean;
+            /**
+             * Product
+             * @description What it makes, by the key a record's `refused` counts it under, or null.
+             */
+            product: string | null;
             /**
              * Total
              * @description Files that want this work at all, done or not.
@@ -24620,6 +24625,11 @@ export interface components {
              */
             paused: number;
             /**
+             * To Pause
+             * @description Of them, the ones Pause all would hold: none held already, and no work somebody started to watch (a swap), which goes on.
+             */
+            to_pause: number;
+            /**
              * Unfinished
              * @description Runs still to finish: what Cancel all reaches.
              */
@@ -26611,7 +26621,7 @@ export interface components {
             count: number;
             /** @description The family's newest failure, or null when nothing in it failed. */
             failure: components["schemas"]["FailureLine"] | null;
-            /** @description The ONE state the folded row shows, from its own state and every step's: failed if anything in the family failed (folding never hides a failure), else running, paused, blocked, queued in that order, else canceled if the top itself was, else done. */
+            /** @description The ONE state the folded row shows, from its own state and every step's: failed if the top failed, else running, paused, blocked, queued in that order while anything is still to finish, else failed if a step was, else canceled if the top itself was, else done. `by_state` counts the failed ones all the while. */
             state: components["schemas"]["JobState"];
             /**
              * Subject
@@ -36940,7 +36950,7 @@ export interface operations {
                 parent_id?: string | null;
                 limit?: number;
                 offset?: number;
-                /** @description Page by FAMILY: only the rows that head one (a download, a scan, anything with no parent), each carrying `steps`, its family folded. `total` is then families. Beside `state`, the families whose folded row SHOWS that state (failed if anything in the family failed): each family is in exactly one, so the tabs add up to All. Refused beside `parent_id`, whose rows are one family's steps. */
+                /** @description Page by FAMILY: only the rows that head one (a download, a scan, anything with no parent), each carrying `steps`, its family folded. `total` is then families. Beside `state`, the families whose folded row SHOWS that state (`steps.state`): each family is in exactly one, so the tabs add up to All. Refused beside `parent_id`, whose rows are one family's steps. */
                 fold?: boolean;
                 /** @description Only the rows of the types this version of Sift has no handler for (`older` on the page): the Type choice's one entry for them, "Runs from older versions". */
                 older?: boolean;

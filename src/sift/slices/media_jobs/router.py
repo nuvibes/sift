@@ -47,6 +47,7 @@ from sift.kernel.jobs.families import BACKGROUND, LONG_PASSES, Family, products_
 from sift.kernel.jobs.glance import QueueGlance
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_enqueue import PRESS
+from sift.kernel.jobs.registry import watched_job_types
 from sift.kernel.jobs.switchboard import NOTHING_HELD, QuietHold, one_reading
 from sift.kernel.jobs.task_state import (
     Refused,
@@ -359,11 +360,17 @@ _UNFINISHED = (JobState.RUNNING, JobState.PAUSED, JobState.BLOCKED, JobState.QUE
 
 
 async def _runs_left(
-    queue: JobQueue, page: JobPage, pool: WorkerPool | None, *, fold: bool, narrowed: bool
+    queue: JobQueue,
+    page: JobPage,
+    pool: WorkerPool | None,
+    states: Mapping[str, Mapping[str, int]],
+    *,
+    fold: bool,
+    kind: str | bool,
 ) -> RunsLeft | None:
-    """The runs still to finish and how many a pause holds, counted as the folded list counts them;
-    none on a read that neither folds nor names a kind."""
-    if not fold and not narrowed:
+    """The runs still to finish, how many a pause holds and how many Pause all would, counted as the
+    folded list counts them; none on a read that neither folds nor names a kind."""
+    if not fold and not kind:
         return None
     upkeep = unlisted_job_types()
     families = page.by_state
@@ -374,11 +381,22 @@ async def _runs_left(
         families = listed.by_state
     unfinished = sum(families.get(state.value, 0) for state in _UNFINISHED)
     if pool is None or unfinished == 0:
-        return RunsLeft(unfinished=unfinished, paused=0)
-    if pool.holding.held_all:
-        return RunsLeft(unfinished=unfinished, paused=unfinished)
-    held = await queue.held_runs(pool.holding.pause, sorted(upkeep))
-    return RunsLeft(unfinished=unfinished, paused=min(held, unfinished))
+        return RunsLeft(unfinished=unfinished, paused=0, to_pause=unfinished)
+    pause = pool.holding.pause
+    watched = {
+        kind: sum(states.get(kind, {}).get(state.value, 0) for state in _UNFINISHED)
+        for kind in watched_job_types()
+    }
+    if pause.everything:
+        spared = sum(many for kind, many in watched.items() if not pause.holds(kind))
+        return RunsLeft(unfinished=unfinished, paused=max(0, unfinished - spared), to_pause=0)
+    held = min(await queue.held_runs(pause, sorted(upkeep)), unfinished)
+    # One somebody started to watch is held by its own name alone, never by Pause all.
+    by_name = sum(
+        states.get(kind, {}).get(JobState.QUEUED.value, 0) for kind in watched if pause.holds(kind)
+    )
+    to_pause = unfinished - sum(watched.values()) - (held - by_name)
+    return RunsLeft(unfinished=unfinished, paused=held, to_pause=max(0, to_pause))
 
 
 async def _page(
@@ -441,7 +459,7 @@ async def _page(
         total=page.total,
         counts=counts,
         tallies=tallies,
-        runs=await _runs_left(queue, page, pool, fold=fold, narrowed=job_type is not None or older),
+        runs=await _runs_left(queue, page, pool, summary.states, fold=fold, kind=job_type or older),
         failed_task=await _timed("failed", failed),
         by_type=listed,
         names={kind: claimed[kind] for kind in listed if kind in claimed},
@@ -560,8 +578,8 @@ async def list_jobs(
         Query(
             description="Page by FAMILY: only the rows that head one (a download, a scan, anything "
             "with no parent), each carrying `steps`, its family folded. `total` is then families. "
-            "Beside `state`, the families whose folded row SHOWS that state (failed if anything in "
-            "the family failed): each family is in exactly one, so the tabs add up to All. "
+            "Beside `state`, the families whose folded row SHOWS that state (`steps.state`): each "
+            "family is in exactly one, so the tabs add up to All. "
             "Refused beside `parent_id`, whose rows are one family's steps."
         ),
     ] = False,

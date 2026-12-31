@@ -79,8 +79,9 @@ class StepSummary(Wire):
     cap: int = Field(description="Where each count stops. See `at_least`.")
     state: JobState = Field(
         description="The ONE state the folded row shows, from its own state and every step's: "
-        "failed if anything in the family failed (folding never hides a failure), else running, "
-        "paused, blocked, queued in that order, else canceled if the top itself was, else done."
+        "failed if the top failed, else running, paused, blocked, queued in that order while "
+        "anything is still to finish, else failed if a step was, else canceled if the top itself "
+        "was, else done. `by_state` counts the failed ones all the while."
     )
     subject: str | None = Field(
         default=None,
@@ -210,6 +211,10 @@ class PartOfWork(Wire):
     figure over two kinds (the faces and the watermarks of Identify) is a figure about neither."""
 
     type: str
+    product: str | None = Field(
+        default=None,
+        description="What it makes, by the key a record's `refused` counts it under, or null.",
+    )
     caption: str = Field(
         description="What one file of this work is called, declared beside its handler: 'files "
         "looked at for faces'. The job's own name where the handler declared no words."
@@ -218,8 +223,9 @@ class PartOfWork(Wire):
     total: int = Field(description="Files that want this work at all, done or not.")
     on: bool = Field(
         default=True,
-        description="False for a sub-task switched off with none of its work queued: drawn, and "
-        "left out of its family's status, count and time left.",
+        description="False for a sub-task nothing starts by itself (switched off, or run only on "
+        "a press) with none of its work queued: left out of its family's status, count and time "
+        "left, and no word on whether it is turned off.",
     )
     paused: bool = Field(default=False, description="Whether somebody paused this sub-task.")
 
@@ -294,6 +300,10 @@ class RunsLeft(Wire):
     unfinished: int = Field(description="Runs still to finish: what Cancel all reaches.")
     paused: int = Field(
         description="Of them, the ones a pause holds some work of: what Resume all reaches."
+    )
+    to_pause: int = Field(
+        description="Of them, the ones Pause all would hold: none held already, and no work "
+        "somebody started to watch (a swap), which goes on."
     )
 
 

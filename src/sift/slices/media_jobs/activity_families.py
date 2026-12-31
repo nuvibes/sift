@@ -14,7 +14,6 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     WorkerPool,
-    counted_as,
     registered_families,
     registered_product_carriers,
 )
@@ -30,6 +29,7 @@ from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Estimate, Ledger
 from sift.kernel.jobs.queue import LiveProducts, LiveWork
 from sift.kernel.jobs.queue_rows import FilesToRead
+from sift.kernel.jobs.schedules import LaterFor
 from sift.kernel.jobs.switchboard import Readiness, Switch, Switchboard
 from sift.kernel.jobs.task_state import (
     Failed,
@@ -64,6 +64,7 @@ from sift.slices.media_jobs.pooled import FIRST_FILES, RAN_WITHIN, Priced, price
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
 from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.router_controls import (
+    part_line,
     parts_off,
     paused_parts,
     runs,
@@ -156,14 +157,7 @@ def _counted(
         if kind.total is not None:
             done += kind.done
             total += kind.total
-            parts.append(
-                PartOfWork(
-                    type=job_type,
-                    caption=counted_as(job_type),
-                    done=min(kind.done, kind.total),
-                    total=kind.total,
-                )
-            )
+            parts.append(part_line(job_type, min(kind.done, kind.total), kind.total))
     return left, counted_left, done, total, parts, outstanding
 
 
@@ -709,7 +703,7 @@ def _with_presses(
         tally[1] += max(made, press.folders_total.get(job_type, 0))
     order = {part.type: index for index, part in enumerate(parts)}
     lines = [
-        PartOfWork(type=job_type, caption=counted_as(job_type), done=min(got, of), total=of)
+        part_line(job_type, min(got, of), of)
         for job_type, (got, of) in sorted(
             tallies.items(), key=lambda one: (order.get(one[0], len(order)), one[0])
         )
@@ -801,6 +795,9 @@ def not_running(
         if not row.on or not row.ready:
             continue
         away = [one for job_type in row.types for one in put_off.get(job_type, ())]
+        if row.waiting <= 0:
+            # A run asked for after changes finds nothing to do: the pass waits for none of them.
+            away = [one for one in away if one.why is not LaterFor.SETTLING]
         waiting_for: list[NamedFolder] = []
         later: Later | None = None
         held: HeldWork | None = None

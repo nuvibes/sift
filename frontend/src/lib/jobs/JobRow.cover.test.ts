@@ -113,6 +113,27 @@ afterEach(async () => {
 	vi.clearAllMocks();
 });
 
+describe('a run part way', () => {
+	const chip = () => words(host.querySelector('.state'));
+
+	it('is no failed run for one failed step, and counts it beside the state', () => {
+		const by_state = { done: 900, failed: 1, queued: 99 };
+		draw({ ...FAMILY, steps: { ...FAMILY.steps!, by_state, count: 1000, state: 'queued' } });
+		expect(chip()).toMatch(/^Queued\s*1 step failed$/);
+		expect(host.querySelector('.detail')).toBeNull();
+	});
+
+	it('is Failed once the rest have ended, with nothing said twice', () => {
+		draw(FAMILY);
+		expect(chip()).toBe('Failed');
+	});
+
+	it('keeps how far it got while it is paused', () => {
+		draw(job('a', { state: 'paused', progress: 0.4 }));
+		expect(words(host.querySelector('.figure'))).toBe('40%');
+	});
+});
+
 describe('a family of steps', () => {
 	const page = (jobs: Job[], total = jobs.length): StepsPage => ({ at_least: false, jobs, total });
 

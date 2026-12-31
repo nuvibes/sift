@@ -226,8 +226,6 @@ class LiveWork:
     pressed: bool
     #: The products their payload names, in its order.
     products: tuple[str, ...]
-    #: Whether the payload asks for the work again where the file has it (`families.AGAIN`).
-    again: bool
     count: int
     since: int
     #: Work of a run over some library folders (its top names `roots`); never also `pressed`.
@@ -245,7 +243,6 @@ class PressedWork:
     type: str
     state: JobState
     products: tuple[str, ...]
-    again: bool
     count: int
     folders: bool = False
 
@@ -318,19 +315,22 @@ class StepsPage:
     at_least: bool
 
 
-#: The one state a folded row shows, strongest first; FAILED before running, so a family folded to
-#: one row never hides a failure. It reads Canceled only when its top was called off.
+#: The one state a folded row shows, strongest first. A run with steps still to finish is not over,
+#: so a failed step makes it Failed once the rest have ended; until then its row counts the failed
+#: ones beside its state. It reads Canceled only when its top was called off.
 _FOLDED_STRONGEST_FIRST = (
-    JobState.FAILED,
     JobState.RUNNING,
     JobState.PAUSED,
     JobState.BLOCKED,
     JobState.QUEUED,
+    JobState.FAILED,
 )
 
 
 def folded_state(own: JobState, steps: Mapping[str, int]) -> JobState:
     """The one state a top row shows for its whole family: its own and every step's together."""
+    if own is JobState.FAILED:
+        return own
     for state in _FOLDED_STRONGEST_FIRST:
         if own is state or steps.get(state.value, 0) > 0:
             return state
@@ -391,8 +391,7 @@ MAX_PAGE_SIZE = _MAX_PAGE_SIZE
 
 #: `folded_state` as SQL, one expression for the tally and the page, held to it by a test.
 _FOLDED = """CASE
- WHEN EXISTS (SELECT 1 FROM jobs AS step WHERE step.root_id = jobs.id AND step.state = 'failed')
-  THEN 'failed'
+ WHEN jobs.state = 'failed' THEN 'failed'
  WHEN EXISTS (SELECT 1 FROM jobs AS step WHERE step.root_id = jobs.id AND step.state = 'running')
   THEN 'running'
  WHEN EXISTS (SELECT 1 FROM jobs AS step WHERE step.root_id = jobs.id AND step.state = 'paused')
@@ -401,6 +400,8 @@ _FOLDED = """CASE
   THEN 'blocked'
  WHEN EXISTS (SELECT 1 FROM jobs AS step WHERE step.root_id = jobs.id AND step.state = 'queued')
   THEN 'queued'
+ WHEN EXISTS (SELECT 1 FROM jobs AS step WHERE step.root_id = jobs.id AND step.state = 'failed')
+  THEN 'failed'
  WHEN jobs.state = 'canceled' THEN 'canceled'
  ELSE 'done'
 END"""

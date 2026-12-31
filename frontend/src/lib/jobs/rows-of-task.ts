@@ -26,6 +26,15 @@ export function partsApart(parts: Schemas['PassView']['parts']): Schemas['PassVi
 	return counted.length < 2 ? [] : counted;
 }
 
+/** What a pass could not make for some files, of these parts of it alone. */
+export function refusedOf(
+	record: TaskRecord,
+	parts: Schemas['PassView']['parts']
+): Record<string, number> {
+	const made = new Set(parts.map((one) => one.product));
+	return Object.fromEntries(Object.entries(record.refused ?? {}).filter(([key]) => made.has(key)));
+}
+
 /* The part of a pass that is one task's: its own files, at the state of the pass they are of. */
 function partOf(
 	task: Task,
@@ -33,8 +42,8 @@ function partOf(
 	key: string,
 	types: readonly string[]
 ): RowOfTask {
-	const { record } = pass;
 	const parts = pass.parts.filter((one) => types.includes(one.type));
+	const record = { ...pass.record, refused: refusedOf(pass.record, parts) };
 	/* A part that starts only on a press is left out of the pass, and is still this task's, with files
 	   left: only a switch turns it off. */
 	const off = task.off !== null && task.off !== undefined;

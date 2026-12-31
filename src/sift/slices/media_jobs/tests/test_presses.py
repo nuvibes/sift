@@ -511,7 +511,7 @@ def test_a_task_making_two_products_is_drawn_on_both_of_their_lines() -> None:
     from sift.kernel.jobs.queue import PressedWork
     from sift.slices.media_jobs.presses import families_of
 
-    row = PressedWork("generate_file", JobState.DONE, ("previews", "sprites"), False, 3, True)
+    row = PressedWork("generate_file", JobState.DONE, ("previews", "sprites"), 3, True)
 
     assert families_of(row, {"generate_file"}) == {Family.GENERATE: ["preview", "sprite"]}
 
@@ -530,8 +530,8 @@ async def test_a_run_over_folders_reads_only_what_it_carries_and_without_it_is_t
     register_handler(
         "drawing_task", _nothing, name="Drawing", family=Family.GENERATE, carries_products=True
     )
-    line = LiveWork("drawing_task", False, ("thumbnails", "no-such"), False, 2, 10, folders=True)
-    made = PressedWork("drawing_task", JobState.DONE, ("thumbnails",), False, 1, folders=True)
+    line = LiveWork("drawing_task", False, ("thumbnails", "no-such"), 2, 10, folders=True)
+    made = PressedWork("drawing_task", JobState.DONE, ("thumbnails",), 1, folders=True)
 
     class Queue:
         def __init__(self, tops: list[dict[str, object]]) -> None:
@@ -579,7 +579,7 @@ async def test_a_folder_run_pressed_before_its_count_was_kept_is_read_as_weighin
     register_handler(
         "weighing_task", _nothing, name="Weighing", family=Family.IDENTIFY, carries_products=True
     )
-    line = LiveWork("weighing_task", False, ("faces",), False, 3, 10, folders=True)
+    line = LiveWork("weighing_task", False, ("faces",), 3, 10, folders=True)
 
     class Queue:
         def __init__(self, top: dict[str, object]) -> None:

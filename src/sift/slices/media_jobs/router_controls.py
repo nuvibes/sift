@@ -77,6 +77,15 @@ async def switched_off(
     return off
 
 
+def part_line(job_type: str, done: int, total: int, *, on: bool = True) -> PartOfWork:
+    """One sub-task's line: its count, what a file of it is called and what it makes."""
+    product = next(iter(products_of(job_type=job_type)), None)
+    caption = counted_as(job_type)
+    return PartOfWork(
+        type=job_type, product=product, caption=caption, done=done, total=total, on=on
+    )
+
+
 def parts_off(off: Sequence[str], work: Mapping[str, KindOfWork]) -> list[PartOfWork]:
     """The lines of the sub-tasks switched off: drawn as off, counted in nothing."""
     lines: list[PartOfWork] = []
@@ -84,10 +93,7 @@ def parts_off(off: Sequence[str], work: Mapping[str, KindOfWork]) -> list[PartOf
         kind = work.get(job_type)
         if kind is not None and kind.total is not None:
             done = min(kind.done, kind.total)
-            caption = counted_as(job_type)
-            lines.append(
-                PartOfWork(type=job_type, caption=caption, done=done, total=kind.total, on=False)
-            )
+            lines.append(part_line(job_type, done, kind.total, on=False))
     return lines
 
 

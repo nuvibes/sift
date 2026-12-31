@@ -121,7 +121,8 @@ export const COPY = {
 	/* While a pause waits for what is in hand; a scan says what it finishes. */
 	scanStops: 'Scan stops after the file it is on.',
 	finishing: 'Finishing what it has in hand before the pause.',
-	filesFailed: (n: number) => `${filesSaid(n)} failed.`,
+	filesFailed: (n: number) => `${filesSaid(n)} failed`,
+	stepsFailed: (n: number) => `${counted(n)} ${n === 1 ? 'step' : 'steps'} failed`,
 	seeEach: 'See each one and why',
 	tryAgain: 'Try again',
 	tries: (n: number, most: number) => `Try ${n} of ${most}.`,

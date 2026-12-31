@@ -10,7 +10,7 @@ from typing import Any
 
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import floor_at
-from sift.kernel.jobs.families import AGAIN, PRODUCT_TYPES, Family
+from sift.kernel.jobs.families import PRODUCT_TYPES, Family
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_claim import _EXCLUSIVE_HELD
 from sift.kernel.jobs.queue_core import KEPT_FOR_COST
@@ -224,14 +224,13 @@ SELECT (SELECT COALESCE(SUM(MAX(0, kind.value)), 0)
 """
 
 # The live rows of some types, split by whether a person pressed them for some files or ran them
-# over some folders (the top names `roots`), grouped by products and "again" (the first
-# placeholder, `families.AGAIN`): so Activity describes a run over forty files by those files.
+# over some folders (the top names `roots`), grouped by products: so Activity describes a run over
+# forty files by those files.
 _LIVE_BY_PRESS = """
 SELECT j.type AS type,
        COALESCE(top.requested_by IS NOT NULL
                 AND json_type(top.payload, '$.asset_id') = 'text', 0) AS pressed,
        json_extract(j.payload, '$.products') AS products,
-       COALESCE(json_extract(j.payload, ?), 0) AS again,
        COALESCE(json_type(top.payload, '$.roots') = 'array', 0) AS folders,
        COUNT(*) AS n,
        COUNT(*) FILTER (WHERE j.state = 'running') AS running,
@@ -240,7 +239,7 @@ SELECT j.type AS type,
   LEFT JOIN jobs AS top ON top.id = j.root_id
  WHERE j.type IN (SELECT value FROM json_each(?))
    AND unlikely(j.state IN ('queued', 'running', 'blocked', 'paused'))
- GROUP BY 1, 2, 3, 4, 5
+ GROUP BY 1, 2, 3, 4
 """
 
 # The payload of the top of every family with a live row of some types: what a run was asked for,
@@ -255,13 +254,12 @@ SELECT payload FROM jobs
 """
 
 # Every file's row of some types of the runs over some files from one id on, live or finished, less
-# cancelled rows and rows about no file. The first placeholder is "again"'s path; the last, the id.
+# cancelled rows and rows about no file. The last placeholder is the id.
 # The runs first, a seek of `ix_jobs_tops_by_id` from the id, then each run's rows by family: the
 # CROSS JOIN keeps the planner from walking every finished row of the types instead.
 _PRESSED_SINCE = """
 SELECT j.type AS type, j.state AS state,
        json_extract(j.payload, '$.products') AS products,
-       COALESCE(json_extract(j.payload, ?), 0) AS again,
        COALESCE(json_type(top.payload, '$.roots') = 'array', 0) AS folders,
        COUNT(*) AS n
   FROM jobs AS top
@@ -274,7 +272,7 @@ SELECT j.type AS type, j.state AS state,
    AND json_type(j.payload, '$.asset_id') = 'text'
    AND (json_type(top.payload, '$.roots') = 'array'
         OR (top.requested_by IS NOT NULL AND json_type(top.payload, '$.asset_id') = 'text'))
- GROUP BY 1, 2, 3, 4, 5
+ GROUP BY 1, 2, 3, 4
 """
 
 # The newest rows of a type that is always a few rows: through `ix_jobs_by_type` and sorted, where
@@ -489,11 +487,11 @@ class Reads(SwitchboardReads):
         ]
 
     async def live_by_press(self, job_types: Sequence[str]) -> list[LiveWork]:
-        """The live rows of these types, counted by type, products and "again", split by whether a
-        person pressed them for some files (`_LIVE_BY_PRESS`): both halves read at one moment."""
+        """The live rows of these types, counted by type and products, split by whether a person
+        pressed them for some files (`_LIVE_BY_PRESS`): both halves read at one moment."""
         if not job_types:
             return []
-        asked = (f"$.{AGAIN}", json.dumps(sorted(set(job_types))))
+        asked = (json.dumps(sorted(set(job_types))),)
         rows = await self._kept_read(
             ("live_by_press", *asked), lambda: self._db.fetch_all(_LIVE_BY_PRESS, asked)
         )
@@ -503,7 +501,6 @@ class Reads(SwitchboardReads):
                 pressed=bool(row["pressed"]),
                 products=await made_by(row["type"], named := _products_named(row["products"])),
                 named=bool(named),
-                again=bool(row["again"]),
                 count=int(row["n"]),
                 since=int(row["since"]),
                 folders=bool(row["folders"]),
@@ -514,20 +511,19 @@ class Reads(SwitchboardReads):
 
     async def pressed_since(self, job_types: Sequence[str], since: int) -> list[PressedWork]:
         """Every file's row of these types, of the runs over some files made since `since` (seconds),
-        counted by type, state, products and "again" (`_PRESSED_SINCE`)."""
+        counted by type, state and products (`_PRESSED_SINCE`)."""
         if not job_types:
             return []
         floor = floor_at(since * 1000)
         rows = await self._db.fetch_all(
             _PRESSED_SINCE,
-            (f"$.{AGAIN}", json.dumps(sorted(set(job_types))), floor),
+            (json.dumps(sorted(set(job_types))), floor),
         )
         return [
             PressedWork(
                 type=str(row["type"]),
                 state=JobState(row["state"]),
                 products=await made_by(row["type"], _products_named(row["products"])),
-                again=bool(row["again"]),
                 count=int(row["n"]),
                 folders=bool(row["folders"]),
             )
@@ -798,7 +794,9 @@ class Reads(SwitchboardReads):
             kinds = json.loads(row["to_read"]) if row["to_read"] else {}
             nbytes = kinds.pop(TO_READ_BYTES, None)
             whole = sum(kinds.values())
-            left = whole if row["left"] is None else float(row["left"])
+            # Both only fall, and each is written on its own beat (the progress every so often, the
+            # kinds with the files handed out): the smaller is the later of the two.
+            left = whole if row["left"] is None else min(whole, float(row["left"]))
             for kind, files in kinds.items():
                 if files > 0:
                     share = left * files / whole

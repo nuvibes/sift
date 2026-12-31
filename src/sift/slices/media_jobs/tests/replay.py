@@ -420,7 +420,6 @@ class _State:
                 type=carrier,
                 pressed=False,
                 products=tuple(NAMED[one] for one in CARRIED[carrier]),
-                again=False,
                 count=self.active[carrier],
                 since=0,
                 running=self.running[carrier],

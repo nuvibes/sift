@@ -85,7 +85,7 @@ async function longWords(page: Page): Promise<void> {
 				json: {
 					...{ ...body, jobs: RUNS, total: RUNS.length },
 					tallies: { queued: 1, running: 1, failed: 1, done: 2, all: 5 },
-					runs: { unfinished: 2, paused: 0 }
+					runs: { unfinished: 2, paused: 0, to_pause: 2 }
 				}
 			});
 		}
@@ -174,7 +174,7 @@ for (const width of WIDTHS) {
 
 test('a row is one line whatever its state, and its figures end at one x', async ({ page }) => {
 	await open(page, 2286);
-	const { heights, ends } = await page.evaluate(() => {
+	const { heights, ends, bars, lines } = await page.evaluate(() => {
 		const rows = [
 			...document.querySelectorAll('[role="table"][aria-label="Tasks"] .task-row:not(.part)')
 		];
@@ -184,11 +184,46 @@ test('a row is one line whatever its state, and its figures end at one x', async
 				.map((one) => one.getBoundingClientRect());
 		return {
 			heights: [...new Set(rows.map((row) => Math.round(row.getBoundingClientRect().height)))],
-			ends: [...new Set(boxes('.figure').map((box) => Math.round(box.right)))]
+			ends: [...new Set(boxes('.figure').map((box) => Math.round(box.right)))],
+			bars: [...new Set(boxes('.bar').map((box) => Math.round(box.width)))],
+			lines: [...new Set(boxes('.figure').map((box) => Math.round(box.height)))]
 		};
 	});
 	expect(heights).toHaveLength(1);
 	expect(ends).toHaveLength(1);
+	expect(bars, 'a full bar is as long on every row').toHaveLength(1);
+	expect(lines, 'a count wraps').toHaveLength(1);
+});
+
+for (const width of [1100, 800]) {
+	test(`a count keeps its line, and a name its room, at ${width} px`, async ({ page }) => {
+		await open(page, width);
+		const found = await page.evaluate(() =>
+			[...document.querySelectorAll('[role="table"][aria-label="Tasks"] .task-row:not(.part)')].map(
+				(row) => ({
+					tall: Math.round(row.getBoundingClientRect().height),
+					lines: [...row.querySelectorAll('.figure')].map(
+						(one) => one.getClientRects().length * Math.round(one.getBoundingClientRect().height)
+					)
+				})
+			)
+		);
+		expect(Math.max(...found.map((one) => one.tall))).toBeLessThan(90);
+		expect(Math.max(...found.flatMap((one) => one.lines))).toBeLessThan(24);
+	});
+}
+
+test('the four presses over the page are two equal columns on a phone', async ({ page }) => {
+	await open(page, 420);
+	const boxes = await page.locator('.four button').evaluateAll((all) =>
+		all.map((one) => {
+			const { x, width } = one.getBoundingClientRect();
+			return { x: Math.round(x), width: Math.round(width) };
+		})
+	);
+	expect(boxes).toHaveLength(4);
+	expect(new Set(boxes.map((one) => one.width)).size).toBe(1);
+	expect(new Set(boxes.map((one) => one.x)).size).toBe(2);
 });
 
 for (const width of [2286, 1100]) {

@@ -52,7 +52,7 @@ async def _semantic(
         ),
         "identify_file": KindOfWork(done=0, outstanding=tasks, failed=0),
     }
-    line = LiveWork("identify_file", False, products, False, tasks, 0, running=4)
+    line = LiveWork("identify_file", False, products, tasks, 0, running=4)
     rows = await _families(
         work,
         book,

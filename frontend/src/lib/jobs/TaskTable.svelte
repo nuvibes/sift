@@ -16,7 +16,7 @@
 	import TaskGrid from './TaskGrid.svelte';
 	import TaskLine, { type Acts } from './TaskLine.svelte';
 	import type { TaskGroup, TaskRow } from './task-table';
-	import { pressTask } from './tasks.svelte';
+	import { pressTask, taskList } from './tasks.svelte';
 
 	interface Props {
 		queue: Queue;
@@ -64,6 +64,12 @@
 		if (anyRefused) void leftOut.read();
 	});
 
+	/* A file several products gave up on is counted once. */
+	$effect(() => {
+		for (const row of groups.flatMap((one) => one.rows))
+			for (const one of [row, ...row.parts]) if (one.unmade) void leftOut.count(one.refused);
+	});
+
 	async function run(row: TaskRow): Promise<void> {
 		if (!row.run) return;
 		await pressTask(row.run.task, 'now', row.run.parts ? { parts: row.run.parts } : {});
@@ -73,6 +79,7 @@
 	async function pause(row: TaskRow, paused: boolean): Promise<void> {
 		try {
 			await queue.pause(row.which, paused);
+			await taskList.load();
 		} catch (error) {
 			toasts.show(paused ? COPY.cannotPause(row.title) : COPY.cannotResume(row.title), {
 				tone: 'error',

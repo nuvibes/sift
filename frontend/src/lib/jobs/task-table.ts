@@ -7,7 +7,7 @@ import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './ca
 import { doneOf, startsSaid, type JobsPage } from './family';
 import { COPY } from './JobsScreen.search';
 import type { Which } from './queue.svelte';
-import { partsApart, standingOf, type RowOfTask } from './rows-of-task';
+import { partsApart, refusedOf, standingOf, type RowOfTask } from './rows-of-task';
 import {
 	chipOfTask,
 	endSaid,
@@ -57,6 +57,8 @@ export interface TaskRow {
 	waitingFor: Schemas['NamedFolder'][];
 	/** Files its products could not be made for, by product. */
 	refused: Record<string, number>;
+	/** At rest with files it could not make something for: done, and somebody may want to look. */
+	unmade: boolean;
 	/** Runs of it that failed and that nothing has answered yet. */
 	failedRuns: number;
 	/** Work of it is queued or under way, so there is something to pause. */
@@ -198,7 +200,7 @@ function taskRow(
 		which: whichOf(task),
 		run: task.off ? null : { task: task.id, parts: null },
 		task,
-		parts: lines.length === 1 ? partRows(lines[0], page) : []
+		parts: lines.length === 1 ? partRows(lines[0], task, page) : []
 	};
 }
 
@@ -239,25 +241,24 @@ function choreRow(chore: Schemas['Chore'], now: number): TaskRow {
 	};
 }
 
-/* The kinds of a pass's work, where it is more than one: each its own count, and its own pause. */
-function partRows({ key, record }: RowOfTask, page: JobsPage | null): TaskRow[] {
+/* The kinds of the task's own work in a pass, where they are more than one: each its own count, and
+   its own pause. What another task makes there stands on that task's row. */
+function partRows({ key, record }: RowOfTask, task: TaskView, page: JobsPage | null): TaskRow[] {
 	const pass = page?.families?.[key];
 	if (!pass || record.total === 0) return [];
-	return partsApart(pass.parts).map((part) => {
+	const own = task.rows.find((one) => one.key === key)?.parts ?? [];
+	const mine = pass.parts.filter((one) => own.length === 0 || own.includes(one.type));
+	return partsApart(mine).map((part) => {
 		const done = Math.min(part.done, part.total);
-		const off = part.on === false;
 		const paused = part.paused === true;
 		const left = part.total - done;
-		const going = !off && left > 0 && GOING.has(record.state);
+		const going = left > 0 && GOING.has(record.state);
+		const refused = refusedOf(record, [part]);
 		return {
 			id: part.type,
 			title: part.caption.charAt(0).toUpperCase() + part.caption.slice(1),
 			help: '',
-			chip: off
-				? { state: 'queued', word: TURNED_OFF }
-				: paused
-					? { state: 'paused', word: COPY.isPaused }
-					: null,
+			chip: paused ? { state: 'paused', word: COPY.isPaused } : null,
 			count: { said: ofFiles(done, part.total), share: (done / part.total) * 100 },
 			left: '',
 			last: null,
@@ -265,7 +266,8 @@ function partRows({ key, record }: RowOfTask, page: JobsPage | null): TaskRow[] 
 			when: '',
 			reasons: [],
 			waitingFor: [],
-			refused: {},
+			refused,
+			unmade: record.state === 'idle' && Object.keys(refused).length > 0,
 			failedRuns: 0,
 			going,
 			paused,
@@ -295,6 +297,7 @@ const NOT_READ: Facts = {
 	reasons: [],
 	waitingFor: [],
 	refused: {},
+	unmade: false,
 	failedRuns: 0,
 	going: false,
 	paused: false,
@@ -309,7 +312,7 @@ const OFF: Partial<Facts> & { run: null } = {
 	chip: { state: 'queued', word: TURNED_OFF },
 	left: '',
 	reasons: [],
-	...{ going: false, paused: false, cancels: false, ready: false, opens: false },
+	...{ going: false, paused: false, cancels: false, ready: false, opens: false, unmade: false },
 	run: null
 };
 
@@ -329,9 +332,10 @@ function factsOf(lines: readonly RowOfTask[], when: string | undefined, now: num
 	const paused = on.length > 0 && on.every(({ record }) => record.held?.by === 'paused');
 	const refused = Object.assign({}, ...lines.map(({ record }) => record.refused ?? {}));
 	const failedRuns = lines.reduce((sum, { record }) => sum + (record.failed?.runs ?? 0), 0);
-	const failed =
-		lead.record.state === 'idle' && (failedRuns > 0 || Object.keys(refused).length > 0);
-	const shown: Chip = failed ? { state: 'failed', word: COPY.failed } : chip;
+	const rests = lead.record.state === 'idle';
+	/* Failed is a run's word: files it could not make something for leave the task done. */
+	const shown: Chip = rests && failedRuns > 0 ? { state: 'failed', word: COPY.failed } : chip;
+	const unmade = rests && Object.keys(refused).length > 0;
 	const going = GOING.has(lead.record.state);
 	return {
 		chip: shown,
@@ -341,12 +345,13 @@ function factsOf(lines: readonly RowOfTask[], when: string | undefined, now: num
 		reasons: [...new Set(lines.flatMap((one) => reasonsOf(one, when, now)))],
 		waitingFor: lines.flatMap(({ record }) => record.later?.folders ?? []),
 		refused,
+		unmade,
 		failedRuns,
 		going,
 		paused,
 		cancels: going && on.some(({ record }) => outstanding(record)),
-		ready: starts || (lead.record.state === 'idle' && on.some(hasWork)),
-		opens: shown.state === 'blocked' || shown.state === 'failed'
+		ready: starts || (rests && on.some(hasWork)),
+		opens: unmade || shown.state === 'blocked' || shown.state === 'failed'
 	};
 }
 

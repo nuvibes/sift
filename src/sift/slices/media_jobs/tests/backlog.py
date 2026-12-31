@@ -208,13 +208,12 @@ async def _read(
                 run.task,
                 False,
                 run.products,
-                False,
                 run.live,
                 0,
                 run.folders,
                 running=round(run.workers),
             ),
-            LiveWork(run.page, False, run.products, False, 1 if run.left else 0, 0, run.folders),
+            LiveWork(run.page, False, run.products, 1 if run.left else 0, 0, run.folders),
         ]
         weighing = run.weighing and now < run.kept_after
         rows = run.live + (1 if run.left else 0)

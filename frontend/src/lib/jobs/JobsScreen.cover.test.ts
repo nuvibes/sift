@@ -43,7 +43,7 @@ function page(over: Partial<JobsPage> = {}): JobsPage {
 		total: 1,
 		counts: { running: 1 },
 		tallies: { running: 1, all: 1 },
-		runs: { unfinished: 1, paused: 0 },
+		runs: { unfinished: 1, paused: 0, to_pause: 1 },
 		by_type: {},
 		names: { thumbnail: 'Making a preview', face_scan: 'Looking for faces' },
 		older: [],

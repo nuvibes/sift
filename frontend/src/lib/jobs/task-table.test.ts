@@ -64,6 +64,21 @@ describe('which rows there are', () => {
 	});
 });
 
+describe('a pass that is two tasks', () => {
+	const refused = { fingerprints: 6, music: 2 };
+	const page = withPass('fingerprint', record({ refused, done: 45, total: 45 }));
+
+	it("says of each task its own files alone, and lists none of the other's under it", () => {
+		expect(row('fingerprint', page)).toMatchObject({ parts: [], refused: { fingerprints: 6 } });
+		expect(row('music', page)).toMatchObject({ parts: [], refused: { music: 2 } });
+	});
+
+	it('never says Turned off of work that only waits for a press', () => {
+		const words = every(page).flatMap((one) => one.parts.map((part) => part.chip?.word));
+		expect(words).not.toContain('Turned off');
+	});
+});
+
 describe('the state of a row', () => {
 	it.each([
 		['working', record({ state: 'working', running: 3 }), 'running', 'In progress'],
@@ -93,9 +108,32 @@ describe('the state of a row', () => {
 		expect(scan(standing as TaskRecord).chip).toEqual({ state, word });
 	});
 
-	it('is Failed where a run or a file of it failed, and opens by itself', () => {
-		const files = scan(record({ refused: { thumbnails: 12 }, done: 50, total: 50 }));
-		expect(files).toMatchObject({ chip: { state: 'failed', word: 'Failed' }, opens: true });
+	it('is Up to date with files it could not make something for, and opens by itself', () => {
+		const made = record({ refused: { thumbnails: 12 }, done: 50, total: 50 });
+		const files = row('generate', withPass('generate', made));
+		expect(files).toMatchObject({
+			...{ chip: { state: 'done', word: 'Up to date' }, unmade: true, opens: true },
+			...{ refused: { thumbnails: 12 }, ready: false }
+		});
+		expect(files.parts.map((one) => [one.unmade, one.refused])).toEqual([
+			...[
+				[true, { thumbnails: 12 }],
+				[false, {}]
+			]
+		]);
+		// Some are left all the same: the state says how many, and Run now takes them.
+		const left = { ...made, total: 53, left: { queued: 0, coming: 0, on_request: 3 } };
+		expect(row('generate', withPass('generate', left))).toMatchObject({
+			...{ chip: { word: '3 files left' }, unmade: true, ready: true }
+		});
+	});
+
+	it('is Failed where a run of it failed, whatever its files came to, and opens by itself', () => {
+		const run = { runs: 1, why: 'No room', retry_helps: true };
+		const both = record({ refused: { thumbnails: 12 }, failed: run, done: 50, total: 50 });
+		expect(row('generate', withPass('generate', both))).toMatchObject({
+			...{ chip: { state: 'failed', word: 'Failed' }, unmade: true, opens: true }
+		});
 		const runs = chore(record({ failed: { runs: 2, why: 'No room', retry_helps: true } }));
 		expect(runs).toMatchObject({ chip: { word: 'Failed' }, failedRuns: 2, reasons: ['No room.'] });
 		// Under way again, it says so: what failed is in the opened row.

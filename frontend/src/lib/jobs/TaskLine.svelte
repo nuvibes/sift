@@ -59,7 +59,8 @@
 	const opened = $derived(!part && (said[row.id] ?? row.opens));
 	const task = $derived(row.task);
 	const setOn = $derived(task ? SET_ON[task.id] : undefined);
-	const files = $derived(Object.values(row.refused).reduce((sum, one) => sum + one, 0));
+	const refused = $derived(Object.keys(row.refused));
+	const files = $derived(leftOut.files(row.refused));
 	/* Where the switch that turned this task's feature off is drawn. */
 	const offAt = $derived(
 		task?.off ? { section: REGISTRY_HOME[task.off.section] ?? 'tasks', key: task.off.key } : null
@@ -112,7 +113,7 @@
 		{@render press(COPY.resume, 'play_arrow', () => acts.pause(row, false))}
 	{:else if row.going}
 		{@render press(COPY.pause, 'pause', () => acts.pause(row, true))}
-	{:else if files > 0 && row.chip?.state === 'failed'}
+	{:else if row.unmade && !row.ready}
 		{@render press(COPY.tryAgain, 'sync', () => acts.retry(row))}
 	{:else if row.run}
 		{@render press(COPY.runNow, 'play_arrow', () => acts.run(row), pressing)}
@@ -155,10 +156,10 @@
 	{#if outOfReach.length > 0}
 		<p><HistorySentence pieces={IMPORTING.scan.outOfReach(outOfReach).map(pieceOf)} /></p>
 	{/if}
-	{#if files > 0}
+	{#if refused.length > 0}
 		<p data-left-out={row.id}>
-			{COPY.filesFailed(files)}
-			<TasksLeftOut products={leftOut.named(Object.keys(row.refused))} title={row.title}>
+			{#if !row.unmade && files}{COPY.filesFailed(files)}.{/if}
+			<TasksLeftOut products={leftOut.named(refused)} title={row.title}>
 				{COPY.seeEach}
 			</TasksLeftOut>
 		</p>
@@ -191,6 +192,7 @@
 	title={row.title}
 	help={row.help}
 	chip={row.chip}
+	beside={row.unmade && files ? COPY.filesFailed(files) : ''}
 	count={row.count}
 	left={row.left}
 	{last}

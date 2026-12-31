@@ -462,10 +462,12 @@ async def test_a_count_stops_at_the_cap_and_says_so(
     assert counted.at_least is True
 
 
-def test_a_failed_step_makes_the_folded_row_failed_even_while_another_runs() -> None:
-    """The rule the fold rests on: a family folded to one row never hides a failure inside it."""
-    assert folded_state(JobState.DONE, {"failed": 1, "running": 1, "done": 6}) is JobState.FAILED
-    assert folded_state(JobState.FAILED, {}) is JobState.FAILED
+def test_a_failed_step_makes_the_folded_row_failed_once_the_rest_have_ended() -> None:
+    """One file of a folder's thousand is no reason to call the folder's run failed while it goes on."""
+    assert folded_state(JobState.DONE, {"failed": 1, "done": 7}) is JobState.FAILED
+    assert folded_state(JobState.DONE, {"failed": 1, "running": 1, "done": 6}) is JobState.RUNNING
+    assert folded_state(JobState.DONE, {"failed": 1, "queued": 6}) is JobState.QUEUED
+    assert folded_state(JobState.FAILED, {"queued": 6}) is JobState.FAILED, "the run itself failed"
     assert folded_state(JobState.DONE, {"running": 1, "queued": 3}) is JobState.RUNNING
     assert folded_state(JobState.DONE, {"queued": 1, "done": 7}) is JobState.QUEUED
     assert folded_state(JobState.RUNNING, {}) is JobState.RUNNING
@@ -532,11 +534,19 @@ async def test_a_page_of_families_counts_each_once_under_the_state_its_row_shows
                 await _state(job_queue, below, step.value)
             shown = folded_state(own, {} if step is None else {"done": 1, step.value: 1})
             expected.setdefault(shown.value, []).append(top)
+    for step in JobState:
+        top = await job_queue.enqueue(kind, {"download_id": f"failed-and-{step}"})
+        await _state(job_queue, top, "done")
+        for n, state in enumerate(("failed", step.value)):
+            below = await job_queue.enqueue(kind, {"asset_id": f"{top}{n}"}, parent_id=top)
+            await _state(job_queue, below, state)
+        shown = folded_state(JobState.DONE, {"failed": 1, step.value: 1})
+        expected.setdefault(shown.value, []).append(top)
 
     every = await job_queue.list(tops_only=True, limit=200)
 
     assert every.by_state == {state: len(tops) for state, tops in expected.items()}
-    assert every.total == sum(every.by_state.values()) == len(JobState) * (len(JobState) + 1)
+    assert every.total == sum(every.by_state.values()) == len(JobState) * (len(JobState) + 2)
     for state, tops in expected.items():
         page = await job_queue.list(tops_only=True, folded=JobState(state), limit=200)
         assert sorted(job.id for job in page.jobs) == sorted(tops), state
@@ -1165,18 +1175,15 @@ async def test_the_live_rows_say_which_are_a_press_over_some_files_and_a_press_r
     types = ["identify_file", "identify", "thumbnail", "face_scan"]
     lines = await job_queue.live_by_press(types)
 
-    split = {
-        (line.type, line.pressed, line.folders, line.products, line.again): line.count
-        for line in lines
-    }
+    split = {(line.type, line.pressed, line.folders, line.products): line.count for line in lines}
     assert split == {
-        ("identify_file", True, False, ("faces",), True): 2,
-        ("thumbnail", True, False, (), False): 1,
-        ("identify", False, False, ("faces",), False): 1,
-        ("identify_file", False, False, ("faces",), False): 1,
-        ("face_scan", False, False, (), False): 1,
-        ("identify", False, True, ("faces",), False): 1,
-        ("identify_file", False, True, ("faces",), False): 1,
+        ("identify_file", True, False, ("faces",)): 2,
+        ("thumbnail", True, False, ()): 1,
+        ("identify", False, False, ("faces",)): 1,
+        ("identify_file", False, False, ("faces",)): 1,
+        ("face_scan", False, False, ()): 1,
+        ("identify", False, True, ("faces",)): 1,
+        ("identify_file", False, True, ("faces",)): 1,
     }
     since = min(line.since for line in lines if line.pressed)
     whole = await job_queue.pressed_since(["identify_file", "thumbnail", "identify"], since)
@@ -1190,9 +1197,7 @@ async def test_the_live_rows_say_which_are_a_press_over_some_files_and_a_press_r
         ("identify_file", JobState.DONE, True): 1,
     }, "the press and the run over a folder whole, no page, no cancelled step, no older press"
     assert all(
-        row.again and row.products == ("faces",)
-        for row in whole
-        if row.type != "thumbnail" and not row.folders
+        row.products == ("faces",) for row in whole if row.type != "thumbnail" and not row.folders
     )
     async with job_queue._writing() as connection:
         await connection.execute("UPDATE jobs SET state = 'running' WHERE id = ?", (pressed[0],))
@@ -1390,6 +1395,24 @@ async def _walk(
             "UPDATE jobs SET units = ?, to_read = ? WHERE id = ?", (units, to_read, job_id)
         )
     return job_id
+
+
+async def test_what_a_walk_has_left_is_the_later_of_its_progress_and_its_hand_out(
+    job_queue: JobQueue,
+) -> None:
+    """Each is written on its own beat and both only fall: the older one counted files already handed
+    out a second time, beside the library's own count of them."""
+    handed_out = await _walk(job_queue, {"root_id": "r-1"}, units=500, to_read='{"image": 200}')
+    read = await _walk(job_queue, {"root_id": "r-2"}, units=500, to_read='{"video": 500}')
+    async with job_queue._db.write() as connection:
+        for job_id, progress in ((handed_out, 0.0), (read, 0.5)):
+            await connection.execute(
+                "UPDATE jobs SET state = 'running', progress = ? WHERE id = ?", (progress, job_id)
+            )
+
+    unread = await job_queue.files_to_read(["walk"])
+
+    assert unread.by_kind == {"image": 200.0, "video": 250.0}
 
 
 async def test_the_walks_files_to_read_are_shared_out_by_kind_and_the_uncounted_told(

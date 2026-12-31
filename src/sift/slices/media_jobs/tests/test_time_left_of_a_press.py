@@ -260,11 +260,11 @@ async def test_a_file_that_failed_is_not_waited_for_and_other_presses_tasks_are_
     class Queue:
         async def live_by_press(self, _types: list[str]) -> list[LiveWork]:
             return [
-                LiveWork("generate_file", False, made, False, 20, 10, folders=True),
-                LiveWork("generate_file", True, ("fingerprints",), False, 7, 12),
+                LiveWork("generate_file", False, made, 20, 10, folders=True),
+                LiveWork("generate_file", True, ("fingerprints",), 7, 12),
                 # The library's own, and a press's of another family.
-                LiveWork("generate_file", False, made, False, 50, 5),
-                LiveWork("fingerprint_file", True, (), False, 9, 11),
+                LiveWork("generate_file", False, made, 50, 5),
+                LiveWork("fingerprint_file", True, (), 9, 11),
             ]
 
         async def live_tops(self, _types: list[str]) -> list[dict[str, object]]:
@@ -273,8 +273,8 @@ async def test_a_file_that_failed_is_not_waited_for_and_other_presses_tasks_are_
 
         async def pressed_since(self, _types: list[str], _since: int) -> list[PressedWork]:
             return [
-                PressedWork("generate_file", JobState.DONE, made, False, 8, folders=True),
-                PressedWork("generate_file", JobState.FAILED, made, False, 2, folders=True),
+                PressedWork("generate_file", JobState.DONE, made, 8, folders=True),
+                PressedWork("generate_file", JobState.FAILED, made, 2, folders=True),
             ]
 
     found, _live = await read_presses(Queue(), set())  # type: ignore[arg-type]

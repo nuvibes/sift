@@ -145,7 +145,7 @@ async def _identify_row(held: int, pause: Pause, line: LiveWork) -> FamilyOfWork
 async def test_a_pass_whose_every_carried_task_waits_for_quiet_hours_says_so(
     held: int, said: str | None, clean_handlers: None
 ) -> None:
-    line = LiveWork("file", False, ("faces",), False, 3, 0, named=False)
+    line = LiveWork("file", False, ("faces",), 3, 0, named=False)
     assert (await _identify_row(held, Pause(), line)).reason == said
 
 
@@ -154,7 +154,7 @@ async def test_a_pause_of_a_product_holds_a_row_that_names_it_and_no_other(
     named: bool, clean_handlers: None
 ) -> None:
     """The claim passes over no row that names nothing, so the pass goes on."""
-    line = LiveWork("file", False, ("faces",), False, 3, 0, named=named)
+    line = LiveWork("file", False, ("faces",), 3, 0, named=named)
     pause = Pause(products=frozenset({"faces"}))
     assert (await _identify_row(0, pause, line)).paused is named
 
@@ -198,7 +198,6 @@ async def test_only_a_run_over_the_library_reaches_the_files_no_task_is_about(
         type="identify_file",
         pressed=False,
         products=("faces",),
-        again=False,
         count=2,
         since=0,
         named=named,
