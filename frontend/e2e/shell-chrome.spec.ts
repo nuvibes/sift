@@ -228,8 +228,9 @@ test('the screen name sits above both columns rather than inside the list', asyn
 	// The title is a row of the grid, not the nav's first item.
 	await page.goto('/settings/library');
 
-	const title = page.locator('.settings .title');
-	await expect(title).toHaveText('Settings');
+	// By its words: an empty pane beside the list has a title of its own.
+	const title = page.locator('.settings .title', { hasText: /^\s*Settings\s*$/ });
+	await expect(title).toBeVisible();
 	expect(
 		await title.evaluate((el) => el.closest('nav') !== null),
 		'the screen name is still inside the sections list'

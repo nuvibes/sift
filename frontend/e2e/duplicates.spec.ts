@@ -141,7 +141,7 @@ test('Delete other copies on this page keeps the marked file and deletes its re-
 		const history = page.locator('main, [role=dialog]').last();
 		await expect(history).toContainText(`You kept ${clip}, deleted ${again}`);
 		await expect(history).toContainText(
-			"Of 2 files that look alike, one was kept and 1 was deleted from your disk. Deleting can't be undone."
+			'Of 2 similar files, you kept one and permanently deleted 1 from your disk.'
 		);
 	} finally {
 		await page.unrouteAll({ behavior: 'ignoreErrors' });

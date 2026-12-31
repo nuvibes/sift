@@ -80,7 +80,7 @@ test('with nothing found, the sections say what they are for rather than looking
 	// Discarded is a chip of Unnamed faces, and its own older address still opens it.
 	await page.goto('/organize/discarded-faces');
 	await expect(page).toHaveURL(/\/organize\/faces-to-name\?show=discarded$/);
-	await expect(page.getByText(/restore\s+the\s+group\s+at\s+any\s+time/i)).toBeVisible();
+	await expect(page.getByText(/You\s+can\s+restore\s+groups\s+you\s+discard\s+here/)).toBeVisible();
 	const chip = page.getByRole('link', { name: '0 discarded groups' });
 	await expect(chip).toHaveAttribute('aria-current', 'page');
 	await chip.click();
