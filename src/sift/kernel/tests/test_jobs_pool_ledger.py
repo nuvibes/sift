@@ -20,6 +20,7 @@ from sift.kernel.jobs import (
     WorkerPool,
     register_handler,
     registry,
+    time_left,
     worker_pool,
 )
 from sift.kernel.jobs.families import Family
@@ -266,7 +267,7 @@ async def test_the_run_records_the_products_its_jobs_were_for(
     printed = ledger.open_run(Family.FINGERPRINT)
     assert printed is not None and printed.made_for == {"music"}
     assert ledger.open_run(Family.GENERATE) is None
-    assert ("generate_file", ("music",)) in ledger._tasks._cost, "and times it as that task"
+    assert ("generate_file", ("music",), "") in ledger._tasks._cost, "and times it as that task"
     identified = ledger.open_run(Family.IDENTIFY)
     assert identified is not None and identified.made_for == {"faces"}
 
@@ -451,3 +452,21 @@ async def test_a_family_with_no_run_yet_says_when_its_rate_is_quoted_as_its_thro
     ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
     expected = ledger.throughput(Family.SCAN).ready_in(time.monotonic())
     assert ledger.ready_in(Family.SCAN) == expected
+
+
+async def test_a_task_under_way_while_its_model_loaded_sets_no_price(
+    temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = Ledger(temp_db, families_of={"face_scan": Family.IDENTIFY})
+    now = time.monotonic()
+    monkeypatch.setattr(time_left, "_LOADED", {})
+    time_left.loaded("faces.recognizer", now - 5)
+    # Another model's loading held nobody up here.
+    time_left.loaded("clip.pictures", now)
+    made = frozenset({"faces.recognizer@nvidiax8"})
+    for _ in range(time_left.FEWEST_PRICED):
+        ledger.finished("face_scan", duration_ms=40_000, ok=True, media_type="image", made=made)
+    assert ledger.timed("face_scan") == []
+    for _ in range(time_left.FEWEST_PRICED):
+        ledger.finished("face_scan", duration_ms=100, ok=True, media_type="image", made=made)
+    assert ledger.prices()[("face_scan", "image")] == pytest.approx(0.1)

@@ -351,7 +351,10 @@ class Ledger(RunReads, RowsSaid, Estimates):
         counted.ms += duration_ms if units > 0 else 0.0
         run.last_done = time.monotonic()
         left_the_queue = units > 0 and (ok or failed_with is not None)
-        self._time_task(job_type, products, duration_ms / 1000 if left_the_queue else None, made)
+        priced = not time_left.met_a_load(made, time.monotonic() - duration_ms / 1000)
+        seconds = duration_ms / 1000 if left_the_queue else None
+        task = time_left.task_of(job_type, products, media_type or "")
+        self._time_task(task, seconds, made, priced=priced)
         if ok and units > 0:
             self._minute(run)[1][(job_type, kind)] += units
             run.worked(time.monotonic(), duration_ms / 1000)
@@ -359,34 +362,42 @@ class Ledger(RunReads, RowsSaid, Estimates):
                 time.monotonic(), units, size_bytes or 0, duration_ms / 1000, 1.0
             )
             alone = run.family is not Family.SCAN and not self._reading
-            for key in ((job_type, kind), (job_type, ANY_KIND)):
-                if made:
-                    was = self._made.get(key, frozenset())
-                    # Made another way than the items priced so far (another device or group
-                    # size): those prices no longer say what the next item costs.
-                    if time_left.made_another_way(was, made):
-                        self._priced.pop(key, None)
-                        self._priced_alone.pop(key, None)
-                    self._made[key] = time_left.made_so_far(was, made)
-                for kept in (self._priced, self._priced_alone) if alone else (self._priced,):
-                    timed = kept.setdefault(key, deque(maxlen=PRICED_OVER))
-                    timed.append(duration_ms / 1000 / units)
+            self._price((job_type, kind), duration_ms / 1000 / units, made, alone, priced)
+
+    def _price(
+        self, item: Key, seconds: float, made: frozenset[str], alone: bool, priced: bool
+    ) -> None:
+        """Note what an item cost, by its kind and over every kind; not where it is no price."""
+        for key in (item, (item[0], ANY_KIND)):
+            if made:
+                was = self._made.get(key, frozenset())
+                # Made another way than the items priced so far (another device or group
+                # size): those prices no longer say what the next item costs.
+                if time_left.made_another_way(was, made):
+                    self._priced.pop(key, None)
+                    self._priced_alone.pop(key, None)
+                self._made[key] = time_left.made_so_far(was, made)
+            if not priced:
+                continue
+            for kept in (self._priced, self._priced_alone) if alone else (self._priced,):
+                kept.setdefault(key, deque(maxlen=PRICED_OVER)).append(seconds)
 
     def _time_task(
         self,
-        job_type: str,
-        products: Iterable[str] | None,
+        task: time_left.Task,
         seconds: float | None,
         made: frozenset[str],
+        *,
+        priced: bool = True,
     ) -> None:
         """Time a task that left the queue, a failed one too: it is a task less either way. One
         that goes back in it (no `seconds`) is not."""
         if seconds is None:
             return
-        was = self._made.get((job_type, ANY_KIND), frozenset())
+        was = self._made.get((task[0], ANY_KIND), frozenset())
         if time_left.made_another_way(was, made):
-            self._tasks.forget(job_type)
-        self._tasks.done(time_left.task_of(job_type, products), time.monotonic(), seconds)
+            self._tasks.forget(task[0])
+        self._tasks.done(task, time.monotonic(), seconds, priced=priced)
 
     @staticmethod
     def _minute(run: Run) -> Minute:

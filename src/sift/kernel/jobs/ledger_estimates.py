@@ -501,8 +501,8 @@ class Estimates:
     async def _of_tasks(
         self, tasks: Mapping[time_left.Task, int], left: float, workers: int, since: float
     ) -> Estimate | None:
-        """A press's `left` tasks at what its own cost and how many went at once; before enough
-        of them have finished, at what tasks of their types cost before."""
+        """A press's `left` tasks at what its own cost and how many went at once. A kind none of
+        its own has priced yet is taken at what tasks of its type cost in the runs before."""
         now = time.monotonic()
         began = now - max(0.0, time.time() - since)
         found = self._tasks.seconds(tasks, left, workers, began, press=since)
@@ -512,7 +512,11 @@ class Estimates:
         cheap: dict[time_left.Task, float] = {}
         dear: dict[time_left.Task, float] = {}
         items: dict[str, int] = {}
+        own = self._tasks.prices({one[0] for one in tasks}, began)
         for task in tasks:
+            if task in own:
+                cheap[task], dear[task] = time_left.band(own[task])
+                continue
             kept = await self._kept(self._families.get(task[0], Family.OTHER)) or {}
             if (pace := _kept_pace(kept.get(f"*{task[0]}"))) is not None:
                 cheap[task] = min(pace.quick, pace.middle / time_left.RATIO)

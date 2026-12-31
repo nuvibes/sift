@@ -22,6 +22,7 @@ import pytest
 
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.jobs import time_left
 from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import runtime, session, tuned, worker
 from sift.kernel.ml.child import DEVICES_FLAG, ChildRunner, DeviceQuestion, receive, send
@@ -102,7 +103,11 @@ async def test_the_child_answers_what_the_runtime_in_this_process_answers(
     child = ChildRunner(store, machine(), device="cpu", feature="Probe")
     assert child.device == "cpu"
     try:
+        asked = time.monotonic()
         loaded = child.load(weight)
+        made = {f"{weight.id}@cpux1"}
+        assert time_left.met_a_load(made, asked)
+        assert not time_left.met_a_load(made, time.monotonic())
         assert loaded.inputs == here.load(weight).inputs
         assert loaded.outputs == here.load(weight).outputs
         assert loaded.session is None, "the session lives in the child, and nothing here holds it"

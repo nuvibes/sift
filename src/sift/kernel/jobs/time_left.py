@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter, deque
-from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Collection, Hashable, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
@@ -43,6 +43,21 @@ def made_with(what: str) -> None:
     found = MADE_WITH.get()
     if found is not None:
         found.add(what)
+
+
+#: When each model last finished loading (`time.monotonic`), by its id.
+_LOADED: dict[str, float] = {}
+
+
+def loaded(model: str, now: float) -> None:
+    """Note that `model` finished loading at `now`."""
+    _LOADED[model] = now
+
+
+def met_a_load(made: Iterable[str], began: float) -> bool:
+    """Whether a task begun at `began` was under way while a model it ran was still loading. Its
+    seconds hold a wait no later task has, so they are no price."""
+    return any(began < _LOADED.get(model, -math.inf) for model in _by_model(made))
 
 
 def _by_model(made: Iterable[str]) -> dict[str, str]:
@@ -295,16 +310,16 @@ class Throughput:
         self._promised = None
 
 
-#: A task by its type and the products it makes, in order: a file's task that makes a preview costs
-#: many of one that only takes its thumbnail.
-Task = tuple[str, tuple[str, ...]]
+#: A task by its type, the products it makes, in order, and its kind of file, empty where that is
+#: not known: a preview costs many of a thumbnail, and a video many of a picture.
+Task = tuple[str, tuple[str, ...], str]
 #: The share of a press's tasks that may have no price yet, taken at the dearest: one in ten of
 #: them videos among pictures is more of the time than all the pictures.
 UNPRICED_SHARE = 0.02
 
 
-def task_of(job_type: str, products: Iterable[str] | None = None) -> Task:
-    return job_type, tuple(sorted(products or ()))
+def task_of(job_type: str, products: Iterable[str] | None = None, kind: str = "") -> Task:
+    return job_type, tuple(sorted(products or ())), kind
 
 
 def each_task(
@@ -340,10 +355,15 @@ class TaskPace:
         self._ended: Counter[str] = Counter()
         self._ended_before: dict[tuple[str, float], int] = {}
 
-    def done(self, task: Task, now: float, seconds: float) -> None:
-        self._cost.setdefault(task, deque(maxlen=PRICED_OVER)).append((now, seconds))
-        self._ran.setdefault(task[0], deque(maxlen=PRICED_OVER)).append((now, seconds))
+    def done(self, task: Task, now: float, seconds: float, *, priced: bool = True) -> None:
+        """A task ended; one that is not `priced` counts as ended and says nothing of the cost."""
         self._ended[task[0]] += 1
+        if not priced:
+            return
+        # Beside its kind's own, over every kind: what a row that names no kind is priced at.
+        for kept in {task, task_of(task[0], task[1])}:
+            self._cost.setdefault(kept, deque(maxlen=PRICED_OVER)).append((now, seconds))
+        self._ran.setdefault(task[0], deque(maxlen=PRICED_OVER)).append((now, seconds))
 
     def _ended_since(self, types: Iterable[str], press: float, since: float) -> int:
         """How many tasks of the press begun at `press` have ended: those since it was first read,
@@ -378,18 +398,11 @@ class TaskPace:
         enough have finished: the ones ended after `since` once a full round of the workers has,
         else the ones before. `press` names the press they are of (when it began, as it is kept),
         so the few with no price are a share of all it has had."""
-        types = {job_type for job_type, _products in tasks}
+        types = {one[0] for one in tasks}
         ran = [one for job_type in types for one in self._ran.get(job_type, ())]
         own = [one for one in ran if one[0] >= since]
         fresh = len(own) >= max(FEWEST_PRICED, workers)
-        prices: dict[Task, float] = {}
-        # Every kind of these types: one the press has finished still prices what is left.
-        for task in [one for one in self._cost if one[0] in types]:
-            kept = self._cost.get(task, ())
-            mine = [one for one in kept if one[0] >= since] if fresh else []
-            sample = mine if len(mine) >= FEWEST_PRICED else kept
-            if len(sample) >= FEWEST_PRICED:
-                prices[task] = sum(seconds for _ended, seconds in sample) / len(sample)
+        prices = self.prices(types, since if fresh else None)
         of = None
         if press is not None:
             of = sum(tasks.values()) + self._ended_since(sorted(types), press, since)
@@ -398,6 +411,18 @@ class TaskPace:
             return None
         timed = own if fresh else ran
         return left * each / at_work(timed, workers), len(timed)
+
+    def prices(self, types: Collection[str], since: float | None = None) -> dict[Task, float]:
+        """The mean seconds of every task timed of these types, by those ended after `since` where
+        enough have: one a press has finished still prices what is left."""
+        prices: dict[Task, float] = {}
+        for task in [one for one in self._cost if one[0] in types]:
+            kept = self._cost.get(task, ())
+            mine = [] if since is None else [one for one in kept if one[0] >= since]
+            sample = mine if len(mine) >= FEWEST_PRICED else kept
+            if len(sample) >= FEWEST_PRICED:
+                prices[task] = sum(seconds for _ended, seconds in sample) / len(sample)
+        return prices
 
 
 def at_work(ran: Sequence[tuple[float, float]], workers: int) -> float:

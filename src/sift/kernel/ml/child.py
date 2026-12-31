@@ -429,6 +429,8 @@ class ChildRunner:
     def load(self, weight: Weight) -> Loaded:
         """Load one model in the child, verifying the file first. Repeated calls hand back the same
         handle."""
+        from sift.kernel.jobs.time_left import loaded as loaded_now
+
         with self._free():
             held = self.broken
             if held is not None:
@@ -444,6 +446,7 @@ class ChildRunner:
                 answer = self._ask({"op": "load", "weight": sent})
             finally:
                 self._loading = None
+            loaded_now(weight.id, time.monotonic())
             self._weights[weight.id] = sent
             on = self._runs_on or "cpu"
             self._rows[weight.id] = tuned.chosen(weight, on, self._hardware).rows
@@ -492,6 +495,7 @@ class ChildRunner:
         *,
         share: bool,
     ) -> list[Any]:
+        from sift.kernel.jobs.time_left import loaded as loaded_now
         from sift.kernel.jobs.time_left import made_with
         from sift.kernel.ml import steps
 
@@ -504,6 +508,7 @@ class ChildRunner:
                 # is from before. Loaded again, in the child there is now.
                 self._loaded[loaded.weight.id] = loaded
                 self._ask({"op": "load", "weight": loaded.weight})
+                loaded_now(loaded.weight.id, time.monotonic())
             answer = self._ask(
                 {
                     "op": "run",

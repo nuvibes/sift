@@ -26,6 +26,7 @@ from sift.kernel.jobs import (
     queue_core,
     register_handler,
     registered_families,
+    time_left,
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.switchboard import Switchboard
@@ -38,6 +39,7 @@ from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.tests.replay import Clock, _nothing, _Pool
 
 PAGE = 1000
+MODEL = "a-model"
 WORKERS = 8
 #: Seconds a worker takes: the thumbnail the scan makes, a video's task, a picture's.
 THUMBNAIL, VIDEO, PICTURE = 0.155, 3.4, 0.3
@@ -57,6 +59,10 @@ class Press:
     weighed: str
     files: int
     pictures: float = 0.0
+    #: Seconds its first tasks wait for the models to load.
+    loading: float = 0.0
+    #: Every task makes the same products of its file: only the kind of file says what it costs.
+    one_task: bool = False
     #: What each read said: when, the files done, the row.
     said: list[tuple[float, int, FamilyOfWork]] = field(default_factory=list)
     ended: float = 0.0
@@ -64,7 +70,16 @@ class Press:
     def tasks(self) -> list[tuple[str, ...]]:
         """What each file's task makes, in the order the walk meets them."""
         dice = random.Random(7)
+        if self.one_task:
+            # A walk by folder meets the videos first.
+            return [VIDEOS] * self.files
         return [PICTURES if dice.random() < self.pictures else VIDEOS for _ in range(self.files)]
+
+    def kind(self, nth: int, made: tuple[str, ...]) -> str:
+        """What the nth file is."""
+        if self.one_task:
+            return "image" if nth >= self.files * (1 - self.pictures) else "video"
+        return "image" if made == PICTURES else "video"
 
 
 class _From(Clock):
@@ -96,17 +111,29 @@ def _register() -> None:
 
 
 async def _page(
-    queue: JobQueue, press: Press, page_id: str, tasks: list[tuple[str, ...]], last: bool
+    queue: JobQueue,
+    press: Press,
+    page_id: str,
+    tasks: list[tuple[str, ...]],
+    last: bool,
+    met: int = 0,
 ) -> tuple[list[str], str | None]:
     """Run a page as the run's own pages do: its tasks handed out, the run weighed, the next page
     queued behind them. Answers the tasks' ids and the next page's."""
     await queue._db.execute(
         "UPDATE jobs SET state = 'running', claimed_by = 'w' WHERE id = ?", (page_id,)
     )
+    kinds = [press.kind(met + n, one) for n, one in enumerate(tasks)]
     job = await queue.get(page_id)
     assert job is not None
     page = JobContext(job=job, worker_id="w", queue=queue, capabilities=None)
     files = [{"asset_id": f"{page_id}-{n}", "products": one} for n, one in enumerate(tasks)]
+    named = [(one["asset_id"], kind) for one, kind in zip(files, kinds, strict=True)]
+    await queue._db.execute(
+        "INSERT INTO assets (id, identity, media_type, added_at)"
+        " SELECT value ->> 0, value ->> 0, value ->> 1, 0 FROM json_each(?)",
+        (json.dumps(named),),
+    )
     await page.enqueue_children("generate_file", files, priority=job.priority)
     ids = [one.id for one in await queue.children(page_id)]
     first = job.parent_id is None
@@ -135,6 +162,7 @@ async def play(press: Press, queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(queue_core, "KEPT_FROM_SECONDS", math.inf)
     clock = _From()
     clock.pressed_at = time.time()
+    monkeypatch.setattr(time_left, "_LOADED", {})
     for module in (ledger, ledger_estimates, ledger_run):
         monkeypatch.setattr(module, "time", clock)
     book = ledger.Ledger(queue._db, families_of=registered_families())
@@ -155,22 +183,27 @@ async def play(press: Press, queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -
     page_id: str | None = await queue.enqueue("generate", payload)
 
     dice = random.Random(3)
-    waiting: list[tuple[str, tuple[str, ...]]] = []
-    working: list[tuple[float, float, str, tuple[str, ...]]] = []
+    waiting: list[tuple[str, tuple[str, ...], str]] = []
+    working: list[tuple[float, float, str, tuple[str, ...], str]] = []
+    met = 0
     ended: list[str] = []
     finished = 0
     read_at = clock.now
+    loaded = clock.now + press.loading
     while page_id or waiting or working:
         while len(working) < WORKERS and (waiting or page_id):
             if not waiting:
                 assert page_id is not None
                 tasks = pages.pop(0)
-                ids, page_id = await _page(queue, press, page_id, tasks, last=not pages)
-                waiting = list(zip(ids, tasks, strict=True))
-            job_id, made = waiting.pop(0)
-            cost = (PICTURE if made == PICTURES else VIDEO) * dice.uniform(0.6, 1.4)
-            heapq.heappush(working, (clock.now + cost, cost, job_id, made))
-        ends, cost, job_id, made = heapq.heappop(working)
+                ids, page_id = await _page(queue, press, page_id, tasks, last=not pages, met=met)
+                kinds = [press.kind(met + n, one) for n, one in enumerate(tasks)]
+                waiting = list(zip(ids, tasks, kinds, strict=True))
+                met += len(tasks)
+            job_id, made, kind = waiting.pop(0)
+            cost = (PICTURE if kind == "image" else VIDEO) * dice.uniform(0.6, 1.4)
+            cost += max(0.0, loaded - clock.now)
+            heapq.heappush(working, (clock.now + cost, cost, job_id, made, kind))
+        ends, cost, job_id, made, kind = heapq.heappop(working)
         while read_at + 5 <= ends:
             read_at = clock.now = read_at + 5
             await _done(queue, ended)
@@ -180,8 +213,15 @@ async def play(press: Press, queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -
         clock.now = ends
         finished += 1
         ended.append(job_id)
+        if loaded <= clock.now:
+            time_left.loaded(MODEL, clock.monotonic() - (clock.now - loaded))
         book.finished(
-            "generate_file", duration_ms=cost * 1000, ok=True, media_type="video", products=made
+            "generate_file",
+            duration_ms=cost * 1000,
+            ok=True,
+            media_type=kind,
+            products=made,
+            made=frozenset({f"{MODEL}@cpux1"} if press.loading else ()),
         )
     press.ended = clock.now
     return press
@@ -249,6 +289,31 @@ async def test_the_range_holds_the_time_really_left_however_the_run_was_weighed(
     )
 
 
+async def test_the_first_time_left_leaves_out_the_wait_for_the_models_to_load(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first tasks each wait forty seconds for the models and no later one does."""
+    press = await play(Press(KEPT, 200, loading=40.0), job_queue, monkeypatch)
+    ranged = [one for one in _truths(press) if one[2] is not None]
+    assert ranged[0][0] - SCANNED_FOR <= 40 + 20, "said within seconds of the models"
+    wrong = [one for one in ranged if one[4] >= 5 and not (one[2] or 0) <= one[4] <= (one[3] or 0)]
+    assert not wrong
+
+
+async def test_pictures_are_not_priced_as_the_videos_before_them(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every task makes the same products, and the videos come first: no time is said until a
+    picture has a price, and then the right one."""
+    press = Press(KEPT, 900, pictures=0.95, one_task=True)
+    said = _truths(await play(press, job_queue, monkeypatch))
+    ranged = [one for one in said if one[2] is not None]
+    priced = [one for one in said if one[1] >= 45 + 2 * WORKERS and one[4] >= 5]
+    assert priced and all(one[2] is not None for one in priced), "said once a few pictures ended"
+    wrong = [one for one in ranged if one[4] >= 5 and not (one[2] or 0) <= one[4] <= (one[3] or 0)]
+    assert not wrong
+
+
 async def test_a_file_that_failed_is_not_waited_for_and_other_presses_tasks_are_in_the_line() -> (
     None
 ):
@@ -281,8 +346,8 @@ async def test_a_file_that_failed_is_not_waited_for_and_other_presses_tasks_are_
     press = found[Family.GENERATE]
     assert press.folders_failed == {"preview": 2, "sprite": 2}
     assert press.tasks == {
-        ("generate_file", made): 20,
-        ("generate_file", ("fingerprints",)): 7,
+        ("generate_file", made, ""): 20,
+        ("generate_file", ("fingerprints",), ""): 7,
     }
     assert press.since == 10
     # Ten of each product and thirty fingerprints have no task yet: thirty files at the most.

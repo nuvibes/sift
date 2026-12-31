@@ -168,7 +168,7 @@ def _tasks_of(family: Family, lines: list[LiveWork], carriers: Collection[str]) 
     tasks: dict[Task, int] = {}
     for line in mine:
         if line.type in types:
-            task = task_of(line.type, line.products if line.type in carriers else ())
+            task = task_of(line.type, line.products if line.type in carriers else (), line.kind)
             tasks[task] = tasks.get(task, 0) + line.count
     return tasks
 

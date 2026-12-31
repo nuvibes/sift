@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from sift.kernel.jobs import time_left
 from sift.kernel.ml.gather import GROUP, Gatherer
 from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
@@ -71,6 +72,25 @@ async def test_pictures_queued_while_the_model_is_busy_go_in_one_run_and_back_to
     assert await first == ["firstfirst"]
     assert [await task for task in tasks] == [["bb"], ["cc", "dd"], ["ee", "ff", "gg"]]
     assert model.runs == [["first"], ["b", "c", "d", "e", "f", "g"]]
+
+
+async def test_every_job_of_a_shared_run_is_told_what_made_it() -> None:
+    """The run goes under one job's context, whichever file asked first."""
+
+    def run(pictures: list[Any]) -> list[Any]:
+        time_left.made_with("a-model@nvidiax8")
+        return pictures
+
+    gatherer = Gatherer(run, lambda: 8)
+
+    async def job(picture: int) -> set[str]:
+        made: set[str] = set()
+        time_left.MADE_WITH.set(made)
+        await gatherer.ask([picture])
+        return made
+
+    told = await asyncio.gather(*(job(n) for n in range(4)))
+    assert told == [{"a-model@nvidiax8"}] * 4
 
 
 async def test_a_group_holds_whole_files_up_to_its_size() -> None:

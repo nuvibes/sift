@@ -234,6 +234,8 @@ class LiveWork:
     running: int = 0
     #: As `LiveProducts.named`.
     named: bool = True
+    #: The kind of file of a press's or a folder run's rows; empty for the library's own.
+    kind: str = ""
 
 
 @dataclass(frozen=True, slots=True)

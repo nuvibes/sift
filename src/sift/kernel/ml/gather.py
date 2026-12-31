@@ -20,7 +20,8 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -35,6 +36,12 @@ log = get_logger(__name__)
 GROUP = 8
 
 
+def _made() -> set[str] | None:
+    from sift.kernel.jobs.time_left import MADE_WITH
+
+    return MADE_WITH.get()
+
+
 @dataclass(eq=False)
 class _Asked:
     """One file's pictures waiting, and where their answers go."""
@@ -43,6 +50,8 @@ class _Asked:
     answer: asyncio.Future[list[Any]] = field(default_factory=lambda: _future())
     #: The asking file's job, which the task that reads the queue is not.
     cost: JobCost | None = field(default_factory=job_cost)
+    #: What that job was made with (`time_left.made_with`).
+    made: set[str] | None = field(default_factory=_made)
     #: When it began to wait for the model, None while it does not.
     since: float | None = None
 
@@ -54,6 +63,22 @@ class _Asked:
 
 def _future() -> asyncio.Future[list[Any]]:
     return asyncio.get_running_loop().create_future()
+
+
+@contextmanager
+def _made_for(files: list[_Asked]) -> Iterator[None]:
+    """What the block runs is noted for each of these files' jobs, not for the job it runs in."""
+    from sift.kernel.jobs.time_left import MADE_WITH
+
+    ran: set[str] = set()
+    token = MADE_WITH.set(ran)
+    try:
+        yield
+    finally:
+        MADE_WITH.reset(token)
+        for one in files:
+            if one.made is not None:
+                one.made.update(ran)
 
 
 class Gatherer:
@@ -133,7 +158,7 @@ class Gatherer:
         """One run of the model, for these files: their wait for it is over."""
         for one in files:
             one.waited()
-        with reading_for(one.cost for one in files):
+        with reading_for(one.cost for one in files), _made_for(files):
             return await asyncio.to_thread(self._run, pictures)
 
     async def _read(self, group: list[_Asked]) -> None:

@@ -223,25 +223,6 @@ SELECT (SELECT COALESCE(SUM(MAX(0, kind.value)), 0)
             ELSE top.type IN (SELECT value FROM json_each(:from)) END
 """
 
-# The live rows of some types, split by whether a person pressed them for some files or ran them
-# over some folders (the top names `roots`), grouped by products: so Activity describes a run over
-# forty files by those files.
-_LIVE_BY_PRESS = """
-SELECT j.type AS type,
-       COALESCE(top.requested_by IS NOT NULL
-                AND json_type(top.payload, '$.asset_id') = 'text', 0) AS pressed,
-       json_extract(j.payload, '$.products') AS products,
-       COALESCE(json_type(top.payload, '$.roots') = 'array', 0) AS folders,
-       COUNT(*) AS n,
-       COUNT(*) FILTER (WHERE j.state = 'running') AS running,
-       MIN(COALESCE(top.created_at, j.created_at)) AS since
-  FROM jobs AS j
-  LEFT JOIN jobs AS top ON top.id = j.root_id
- WHERE j.type IN (SELECT value FROM json_each(?))
-   AND unlikely(j.state IN ('queued', 'running', 'blocked', 'paused'))
- GROUP BY 1, 2, 3, 4
-"""
-
 # The payload of the top of every family with a live row of some types: what a run was asked for,
 # while its tasks remain after its own page has finished.
 _LIVE_TOPS = """
@@ -489,12 +470,14 @@ class Reads(SwitchboardReads):
 
     async def live_by_press(self, job_types: Sequence[str]) -> list[LiveWork]:
         """The live rows of these types, counted by type and products, split by whether a person
-        pressed them for some files (`_LIVE_BY_PRESS`): both halves read at one moment."""
+        pressed them for some files (`LIVE_BY_PRESS`): both halves read at one moment."""
         if not job_types:
             return []
+        from sift.kernel.content.live_kinds import LIVE_BY_PRESS
+
         asked = (json.dumps(sorted(set(job_types))),)
         rows = await self._kept_read(
-            ("live_by_press", *asked), lambda: self._db.fetch_all(_LIVE_BY_PRESS, asked)
+            ("live_by_press", *asked), lambda: self._db.fetch_all(LIVE_BY_PRESS, asked)
         )
         return [
             LiveWork(
@@ -506,6 +489,7 @@ class Reads(SwitchboardReads):
                 since=int(row["since"]),
                 folders=bool(row["folders"]),
                 running=int(row["running"]),
+                kind=str(row["kind"]),
             )
             for row in rows
         ]
