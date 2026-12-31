@@ -15,7 +15,7 @@ from sift.kernel.access import (
     Viewer,
     Where,
 )
-from sift.kernel.jobs import JobQueue, family_of, time_left
+from sift.kernel.jobs import JobQueue, WorkAhead, family_of, time_left
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.switchboard import one_reading
@@ -227,6 +227,7 @@ def _no_switch() -> HTTPException:
 async def start_switch(
     service: Annotated[SemanticService, Depends(_service)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    ahead: Annotated[WorkAhead, Depends(wiring.work_ahead)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> SwitchStarted:
     """Begin describing the library with the new models beside the ones it reads; never by itself."""
@@ -235,6 +236,7 @@ async def start_switch(
     chosen = await service.library_set()
     if chosen.beside is None and not await service.begin_switch():
         raise _no_switch()
+    ahead.moved_by_hand(SEMANTIC_DESCRIBE_BESIDE)
     job_id = await ask_for_walk(queue, service, requested_by=viewer.id)
     log.info("semantic.switch.requested", job_id=job_id)
     return SwitchStarted(job_id=job_id)
@@ -244,12 +246,14 @@ async def start_switch(
 async def switch_now(
     service: Annotated[SemanticService, Depends(_service)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    ahead: Annotated[WorkAhead, Depends(wiring.work_ahead)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> SwitchStarted:
     """Read the new models from now on; files they have not described yet wait for describing."""
     if not await service.switch_now():
         raise _no_switch()
     await queue.cancel_types([SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH_CHECK])
+    ahead.moved_by_hand(SEMANTIC_DESCRIBE_BESIDE)
     job_id = await queue.enqueue(SEMANTIC_CLEAR, {}, dedupe=True, requested_by=viewer.id)
     return SwitchStarted(job_id=job_id)
 
@@ -258,12 +262,14 @@ async def switch_now(
 async def stop_switch(
     service: Annotated[SemanticService, Depends(_service)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    ahead: Annotated[WorkAhead, Depends(wiring.work_ahead)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> SwitchStarted:
     """Stop describing with the new models and remove what they made; the library reads on."""
     if not await service.stop_switch():
         raise _no_switch()
     await queue.cancel_types([SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH_CHECK])
+    ahead.moved_by_hand(SEMANTIC_DESCRIBE_BESIDE)
     job_id = await queue.enqueue(SEMANTIC_CLEAR, {}, dedupe=True, requested_by=viewer.id)
     return SwitchStarted(job_id=job_id)
 

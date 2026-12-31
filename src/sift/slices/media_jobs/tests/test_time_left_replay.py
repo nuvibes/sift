@@ -34,8 +34,8 @@ WHOLE = {
         "import-stall-and-eco.csv.gz",
         {
             "scan": (100, [None, 100, 100], 62, 0, 28, 0, 29),
-            "generate": (94, [None, 87, 100], 63, 0, 34, 69, 10),
-            "fingerprint": (94, [None, 88, 100], 64, 0, 22, 68, 12),
+            "generate": (88, [None, 77, 100], 67, 0, 39, 62, 12),
+            "fingerprint": (89, [0, 84, 100], 69, 0, 25, 71, 17),
         },
     ),
     "import-stall-and-eco.csv.gz": (
@@ -85,9 +85,10 @@ RANGED = {
     },
     "import-with-hold.csv.gz": {
         "scan": (100, 5.0),
-        "generate": (93, 5.0),
+        # Said a minute sooner, at a quarter of an hour left, and that minute's words missed.
+        "generate": (87, 5.0),
         # Its kinds fitted from its own minutes: one step of the words wider at the median.
-        "fingerprint": (93, 5.0),
+        "fingerprint": (87, 5.0),
     },
     "import-stall-and-eco.csv.gz": {
         "scan": (95, 4.0),
@@ -176,8 +177,8 @@ MARKED = {
     },
     "import-with-hold.csv.gz": {
         "scan": _mark(2, 100, 100, 100, 0, 0, 0),
-        "generate": _mark(19, 68, 74, 68, 26, 0, 2),
-        "fingerprint": _mark(19, 68, 74, 68, 26, 0, 1),
+        "generate": _mark(19, 68, 79, 68, 21, 1, 2),
+        "fingerprint": _mark(19, 68, 79, 68, 21, 1, 1),
     },
     "import-stall-and-eco.csv.gz": {
         "scan": _mark(19, 95, 84, 79, 0, 0, 1),
@@ -269,7 +270,7 @@ def _held_strictly(record: replay.Recording, said: list[replay.Said]) -> tuple[i
 
 #: An Identify press played with its files left counted by media kind and without: of the row's
 #: windows, how many held the real finish, of how many, and its first one's middle over it.
-PRESSED = {False: (46, 48, 1.77), True: (48, 48, 0.88)}
+PRESSED = {False: (45, 49, 1.73), True: (54, 54, 0.96)}
 
 
 @pytest.mark.parametrize("counted", sorted(PRESSED))
@@ -284,12 +285,12 @@ async def test_an_identify_press_whose_videos_come_first_is_priced_by_kind(
     said = await replay.replay(record, temp_db, workers=23, kinds_counted=counted)
     assert _held_strictly(record, said) == PRESSED[counted]
     if counted:
-        assert replay.marked(record, said)["identify"] == _mark(10, 80, 80, 80, 20, 0, 0)
+        assert replay.marked(record, said)["identify"] == _mark(10, 90, 90, 90, 10, 0, 0)
         _no_worse(replay.ranged(record, said), RANGED["identify-press-local.csv.gz"])
 
 
 #: The same press's files played as a Fingerprint pass, which runs one job a file of its own.
-FINGERPRINTED = {False: (35, 48, 1.08), True: (48, 48, 0.88)}
+FINGERPRINTED = {False: (41, 50, 1.04), True: (54, 54, 0.96)}
 
 
 @pytest.mark.parametrize("counted", sorted(FINGERPRINTED))
@@ -368,8 +369,8 @@ async def test_smart_search_ends_with_the_identify_tasks_that_describe_its_files
         for family in ("identify", "semantic")
     }
     assert times["semantic"] == times["identify"]
-    assert sum(quick is not None for _at, quick, _slow in times["semantic"]) == 48
-    assert replay.marked(record, said)["identify"] == _mark(10, 80, 80, 80, 20, 0, 0)
+    assert sum(quick is not None for _at, quick, _slow in times["semantic"]) == 54
+    assert replay.marked(record, said)["identify"] == _mark(10, 90, 90, 90, 10, 0, 0)
 
 
 #: Pictures first, a video among every so many of them, then videos alone, on two workers.

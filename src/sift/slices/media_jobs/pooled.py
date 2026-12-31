@@ -88,6 +88,9 @@ POOL_HELD = [False]
 #: A pass says Calculating until this long after its first figure: its first minutes' tasks
 #: cost several times what the rest do, and a range priced from them was missed by hours.
 SETTLE_AFTER = 120.0
+#: Or this share of the time it has left, where that is less: a miss is as large as the run, and a
+#: run of eight minutes said Calculating for four of them.
+SETTLE_SHARE = 1 / 8
 #: When each pass with work first had a figure (`time.monotonic`).
 FIRST_PRICED: dict[Family, float] = {}
 
@@ -173,6 +176,11 @@ def _settled(
             and (not figs[one].at_least or figs[one].most is not None)
         ):
             FIRST_PRICED.setdefault(one, now)
+    for one, at in FIRST_PRICED.items():
+        left = figs[one].seconds if one in figs else None
+        if left is not None and now - at >= left * SETTLE_SHARE:
+            # Settled for good: a figure that grows later does not take its time away.
+            FIRST_PRICED[one] = min(at, now - SETTLE_AFTER)
     return {one for one, at in FIRST_PRICED.items() if now - at >= SETTLE_AFTER}
 
 

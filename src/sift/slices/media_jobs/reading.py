@@ -48,6 +48,7 @@ from sift.slices.media_jobs.activity_families import (
     _families,
     _held_for_quiet_hours,
 )
+from sift.slices.media_jobs.activity_records import counted_anew
 from sift.slices.media_jobs.activity_waits import Away, over_folders
 from sift.slices.media_jobs.activity_wire import Chore, KindOfWork, NamedFolder
 from sift.slices.media_jobs.job_types import PROBE, STEPS_IN
@@ -135,6 +136,7 @@ async def _families_and_holds(
         lasts={} if ledger is None else await _last_runs(ledger, still_going(live)),
         failed=failed,
     )
+    families = counted_anew(families, counted.asked_anew)
     return families, _Holds(held, sealed, await queue.switchboard.room(), away)
 
 

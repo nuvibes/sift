@@ -69,6 +69,8 @@ class Ahead:
     count took; None when settled, and before the first count lands."""
     ended: frozenset[str] = frozenset()
     """The kinds of work a job of which has ended since this count: only theirs is it wrong for."""
+    asked_anew: frozenset[str] = frozenset()
+    """The kinds a press has given other files to do since this count, which says nothing of them."""
     counted_at: float = 0.0
     """When this count began, in wall seconds."""
     known: bool = True
@@ -113,6 +115,7 @@ class WorkAhead:
         self._cost = 0.0
         #: The one running count, and how often the answer was wrong when it began.
         self._counting: asyncio.Task[None] | None = None
+        self._asked_anew: frozenset[str] = frozenset()
         self._counting_from = -1
         self._counting_began = 0.0
         self._counting_finished: dict[str, int] = {}
@@ -167,6 +170,7 @@ class WorkAhead:
                 for kind, done in self._finished_now.items()
                 if self._finished_when_counted.get(kind) != done
             ),
+            asked_anew=self._asked_anew,
             waiting=dict(self._answer),
             by_kind={job_type: dict(kinds) for job_type, kinds in self._by_kind.items()},
             done=dict(self._done),
@@ -216,9 +220,11 @@ class WorkAhead:
         self._busy_now = now_busy
         self._finished_now = dict(finished)
 
-    def moved_by_hand(self) -> None:
+    def moved_by_hand(self, *asked_anew: str) -> None:
         """What is waiting was changed by a press and not by a job, which `observe` cannot see: the
-        answer is wrong, and so is that of a count already running."""
+        answer is wrong, and so is that of a count already running. The kinds `asked_anew` have
+        other files to do now, so the old answer is not theirs even while a count runs."""
+        self._asked_anew |= {*asked_anew}
         self._asked_at = None
         self._wrong += 1
         self._ends += 1
@@ -311,7 +317,7 @@ class WorkAhead:
         if self._wrong != wrong:
             self._begin()
             return
-        self._asked_at = started
+        self._asked_at, self._asked_anew = started, frozenset()
         ended, self._told_ends = self._counting_ends > self._told_ends, self._counting_ends
         if self._handed_unsettled:
             self._handed_unsettled = False

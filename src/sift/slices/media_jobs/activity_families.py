@@ -38,7 +38,7 @@ from sift.kernel.jobs.task_state import (
     LastRun,
     NoEnd,
 )
-from sift.slices.media_jobs.activity_records import made_elsewhere, recorded
+from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT, made_elsewhere, recorded
 from sift.slices.media_jobs.activity_waits import LATER_WORDS as LATER_WORDS
 from sift.slices.media_jobs.activity_waits import NO_ROOM as NO_ROOM
 from sift.slices.media_jobs.activity_waits import NOTHING_WAITING as NOTHING_WAITING
@@ -79,9 +79,6 @@ _HOLD: dict[str, object] = {
     "no_end": None,
     "pace": None,
 }
-#: What the Scan row and every pass after it say in place of a time before the first count of
-#: what each has left lands, and while a folder is uncounted.
-CALCULATING_THE_COUNT = "Calculating: counting the files in your library"
 _CALCULATING: dict[str, object] = {
     "quick_seconds": None,
     "slow_seconds": None,

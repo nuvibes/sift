@@ -671,6 +671,25 @@ def test_a_library_on_compact_is_offered_the_switch_and_it_begins_only_on_a_pres
     assert client.delete("/api/semantic/switch").status_code == 409
 
 
+def test_every_press_of_the_switch_says_its_files_are_to_be_counted_anew(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel.jobs import WorkAhead
+    from sift.slices.semantic.jobs import SEMANTIC_DESCRIBE_BESIDE
+
+    sign_in(client, "admin")
+    switch_on(client)
+    on_compact(client)
+    told: list[tuple[str, ...]] = []
+    monkeypatch.setattr(WorkAhead, "moved_by_hand", lambda _self, *kinds: told.append(kinds))
+
+    for press in (client.post, client.delete, client.post):
+        assert press("/api/semantic/switch").status_code == 200
+    assert client.post("/api/semantic/switch/now").status_code == 200
+
+    assert [one for one in told if one] == [(SEMANTIC_DESCRIBE_BESIDE,)] * 4
+
+
 def switch_figures(client: TestClient) -> dict[str, object]:
     figures = client.get("/api/semantic/status").json()["switch"]
     assert isinstance(figures, dict)

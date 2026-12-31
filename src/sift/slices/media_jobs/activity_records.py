@@ -21,6 +21,10 @@ if TYPE_CHECKING:
     from sift.slices.media_jobs.activity_families import _Reads
 
 
+#: What the Scan row and every pass after it say in place of a time before the first count of
+#: what each has left lands, and while a folder is uncounted.
+CALCULATING_THE_COUNT = "Calculating: counting the files in your library"
+
 #: The types products are counted under: what the read's files are handed on to.
 _MADE = frozenset(PRODUCT_TYPES.values())
 
@@ -47,6 +51,25 @@ def recorded(
         )
         for key, one in answer.items()
     }
+
+
+def counted_anew(
+    answer: Mapping[str, FamilyOfWork], asked_anew: Collection[str]
+) -> dict[str, FamilyOfWork]:
+    """The rows as before a first count where a press gave them other files to do: a switch of
+    models said every file was done, which was true of the models before it."""
+    counting = Ends(unknown=NoEnd.COUNTING)
+    time = {"quick_seconds": None, "slow_seconds": None, "no_end": NoEnd.COUNTING}
+    none = {"done": 0, "total": 0, "waiting_files": 0, "waiting_for_task": 0}
+    found = dict(answer)
+    for key, one in answer.items():
+        if {*asked_anew} & {*one.types}:
+            ends = one.record.ends and counting
+            left = {"left": Left(), "done": 0, "total": 0, "ends": ends, "would_take": None}
+            record = one.record.model_copy(update=left)
+            words = {"time_unknown": CALCULATING_THE_COUNT, "record": record}
+            found[key] = one.model_copy(update=time | none | words)
+    return found
 
 
 async def made_elsewhere(

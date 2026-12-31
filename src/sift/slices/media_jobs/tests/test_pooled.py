@@ -865,7 +865,7 @@ def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
         Family.IDENTIFY: _row("Identify", ["face_scan"], 10, outstanding=2),
     }
     figs = {
-        Family.GENERATE: pooled.Priced(50.0, False, work=600.0, files=300),
+        Family.GENERATE: pooled.Priced(5000.0, False, work=600.0, files=300),
         Family.IDENTIFY: pooled.Priced(None, False, work=1800.0, files=100),
     }
     book: Any = SimpleNamespace(run=None)
@@ -897,6 +897,24 @@ def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
     bounds = pooled._bounds(both, figs, (), ledger, workers=1)
     # Identify's 100 files at Generate's 2 worker seconds a file, not its unsettled 1,800.
     assert bounds[Family.GENERATE] == pytest.approx((600 / rate, 800 / rate), rel=1e-3)
+
+
+def test_a_short_pass_waits_an_eighth_of_what_it_has_left_to_say_its_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """200 files identified in eight minutes said Calculating for four, two of them this wait."""
+    monkeypatch.setattr(pooled, "SETTLE_AFTER", 120.0)
+    rows = {Family.IDENTIFY: _row("Identify", ["face_scan"], 10, outstanding=2, running=2)}
+    book: Any = SimpleNamespace(open_run=lambda _family: None)
+
+    def settled(at: float, left: float) -> bool:
+        figs = {Family.IDENTIFY: pooled.Priced(left, False, work=1.0, files=1)}
+        return bool(pooled._settled(rows, figs, at, book))
+
+    assert not settled(1000.0, 400.0)
+    assert not settled(1049.0, 400.0)
+    assert settled(1050.0, 400.0)
+    assert settled(1060.0, 4000.0), "a figure that grew took its time away"
 
 
 def test_a_paced_pass_with_nothing_priced_is_timed_by_its_files_left_and_never_before_the_read() -> (

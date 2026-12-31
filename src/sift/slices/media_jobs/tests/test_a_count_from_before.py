@@ -4,6 +4,7 @@ to be under way."""
 
 from __future__ import annotations
 
+import asyncio
 import time
 
 import pytest
@@ -16,6 +17,7 @@ from sift.kernel.jobs.queue_rows import LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.jobs.work_ahead import Ahead, WorkAhead
 from sift.slices.media_jobs.activity_families import _families
+from sift.slices.media_jobs.activity_records import counted_anew
 from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.reading import _ended_since, _last_runs
 
@@ -153,3 +155,47 @@ async def test_the_last_run_is_the_one_that_just_ran_out_of_work(temp_db: Databa
     assert (await _last_runs(book, []))["fingerprint"].outcome == "done"
     waits = LiveWork("make_files", True, ("fingerprints",), count=1, since=0)
     assert "fingerprint" not in await _last_runs(book, [waits]), "a paused rest is still its run"
+
+
+@pytest.mark.parametrize(
+    ("anew", "said"), [((), (7, 10, None)), (("flashing",), (0, 0, "counting"))]
+)
+async def test_a_press_that_gives_a_pass_other_files_shows_none_of_the_old_count(
+    temp_db: Database, anew: tuple[str, ...], said: tuple[int, int, str | None]
+) -> None:
+    """A switch to new models was pressed on a library described whole: its row said "2,735 of
+    2,735 files" while the first of them was being described again."""
+    register_handler("flashing", _nothing, name="Flashing", family=Family.GENERATE)
+    await temp_db.initialize_schema()
+    book = Ledger(temp_db, families_of={"flashing": Family.GENERATE})
+    rows = await _families(
+        {"flashing": KindOfWork(done=7, outstanding=3, failed=0, waiting=3, total=10)},
+        book,
+        Switchboard(),
+        states={"flashing": {"running": 1, "queued": 2}},
+        recount=1.0,
+        ended=set(),
+    )
+    row = counted_anew(rows, anew)["generate"]
+    unknown = None if row.record.ends is None else row.record.ends.unknown
+    assert row.record.state == "working"
+    assert (row.record.done, row.record.total) == said[:2]
+    assert (unknown == "counting") is (said[2] == "counting")
+
+
+async def test_what_a_press_asked_anew_is_said_until_the_count_after_it_lands() -> None:
+    ahead = WorkAhead(fresh_for=3600.0)
+    described = 7
+
+    async def lacking() -> int:
+        return described
+
+    ahead.register("describe", lacking)
+    assert (await ahead.counted()).asked_anew == frozenset()
+    described = 2735
+    ahead.moved_by_hand("describe")
+    assert (await ahead.counted()).asked_anew == {"describe"}
+    for _ in range(20):
+        await asyncio.sleep(0)
+    found = await ahead.counted()
+    assert (found.asked_anew, found.waiting) == (frozenset(), {"describe": 2735})
