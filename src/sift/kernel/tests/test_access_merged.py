@@ -16,7 +16,13 @@ import pytest
 
 # Imported for its side effect: registering the record's tables, so a kernel database has them.
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Role, Viewer, merge_pages
+from sift.kernel.access import (
+    Role,
+    Viewer,
+    history_held_presses,
+    history_seen_presses,
+    merge_pages,
+)
 from sift.kernel.access.history_events import events_of_entity, events_recent
 from sift.kernel.access.history_feed import presses_recent
 from sift.kernel.access.history_press_totals import totals_differences
@@ -355,8 +361,15 @@ SELECT id, :kind, :thing, 'N' FROM workbench_decisions WHERE object_id = :tag OR
 """
 
 
-async def test_a_page_of_a_merge_costs_the_same_however_long_the_press(record: Record) -> None:
+async def test_a_page_of_a_merge_costs_the_same_however_long_the_press(
+    record: Record, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A page that sums a whole press again holds each save longer the longer the press is."""
+    # What the acts below leave owed is settled before a page is counted: in a task of its own, its
+    # saves would be counted as the page's.
+    behind = (history_seen_presses, history_held_presses)
+    for kept_of in behind:
+        monkeypatch.setattr(kept_of, "RUN_PAGES", False)
     kept, page = await record.create("Neve Arbor"), 20
     steps = 0
 
@@ -372,6 +385,8 @@ async def test_a_page_of_a_merge_costs_the_same_however_long_the_press(record: R
         # nosemgrep: sift-no-string-built-sql (a module constant with one word replaced)
         await record.db.execute(ONE_PRESS, bound)
         await record.db.execute(ABOUT, {"kind": record.kind, "thing": going, "tag": tag})
+        for kept_of in behind:
+            await kept_of.fill_owed(record.db)
         writer: Any = record.db._require_writer()
         most = 0
         for turn in range(3):
