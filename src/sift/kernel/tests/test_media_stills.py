@@ -573,6 +573,23 @@ async def test_what_a_decoder_says_is_kept_with_nobody_listening_and_told_once_s
     await until(lambda: words.closed or None, "the message pipe closed")
 
 
+async def test_what_a_decoder_says_between_photos_is_found_at_its_next_look(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(media_stills, "IDLE_SECONDS", 0.01)
+    reading, writing = os.pipe()
+    words = os.fdopen(reading, "rb", buffering=0)
+    process: Any = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(), stderr=words)
+    decoder = media_stills.Decoder(None, process)  # type: ignore[arg-type]
+    try:
+        await asyncio.sleep(0.1)
+        os.write(writing, b"late.")
+        await until(lambda: b"late." in bytes(decoder._said) or None, "the late words kept")
+    finally:
+        os.close(writing)
+    await until(lambda: words.closed or None, "the message pipe closed")
+
+
 async def test_a_decoder_between_photos_is_not_listened_to_closely(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

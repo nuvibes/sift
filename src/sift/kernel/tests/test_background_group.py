@@ -87,6 +87,33 @@ def jobs(group: BackgroundGroup, monkeypatch: pytest.MonkeyPatch) -> _Jobs:
     return api
 
 
+# --- where there is no group ---------------------------------------------------------------
+
+
+def test_a_child_is_not_taken_where_there_are_no_jobs(
+    group: BackgroundGroup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(background_group, "_job_api", lambda: None)
+    assert not group.take(12)
+
+
+@pytest.mark.parametrize("fails", ["CreateJobObjectW", "SetInformationJobObject"])
+def test_a_group_windows_does_not_make_takes_no_child(
+    group: BackgroundGroup, jobs: _Jobs, monkeypatch: pytest.MonkeyPatch, fails: str
+) -> None:
+    """Without its end tied to Sift's a job is let go of, and the next child asks again."""
+    closed: list[int] = []
+    monkeypatch.setattr(jobs, "CloseHandle", closed.append)
+    with monkeypatch.context() as refusing:
+        refusing.setattr(jobs, fails, lambda *_args: 0)
+        assert not group.take(12)
+        assert not group.take(12)
+    assert closed == ([] if fails == "CreateJobObjectW" else [41, 42])
+    assert jobs.joined == []
+
+    assert group.take(12)
+
+
 # --- the limit -------------------------------------------------------------------------------
 
 

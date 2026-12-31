@@ -72,6 +72,29 @@ def test_what_is_kept_stays_under_its_cap(monkeypatch: pytest.MonkeyPatch) -> No
     assert sum(map(len, media_buffers._BUFFERS)) <= 4 * SIZE
 
 
+def test_room_is_found_by_dropping_the_oldest_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(media_buffers, "KEPT_BYTES", 6 * SIZE)
+    held = [media_buffers.buffer_of(SIZE) for _ in range(3)]
+    newer = [_where(one) for one in held[1:]]
+    del held
+    media_buffers.buffer_of(4 * SIZE)
+    kept = [int(np.frombuffer(one, np.uint8).ctypes.data) for one in media_buffers._BUFFERS]
+    assert kept[:-1] == newer
+
+
+def test_buffers_handed_out_since_are_looked_at_again_later(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    again: list[float] = []
+    monkeypatch.setattr(media_buffers, "_sweep_in", again.append)
+    media_buffers.buffer_of(SIZE)
+    again.clear()
+    media_buffers._swept()
+    (left,) = again
+    assert 0 < left <= media_buffers.IDLE_SECONDS
+    assert len(media_buffers._BUFFERS) == 1
+
+
 def test_a_small_piece_keeps_nothing() -> None:
     assert len(media_buffers.buffer_of(100)) == 100
     assert media_buffers._BUFFERS == []

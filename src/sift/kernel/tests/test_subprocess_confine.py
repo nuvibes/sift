@@ -448,6 +448,7 @@ def test_no_tool_is_a_launcher_off_windows(monkeypatch: pytest.MonkeyPatch, fres
 def test_a_share_is_known_as_one() -> None:
     assert confine.is_remote(Path(r"\\server\share\a.mp4"))
     assert not confine.is_remote(Path("relative.mp4"))
+    assert not confine._names_a_share(r"\\.\pipe\sift")
 
 
 @pytest.mark.parametrize("real", [r"\\server\share\Films", "Z:\\Films"], ids=["share", "drive"])
@@ -676,6 +677,9 @@ def test_a_proof_that_cannot_run_fails_and_one_that_hangs_settles_nothing(
 
     monkeypatch.setattr(confine, "_start_as", refuse)
     assert confine._prove(("tool",), 1, 1, 10) is confine.Proof.ORDINARY
+    answered = dict(confine._STATE.answered)
+    assert confine._prove(("no-such-tool-here",), 1, None, 10) is confine.Proof.ORDINARY
+    assert confine._STATE.answered == answered, "Windows' answer is kept for a held token alone"
     monkeypatch.setattr(confine, "_start_as", lambda *_args: (1, 2, 3, 4))
     monkeypatch.setattr(confine, "_process_api", _Calls)
     monkeypatch.setattr(jobs, "_job_api", lambda: _Calls(CreateJobObjectW=0))

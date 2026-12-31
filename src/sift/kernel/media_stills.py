@@ -505,15 +505,13 @@ class Decoder:
                     (reading, listening), timeout=given, return_when="FIRST_COMPLETED"
                 )
                 given = None if ended else patience.longer()
-        except asyncio.CancelledError:
+        except BaseException:
             self.retired = True
-            listening.cancel()
             raise
         finally:
             self._heard = None
-            if not self.retired:
-                self._listening.clear()
-        listening.cancel()
+            listening.cancel()
+        self._listening.clear()
         self.photos += 1
         pixels = reading.result() if reading.done() else None
         if pixels is None or self.said():
