@@ -98,7 +98,7 @@ _SAYS = (*_ANNOUNCES, *_WRAPPERS)
 #: screen draws it, which is the question that has no other way of being asked. A screen left stale
 #: is never an entry: the write announces, or its caller does, and the reason names which.
 SILENT: dict[str, str] = {
-    "kernel.access.history_held_presses.fill_owed": "counts the acts a locked Hidden already leaves out of App History; the page reads the same before and after",
+    "kernel.access.history_held_presses.in_pages": "counts the acts a locked Hidden, or a guest's sight, already leaves out of App History; the page reads the same before and after",
     "kernel.access.folders_gone.keep_held": "a hide or a restrict a folder gave a file is written on the file before the folder goes; nobody's answer changes by it, since the file is out of their sight already, and the removal's own write announces",
     "kernel.access.visibility_withdrawing._read_the_waiting": "the files a move left waiting read ahead of the next one; no answer and no count changes, and the move's own write announces",
     "auth.rekey.change": "saved secrets sealed again under a new key and the key locked again; no screen draws a sealed value or the key",

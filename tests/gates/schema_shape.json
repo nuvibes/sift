@@ -50,7 +50,8 @@
     "viewer_words": 3,
     "watermarks": 9,
     "selections": 1,
-    "workbench_held": 1
+    "workbench_held": 1,
+    "workbench_seen": 1
   },
   "tables": {
     "acl_grants": {
@@ -3986,6 +3987,47 @@
       "constraints": [],
       "options": "without rowid"
     },
+    "workbench_seen_acts": {
+      "columns": {
+        "act_id": "text primary key"
+      },
+      "constraints": [],
+      "options": "without rowid"
+    },
+    "workbench_seen_build": {
+      "columns": {
+        "at": "integer not null",
+        "act_id": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "workbench_seen_owed": {
+      "columns": {
+        "user_id": "text not null",
+        "file_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( user_id , file_id )"
+      ],
+      "options": "without rowid"
+    },
+    "workbench_seen_presses": {
+      "columns": {
+        "user_id": "text not null",
+        "press_id": "text not null",
+        "act_id": "text not null",
+        "at": "integer not null",
+        "sure": "integer not null",
+        "verb": "text",
+        "queue": "text",
+        "under": "text"
+      },
+      "constraints": [
+        "primary key ( press_id , user_id )"
+      ],
+      "options": "without rowid"
+    },
     "workbench_totals_owed": {
       "columns": {
         "press_id": "text not null",
@@ -4355,6 +4397,8 @@
     "ix_workbench_press_subjects_newest": "create index ix_workbench_press_subjects_newest on workbench_press_subjects ( press_id , kind , at , latest , subject_id )",
     "ix_workbench_press_subjects_thing": "create index ix_workbench_press_subjects_thing on workbench_press_subjects ( kind , subject_id ) where kind <> 'asset'",
     "ix_workbench_press_totals_owed": "create index ix_workbench_press_totals_owed on workbench_press_totals ( press_id ) where whole = 0",
+    "ix_workbench_seen_presses_unsure": "create index ix_workbench_seen_presses_unsure on workbench_seen_presses ( user_id ) where sure = 0",
+    "ix_workbench_seen_presses_user": "create index ix_workbench_seen_presses_user on workbench_seen_presses ( user_id , under , verb , queue )",
     "ix_workbench_subject": "create index ix_workbench_subject on workbench_decision_subjects ( kind , subject_id )",
     "ix_workbench_under": "create index ix_workbench_under on workbench_decisions ( under , decided_at , id ) where under is not null",
     "ix_workbench_user": "create index ix_workbench_user on workbench_decisions ( user_id ) where user_id is not null",
@@ -4914,6 +4958,17 @@
     "workbench_press_totals_object_out": "workbench_press_objects",
     "workbench_press_totals_subject_in": "workbench_press_subjects",
     "workbench_press_totals_subject_out": "workbench_press_subjects",
+    "workbench_seen_act_changes": "workbench_decisions",
+    "workbench_seen_act_goes": "workbench_decisions",
+    "workbench_seen_act_said": "workbench_decisions",
+    "workbench_seen_file_changes": "workbench_decision_subjects",
+    "workbench_seen_file_named": "workbench_decision_subjects",
+    "workbench_seen_file_unnamed": "workbench_decision_subjects",
+    "workbench_seen_labelled": "workbench_decisions",
+    "workbench_seen_row_in": "viewer_assets",
+    "workbench_seen_row_out": "viewer_assets",
+    "workbench_seen_row_turns": "viewer_assets",
+    "workbench_seen_user_goes": "users",
     "workbench_totals_act_labelled": "workbench_decisions",
     "workbench_totals_act_moves": "workbench_decisions",
     "workbench_totals_act_renamed": "workbench_decisions",

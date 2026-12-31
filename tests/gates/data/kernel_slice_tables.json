@@ -107,6 +107,10 @@
 			"workbench_decision_subjects",
 			"workbench_decisions"
 		],
+		"src/sift/kernel/access/history_guest_pages.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
 		"src/sift/kernel/access/history_hands.py": [
 			"workbench_decision_subjects",
 			"workbench_decisions"
@@ -169,6 +173,10 @@
 		"src/sift/kernel/access/history_removals.py": [
 			"asset_stash_box_matches",
 			"stash_boxes",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_seen_presses.py": [
 			"workbench_decision_subjects",
 			"workbench_decisions"
 		],
