@@ -107,7 +107,8 @@ def _no_stop_asked() -> Any:
 def said(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     heard: list[str] = []
 
-    async def catch_up(*_: object) -> None:
+    async def catch_up(*_: object, older_files: bool) -> None:
+        assert older_files, "a start has the older files looked for"
         heard.append("catch_up")
 
     async def probe_again(*_: object) -> None:
@@ -132,7 +133,7 @@ async def test_the_workers_start_after_the_catch_up_and_before_the_hardware_is_a
 async def test_a_catch_up_that_fails_still_starts_the_workers(
     said: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def broken(*_: object) -> None:
+    async def broken(*_: object, **_how: object) -> None:
         raise RuntimeError("a count could not be read")
 
     monkeypatch.setattr(lifespan, "catch_up", broken)

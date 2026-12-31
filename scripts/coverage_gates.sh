@@ -1081,6 +1081,7 @@ _cov_main() {
     src/sift/kernel/tests/test_main_wiring_folder_names.py src/sift/kernel/tests/test_main_wiring_seams.py \
     tests/gates/test_read_only_start.py src/sift/kernel/tests/test_decoy_ahead.py \
     src/sift/kernel/tests/test_boot_after_ready.py src/sift/kernel/tests/test_main_wiring_automatic.py \
+    src/sift/kernel/tests/test_main_wiring_older.py \
     src/sift/kernel/tests/test_library_preflight.py \
     src/sift/kernel/tests/test_job_schedules.py \
     tests/integration/test_clean_shutdown.py --cov=sift.main --cov=sift.wiring

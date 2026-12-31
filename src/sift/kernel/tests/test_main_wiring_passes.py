@@ -865,6 +865,24 @@ async def test_a_pass_that_reads_only_watermarks_here_says_it_can_run_in_part() 
         assert answer.part is reads_marks
 
 
+async def test_a_pass_that_can_find_faces_runs_whole_and_asks_nothing_of_watermarks() -> None:
+    class _Faces:
+        async def enabled(self) -> bool:
+            return True
+
+        async def device_checking(self) -> bool:
+            return False
+
+        async def device_problem(self) -> str | None:
+            return None
+
+        async def ready(self) -> bool:
+            return True
+
+    answer = await readiness.identify_can_run(cast(Any, _Faces()), cast(Any, None))
+    assert (answer.ready, answer.part, answer.problem) == (True, False, None)
+
+
 @pytest.mark.parametrize("more", [True, False])
 async def test_models_copied_in_start_what_is_parked_only_where_more_can_be_made(
     monkeypatch: pytest.MonkeyPatch, more: bool
