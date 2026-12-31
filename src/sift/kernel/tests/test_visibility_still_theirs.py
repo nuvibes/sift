@@ -125,6 +125,7 @@ async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
         "visibility.owed_read_from_their_files",
         "visibility.hides_unstaged",
         "visibility.sizes_in_thousands",
+        "visibility.total_kept_whole",
     ]
     # nosemgrep: sift-no-string-built-sql
     assert [tuple(row) for row in await database.fetch_all(kept)] == before

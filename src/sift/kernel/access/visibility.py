@@ -136,7 +136,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 52
+VERSION = 53
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -681,7 +681,20 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (49, 50, _alone(page_large_narrowings)),
         (50, 51, _alone(lead_with_the_folders_above)),
         (51, 52, _alone(add_up_large_losses)),
+        (1, 53, _alone(keep_the_total_whole)),
     )
+
+
+async def keep_the_total_whole(connection: Connection) -> None:
+    """The version 53 step, safe to run again: the triggers rewritten so the library total of a User
+    owed a large loss moves with their rows, and the total of each User owed one now made from
+    their rows. No other count is read or moved, and what is owed to them stays owed."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    for statement in visibility_owing.NEVER_OWED:
+        # nosemgrep: sift-no-string-built-sql (module constants)
+        await connection.execute(statement)
+    log.info("visibility.total_kept_whole")
 
 
 async def page_large_narrowings(connection: Connection) -> None:

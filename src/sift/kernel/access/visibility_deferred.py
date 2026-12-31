@@ -201,6 +201,7 @@ async def file_page(connection: Connection, filing: Row, files: Sequence[str], l
         await visibility_owing.name_the_reader(connection, user, kind, thing)
         # nosemgrep: sift-no-string-built-sql (module constants)
         await connection.execute(_LEAVE, {"user": user})
+    await connection.execute(visibility_owing.ABOUT_TO_SETTLE)
     await connection.execute(settled)
     key = (filing["user_id"], filing["object_type"], filing["object_id"], filing["after"])
     await default_covers.leave_to_the_end(connection)

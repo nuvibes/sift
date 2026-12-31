@@ -316,6 +316,7 @@ _RECORD = (
 _DUE = "UPDATE visibility_owed SET owed = 0 WHERE owed = 1 AND <<LISTED>>".replace(
     "<<LISTED>>", _IN_LISTED
 )
+_DUE_BACK = visibility_owing.gives_back(LISTED)
 _READ_OUT = (
     "DELETE FROM visibility_move_files WHERE <<LISTED>>".replace("<<LISTED>>", _IN_LISTED),
     "DELETE FROM visibility_was_list",
@@ -330,6 +331,7 @@ def was_body(read: Sequence[str]) -> list[str]:
         _STALE,
         *read,
         _RECORD,
+        _DUE_BACK,
         _DUE,
         *_READ_OUT,
     ]
@@ -635,5 +637,6 @@ async def read_page(connection: Connection, limit: int) -> bool:
     """`page` in a write of its own that moves no count: the files read are left owed, so what it
     costs is the reading alone."""
     read = await page(connection, limit)
+    await connection.execute(visibility_owing.TAKES_IN_TOUCHED)
     await connection.execute(_LEFT_OWED)
     return read

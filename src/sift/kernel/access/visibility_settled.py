@@ -337,6 +337,7 @@ _DUE_NOW = (
     "UPDATE visibility_owed SET owed = 0"
     " WHERE owed = 1 AND asset_id IN (SELECT asset_id FROM visibility_pending)"
 )
+_DUE_NOW_BACK = visibility_owing.gives_back("SELECT asset_id FROM visibility_pending")
 
 _OWE = (
     "UPDATE visibility_owed SET owed = 1"
@@ -380,12 +381,13 @@ _LOST = (
 # A count never reads above the rows it counts, whatever wrote this. A User who lost many files is
 # named, so every read of their counts takes off what is owed (`visibility_owing`)...
 _NAME_WHO_LOST_MANY = (
-    "INSERT INTO visibility_owing (user_id, theirs) SELECT o.user_id, "
+    "INSERT INTO visibility_owing (user_id, theirs, behind) SELECT o.user_id, "
     + vt._filled(
         visibility_owing.FEWER_LEFT,
         WEIGHED="2 * SUM(v.asset_id IS NULL) + SUM(v.asset_id IS NOT NULL)",
         WHO="o.user_id",
     )
+    + ", 1"
     + _LOST
     + " GROUP BY o.user_id HAVING COUNT(*) >= :many"
     " ON CONFLICT (user_id) DO UPDATE SET theirs = MAX(theirs, excluded.theirs)"
@@ -402,6 +404,7 @@ DUE_PAGE = (
     "UPDATE visibility_owed SET owed = 0 WHERE asset_id IN"
     " (SELECT DISTINCT asset_id FROM visibility_owed WHERE owed = 1 LIMIT ?)"
 )
+DUE_PAGE_BACK = visibility_owing.GIVES_BACK_TOUCHED
 DUE_USERS = "SELECT DISTINCT user_id FROM visibility_owed WHERE owed = 0"
 
 #: What the `user` step adds: a user rebuilt from nothing owes nothing.
@@ -565,6 +568,8 @@ def fold(
     own = _own(kinds, pairs)
     head, _apart = split_kinds(kinds)
     made = [
+        # A file touched for one User may be owed to another by this write.
+        visibility_owing.gives_back(ASSETS),
         _FILL_MOVED,
         # A file some of whose kinds a touch read, and whose answer moved: the rest read now, as
         # the counts hold them (unchanged in this write, or a touch would have read them), so the
@@ -685,6 +690,7 @@ def moving_steps(
         *_WAS_STAGED,
         *_each_part(TOUCH),
         _read_members(head, 0, _STAGED_THERE, own),
+        _DUE_NOW_BACK,
         _DUE_NOW,
         _RECORD,
     ]
@@ -711,6 +717,7 @@ def moving_steps(
                 _STALE_MEMBERS,
                 *(_WAS_STAGED if visibility_moving.moved_by(over) else ()),
                 _read_members(over, 0, _STAGED_THERE, own, file=False),
+                _DUE_NOW_BACK,
                 _DUE_NOW,
                 _RECORD,
             ],
@@ -719,13 +726,16 @@ def moving_steps(
     ]
     # A grant or a hide moves answers and never a member: the answers alone are recorded, and
     # the members read when the counts are folded.
-    answers = [_STALE_MEMBERS, _DUE_NOW, _RECORD]
+    answers = [_STALE_MEMBERS, _DUE_NOW_BACK, _DUE_NOW, _RECORD]
+    owe = [visibility_owing.takes_in("SELECT asset_id FROM visibility_pending"), _OWE]
     return [
         (TOUCH, touch),
         (ANSWERS, answers),
         *alone,
         (ROWS, rows),
-        (OWE, [_OWE]),
+        (OWE, owe),
+        (visibility_owing.CATCH_UP, list(visibility_owing.CATCH_UP_BODY)),
+        (visibility_owing.TOTAL, list(visibility_owing.TOTAL_BODY)),
         *(
             (TOUCH + part, [_read_members(kept, 0, _STAGED_THERE, own, file=False)])
             for part, kept in apart.items()
@@ -863,15 +873,23 @@ async def _settled(connection: Connection) -> frozenset[str]:
     many = await connection.execute_fetchall(_MANY_TOUCHED, {"most": OWED_FROM})
     # A library not yet at the step that adds the table folds the write whole.
     if many and await tables_held.holds(connection, "visibility_owing"):
-        # nosemgrep: sift-no-string-built-sql (module constants)
-        await connection.execute(_NAME_WHO_LOST_MANY, {"many": OWED_FROM})
-        # nosemgrep: sift-no-string-built-sql (module constants)
-        await connection.execute(_OWE_TOUCHED)
+        await _owe_touched(connection)
         if not await connection.execute_fetchall(ANY_TOUCHED):
             return moved
     await visibility_sums.folding(connection)
     await connection.execute(RUN_FOLD)
     return moved
+
+
+async def _owe_touched(connection: Connection) -> None:
+    """The files a large write touched owed past it, whoever lost many of them named."""
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    await connection.execute(_NAME_WHO_LOST_MANY, {"many": OWED_FROM})
+    await connection.execute(visibility_owing.RUN_CATCH_UP)
+    await connection.execute(visibility_owing.TAKES_IN_TOUCHED)
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    await connection.execute(_OWE_TOUCHED)
+    await connection.execute(visibility_owing.GIVES_BACK_TOUCHED)
 
 
 async def owe_large_shares(connection: Connection) -> None:
@@ -891,6 +909,7 @@ async def fold_owed(connection: Connection, limit: int) -> Audience:
     """Fold up to `limit` owed files' counts in this write, or else of files waiting on a move,
     and the users whose counts moved."""
     await connection.execute(DUE_PAGE, (limit,))
+    await connection.execute(DUE_PAGE_BACK)
     moved = Audience.of(await connection.execute_fetchall(DUE_USERS))
     # A page of files every User's refill counts records nobody: the next page is read.
     while not moved and await visibility_moving.page(connection, limit):
@@ -961,8 +980,7 @@ async def create_step_views(
         if table.startswith(RECOMPUTE):
             step = table.removeprefix(RECOMPUTE)
             create = visibility_moving.CREATE_STEP if step in moved else _CREATE_STEP
-            if step == visibility_owing.STEP:
-                create = visibility_owing.CREATE_STEP
+            create = visibility_owing.CREATE_STEPS.get(step, create)
             await connection.execute(vt._filled(create, STEP=step))
 
 

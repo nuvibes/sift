@@ -4,7 +4,8 @@
 The files owed are read a batch at a time on a reader and added up (`read_batch`), and a short
 write keeps the sums in place of the files (`write_batch`). A read of a count then takes off one
 row a thing, and not every file owed (`visibility_due`). Once no file is left to add up, the sums
-move into the counts a page a write (`move_page`).
+move into the counts a page a write (`move_page`). The library total of a reader named in
+`visibility_owing` is never owed, so it is added up for the others alone.
 
 A batch is thrown away where another write took one of its files meanwhile. A file whose pair would
 gain an answer is left to the fold: so a sum never adds a file, and every thing with one has its
@@ -303,6 +304,7 @@ def _added(counts: str) -> str:
     )
 
 
+_NAMED: Final = "SELECT user_id FROM visibility_owing"
 _ADDED: Final = {counts: _added(counts) for counts in _OF}
 
 
@@ -383,7 +385,10 @@ async def write_batch(connection: Connection, batch: Batch, folded: set[str]) ->
     await connection.executemany(_KEEP_BATCH, batch.pairs)
     there = list(await connection.execute_fetchall(_STILL_OWED))
     if there[0][0] == len(batch.pairs):
+        named = {str(row[0]) for row in await connection.execute_fetchall(_NAMED)}
         for counts, rows in batch.sums.items():
+            if counts == "viewer_stats":
+                rows = [row for row in rows if str(row["user_id"]) not in named]
             await connection.executemany(_ADDED[counts], rows)
         for column, rows in batch.folders.items():
             await connection.executemany(_TO_BE_FOUND[column], rows)

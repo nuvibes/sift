@@ -94,6 +94,7 @@ _DUE = (
     "UPDATE visibility_owed SET owed = 0"
     " WHERE owed = 1 AND asset_id IN (SELECT value FROM json_each(?))"
 )
+_DUE_BACK = vo.gives_back("SELECT value FROM json_each(?)")
 _MOVED_ON = "UPDATE visibility_refill SET after = ? WHERE user_id = ?"
 _DONE = "DELETE FROM visibility_refill WHERE user_id = ?"
 
@@ -111,6 +112,7 @@ async def refill_page(connection: Connection, limit: int = vs.OWED_FOLD_PAGE) ->
         named = json.dumps(files)
         await connection.execute(_UNREAD, (named,))
         await connection.execute(_OWED_NOWHERE, (user, named))
+        await connection.execute(_DUE_BACK, (named,))
         await connection.execute(_DUE, (named,))
         await connection.execute(_MOVED_ON, (files[-1], user))
     if len(files) < limit:

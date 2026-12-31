@@ -12,6 +12,7 @@ import pytest
 
 from sift.kernel.access import (
     visibility,
+    visibility_owing,
     visibility_refill,
     visibility_settled,
     visibility_sums,
@@ -164,7 +165,9 @@ async def test_a_fold_of_the_last_file_leaves_a_reader_named_while_a_sum_is_left
     assert await _owed(database) == 0 and await _owing(database) == {lib.admin}
     await _exact(database, lib.admin)
     [kept] = await database.fetch_all(
-        "SELECT concealed FROM viewer_stats WHERE user_id = ?", (lib.admin,)
+        "SELECT SUM(concealed) AS concealed FROM viewer_entity_counts"
+        " WHERE user_id = ? AND kind = 'media'",
+        (lib.admin,),
     )
     [true] = await database.fetch_all(
         "SELECT SUM(concealed) AS n FROM viewer_assets WHERE user_id = ?", (lib.admin,)
@@ -301,9 +304,12 @@ async def _owe_again(connection: Connection, file: str, user: str) -> None:
         )
         await connection.execute(
             "INSERT INTO visibility_owed (asset_id, user_id, concealed, owed) VALUES (?, ?, ?, ?)",
-            (*pair, was, owed),
+            (*pair, was, 0),
         )
-        if not owed:
+        if owed:
+            await connection.execute(visibility_owing.TAKES_IN_TOUCHED)
+            await connection.execute("UPDATE visibility_owed SET owed = 1 WHERE owed = 0")
+        else:
             await connection.execute(visibility_settled.RUN_FOLD)
 
 

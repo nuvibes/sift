@@ -433,29 +433,15 @@ def _pairs_due(
 
 # --- the library ----------------------------------------------------------------------------------
 
-# A file whose size changed since the counts were made was read before it did (`b`).
+# Moved with the rows (`visibility_owing`), so nothing is owed to it. Counts read from the files
+# still theirs hold the ones a refill has not come to, and so does the total beside them.
 _OF_LIBRARY = vt._filled(
-    "SELECT g.user_id AS user_id, SUM((v.asset_id IS NOT NULL) - (o.concealed IS NOT NULL))"
-    " AS permitted, SUM(COALESCE(v.concealed, 0) - COALESCE(o.concealed, 0)) AS concealed,"
-    " SUM((v.asset_id IS NOT NULL) * <<SIZE>> - (o.concealed IS NOT NULL) * <<WAS>>)"
-    " AS permitted_bytes, SUM(COALESCE(v.concealed, 0) * <<SIZE>>"
-    " - COALESCE(o.concealed, 0) * <<WAS>>) AS concealed_bytes FROM <<FILES>>"
-    " LEFT JOIN visibility_members b ON b.asset_id = o.asset_id AND b.side = 0 AND b.kind = ''"
-    " AND b.object_id = '' GROUP BY g.user_id"
-    # The files still theirs, less the counts as they are kept.
-    " UNION ALL SELECT g.user_id, COUNT(*), SUM(o.concealed), SUM(<<SIZE>>),"
-    " SUM(<<SIZE>> * o.concealed) FROM <<THEIRS>> CROSS JOIN assets a ON a.id = o.asset_id"
-    " GROUP BY g.user_id"
-    " UNION ALL SELECT g.user_id, -c.permitted, -c.concealed, -c.permitted_bytes,"
-    " -c.concealed_bytes FROM <<KEPT>>"
-    " UNION ALL SELECT s.user_id, s.permitted, s.concealed, s.permitted_bytes, s.concealed_bytes"
-    " FROM <<SUMMED>>",
-    SUMMED=SUMMED.format(table=visibility_sums.LIBRARY),
+    "SELECT g.user_id AS user_id, COUNT(*) AS permitted, SUM(o.concealed) AS concealed,"
+    " SUM(<<SIZE>>) AS permitted_bytes, SUM(<<SIZE>> * o.concealed) AS concealed_bytes"
+    " FROM visibility_refill f CROSS JOIN <<THEIRS>> AND g.user_id = f.user_id"
+    " AND o.asset_id > f.after CROSS JOIN assets a ON a.id = o.asset_id GROUP BY g.user_id",
     THEIRS=THEIRS,
-    KEPT=KEPT_OF_THEIRS.replace("viewer_entity_counts", "viewer_stats"),
-    WAS="COALESCE(b.bytes, a.size_bytes, 0)",
     SIZE=_SIZE,
-    FILES=_SIZED_FILES,
 )
 
 
