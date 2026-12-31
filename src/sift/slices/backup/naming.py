@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from sift.kernel.long_paths import listed, read_bytes, system_path
 from sift.kernel.version import app_version
 from sift.kernel.when import day_of
 from sift.kernel.when import stamp as machine_stamp
@@ -47,7 +48,7 @@ def _by_age(entry: Path) -> tuple[float, str]:
 def _taken_at(entry: Path) -> float:
     """When an automatic backup was taken, from its name, else from the file itself. Blocking."""
     found = moment_in_name(entry.name)
-    return entry.stat().st_mtime if found is None else found
+    return os.stat(system_path(entry)).st_mtime if found is None else found
 
 
 #: The library's mark, the moment with its offset (`20260930-213000-0400`), then the version.
@@ -144,7 +145,7 @@ class UnmarkedBackup:
 def _unmarked_in(folder: Path, library: str) -> list[UnmarkedBackup]:
     """The backups no rule deletes in a folder, newest first, at most `MAX_UNMARKED`."""
     try:
-        entries = list(folder.iterdir())
+        entries = [one for one, _entry in listed(folder)]
     except OSError:
         return []
     listed_here = []
@@ -153,9 +154,9 @@ def _unmarked_in(folder: Path, library: str) -> list[UnmarkedBackup]:
         if not saved and not is_unmarked_backup(entry.name):
             continue
         try:
-            if not entry.is_file():
+            if not os.path.isfile(system_path(entry)):
                 continue
-            size = entry.stat().st_size
+            size = os.stat(system_path(entry)).st_size
         except OSError:  # pragma: no cover (a file taken away between the listing and its size)
             continue
         listed_here.append(UnmarkedBackup(entry.name, int(_taken_at(entry)), size, saved))
@@ -168,7 +169,7 @@ def mark_of_library(data_dir: Path) -> str:
     record = data_dir / LIBRARY_MARK_FILENAME
     here = os.path.normcase(os.path.abspath(data_dir))
     try:
-        written = json.loads(record.read_text(encoding="utf-8"))
+        written = json.loads(read_bytes(record))
     except (OSError, ValueError):
         written = None
     if isinstance(written, dict) and written.get("for") == here:
@@ -176,6 +177,6 @@ def mark_of_library(data_dir: Path) -> str:
         if isinstance(kept, str) and _MARK.fullmatch(kept):
             return kept
     made = secrets.token_hex(LIBRARY_MARK_LENGTH // 2)
-    data_dir.mkdir(parents=True, exist_ok=True)
+    os.makedirs(system_path(data_dir), exist_ok=True)
     write_json_whole(record, {"mark": made, "for": here})
     return made

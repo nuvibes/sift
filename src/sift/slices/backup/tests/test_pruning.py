@@ -7,6 +7,7 @@ Every file here is written under the test's own temporary folder.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -183,15 +184,15 @@ async def test_only_files_still_there_are_counted_as_backups(
     mine = await backup.library_mark()
     (folder / filename_for(fake_clock.now(), library=mine)).mkdir()
     taken_away = automatic[0]
-    is_file = Path.is_file
+    is_file = os.path.isfile
 
-    def then_taken(entry: Path) -> bool:
+    def then_taken(entry: str) -> bool:
         there = is_file(entry)
-        if entry.name == taken_away.name:
-            entry.unlink(missing_ok=True)
+        if Path(entry).name == taken_away.name:
+            Path(entry).unlink(missing_ok=True)
         return there
 
-    monkeypatch.setattr(Path, "is_file", then_taken)
+    monkeypatch.setattr(os.path, "isfile", then_taken)
 
     shown = await backup.keeping(ONE_DAY_ONLY)
 

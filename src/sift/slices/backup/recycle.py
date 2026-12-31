@@ -4,8 +4,12 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
+from contextlib import suppress
 from pathlib import Path
+
+from sift.kernel.long_paths import listed, real_path, system_path
 
 
 class NoRecycleBin(Exception):
@@ -20,6 +24,9 @@ _FOF_ALLOWUNDO = 0x0040
 _FOF_NOERRORUI = 0x0400
 _FOF_WANTNUKEWARNING = 0x4000
 _DRIVE_FIXED = 3
+
+#: `SHFileOperationW` takes no path of this many characters, whatever Windows is set to.
+_EXPLORERS_LIMIT = 260
 
 
 def _structures() -> tuple[type[ctypes.Structure], type[ctypes.Structure]]:
@@ -52,7 +59,7 @@ def has_recycle_bin(place: Path) -> bool:  # pragma: no cover (asks this machine
     """Whether `place` would go to a Recycle Bin if deleted: a fixed drive with a bin. Blocking."""
     if sys.platform != "win32":
         return False
-    drive = place.resolve().anchor
+    drive = real_path(place).anchor
     shell32 = ctypes.WinDLL("shell32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     if kernel32.GetDriveTypeW(ctypes.c_wchar_p(drive)) != _DRIVE_FIXED:
@@ -61,6 +68,20 @@ def has_recycle_bin(place: Path) -> bool:  # pragma: no cover (asks this machine
     info = bininfo()
     info.cbSize = ctypes.sizeof(bininfo)
     return bool(shell32.SHQueryRecycleBinW(ctypes.c_wchar_p(drive), ctypes.byref(info)) == 0)
+
+
+def too_deep_for_the_bin(target: Path) -> bool:
+    """Whether `target`, or anything in it, has a path longer than Explorer's own move takes: what
+    it cannot put in the bin it may delete for good. Blocking."""
+    waiting = [target]
+    while waiting:
+        here = waiting.pop()
+        if len(str(here)) >= _EXPLORERS_LIMIT:
+            return True
+        if os.path.isdir(system_path(here)) and not os.path.isjunction(system_path(here)):
+            with suppress(OSError):
+                waiting += [path for path, _entry in listed(here)]
+    return False
 
 
 def to_recycle_bin(
@@ -72,7 +93,7 @@ def to_recycle_bin(
             f"This device has no Recycle Bin that Sift can use, so nothing was deleted. "
             f"The library's folder is {folder}, so delete it yourself if you're sure."
         )
-    target = folder.resolve()
+    target = real_path(folder)
     drive = target.anchor
     shell32 = ctypes.WinDLL("shell32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -88,6 +109,11 @@ def to_recycle_bin(
         raise NoRecycleBin(
             "Windows has no Recycle Bin on that library's drive, so nothing was deleted."
         )
+    if too_deep_for_the_bin(target):
+        raise NoRecycleBin(
+            "That library holds a file whose path is too long for the Recycle Bin, so nothing was "
+            "deleted."
+        )
     operation = shfileop()
     operation.wFunc = _FO_DELETE
     # A list of paths, each ended by a NUL, and the list ended by one more.
@@ -100,7 +126,7 @@ def to_recycle_bin(
         raise NoRecycleBin(
             "Windows didn't move the library to the Recycle Bin. Nothing was deleted."
         )
-    if target.exists():
+    if os.path.exists(system_path(target)):
         raise NoRecycleBin(
             "Windows moved only part of the library to the Recycle Bin. Restore that part from "
             "the Recycle Bin, then try again."

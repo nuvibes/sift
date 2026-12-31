@@ -15,10 +15,11 @@ import shutil
 import sqlite3
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.parse import quote
 
 import aiosqlite
 
@@ -35,6 +36,7 @@ from sift.kernel.jobs.quiet_hours import WHEN_PRESS
 from sift.kernel.jobs.schedules import when_key
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import listed, real_path, system_path
 from sift.kernel.paths import is_writable
 from sift.kernel.vocabulary import VIA_BACKUP
 from sift.kernel.vocabulary import Subject as LedgerSubject
@@ -198,13 +200,13 @@ class Workers(Protocol):
 
 def _size_of(path: Path) -> int:
     """The size of a file, off the event loop."""
-    return path.stat().st_size
+    return os.stat(system_path(path)).st_size
 
 
 def _size_or_none(path: Path) -> int:
     """A file's size, or nought for one already gone. Blocking."""
     try:
-        return path.stat().st_size
+        return os.stat(system_path(path)).st_size
     except OSError:
         return 0
 
@@ -212,22 +214,28 @@ def _size_or_none(path: Path) -> int:
 def _swap_folder(live: Path, incoming: Path) -> None:
     """Put `incoming` where `live` is, renaming what was there aside as the undo."""
     superseded = live.with_name(live.name + SUPERSEDED_SUFFIX)
-    if superseded.exists():
-        shutil.rmtree(superseded, ignore_errors=True)
-    if live.exists():
-        os.replace(live, superseded)
-    live.parent.mkdir(parents=True, exist_ok=True)
-    os.replace(incoming, live)
+    if os.path.exists(system_path(superseded)):
+        shutil.rmtree(system_path(superseded), ignore_errors=True)
+    if os.path.exists(system_path(live)):
+        os.replace(system_path(live), system_path(superseded))
+    os.makedirs(system_path(live.parent), exist_ok=True)
+    os.replace(system_path(incoming), system_path(live))
+
+
+def _let_go(file: Path) -> None:
+    """Remove a file of Sift's own, where it is still there. Blocking."""
+    with suppress(FileNotFoundError):
+        os.unlink(system_path(file))  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 def _listing(folder: Path) -> list[Path]:
     """What is in a folder, as a list, off the event loop."""
-    return list(folder.iterdir())
+    return [one for one, _entry in listed(folder)]
 
 
 def _resolved(chosen: str) -> Path:
     """A typed folder as an absolute path (a `~` expanded); a disk read, so off the loop."""
-    return Path(chosen).expanduser().resolve()
+    return real_path(Path(chosen).expanduser())
 
 
 def carried_in(data_dir: Path, cache_dir: Path) -> tuple[Carried, ...]:
@@ -241,7 +249,7 @@ def carried_in(data_dir: Path, cache_dir: Path) -> tuple[Carried, ...]:
 
 def drop_manifest(database: Path) -> None:
     """Take the backup's own stamp out of a database that is becoming a library. Blocking."""
-    connection = sqlite3.connect(database)
+    connection = sqlite3.connect(system_path(database))
     try:
         connection.execute(_DISTRUST_SCHEMA)
         connection.execute(_DROP_MANIFEST)
@@ -383,7 +391,7 @@ class BackupService:
                 report,
             )
         finally:
-            await asyncio.to_thread(snapshot.unlink, True)
+            await asyncio.to_thread(_let_go, snapshot)
         log.info(
             "backup.exported",
             size_bytes=await asyncio.to_thread(_size_of, destination),
@@ -397,7 +405,7 @@ class BackupService:
         await asyncio.to_thread(vacuum_into, self._db.path, target)
         problems = await asyncio.to_thread(QuickCheck(target).run)
         if problems:
-            await asyncio.to_thread(target.unlink, True)
+            await asyncio.to_thread(_let_go, target)
             log.error("backup.snapshot_damaged", problems=len(problems))
             raise SnapshotDamaged(
                 "The copy of the library came out damaged, so it wasn't kept. Earlier backups "
@@ -406,7 +414,7 @@ class BackupService:
 
     async def _stamp(self, path: Path) -> None:
         """Record what wrote this file inside it, where it cannot be separated from it."""
-        async with aiosqlite.connect(path) as connection:
+        async with aiosqlite.connect(system_path(path)) as connection:
             await connection.execute(_CREATE_MANIFEST)
             await connection.execute(
                 _INSERT_MANIFEST, (FORMAT_VERSION, _version_stamp(), int(self._clock()))
@@ -430,7 +438,7 @@ class BackupService:
         if not chosen:
             folder = self._settings.data_dir / "backups"
             if ensuring:
-                await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
+                await asyncio.to_thread(os.makedirs, system_path(folder), exist_ok=True)
             return folder
 
         folder = await asyncio.to_thread(_resolved, chosen)
@@ -440,7 +448,7 @@ class BackupService:
                 "as files. Choose a folder outside your libraries."
             )
 
-        if not await asyncio.to_thread(folder.is_dir):
+        if not await asyncio.to_thread(os.path.isdir, system_path(folder)):
             raise DestinationRefused("That folder isn't there any more. Pick another one.")
         if not await asyncio.to_thread(is_writable, folder):
             raise DestinationRefused(NOT_WRITABLE)
@@ -564,7 +572,7 @@ class BackupService:
         for entry in stale:
             taken = await asyncio.to_thread(_taken_at, entry)
             freed += await asyncio.to_thread(_size_or_none, entry)
-            await asyncio.to_thread(entry.unlink, True)
+            await asyncio.to_thread(_let_go, entry)
             async with self._db.write() as connection:
                 # The History feed on every admin's open tab re-reads on the library bell.
                 announce(EVERY_ADMIN, About.LIBRARY)
@@ -600,7 +608,7 @@ class BackupService:
         beside = self._db.path.parent
         known = [one for one in taken if one is not None]
         for aside in await asyncio.to_thread(outlived_set_asides, beside, known):
-            await asyncio.to_thread(shutil.rmtree, aside, True)
+            await asyncio.to_thread(shutil.rmtree, system_path(aside), True)
             log.info("backup.set_aside_removed", name=aside.name)
 
     # --- the backups no library's rule takes ---------------------------------------------------
@@ -652,7 +660,7 @@ class BackupService:
                     "Windows didn't move that backup to the Recycle Bin. Nothing was deleted."
                 ) from refused
         else:
-            await asyncio.to_thread(entry.unlink, True)
+            await asyncio.to_thread(_let_go, entry)
         async with self._db.write() as connection:
             announce(EVERY_ADMIN, About.LIBRARY)
             await record_event(
@@ -705,15 +713,15 @@ class BackupService:
     async def staged(self) -> Path:
         """A path in Sift's own directory for a file that lives only while a request runs."""
         staging = self._settings.data_dir / "backup-staging"
-        await asyncio.to_thread(staging.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(os.makedirs, system_path(staging), exist_ok=True)
         return staging / f"{new_id()}{FILENAME_SUFFIX}"
 
     async def _discard_tree(self, path: Path) -> None:
-        await asyncio.to_thread(shutil.rmtree, path, True)
+        await asyncio.to_thread(shutil.rmtree, system_path(path), True)
 
     async def discard(self, path: Path) -> None:
         """Drop a staged file this module made, once its request is done."""
-        await asyncio.to_thread(path.unlink, True)
+        await asyncio.to_thread(_let_go, path)
 
     # --- putting one back --------------------------------------------------------------------
 
@@ -729,14 +737,16 @@ class BackupService:
             await asyncio.to_thread(_extract_database, source, unpacked)
             described = await self._inspect_database(unpacked)
         finally:
-            await asyncio.to_thread(unpacked.unlink, True)
+            await asyncio.to_thread(_let_go, unpacked)
         known = {one.name for one in self.carried()}
         described["carried"] = [str(name) for name in manifest["carried"] if str(name) in known]
         return described
 
     async def _inspect_database(self, source: Path) -> dict[str, Any]:
         try:
-            async with aiosqlite.connect(f"file:{source}?mode=ro", uri=True) as connection:
+            async with aiosqlite.connect(
+                f"file:{quote(system_path(source), safe='')}?mode=ro", uri=True
+            ) as connection:
                 await connection.execute(_DISTRUST_SCHEMA)
                 connection.row_factory = aiosqlite.Row
                 cursor = await connection.execute(_READ_MANIFEST)
@@ -786,13 +796,13 @@ class BackupService:
         """Make a new library's database and folders from a backup, leaving the live one alone."""
         manifest = await self.inspect(source)
         database = data_dir / DATABASE_MEMBER
-        if await asyncio.to_thread(database.exists):
+        if await asyncio.to_thread(os.path.exists, system_path(database)):
             raise FileExistsError(f"there is already a library database at {database}")
-        await asyncio.to_thread(data_dir.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(os.makedirs, system_path(data_dir), exist_ok=True)
         if await asyncio.to_thread(is_backup_archive, source):
             await asyncio.to_thread(_extract_database, source, database)
         else:
-            await asyncio.to_thread(shutil.copyfile, source, database)
+            await asyncio.to_thread(shutil.copyfile, system_path(source), system_path(database))
         for one in carried_in(data_dir, cache_dir):
             if one.name in manifest["carried"]:
                 await asyncio.to_thread(_extract_folder, source, one.name, one.path)
@@ -827,7 +837,7 @@ class BackupService:
         if archived:
             await asyncio.to_thread(_extract_database, source, incoming)
         else:
-            await asyncio.to_thread(shutil.copyfile, source, incoming)
+            await asyncio.to_thread(shutil.copyfile, system_path(source), system_path(incoming))
         await self._say_never_hidden_in(incoming, by)
         # Assembled before anything stops, so every refusal comes while the application runs.
         folders: list[tuple[Path, Path]] = []
@@ -839,7 +849,7 @@ class BackupService:
             try:
                 await asyncio.to_thread(_extract_folder, source, one.name, arriving)
             except BackupError:
-                await asyncio.to_thread(incoming.unlink, True)
+                await asyncio.to_thread(_let_go, incoming)
                 for _live, made in folders:
                     await self._discard_tree(made)
                 await self._discard_tree(arriving)
@@ -851,11 +861,11 @@ class BackupService:
         await self._db.close()
 
         # Copied, not moved, so the database is never absent; the rename after is atomic.
-        await asyncio.to_thread(shutil.copyfile, live, superseded)
+        await asyncio.to_thread(shutil.copyfile, system_path(live), system_path(superseded))
         # A stale write-ahead log would be replayed over the new file.
         for suffix in ("-wal", "-shm"):
-            await asyncio.to_thread(live.with_name(live.name + suffix).unlink, True)
-        await asyncio.to_thread(os.replace, incoming, live)
+            await asyncio.to_thread(_let_go, live.with_name(live.name + suffix))
+        await asyncio.to_thread(os.replace, system_path(incoming), system_path(live))
 
         for live_folder, arriving in folders:
             await asyncio.to_thread(_swap_folder, live_folder, arriving)

@@ -8,10 +8,12 @@ import json
 import os
 import zipfile
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sift.kernel.long_paths import listed, open_whole, system_path
 from sift.slices.backup.naming import PARTIAL_SUFFIX
 
 #: The members every archive holds; the database also carries its own stamp.
@@ -64,24 +66,32 @@ class Packing:
 
 def _files_under(folder: Path) -> list[Path]:
     """Every file under a folder, sorted, off the event loop; empty for a folder not there."""
-    if not folder.is_dir():
+    if not os.path.isdir(system_path(folder)):
         return []
-    return sorted(path for path in folder.rglob("*") if path.is_file())
+    found: list[Path] = []
+    waiting = [folder]
+    while waiting:
+        for path, entry in listed(waiting.pop()):
+            if entry.is_dir(follow_symlinks=False):
+                waiting.append(path)
+            elif os.path.isfile(system_path(path)):
+                found.append(path)
+    return sorted(found)
 
 
 def _size_or_zero(file: Path) -> int:
     """A listed file's size; one taken away since the listing counts nothing."""
     try:
-        return file.stat().st_size
+        return os.stat(system_path(file)).st_size
     except OSError:
         return 0
 
 
 def _add(archive: zipfile.ZipFile, file: Path, name: str, packing: Packing) -> None:
     """One member, as `ZipFile.write` adds it, counted and stoppable between pieces."""
-    member = zipfile.ZipInfo.from_file(file, name)
+    member = zipfile.ZipInfo.from_file(system_path(file), name)
     member.compress_type = zipfile.ZIP_DEFLATED
-    with file.open("rb") as source, archive.open(member, "w") as sink:
+    with open_whole(file, "rb") as source, archive.open(member, "w") as sink:
         while chunk := source.read(_COPY_CHUNK):
             sink.write(chunk)
             packing.step(len(chunk))
@@ -95,7 +105,7 @@ def _pack(
     packing: Packing | None = None,
 ) -> None:
     """Write the archive under a name no listing matches, renamed once whole; never over one."""
-    if destination.exists():
+    if os.path.exists(system_path(destination)):
         raise FileExistsError(destination)
     packing = packing or Packing()
     members = [(snapshot, DATABASE_MEMBER)] + [
@@ -106,7 +116,7 @@ def _pack(
     packing.total = sum(_size_or_zero(file) for file, _ in members)
     partial = destination.with_name(destination.name + PARTIAL_SUFFIX)
     try:
-        with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
+        with zipfile.ZipFile(system_path(partial), "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(MANIFEST_MEMBER, json.dumps(manifest, indent=1, sort_keys=True))
             for file, name in members:
                 try:
@@ -114,9 +124,11 @@ def _pack(
                 except FileNotFoundError:
                     # Taken away since the listing.
                     continue
-        os.rename(partial, destination)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        # nosemgrep: sift-no-file-removal-outside-delete-trash
+        os.rename(system_path(partial), system_path(destination))
     finally:
-        partial.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        with suppress(FileNotFoundError):
+            os.unlink(system_path(partial))  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 async def _packed(

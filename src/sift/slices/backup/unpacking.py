@@ -5,12 +5,14 @@ written out, each checked as a name and against the room on the drive first."""
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from sift.kernel.long_paths import open_whole, system_path
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.sizes import size_said
 from sift.kernel.threads import waits_on_storage
@@ -24,7 +26,7 @@ _ZIP_MAGIC = b"PK\x03\x04"
 def is_backup_archive(path: Path) -> bool:
     """Whether the file begins the way a zip archive does. Blocking."""
     try:
-        with path.open("rb") as handle:
+        with open_whole(path, "rb") as handle:
             return handle.read(len(_ZIP_MAGIC)) == _ZIP_MAGIC
     except OSError:
         return False
@@ -34,7 +36,7 @@ def is_backup_archive(path: Path) -> bool:
 def _manifest_of(archive_path: Path) -> dict[str, Any]:
     """The manifest inside an archive. Blocking. Refuses anything that is not a backup."""
     try:
-        with zipfile.ZipFile(archive_path) as archive:
+        with zipfile.ZipFile(system_path(archive_path)) as archive:
             names = set(archive.namelist())
             if MANIFEST_MEMBER not in names or DATABASE_MEMBER not in names:
                 raise NotABackup("That file isn't a Sift backup.")
@@ -56,9 +58,9 @@ _REFUSED_IN_NAMES = frozenset("\\:\x00")
 def free_bytes(place: Path) -> int:
     """The free space on the drive `place` is, or will be, on. Blocking."""
     probe = place
-    while not probe.exists() and probe.parent != probe:
+    while not os.path.exists(system_path(probe)) and probe.parent != probe:
         probe = probe.parent
-    return shutil.disk_usage(probe).free
+    return shutil.disk_usage(system_path(probe)).free
 
 
 def _refuse_without_room(members: Sequence[zipfile.ZipInfo], into: Path) -> None:
@@ -86,9 +88,9 @@ def _member_target(into: Path, relative: str) -> Path:
 def _extract_database(archive_path: Path, into: Path) -> None:
     """The database member, written to `into`. Blocking."""
     try:
-        with zipfile.ZipFile(archive_path) as archive:
+        with zipfile.ZipFile(system_path(archive_path)) as archive:
             _refuse_without_room([archive.getinfo(DATABASE_MEMBER)], into.parent)
-            with archive.open(DATABASE_MEMBER) as member, into.open("wb") as sink:
+            with archive.open(DATABASE_MEMBER) as member, open_whole(into, "wb") as sink:
                 shutil.copyfileobj(member, sink)
     except zipfile.BadZipFile as broken:
         raise NotABackup("That file isn't a Sift backup.") from broken
@@ -98,9 +100,9 @@ def _extract_folder(archive_path: Path, name: str, into: Path) -> None:
     """Every member under `name/` written under `into`, all checked before anything is written."""
     prefix = name + "/"
     # An empty folder comes back empty, which differs from not coming back.
-    into.mkdir(parents=True, exist_ok=True)
+    os.makedirs(system_path(into), exist_ok=True)
     try:
-        with zipfile.ZipFile(archive_path) as archive:
+        with zipfile.ZipFile(system_path(archive_path)) as archive:
             members = [
                 member
                 for member in archive.infolist()
@@ -109,8 +111,8 @@ def _extract_folder(archive_path: Path, name: str, into: Path) -> None:
             targets = [_member_target(into, one.filename[len(prefix) :]) for one in members]
             _refuse_without_room(members, into)
             for member, target in zip(members, targets, strict=True):
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(member) as source, target.open("wb") as sink:
+                os.makedirs(system_path(target.parent), exist_ok=True)
+                with archive.open(member) as source, open_whole(target, "wb") as sink:
                     shutil.copyfileobj(source, sink)
     except zipfile.BadZipFile as broken:
         raise NotABackup("That file isn't a Sift backup.") from broken

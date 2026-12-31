@@ -98,6 +98,7 @@ _NOT_A_PATH = {
     ("opened.py", "opened.stat"),
     ("opened.py", "self.stat"),
     # Sift's own source, and files of Linux's own: never a library's.
+    ("unpacking.py", "member.is_dir"),
     ("ingress.py", "module.read_text"),
     ("ingress.py", "source_root.rglob"),
     ("mounts.py", "_MOUNTS.read_text"),
@@ -240,7 +241,9 @@ def _bare(node: ast.Attribute | ast.Name, parent: ast.AST | None, name: str) -> 
             given = parent.args[:count]
         elif _dotted(parent.func) in _HANDS_ON and parent.args[0] is node:
             given = parent.args[1 : 1 + count]
-    elif not isinstance(parent, ast.keyword) and _dotted(node).endswith(_ALSO_TYPES):
+    elif _dotted(node).endswith(_ALSO_TYPES) and not (
+        isinstance(parent, ast.keyword) and parent.arg != "response_class"
+    ):
         return False  # a type, in an annotation
     return len(given) < count or not all(_through_the_seam(one) for one in given)
 

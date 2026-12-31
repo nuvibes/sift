@@ -13,9 +13,11 @@ import os
 from pathlib import Path
 from typing import Any
 
+from sift.kernel.long_paths import system_path, write_bytes
+
 
 def write_json_whole(target: Path, value: Any) -> None:
     """Write `value` as JSON to `target`, whole or not at all. Blocking."""
     partial = target.with_name(target.name + ".partial")
-    partial.write_text(json.dumps(value, indent=1, sort_keys=True), encoding="utf-8")
-    os.replace(partial, target)
+    write_bytes(partial, json.dumps(value, indent=1, sort_keys=True).encode("utf-8"))
+    os.replace(system_path(partial), system_path(target))

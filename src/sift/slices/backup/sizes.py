@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Protocol
 
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 
 log = get_logger(__name__)
 
@@ -68,7 +69,8 @@ def _measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
     waiting = [str(folder)]
     while waiting and not stop.is_set():
         try:
-            listing = os.scandir(waiting.pop())
+            here = waiting.pop()
+            listing = os.scandir(system_path(here))
         except OSError:
             continue
         with listing:
@@ -78,7 +80,7 @@ def _measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
                     if entry.is_symlink() or entry.is_junction():
                         continue
                     if entry.is_dir(follow_symlinks=False):
-                        waiting.append(entry.path)
+                        waiting.append(os.path.join(here, entry.name))
                     # Neither is a pipe or a socket, which holds no bytes to copy.
                     elif entry.is_file():  # pragma: no branch
                         size += _entry_size(entry)

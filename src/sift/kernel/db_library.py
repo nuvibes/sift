@@ -3,14 +3,17 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from sift.kernel.db_base import DATABASE_FILENAME
 from sift.kernel.db_schema import registered_components, too_old_to_bring_forward
+from sift.kernel.long_paths import system_path
 from sift.kernel.when import stamp as machine_stamp
 
 # The desktop shell asks whether a folder holds a database this build can read BEFORE it stops the
@@ -135,6 +138,10 @@ def inspect_database(database: Path) -> LibraryReport:
 def _read_only_uri(database: Path) -> str:
     """A `mode=ro` URI for a database file, percent-encoded by `as_uri`, since a `#` or `?` pasted
     raw would make SQLite open a DIFFERENT file."""
+    whole = system_path(database.absolute())
+    if whole != str(database.absolute()):
+        # `as_uri` writes the extended form with a server's name in it, which SQLite refuses.
+        return f"file:{quote(whole, safe='')}?mode=ro"
     return f"{database.absolute().as_uri()}?mode=ro"
 
 
@@ -180,7 +187,7 @@ def vacuum_into(database: Path, target: Path) -> None:
     connection = sqlite3.connect(_read_only_uri(database), uri=True)
     try:
         connection.execute("PRAGMA trusted_schema=OFF")
-        connection.execute("VACUUM INTO ?", (str(target),))
+        connection.execute("VACUUM INTO ?", (system_path(target),))
     finally:
         connection.close()
 
@@ -192,7 +199,7 @@ def adopt_database(source: Path, data_dir: Path) -> Path:
     is never migrated, written or given a side file. A folder that already holds a database is
     refused rather than overwritten.
     """
-    if not source.is_file():
+    if not os.path.isfile(system_path(source)):
         raise FileNotFoundError(f"there is no database at {source}")
     target = data_dir / DATABASE_FILENAME
     if target.exists():
@@ -201,7 +208,7 @@ def adopt_database(source: Path, data_dir: Path) -> Path:
     connection = sqlite3.connect(_read_only_uri(source), uri=True)
     connection.execute("PRAGMA trusted_schema=OFF")
     try:
-        connection.execute("VACUUM INTO ?", (str(target),))
+        connection.execute("VACUUM INTO ?", (system_path(target),))
     finally:
         connection.close()
     return target

@@ -8,10 +8,12 @@ drive can change.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from sift.kernel.long_paths import listed, system_path
 from sift.kernel.when import day_of
 from sift.slices.backup.naming import is_backup_filename, is_saved_by_hand, moment_in_name
 from sift.slices.backup.retention import Dated, Reason, Tiers, verdicts
@@ -46,7 +48,7 @@ def dated_in(folder: Path, library: str) -> list[KeptBackup]:
     """This library's backups in `folder`, automatic and saved by hand. Blocking. An absent folder
     holds none; any other failure to read it raises, so nothing is decided on half a listing."""
     try:
-        entries = list(folder.iterdir())
+        entries = [one for one, _entry in listed(folder)]
     except FileNotFoundError:
         return []
     found: list[KeptBackup] = []
@@ -56,9 +58,9 @@ def dated_in(folder: Path, library: str) -> list[KeptBackup]:
             continue
         taken = moment_in_name(entry.name)
         try:
-            if taken is None or not entry.is_file():
+            if taken is None or not os.path.isfile(system_path(entry)):
                 continue
-            size = entry.stat().st_size
+            size = os.stat(system_path(entry)).st_size
         except FileNotFoundError:
             continue
         found.append(KeptBackup(entry.name, taken, size, by_hand))

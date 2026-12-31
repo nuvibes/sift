@@ -17,6 +17,7 @@ import re
 import shutil
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -50,6 +51,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import listed, read_bytes, real_path, system_path
 from sift.kernel.paths import is_writable
 from sift.kernel.sizes import size_said
 from sift.kernel.vocabulary import VIA_BACKUP
@@ -249,10 +251,16 @@ def leave_origin_note(data_dir: Path, name: str | None) -> None:
     _write_json(data_dir / ORIGIN_FILENAME, _origin_from_file(name))
 
 
+def _let_go(note: Path) -> None:
+    """Remove a note of Sift's own, where it is still there. Blocking."""
+    with suppress(FileNotFoundError):
+        os.unlink(system_path(note))  # nosemgrep: sift-no-file-removal-outside-delete-trash
+
+
 def _read_origin(note: Path) -> dict[str, Any] | None:
     """The note as written, or None where it cannot be read as one. Blocking."""
     try:
-        written = json.loads(note.read_text(encoding="utf-8"))
+        written = json.loads(read_bytes(note))
     except (OSError, ValueError):
         return None
     if not isinstance(written, dict):
@@ -336,7 +344,7 @@ def _same(a: Path, b: Path) -> bool:
 def _read_registry(folder: Path) -> list[dict[str, str]]:
     """The libraries kept elsewhere, as written. Blocking. A damaged file lists nothing."""
     try:
-        written = json.loads((folder / REGISTRY_FILENAME).read_text(encoding="utf-8"))
+        written = json.loads(read_bytes(folder / REGISTRY_FILENAME))
     except (OSError, ValueError):
         return []
     elsewhere = written.get("elsewhere") if isinstance(written, dict) else None
@@ -359,7 +367,7 @@ def _write_json(target: Path, value: Any) -> None:
 def _read_opening(folder: Path) -> dict[str, str] | None:
     """The library chosen to open when Sift starts, as written, or None. Blocking."""
     try:
-        written = json.loads((folder / REGISTRY_FILENAME).read_text(encoding="utf-8"))
+        written = json.loads(read_bytes(folder / REGISTRY_FILENAME))
     except (OSError, ValueError):
         return None
     opening = written.get(OPENS_AT_START) if isinstance(written, dict) else None
@@ -381,7 +389,7 @@ _KEEP = object()
 
 def _mark(folder: Path, elsewhere: list[dict[str, str]], opening: object = _KEEP) -> None:
     """Make the folder if missing and write its mark with this list; `opening` as given."""
-    folder.mkdir(parents=True, exist_ok=True)
+    os.makedirs(system_path(folder), exist_ok=True)
     chosen = _read_opening(folder) if opening is _KEEP else opening
     written: dict[str, Any] = {"format": 1, "elsewhere": elsewhere}
     if chosen is not None:
@@ -391,17 +399,21 @@ def _mark(folder: Path, elsewhere: list[dict[str, str]], opening: object = _KEEP
 
 def _inside_a_library(folder: Path, known: list[Library]) -> bool:
     """Whether a folder is in, or is, one of these libraries' own folders. Blocking."""
-    spelled = folder.resolve()
+    spelled = real_path(folder)
     owned = (one for library in known for one in (library.data_dir, library.cache_dir))
-    return any(spelled.is_relative_to(one.resolve()) for one in owned)
+    return any(spelled.is_relative_to(real_path(one)) for one in owned)
 
 
 def _members(folder: Path) -> list[Path]:
     """The library folders in the libraries folder: every one holding a data folder. Blocking."""
-    if not folder.is_dir():
+    if not os.path.isdir(system_path(folder)):
         return []
     return sorted(
-        (entry for entry in folder.iterdir() if entry.is_dir() and (entry / DATA_FOLDER).is_dir()),
+        (
+            entry
+            for entry, _entry in listed(folder)
+            if os.path.isdir(system_path(entry)) and os.path.isdir(system_path(entry / DATA_FOLDER))
+        ),
         key=lambda entry: entry.name.lower(),
     )
 
@@ -609,8 +621,8 @@ class LibrariesService:
         in_folder = _same(root.parent, self.folder)
         data_dir, cache_dir = root / DATA_FOLDER, root / CACHE_FOLDER
         try:
-            await asyncio.to_thread(data_dir.mkdir, parents=True)
-            await asyncio.to_thread(cache_dir.mkdir, parents=True)
+            await asyncio.to_thread(os.makedirs, system_path(data_dir))
+            await asyncio.to_thread(os.makedirs, system_path(cache_dir))
             fresh = Database(data_dir / DATABASE_FILENAME, readers=1)
             await fresh.connect()
             try:
@@ -624,7 +636,7 @@ class LibrariesService:
             if not in_folder:
                 await asyncio.to_thread(self._keep_elsewhere, root, data_dir, cache_dir)
         except BaseException:
-            await asyncio.to_thread(shutil.rmtree, root, True)
+            await asyncio.to_thread(shutil.rmtree, system_path(root), True)
             raise
         made = Library(library_id(data_dir), root.name, data_dir, cache_dir, in_folder)
         log.info("libraries.created", in_folder=in_folder)
@@ -653,7 +665,7 @@ class LibrariesService:
         root = await self._claim(name)
         data_dir, cache_dir = root / DATA_FOLDER, root / CACHE_FOLDER
         try:
-            await asyncio.to_thread(cache_dir.mkdir, parents=True)
+            await asyncio.to_thread(os.makedirs, system_path(cache_dir))
             if archive:
                 manifest = await self._backup.unpack_into(source, data_dir, cache_dir)
                 origin = _origin_from_backup(manifest)
@@ -669,7 +681,7 @@ class LibrariesService:
             )
             await asyncio.to_thread(_write_json, data_dir / ORIGIN_FILENAME, origin)
         except BaseException:
-            await asyncio.to_thread(shutil.rmtree, root, True)
+            await asyncio.to_thread(shutil.rmtree, system_path(root), True)
             raise
         made = Library(library_id(data_dir), root.name, data_dir, cache_dir, True)
         log.info("libraries.imported")
@@ -693,11 +705,11 @@ class LibrariesService:
             (data / "faces", root / DATA_FOLDER / "faces"),
             (cache, root / CACHE_FOLDER),
         ):
-            if not here.is_dir():
+            if not os.path.isdir(system_path(here)):
                 continue
-            for child in sorted(here.iterdir(), key=lambda one: one.name):
+            for child in sorted((one for one, _entry in listed(here)), key=lambda one: one.name):
                 if (
-                    not child.is_dir()
+                    not os.path.isdir(system_path(child))
                     or child in taken
                     or child.name == "models"
                     or child.name in _IN_FLIGHT
@@ -789,8 +801,8 @@ class LibrariesService:
         data_dir, cache_dir = root / DATA_FOLDER, root / CACHE_FOLDER
         done = 0
         try:
-            await asyncio.to_thread(data_dir.mkdir, parents=True)
-            await asyncio.to_thread(cache_dir.mkdir, parents=True)
+            await asyncio.to_thread(os.makedirs, system_path(data_dir))
+            await asyncio.to_thread(os.makedirs, system_path(cache_dir))
             database = data_dir / DATABASE_FILENAME
             # A consistent snapshot, without this library's sign-ins and unfinished work.
             await self._backup.snapshot_into(database)
@@ -809,7 +821,7 @@ class LibrariesService:
                 await context.report_progress(min(done / max(total, 1), 0.99))
         except BaseException:
             # Nothing half-made is left in the list: a library is either whole or not there.
-            await asyncio.to_thread(shutil.rmtree, root, True)
+            await asyncio.to_thread(shutil.rmtree, system_path(root), True)
             raise
         await context.set_progress(1.0)
         await context.set_note(f"{root.name} is ready to open from the list whenever you want.")
@@ -912,14 +924,16 @@ class LibrariesService:
         """The folder a library by this name would take inside a chosen folder, proven free."""
         chosen = check_name(name)
         folder = Path(place)
-        if not folder.is_absolute() or not await asyncio.to_thread(folder.is_dir):
+        if not folder.is_absolute() or not await asyncio.to_thread(
+            os.path.isdir, system_path(folder)
+        ):
             raise BadPlace("Choose a folder that's on the computer running Sift.")
         if _same(folder, self.folder):
             return await self._free_root(name)
         known = await asyncio.to_thread(self._known)
         if await asyncio.to_thread(_inside_a_library, folder, known):
             raise BadPlace("Choose a folder outside every library's own folders.")
-        if await self._backup.in_a_library_folder(await asyncio.to_thread(folder.resolve)):
+        if await self._backup.in_a_library_folder(await asyncio.to_thread(real_path, folder)):
             raise BadPlace(
                 "That folder is part of your library, and Sift never keeps its own files there. "
                 "Choose a folder outside your libraries."
@@ -929,7 +943,7 @@ class LibrariesService:
         if any(library.name.lower() == chosen.lower() for library in known):
             raise NameTaken("There's already a library by that name. Choose another.")
         root = folder / chosen
-        if await asyncio.to_thread(root.exists):
+        if await asyncio.to_thread(os.path.exists, system_path(root)):
             raise NameTaken("There's already a folder by that name. Choose another.")
         return root
 
@@ -945,21 +959,23 @@ class LibrariesService:
         if any(member.name.lower() == chosen.lower() for member in await self._listing(folder)):
             raise NameTaken("There's already a library by that name. Choose another.")
         root = folder / chosen
-        if await asyncio.to_thread(root.exists):
+        if await asyncio.to_thread(os.path.exists, system_path(root)):
             raise NameTaken("There's already a folder by that name. Choose another.")
         return root
 
     @staticmethod
     async def _listing(folder: Path) -> list[Path]:
         def read() -> list[Path]:
-            return list(folder.iterdir()) if folder.is_dir() else []
+            if not os.path.isdir(system_path(folder)):
+                return []
+            return [one for one, _entry in listed(folder)]
 
         return await asyncio.to_thread(read)
 
     def _ensure_folder(self) -> None:
         """The libraries folder with its mark, keeping whatever list it already holds. Blocking."""
         folder = self.folder
-        if not (folder / REGISTRY_FILENAME).is_file():
+        if not os.path.isfile(system_path(folder / REGISTRY_FILENAME)):
             _mark(folder, _read_registry(folder))
 
     def _remember_current(self) -> None:
@@ -986,14 +1002,14 @@ class LibrariesService:
             {"data_dir": str(target.data_dir), "cache_dir": str(target.cache_dir)},
         )
         if not self._ask_to_restart():
-            await asyncio.to_thread(note.unlink, True)
+            await asyncio.to_thread(_let_go, note)
             raise NoSupervisor(_NO_SUPERVISOR)
         log.info("libraries.switch_asked", in_folder=target.in_folder)
 
     async def record_origin(self) -> None:
         """Write an imported library's origin as its first History line, then drop the note."""
         note = self._settings.data_dir / ORIGIN_FILENAME
-        if not await asyncio.to_thread(note.exists):
+        if not await asyncio.to_thread(os.path.exists, system_path(note)):
             return
         origin = await asyncio.to_thread(_read_origin, note)
         if origin is None:
@@ -1002,13 +1018,13 @@ class LibrariesService:
             async with self._db.write() as connection:
                 await _record_origin(connection, origin)
             log.info("libraries.origin_recorded", origin=origin["from"])
-        await asyncio.to_thread(note.unlink, True)
+        await asyncio.to_thread(_let_go, note)
 
     async def forget_stale_note(self) -> None:
         """Remove a switch note nothing acted on, which the next restart would otherwise follow."""
         note = self._settings.data_dir / HANDOFF_FILENAME
-        if await asyncio.to_thread(note.exists):
-            await asyncio.to_thread(note.unlink, True)
+        if await asyncio.to_thread(os.path.exists, system_path(note)):
+            await asyncio.to_thread(_let_go, note)
             log.warning("libraries.stale_switch_note_removed")
 
 

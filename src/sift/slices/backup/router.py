@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 
 from sift.kernel.access import Viewer
 from sift.kernel.jobs.clock import reschedule
+from sift.kernel.long_paths import system_path
 from sift.kernel.settings_registry import SettingError
 from sift.kernel.wiring import QUEUE, part_of
 from sift.slices.auth import SERVICE as AUTH
@@ -104,7 +105,7 @@ async def copy_of(
     except BackupError as error:
         raise _refusal(error) from error
     kind = "application/zip" if found.suffix == ".zip" else "application/octet-stream"
-    return FileResponse(found, media_type=kind, filename=found.name)
+    return FileResponse(system_path(found), media_type=kind, filename=found.name)
 
 
 @router.get("/contents", response_model=ContentsView)
