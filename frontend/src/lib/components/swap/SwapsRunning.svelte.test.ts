@@ -75,13 +75,13 @@ it('names a swap by its guest or its device, and says which way, since when and 
 		{ two_way: true, state: 'connected', device: 'ABCDEFGH' }
 	);
 	expect(rows[0]).toBe(
-		'A swap nobody has joined yet You send files. The swap began just now. Waiting for the other person to join with the token.'
+		'Waiting for someone to join You send files. You started this Swap just now. Waiting for the other person to join.'
 	);
 	expect(rows[1]).toBe(
-		'sam You send files. The swap began just now. Waiting for sam to join with the token.'
+		'sam You send files. You started this Swap just now. Waiting for sam to join.'
 	);
 	expect(rows[2]).toMatch(
-		/^Attic \(.*\) You receive files\. This Sift joined just now\. The files are/
+		/^Attic \(.*\) You receive files\. You joined this Swap just now\. Sending files\./
 	);
 	/* The side that joined is told which way the files go only once it is connected. */
 	expect(rows[3]).not.toMatch(/You (send|receive)/);
@@ -94,12 +94,10 @@ it('says a lost connection, and until when only for how long the swap can be joi
 		{ role: 'guest', state: 'cut_off', device: 'A' },
 		{ role: 'host', state: 'cut_off', device: 'A', rejoin_until: 9 }
 	);
-	expect(rows[0]).toContain('Sift is trying to reach the other person again.');
+	expect(rows[0]).toContain('Sift is trying to reconnect to the other person.');
 	expect(rows[0]).not.toContain('until');
-	expect(rows[2]).toContain('The other person can rejoin until');
-	expect(rows[1]).toContain(
-		'Sift is still trying, and you can open the swap to paste a new token.'
-	);
+	expect(rows[2]).toContain('the connection to the other person');
+	expect(rows[1]).toContain('You can also open the Swap to paste a new token.');
 	expect(rows[1]).not.toContain('is trying');
 });
 

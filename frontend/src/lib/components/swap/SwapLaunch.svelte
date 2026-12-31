@@ -60,7 +60,7 @@
 		chosen.length > 0 && !receives ? startBlocked(weight, chosen, both) : null
 	);
 	/* What this form starts, in its words: under Exchange, every sentence says exchange. */
-	const noun = $derived(both ? 'exchange' : 'swap');
+	const noun = $derived(both ? 'exchange' : 'Swap');
 
 	/* The folders received files can go in: read only for Receive and Exchange, so a swap that
 	   only sends asks nothing it does not need. */
@@ -86,15 +86,15 @@
 
 	async function start(): Promise<void> {
 		if (chosen.length === 0 && !receives) {
-			problem = 'Choose something to offer, then start.';
+			problem = 'Choose something to offer first.';
 			return;
 		}
 		if (takes && !folderId) {
-			folderProblem = 'Choose a folder to put received files in.';
+			folderProblem = 'Choose a folder for the files you receive.';
 			return;
 		}
 		if (!tunnelId) {
-			problem = `Choose a tunnel for the ${noun} to go through.`;
+			problem = `Select a tunnel for the ${noun}.`;
 			return;
 		}
 		busy = true;
@@ -119,7 +119,7 @@
      drawn: in swap mode's drawer a group is a column with no gap, and the three touched. -->
 <div class="launch">
 	{#if takes}
-		<label class="named" for="swap-receive-folder">Put received files in</label>
+		<label class="named" for="swap-receive-folder">Save received files to</label>
 		<Select
 			id="swap-receive-folder"
 			bind:value={folderId}
@@ -141,8 +141,8 @@
 
 	{#if tunnels !== null && tunnels.length === 0}
 		<p class="note">
-			{both ? 'An exchange' : 'A swap'} goes through a tunnel, so the other person never sees your home's
-			address. You don't have a tunnel yet, so import one in Settings > Sites and Tunnels.
+			You need a tunnel for {both ? 'an exchange' : 'a Swap'}, so the other person can't see your IP
+			address. Import one in Settings > Sites and Tunnels.
 		</p>
 		<div class="finish">
 			<Button data-tip="swap-tunnel" onclick={() => openSettings('sites', 'sites.tunnels')}>

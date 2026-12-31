@@ -35,22 +35,22 @@ export function swapHref(sessionId: string): string {
 export const SWAPS_WORDS = {
 	title: 'Swaps',
 	/* The page's one sentence, by who reads it. */
-	lede: "Send files to another person's Sift, or receive files from it, through one of your tunnels.",
-	guestLede: 'Ask the admin to send files you can see here to your own Sift.',
+	lede: "Send files to or receive files from another person's Sift.",
+	guestLede: 'Ask an admin to send files you can see here to your own Sift.',
 	/* A guest's one thing to do first, and what happens next. */
 	ask: {
-		heading: 'Ask for a swap',
-		how: 'Select files, or open a person, Site, tag, folder, Collection, Photo Set or song, then choose Ask for a swap from the menu.',
-		next: 'After the admin approves your request, the token to join the swap with is shown on your request.'
+		heading: 'Ask for a Swap',
+		how: 'Select files, or open a Person, Site, Tag, folder, Collection, Photo Set or Song, then choose Ask for a Swap in the menu.',
+		next: 'After an admin approves your request, use the token on it to join the Swap.'
 	},
 	settings: 'Swap settings',
 	/* The way back from one swap or one door. */
 	swap: 'Swap',
-	start: 'Start a swap',
-	join: 'Join a swap',
+	start: 'Start a Swap',
+	join: 'Join a Swap',
 	/* Each door's one line, where a phone draws it as a row. */
 	startNote: 'Send files, receive files, or both.',
-	joinNote: 'Paste the token the other person sent you.',
+	joinNote: 'Join a Swap.',
 	startExchange: 'Start an exchange',
 	joinExchange: 'Join an exchange',
 	again: 'Swap again'

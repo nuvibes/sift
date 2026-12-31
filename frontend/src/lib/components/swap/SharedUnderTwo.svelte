@@ -30,7 +30,7 @@
 
 	/** "Clip 3 of 38 appears under Ada Byron and Orla Tennant.", and past two people a press. */
 	function sharedLine(file: SharedFile) {
-		const people = file.people.map((index) => nameAt.get(index) ?? 'another person');
+		const people = file.people.map((index) => nameAt.get(index) ?? 'another Person');
 		return [`${file.title} appears under `, ...allNamed(people), '.'].map(pieceOf);
 	}
 </script>
@@ -41,7 +41,7 @@
 	{:else}
 		<p class="note">
 			{filesSaid(screen.shared)}
-			{screen.shared === 1 ? 'appears' : 'appear'} under two or more of these people.
+			{screen.shared === 1 ? 'appears' : 'appear'} under two or more of these People.
 		</p>
 		{#if sessionId}
 			{@const id = sessionId}

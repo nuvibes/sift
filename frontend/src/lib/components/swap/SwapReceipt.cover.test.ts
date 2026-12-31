@@ -38,7 +38,7 @@ it('says so, and is read afresh for another swap', async () => {
 	const props = draw();
 	await settle();
 
-	expect(words(document.body)).toBe("The receipt couldn't be read. Try again later.");
+	expect(words(document.body)).toBe("Sift couldn't load the receipt. Try again later.");
 
 	mocks.read.mockResolvedValue({ ...GUEST_RECEIPT, session_id: 's2' });
 	props.sessionId = 's2';

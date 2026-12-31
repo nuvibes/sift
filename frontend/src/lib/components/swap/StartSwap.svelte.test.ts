@@ -30,7 +30,7 @@ function known(
 }
 
 describe('the facial fingerprints sheet', () => {
-	it('draws somebody kept out of swaps refused, with the reason, and the rest as they are', () => {
+	it('draws somebody kept out of Swaps refused, with the reason, and the rest as they are', () => {
 		const rows = fingerprintChoices([
 			known({ id: 'a', name: 'Wren Hale' }),
 			known({ id: 'b', name: 'Odo Venne', keep_from_swaps: true }),
@@ -38,8 +38,8 @@ describe('the facial fingerprints sheet', () => {
 		]);
 		expect(rows.map((row) => [row.name, row.refused ?? null])).toEqual([
 			['Wren Hale', null],
-			['Odo Venne', 'Kept out of swaps, so not offered'],
-			['Ilsa Moor', 'Kept local, so not offered']
+			['Odo Venne', "You can't add this to a Swap"],
+			['Ilsa Moor', 'Not included because lookups are off']
 		]);
 	});
 
@@ -52,11 +52,17 @@ describe('the facial fingerprints sheet', () => {
 		expect(rows.map((row) => [row.name, row.strength ?? null])).toEqual([
 			[
 				'Wren Hale',
-				{ band: 'weak', said: 'Only 3 confirmed faces, so Sift is less sure of this person' }
+				{
+					band: 'weak',
+					said: "Sift only has 3 confirmed faces, so it's less accurate for this Person"
+				}
 			],
 			[
 				'Odo Venne',
-				{ band: 'good', said: 'Only 12 confirmed faces, so Sift is less sure of this person' }
+				{
+					band: 'good',
+					said: "Sift only has 12 confirmed faces, so it's less accurate for this Person"
+				}
 			],
 			['Ilsa Moor', null]
 		]);

@@ -57,38 +57,38 @@ describe('the question', () => {
 		expect(swapAsk.open).toBe(false);
 		verb.run?.([]);
 		expect(swapAsk.open).toBe(true);
-		expect(swapAsk.title).toBe('Ask for the person "Bryn Calloway" in a swap?');
+		expect(swapAsk.title).toBe('Ask for the Person "Bryn Calloway" in a Swap?');
 		expect(swapAsk.consequence).toMatch(
-			/^Ask the admin to send every file of the person "Bryn Calloway" shared with you, as the person is when/
+			/^Ask an admin to send every file of the Person "Bryn Calloway" that's shared with you, as the Person is when the request is approved/
 		);
 	});
 
 	it('counts several things of one kind', () => {
 		swapAsk.things([TAG, { ...TAG, id: 't2', name: 'dusk' }]);
-		expect(swapAsk.title).toBe('Ask for 2 tags in a swap?');
+		expect(swapAsk.title).toBe('Ask for 2 Tags in a Swap?');
 		expect(swapAsk.consequence).toContain(
-			'every file of these 2 tags shared with you, as the tags are when'
+			"Ask an admin to send every file of these 2 Tags that's shared with you, as the Tags are when the request is approved"
 		);
 	});
 
 	it('is about the files themselves where files are asked for, in place of what was before', () => {
 		swapAsk.things([TAG]);
 		swapAsk.files(['a1'], () => 'wrenfield_1.mp4');
-		expect(swapAsk.title).toBe('Ask for the file "wrenfield_1.mp4" in a swap?');
+		expect(swapAsk.title).toBe('Ask for the file "wrenfield_1.mp4" in a Swap?');
 		expect(swapAsk.consequence).toMatch(
-			/^Ask the admin to send the file "wrenfield_1\.mp4" to your own Sift\./
+			/^Ask an admin to send the file "wrenfield_1\.mp4" to your own Sift\./
 		);
 	});
 
 	it('counts several files, and calls one with no name to show the file that was chosen', () => {
 		swapAsk.files(['a1', 'a2', 'a3'], (id) => `${id}.mp4`);
-		expect(swapAsk.title).toBe('Ask for 3 files in a swap?');
-		expect(swapAsk.consequence).toMatch(/^Ask the admin to send these 3 files to your own Sift\./);
+		expect(swapAsk.title).toBe('Ask for 3 files in a Swap?');
+		expect(swapAsk.consequence).toMatch(/^Ask an admin to send these 3 files to your own Sift\./);
 
 		swapAsk.files(['a1'], () => null);
-		expect(swapAsk.title).toBe('Ask for the file you chose in a swap?');
+		expect(swapAsk.title).toBe('Ask for the file you chose in a Swap?');
 		expect(swapAsk.consequence).toMatch(
-			/^Ask the admin to send the file you chose to your own Sift\./
+			/^Ask an admin to send the file you chose to your own Sift\./
 		);
 	});
 
@@ -98,15 +98,17 @@ describe('the question', () => {
 		expect(swapAsk.open).toBe(false);
 
 		swapAsk.picks([clip]);
-		expect(swapAsk.title).toBe('Ask for the file "harbor-walk.mp4" in a swap?');
+		expect(swapAsk.title).toBe('Ask for the file "harbor-walk.mp4" in a Swap?');
 		swapAsk.picks([TAG]);
-		expect(swapAsk.title).toBe('Ask for the tag "beach" in a swap?');
+		expect(swapAsk.title).toBe('Ask for the Tag "beach" in a Swap?');
 		swapAsk.picks([TAG, { kind: 'person', id: 'p1', name: 'Bryn Calloway' }]);
-		expect(swapAsk.title).toBe('Ask for 2 things in a swap?');
+		expect(swapAsk.title).toBe('Ask for 2 things in a Swap?');
 
 		swapAsk.picks([clip, TAG]);
-		expect(swapAsk.title).toBe('Ask for 2 things in a swap?');
-		expect(swapAsk.consequence).toContain('every file shared with you of the other things');
+		expect(swapAsk.title).toBe('Ask for 2 things in a Swap?');
+		expect(swapAsk.consequence).toContain(
+			'Ask an admin to send the files you chose to your own Sift, along with shared files from anything else you chose'
+		);
 		expect(swapAsk.asking.names).toEqual(['harbor-walk.mp4', 'beach']);
 	});
 
@@ -135,7 +137,7 @@ describe('sending the request', () => {
 
 		await swapAsk.send();
 
-		expect(said()).toBe('Request sent for the tag beach');
+		expect(said()).toBe('Request sent for the Tag beach');
 		expect(show.mock.calls[0][1]?.action?.label).toBe('Show requests');
 		expect(goto).not.toHaveBeenCalled();
 		follow();
@@ -161,21 +163,21 @@ describe('sending the request', () => {
 	});
 
 	it.each([
-		[1, '. 1 of the things you chose was left out, because that one already waits'],
-		[2, '. 2 of the things you chose were left out, because those already wait']
+		[1, ". 1 of the things you chose wasn't included, because it's"],
+		[2, ". 2 of the things you chose weren't included, because they're"]
 	])('says when %i of them already waited, after what was asked for', async (waiting, left) => {
 		post.mockResolvedValue(sent([file('a1'), file('a2')], waiting));
 		swapAsk.files(['a1', 'a2', 'a3', 'a4'], () => null);
 
 		await swapAsk.send();
 
-		expect(said()).toBe(`Request sent for a1.mp4 and a2.mp4${left} in another request of yours.`);
+		expect(said()).toBe(`Request sent for a1.mp4 and a2.mp4${left} already in another request.`);
 	});
 
 	for (const [failure, words] of [
 		[new ApiError(409, 'refused', 'You have too many requests.'), 'You have too many requests.'],
 		[new ApiError(500, 'The server failed.'), 'The server failed.'],
-		[new Error('down'), "The request couldn't be sent"]
+		[new Error('down'), "Sift couldn't send the request"]
 	] as const) {
 		it(`says "${words}" and keeps the picks when it is refused`, async () => {
 			post.mockRejectedValue(failure);

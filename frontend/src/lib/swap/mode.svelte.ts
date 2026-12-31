@@ -43,9 +43,9 @@ const MOST_OPENED = 20;
 export function swapIsFull(left: readonly SwapPick[]): ToastWords {
 	const named = left.map((one) => thing(one.kind, one.id, one.name || 'a file'));
 	return [
-		`A swap offers at most ${counted(MOST_PICKS)} things, so `,
+		`You can offer up to ${counted(MOST_PICKS)} things in a Swap, so `,
 		...allNamed(named, MOST_OPENED),
-		left.length === 1 ? " wasn't picked." : " weren't picked."
+		left.length === 1 ? " wasn't added." : " weren't added."
 	];
 }
 

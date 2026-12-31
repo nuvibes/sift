@@ -56,15 +56,15 @@ it('says what to do where it could not be copied', async () => {
 	await vi.advanceTimersByTimeAsync(0);
 
 	expect(mocks.show.mock.calls).toEqual([
-		["The token couldn't be copied. Select the token and copy it yourself.", { tone: 'error' }]
+		["Sift couldn't copy the token. Select the token and copy it yourself.", { tone: 'error' }]
 	]);
 });
 
 it('says the token has run out as the time passes', async () => {
-	expect(words(document.body)).toContain('The token is about to run out.');
+	expect(words(document.body)).toContain('The token is about to expire.');
 
 	await vi.advanceTimersByTimeAsync(31_000);
 	flushSync();
 
-	expect(words(document.body)).toContain('The token has run out.');
+	expect(words(document.body)).toContain('The token expired.');
 });

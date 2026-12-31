@@ -60,12 +60,12 @@ export function againReady(again: SwapAgain): again is SwapAgain & { tunnel_id: 
 
 /** The line beside a token for one device. */
 export function forWords(device: string, name: string | null | undefined): string {
-	return `This token is for ${name || device} only. No other device can join with it.`;
+	return `Only ${name || device} can use this token.`;
 }
 
 /** Why Swap again still makes a token. */
 export const TOKEN_STILL_NEEDED =
-	'You still need to send a new token, because each token works only once.';
+	'You still need to send a new token, because each one only works once.';
 export type SwapJoined = components['schemas']['SwapJoined'];
 export type SwapTunnel = components['schemas']['SwapTunnel'];
 export type SwapDevice = components['schemas']['SwapDevice'];
@@ -101,7 +101,7 @@ export const DEFAULT_TUNNEL_KEY = 'swap.default_tunnel';
 
 /** Said beside the chooser where the default cannot host and another tunnel is offered. */
 export function defaultCannotHost(name: string, instead: string): string {
-	return `Your default tunnel, ${name}, can't start a swap, so ${instead} is selected.`;
+	return `Your default tunnel, ${name}, can't start a Swap, so ${instead} is selected.`;
 }
 
 export function joinSwap(token: string, folderId: string, tunnelId: string): Promise<SwapJoined> {
@@ -188,7 +188,7 @@ export function leftOutFiles(chosen: Chosen[], offset = 0): Promise<KeptOutFiles
 }
 
 /** A page of a count's files that could not be read. */
-export const LIST_UNREAD = "The list couldn't be loaded. Try again.";
+export const LIST_UNREAD = "Sift couldn't load the list. Try again.";
 
 /** Who a pasted token is from and how long it is good for, read without dialling. */
 export function readToken(token: string): Promise<TokenRead> {
@@ -298,7 +298,7 @@ export function forgetPartner(device: string): Promise<void> {
 
 /** How often and when: "3 swaps, the last 2 days ago". */
 export function partnerWords(partner: SwapPartner, said: (at: number) => string): string {
-	const swaps = partner.swaps === 1 ? '1 swap' : `${partner.swaps.toLocaleString()} swaps`;
+	const swaps = partner.swaps === 1 ? '1 swap' : `${partner.swaps.toLocaleString()} Swaps`;
 	return partner.swaps === 1
 		? `${swaps}, ${said(partner.last_at)}`
 		: `${swaps}, the last ${said(partner.last_at)}`;
@@ -342,7 +342,7 @@ export function tokenFrom(pasted: string): string {
 }
 
 export function canHostWords(canHost: boolean | null | undefined): string {
-	if (canHost === true) return 'Can start a swap';
+	if (canHost === true) return 'Can start a Swap';
 	if (canHost === false) return SITES.tunnels.hosting.cannot;
 	return SITES.tunnels.hosting.untried;
 }
@@ -440,16 +440,16 @@ export function cutOffWords(
 ): string {
 	if (session.role === 'host') {
 		return session.token
-			? 'The connection was lost, so send the new token below to the other person to paste in place of the old one.'
-			: "The connection was lost, and a new token to send appears here if the other person's Sift can't rejoin.";
+			? 'The connection was lost. Send this new token to the other person to replace the old one.'
+			: "The connection was lost. If the other person can't reconnect, a new token to send appears here.";
 	}
 	if (gaveUp(session) && session.token_missed) {
-		return "The token you pasted didn't reach the other person's Sift. Ask the other person for the token on the other person's screen now, then paste that token here.";
+		return "That token didn't work. Ask for the token on the other person's screen, then paste it here.";
 	}
 	if (gaveUp(session)) {
-		return "The connection was lost, and Sift is still trying to reach the other person. To rejoin sooner, ask the other person for the token on the other person's screen now, then paste that token here.";
+		return "The connection was lost, and Sift is trying to reconnect. To reconnect sooner, ask for the token on the other person's screen, then paste it here.";
 	}
-	return 'The connection was lost. Sift keeps trying to reach the other person, and asks you for a new token if that takes a few minutes.';
+	return 'The connection was lost. Sift keeps trying to reconnect, and asks you for a new token if this takes more than a few minutes.';
 }
 
 /** What a cut-off swap leaves in place, each side's files in that side's own library. The host's
@@ -486,50 +486,39 @@ const bothSides = (words: string) => ({ host: words, guest: words });
 
 /* Ends before anything could move, the same whichever way the swap went, by who reads them. */
 const ENDED_BEFORE: Record<string, { host: string; guest: string }> = {
-	older: {
-		host: "The other person's Sift can't send files back, so nothing was sent. Ask the other person to update Sift, or start a swap that only sends.",
-		guest:
-			"The other person's Sift can't send files back, so nothing was sent. Ask the other person to update Sift, or start a swap that only sends."
-	},
+	older: bothSides(
+		"The other person's version of Sift can't exchange files. Ask them to update Sift, or start a Swap that only sends."
+	),
 	/* The two Sifts speak different versions of a swap: which side needs updating. */
-	'theirs older': {
-		host: "The other person's Sift is older than yours, so nothing was sent. Ask the other person to update Sift, then swap again.",
-		guest:
-			"The other person's Sift is older than yours, so nothing was sent. Ask the other person to update Sift, then swap again."
-	},
-	'mine older': {
-		host: "Your Sift is older than the other person's, so nothing was sent. Update Sift, then swap again.",
-		guest:
-			"Your Sift is older than the other person's, so nothing was sent. Update Sift, then swap again."
-	},
+	'theirs older': bothSides(
+		"The other person's version of Sift is too old. Ask them to update Sift, then swap again."
+	),
+	'mine older': bothSides('Your version of Sift is too old. Update Sift, then swap again.'),
 	/* Their Sift turned the token down: a token of a swap it has ended, or of another one. */
 	'not taken': {
-		host: "The other person's Sift didn't accept that token, so nothing was sent.",
+		host: "The other person's Sift didn't accept that token.",
 		guest:
-			"The other person's Sift didn't accept that token, so nothing was sent. The token may be from a swap that has ended, so ask for the one on the other person's screen now."
+			"The other person's Sift didn't accept that token. It may be from a Swap that ended, so ask for a new one."
 	},
 	/* The joining dial never got through, so no connection was ever made. */
 	'not reached': bothSides(
-		"Sift couldn't reach the other person's Sift, so nothing was sent. Join again with the token on the other person's screen."
+		"Sift couldn't connect to the other person's Sift. Join again with the token on the other person's screen."
 	),
 	'tunnel down': bothSides(
-		"Your tunnel couldn't carry the swap, so nothing was sent. Check your tunnel in Settings > Sites and Tunnels, then join again."
+		"Your tunnel couldn't connect. Check it in Settings > Sites and Tunnels, then join again."
 	),
 	/* Swap again: another device than the one it was for tried its token. */
 	'other guest': {
-		host: 'A different device tried to join this swap, so Sift refused the device and sent nothing. Swap again to get a new token.',
-		guest: "The other person's Sift didn't accept that token, so nothing was sent."
+		host: 'A different device tried to join this Swap, so Sift blocked it. Swap again to get a new token.',
+		guest: "The other person's Sift didn't accept that token."
 	},
 	/* The key was there at the press and could not be opened when the task came to sign with it. */
-	'device key': {
-		host: "Sift couldn't open the key for your device id, so nothing was sent. Try the swap again.",
-		guest: "Sift couldn't open the key for your device id, so nothing was sent. Try the swap again."
-	},
+	'device key': bothSides("Sift couldn't open the key for your device ID. Try again."),
 	/* Each joining is a guess at the code, so a token tried too often ends the swap. */
 	tried: {
-		host: 'The token was tried too often, so nothing was sent. Start a new swap.',
+		host: 'There were too many attempts to use this token. Start a new Swap.',
 		guest:
-			'That token was tried too often, so nothing was sent. Ask the other person to start a new swap.'
+			'There were too many attempts to use this token. Ask the other person to start a new Swap.'
 	}
 };
 
@@ -544,26 +533,26 @@ export function endedWords(session: SwapSession): string {
 	switch (session.end_reason) {
 		case 'done':
 			return moved === 0
-				? 'The swap is finished, and nothing needed to be sent.'
-				: `The swap is finished: ${files} ${verb}.`;
+				? "The Swap is done. There wasn't anything to send."
+				: `The Swap is finished: ${files} ${verb}.`;
 		case 'ended by you':
-			return `You ended the swap. ${files} ${verb}.`;
+			return `You ended the Swap. ${files} ${verb}.`;
 		case 'ended by them':
-			return `The other person ended the swap. ${files} ${verb}.`;
+			return `The other person ended the Swap. ${files} ${verb}.`;
 		case 'lost':
 			return `The connection was lost. ${files} ${verb}.`;
 		case 'refused':
-			return "The codes didn't match, so nothing was sent.";
+			return "The codes didn't match, so Sift didn't send anything.";
 		case 'wrong device':
-			return 'A different device answered the token, so nothing was sent.';
+			return "A different device used the token, so Sift didn't send anything.";
 		case 'expired':
-			return 'The token ran out before anyone joined, so nothing was sent. Start a new swap to get another token.';
+			return 'The token expired before anyone joined. Start a new Swap to get another one.';
 		case 'used':
-			return 'That token has been used already, so nothing was sent. Ask the other person to start a new swap.';
+			return 'That token was already used. Ask the other person to start a new Swap.';
 		case 'disk full':
-			return 'The swap stopped because this device ran out of disk space. Free some space, then swap again.';
+			return 'This device ran out of disk space, so the Swap stopped. Free up disk space, then swap again.';
 		default:
-			return session.end_reason ? `The swap ended: ${session.end_reason}.` : 'The swap ended.';
+			return session.end_reason ? `The Swap ended: ${session.end_reason}.` : 'The Swap ended.';
 	}
 }
 
@@ -592,12 +581,12 @@ export function addingWords(
  *  side that sent hears how many of its files the other side kept. */
 export function endingWords(session: Pick<SwapSession, 'role' | 'two_way' | 'only'>): string {
 	if (isExchange(session)) {
-		return 'Both sides are adding the files received whole before the exchange ends.';
+		return 'Both of you are adding the files you received before the exchange ends.';
 	}
 	const sends = session.only ? session.only === 'send' : session.role === 'host';
 	return sends
-		? "Waiting for the other person's Sift to add what you sent before the swap ends."
-		: 'Adding the files you received to your library before the swap ends.';
+		? "Waiting for the other person's Sift to add what you sent before the Swap ends."
+		: 'Adding the files you received to your library before the Swap ends.';
 }
 
 /** Received counts a whole checked file, filed counts one landed; `received` is null once ended. */
@@ -651,10 +640,10 @@ function endedBothWays(session: SwapSession): string {
 export function landingWords(
 	folder: string,
 	shortId?: string,
-	noun: 'swap' | 'exchange' = 'swap'
+	noun: 'Swap' | 'exchange' = 'Swap'
 ): string {
 	const parent = shortId ? `Swap-${shortId}` : `a new folder for this ${noun}`;
-	return `Files you receive are saved in ${parent} inside ${folder}, in folders named for their people and Sites.`;
+	return `Sift saves the files you receive in ${parent}, in ${folder}, with a subfolder for each Person or Site.`;
 }
 
 export type LeftOut = components['schemas']['LeftOut'];
@@ -669,8 +658,8 @@ export function leftOutWords(
 	const lines: ToastWords[] = named.map((pick) => {
 		const link = thing(pick.kind, pick.id, pick.name);
 		if (pick.kind === 'asset') return [...leftOutPieces(link, { mark: pick.mark, by: [] }), '.'];
-		const mark = pick.mark === 'local' ? 'is kept local' : 'is kept out of swaps';
-		const files = `${filesSaid(pick.files)} ${pick.files === 1 ? "isn't" : "aren't"} offered.`;
+		const mark = pick.mark === 'local' ? 'has lookups turned off' : 'has swapping turned off';
+		const files = `${filesSaid(pick.files)} ${pick.files === 1 ? "isn't" : "aren't"} included.`;
 		return [link, ` ${mark}: ${files}`];
 	});
 	if (other === 1) {
@@ -682,7 +671,7 @@ export function leftOutWords(
 	} else if (other > 1) {
 		const lead = named.length > 0 ? `Another ${filesSaid(other)}` : filesSaid(other);
 		lines.push(
-			`${lead} aren't offered, because the files or something the files are filed under is kept local or kept out of swaps.`
+			`${lead} aren't included, because lookups or swapping are turned off for them or something they belong to.`
 		);
 	}
 	return lines;
@@ -693,8 +682,8 @@ export function tooLongWords(filters: SwapWeight['too_long'] | undefined): strin
 	return (filters ?? []).map(({ name, past, most }) => {
 		const cap = most.toLocaleString();
 		if (past === 'value')
-			return `The saved filter "${name}" has a value longer than ${cap} characters, the most a search can hold. Shorten the value in the saved filter to send the files.`;
-		return `The saved filter "${name}" has more than ${cap} filters, the most a search can hold. Remove some filters from the saved filter to send the files.`;
+			return `A filter in the saved filter "${name}" has more than ${cap} characters. Shorten it to use this saved filter.`;
+		return `The saved filter "${name}" has more than ${cap} filters. Remove some to use it.`;
 	});
 }
 
@@ -709,7 +698,7 @@ export function startBlocked(
 ): string | null {
 	if (weight === null || weight.files > 0 || both) return null;
 	if (chosen.some((one) => one.kind === 'facial_fingerprints')) return null;
-	return "None of what you picked can be sent, so there's nothing to start.";
+	return "You can't send anything you selected.";
 }
 
 /** The figure above Start, or what a swap of no files means for this kind. */
@@ -718,13 +707,13 @@ export function sendingWords(
 	chosen: readonly Chosen[],
 	both: boolean
 ): string {
-	if (weight.files > 0) return `You would send ${filesAndSize(weight.files, weight.bytes)}.`;
+	if (weight.files > 0) return `You'll send ${filesAndSize(weight.files, weight.bytes)}.`;
 	const blocked = startBlocked(weight, chosen, both);
 	if (blocked) return blocked;
 	if (chosen.some((one) => one.kind === 'facial_fingerprints')) {
-		return 'You would send facial fingerprints and no files.';
+		return "You'll send facial fingerprints without any files.";
 	}
-	return 'You would send no files, and still receive what the other person sends.';
+	return "You won't send any files, but you can still receive some.";
 }
 
 export type SwapRoom = components['schemas']['SwapRoom'];
@@ -738,8 +727,8 @@ export function roomWords(room: SwapRoom): string {
 	const spare = room.spare ? `, ${size(room.spare)} always left free` : '';
 	const figures = `${size(room.needed - (room.spare ?? 0)) ?? '0 B'} needed${spare}, ${size(room.free) ?? '0 B'} free`;
 	return room.fits
-		? `There's room on ${where}: ${figures}.`
-		: `There isn't enough free space on ${where} for these files: ${figures}. Take fewer, or free some space.`;
+		? `There's enough space on ${where}: ${figures}.`
+		: `There isn't enough space on ${where} for these files: ${figures}. Select fewer files or free up disk space.`;
 }
 
 export function filesAndSize(files: number, bytes: number): string {

@@ -85,7 +85,7 @@ const PRESSES: [string, () => Promise<unknown>, 'get' | 'post' | 'put' | 'del', 
 			{ query: { offset: 100, limit: 100 } }
 		],
 		[
-			'past swaps',
+			'past Swaps',
 			() => pastSwaps(10, 5),
 			'get',
 			'/swap/past',
@@ -157,7 +157,7 @@ describe('Swap again', () => {
 	it('says how often a device was met, and when', () => {
 		const met = (swaps: number) => ({ swaps, last_at: 5 }) as SwapPartner;
 		expect(partnerWords(met(1), () => 'yesterday')).toBe('1 swap, yesterday');
-		expect(partnerWords(met(3), () => 'yesterday')).toBe('3 swaps, the last yesterday');
+		expect(partnerWords(met(3), () => 'yesterday')).toBe('3 Swaps, the last yesterday');
 	});
 
 	it('remembers whose token a swap was joined with', () => {

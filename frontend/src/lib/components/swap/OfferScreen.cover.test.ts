@@ -74,8 +74,8 @@ it('says who each person is here, and by what they were matched', async () => {
 
 	expect([...document.querySelectorAll('.person .here')].map(words)).toEqual([
 		'Matches your Bryn Calloway',
-		'Matches your Bryn Calloway, by another name',
-		'Matches your Bryn Calloway, by stash-box id',
+		'Matches your Bryn Calloway by an alias',
+		'Matches your Bryn Calloway by stash-box ID',
 		'New to your library'
 	]);
 });
@@ -90,7 +90,7 @@ it('sends who was skipped in the order of the offer, whatever order they were pr
 	flushSync();
 	buttons('Take')[1].click();
 	await settle();
-	buttons('Take what you chose')[0].click();
+	buttons('Receive selected files')[0].click();
 
 	expect(mocks.weigh).toHaveBeenLastCalledWith('s1', [2, 10], [], [], []);
 	expect(ontake.mock.calls).toEqual([[[2, 10], [], [], []]]);
@@ -99,14 +99,14 @@ it('sends who was skipped in the order of the offer, whatever order they were pr
 it('goes back to what was offered where the answer could not be weighed, and can still be sent', async () => {
 	mocks.weigh.mockResolvedValueOnce({ files: 1, bytes: 1_000_000 });
 	const ontake = await draw();
-	expect(bringing()).toContain('You would receive 1 file');
+	expect(bringing()).toContain('1 file');
 
 	mocks.weigh.mockRejectedValueOnce(new Error('no'));
 	buttons('Skip')[0].click();
 	await settle();
 
-	expect(bringing()).toContain('You would receive 4 files');
-	buttons('Take what you chose')[0].click();
+	expect(bringing()).toContain("You'll receive 4 files, 4.0 MB");
+	buttons('Receive selected files')[0].click();
 	expect(ontake.mock.calls).toEqual([[[2], [], [], []]]);
 });
 

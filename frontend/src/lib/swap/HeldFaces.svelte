@@ -47,7 +47,7 @@
 	/* Which device they came from, by the name given it here: a few are named, the rest counted
 	   and a press away, and faces from a swap History no longer has say what they always said. */
 	const whence = $derived(fromWords(held.value.devices ?? []));
-	const first = $derived(name.trim().split(/\s+/)[0] || 'this person');
+	const first = $derived(name.trim().split(/\s+/)[0] || 'this Person');
 	const said = $derived(
 		waiting === 1 ? '1 facial fingerprint' : `${counted(waiting)} facial fingerprints`
 	);
@@ -63,7 +63,7 @@
 			toasts.show([`Added ${added} to `, thing('person', personId, name)]);
 			onadded?.(answer.added);
 		} catch (error) {
-			toasts.show("The facial fingerprints couldn't be added. Try again in a moment.", {
+			toasts.show("Sift couldn't add the facial fingerprints. Try again in a moment.", {
 				tone: 'error',
 				failure: error
 			});
@@ -82,15 +82,14 @@
 				tone="secondary"
 				icon="add"
 				busy={adding}
-				aria-label="Add {said} from a swap"
+				aria-label="Add {said} from a Swap"
 				onclick={() => void add()}
 			>
 				Add
 			</Button>
 		</div>
 		<p class="help">
-			Another person's Sift sent {first}'s facial fingerprints in a swap. Add the facial
-			fingerprints so Sift can use them to recognize {first}.
+			Someone sent you {first}'s facial fingerprints in a Swap. Add them so Sift can recognize {first}.
 		</p>
 	</div>
 {/if}

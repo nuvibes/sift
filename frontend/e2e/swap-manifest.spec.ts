@@ -147,7 +147,9 @@ test.describe('the swap as the Manifest', () => {
 		await expect(list).toContainText('Kept local \u00b7 1,200 files not offered');
 		await expect(page.getByText('1 person, 1 Site')).toBeVisible();
 		await expect(
-			page.getByText(/The other person's Sift is sent these names, aliases, Sites and Usernames/)
+			page.getByText(
+				/The other person receives these names, aliases, Sites and usernames, and the number of faces for each Person/
+			)
 		).toBeVisible();
 	});
 
@@ -182,7 +184,7 @@ test.describe('the swap as the Manifest', () => {
 		).toBeVisible();
 		await page.getByRole('checkbox', { name: /^Take Bryn/ }).click();
 		await page.getByRole('checkbox', { name: 'Take Northlight Media' }).click();
-		await page.getByRole('button', { name: 'Take 409 files' }).click();
+		await page.getByRole('button', { name: 'Receive 409 files' }).click();
 		await expect
 			.poll(() => sent)
 			.toEqual({ skipped: [1], unticked: [], skipped_groups: ['site:0'] });
@@ -314,7 +316,7 @@ test('a step of a swap is no wider than a page of reading on a wide window', asy
 	for (const [step, body] of Object.entries(steps)) {
 		await serve(page, '**/api/swap/sessions/m1', body);
 		await page.goto('/swap?session=m1');
-		const end = page.getByRole('button', { name: 'End the swap' });
+		const end = page.getByRole('button', { name: 'End the Swap' });
 		await expect(end).toBeVisible();
 		const card = (await page.locator('.swap .panel').first().boundingBox())!;
 		const press = (await end.boundingBox())!;

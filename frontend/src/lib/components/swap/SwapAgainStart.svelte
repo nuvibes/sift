@@ -37,7 +37,7 @@
 			problem =
 				error instanceof ApiError
 					? (error.detail ?? error.message)
-					: "The swap couldn't start. Try again.";
+					: "The Swap couldn't start. Try again.";
 		} finally {
 			reading = false;
 		}
@@ -48,5 +48,5 @@
 {#if again}
 	<StartSwap {again} {onstarted} />
 {:else if reading}
-	<Empty busy scope="block">Starting the swap</Empty>
+	<Empty busy scope="block">Starting the Swap</Empty>
 {/if}

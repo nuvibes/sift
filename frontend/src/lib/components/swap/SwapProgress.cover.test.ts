@@ -66,7 +66,7 @@ it('is the end of the swap by a press, and says how far it has come', async () =
 
 	expect(document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('25');
 	[...document.querySelectorAll<HTMLButtonElement>('button')]
-		.find((one) => words(one) === 'End the swap')!
+		.find((one) => words(one) === 'End the Swap')!
 		.click();
 	expect(onend).toHaveBeenCalledTimes(1);
 });
@@ -95,7 +95,7 @@ it('says why each file was refused, and that the rest of them could not be read'
 		['s1', 5],
 		['s1', 5]
 	]);
-	expect(listed().at(-1)).toBe("dune This file couldn't be added to your library.");
+	expect(listed().at(-1)).toBe("dune Sift couldn't add this file to your library.");
 });
 
 const GROUP = {
@@ -127,7 +127,7 @@ const OTHER = { ...GROUP, key: 'site:1', name: 'dune', state: 'landed' };
 it('draws what the swap carries, group by group', async () => {
 	await draw({ manifest: [GROUP, OTHER] });
 
-	const said = words(document.querySelector('[aria-label="What the swap carries"]')!);
+	const said = words(document.querySelector('[aria-label="What the Swap carries"]')!);
 	expect(said).toContain('marram');
 	expect(said).toContain('dune');
 	expect(said).toContain('1 of 4');

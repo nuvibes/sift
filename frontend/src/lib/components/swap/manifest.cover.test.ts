@@ -20,9 +20,13 @@ it('says what a collection and a Photo Set are, beside their faces', () => {
 });
 
 it('says why each refused file was not added', () => {
-	expect(refusedWords('landing')).toBe("This file couldn't be added to your library.");
-	expect(refusedWords('strip')).toContain("couldn't remove this file's private details");
-	expect(refusedWords('bytes')).toContain("didn't match the file that was offered");
+	expect(refusedWords('landing')).toBe("Sift couldn't add this file to your library.");
+	expect(refusedWords('strip')).toContain(
+		"Sift didn't add this file, because it couldn't remove its GPS location"
+	);
+	expect(refusedWords('bytes')).toContain(
+		"Sift didn't add this file, because it doesn't match the one the other person offered"
+	);
 });
 
 it('opens a landed person or Site on its page, and nothing before it is filed or for the rest', () => {

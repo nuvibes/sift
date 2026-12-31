@@ -29,7 +29,7 @@ const REFUSED_ICON = 'do_not_disturb_on';
 
 /** Why a chooser's row cannot be chosen, in the walls' words, without the name it shows. */
 function refusedReason(mark: RefusedMark): string {
-	return mark === 'local' ? 'Kept local, so not offered' : 'Kept out of swaps, so not offered';
+	return mark === 'local' ? 'Not included because lookups are off' : "You can't add this to a Swap";
 }
 
 /** A chooser's row refused as its card would be: one rule. */
@@ -48,8 +48,8 @@ export function refusedWords(
 ): { words: ToastWords; change: string } {
 	const local = mark === 'local';
 	const tail = local
-		? " is kept local, so it isn't offered"
-		: " is kept out of swaps, so it isn't offered";
+		? " can't be included because lookups are turned off"
+		: " can't be included because swapping is turned off";
 	return {
 		words: typeof name === 'string' ? name + tail : [name, tail],
 		change: local ? 'Allow enrichment' : 'Allow swapping'
@@ -69,10 +69,9 @@ async function letGo(
 	}
 	try {
 		await setKeptFromSwaps(kind, id, false);
-		const tail = ' can be offered in swaps again';
-		toasts.show(typeof name === 'string' ? name + tail : [name, tail], { tone: 'success' });
+		toasts.show(['You can add ', name, ' to a Swap again'], { tone: 'success' });
 	} catch (error) {
-		toasts.show("The swap setting couldn't be changed", { tone: 'error', failure: error });
+		toasts.show("Sift couldn't change the Swap setting", { tone: 'error', failure: error });
 	}
 }
 

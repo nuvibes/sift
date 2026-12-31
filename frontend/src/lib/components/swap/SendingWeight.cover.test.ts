@@ -87,7 +87,7 @@ it('is weighed once for picks made in one go', async () => {
 it('says nothing where the weigh was refused, in place of what it said before', async () => {
 	mocks.post.mockResolvedValue(weight());
 	const props = await draw([pick('p1')]);
-	expect(lines()[0]).toMatch(/^You would send 3 files/);
+	expect(lines()[0]).toMatch(/^You'll send 3 files, 30 MB/);
 
 	mocks.post.mockRejectedValue(new Error('no'));
 	props.chosen = [pick('p1'), pick('p2')];
@@ -113,8 +113,8 @@ describe('picks weighed by group', () => {
 			['What you are offering', ['quillmoss', 'Quillhouse']]
 		]);
 		const [sending, kinds, sentence, counts, ...more] = lines();
-		expect(sending).toMatch(/^You would send 3 files/);
-		expect(kinds).toMatch(/^1 person, 1 Site .* through the tunnel$/);
+		expect(sending).toMatch(/^You'll send 3 files, 30 MB/);
+		expect(kinds).toMatch(/^1 Person, 1 Site .* through the tunnel$/);
 		expect(sentence).toBe(LEARNS_SENTENCE);
 		expect(counts).toMatch(/^1 name .*2 aliases .*1 Site$/);
 		expect(more).toEqual([]);
@@ -132,20 +132,16 @@ describe('picks weighed by group', () => {
 });
 
 it.each([
-	[
-		'filters',
-		32,
-		'more than 32 filters, the most a search can hold. Remove some filters from the saved filter to send the files.'
-	],
+	['filters', 32, 'The saved filter "everywhere" has more than 32 filters. Remove some to use it.'],
 	[
 		'value',
 		200,
-		'a value longer than 200 characters, the most a search can hold. Shorten the value in the saved filter to send the files.'
+		'A filter in the saved filter "everywhere" has more than 200 characters. Shorten it to use this saved filter.'
 	]
 ])('names a saved filter past the most %s a search can hold', async (past, most, why) => {
 	mocks.post.mockResolvedValue(
 		weight({ files: 0, bytes: 0, too_long: [{ id: 'f', name: 'everywhere', past, most }] })
 	);
 	await draw([{ kind: 'filter', id: 'f' } as Chosen]);
-	expect(lines()).toContain(`The saved filter "everywhere" has ${why}`);
+	expect(lines()).toContain(why);
 });

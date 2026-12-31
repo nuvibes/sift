@@ -10,11 +10,11 @@ type Keeper = KeptOutFile['by'][number];
 /* The file's own mark, and what above the file carries one. */
 type Reasons = Pick<KeptOutFile, 'by'> & { mark?: Mark | null };
 
-const MARKED: Record<Mark, string> = { local: 'kept local', swap: 'kept out of swaps' };
+const MARKED: Record<Mark, string> = { local: 'kept local', swap: 'kept out of Swaps' };
 /* What stands before each kind's name, and what one is called where its name can't be shown. */
 const KEEPERS: Record<Keeper['kind'], [before: string, unnamed: string]> = {
-	person: ['', 'a person'],
-	tag: ['the tag ', 'a tag'],
+	person: ['', 'a Person'],
+	tag: ['the Tag ', 'a Tag'],
 	site: ['the Site ', 'a Site'],
 	folder: ['the folder ', 'a folder']
 };
@@ -52,7 +52,7 @@ export function leftOutPieces(named: string | ToastPiece, file: Reasons): (strin
 	const reasons = reasonPieces(file);
 	return reasons.length > 0
 		? [named, " isn't offered, because the file is ", ...reasons]
-		: [named, " isn't offered in a swap"];
+		: [named, " isn't offered in a Swap"];
 }
 
 /** A left-out file by name, as a link, or `unnamed` where its name can't be shown. */

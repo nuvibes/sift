@@ -61,7 +61,7 @@ function ids(isAdmin: boolean, handlers: FileVerbHandlers, allLocked = false): s
 	).map((verb) => verb.id);
 }
 
-describe('Ask for a swap', () => {
+describe('Ask for a Swap', () => {
 	it('is a guest act, offered only where the place can send one', () => {
 		const asking: string[][] = [];
 		const handlers = { ...HANDLERS, ask: (picked: string[]) => void asking.push(picked) };
@@ -73,7 +73,7 @@ describe('Ask for a swap', () => {
 			{ isAdmin: false, canSave: true, showingHidden: false, count: 2, handlers },
 			SAVING
 		).find((one) => one.id === 'ask');
-		expect(verb?.label).toBe('Ask for a swap');
+		expect(verb?.label).toBe('Ask for a Swap');
 		verb?.run?.(['a', 'b']);
 		expect(asking).toEqual([['a', 'b']]);
 	});
@@ -84,11 +84,11 @@ describe('Ask for a swap', () => {
 		}
 		expect(REQUEST_WORDS.askWhat(1)).toContain('to send the file you chose to your own Sift.');
 		expect(REQUEST_WORDS.askWhat(1200)).toContain('to send these 1,200 files to your own Sift.');
-		expect(REQUEST_WORDS.askTitle(1)).toBe('Ask for the file you chose in a swap?');
+		expect(REQUEST_WORDS.askTitle(1)).toBe('Ask for the file you chose in a Swap?');
 		expect(REQUEST_WORDS.askTitle(1, 'harbor-walk.mp4')).toBe(
-			'Ask for the file "harbor-walk.mp4" in a swap?'
+			'Ask for the file "harbor-walk.mp4" in a Swap?'
 		);
-		expect(REQUEST_WORDS.askTitle(1200, 'harbor-walk.mp4')).toBe('Ask for 1,200 files in a swap?');
+		expect(REQUEST_WORDS.askTitle(1200, 'harbor-walk.mp4')).toBe('Ask for 1,200 files in a Swap?');
 	});
 
 	it('says every state, and never that a request with nothing left was declined', () => {
@@ -108,13 +108,15 @@ describe('Ask for a swap', () => {
 			/* Beside the file's name, "it" and "their" name nothing. */
 			expect(`${mineWords(state)} ${everyWords({ state })}`).not.toMatch(/\b(it|their|them)\b/i);
 		}
-		expect(everyWords({ state: 'emptied' })).toContain('Nothing left to send');
+		expect(everyWords({ state: 'emptied' })).toContain(
+			"The requested items aren't shared with the guest anymore, so there's nothing to send"
+		);
 		expect(mineWords('emptied')).not.toMatch(/declined/);
 		expect(REQUEST_WORDS.noLongerShared(2, 2, 'sam')).toBe(
-			'Nothing sam asked for is shared with sam now'
+			'None of the items sam asked for are shared with sam anymore'
 		);
 		expect(REQUEST_WORDS.noLongerShared(2, 3, 'sam', true)).toBe(
-			'2 of these things are no longer shared with sam'
+			"2 of these items aren't shared with sam anymore"
 		);
 		expect(Object.keys(REQUEST_WORDS).join(' ')).not.toMatch(/\bmy\b/i);
 	});
@@ -151,7 +153,7 @@ describe('a declined request', () => {
 			"Declined sam's request for a.mp4 and 39 more"
 		);
 		expect(wordsOf(declinedToast(row([null])))).toBe("Declined sam's request for a video");
-		expect(wordsOf(declinedToast(row([])))).toBe("Declined sam's request for a swap");
+		expect(wordsOf(declinedToast(row([])))).toBe("Declined sam's request for a Swap");
 		expect(wordsOf(putBackToast(row(['a.mp4'])))).toBe(
 			"sam's request for a.mp4 is waiting for an answer again"
 		);
@@ -170,13 +172,13 @@ describe('a declined request', () => {
 				}
 			}) as SwapRequestRow;
 		const one = declinedToast(things(1));
-		expect(wordsOf(one)).toBe("Declined sam's request for the person Ava Example");
+		expect(wordsOf(one)).toBe("Declined sam's request for the Person Ava Example");
 		expect(one.at(-1)).toEqual({ text: 'Ava Example', kind: 'person', id: 'p1' });
 		expect(wordsOf(declinedToast(things(4)))).toBe(
-			"Declined sam's request for the person Ava Example and 3 more things"
+			"Declined sam's request for the Person Ava Example and 3 more things"
 		);
 		expect(wordsOf(putBackToast(things(2)))).toBe(
-			"sam's request for the person Ava Example and 1 more thing is waiting for an answer again"
+			"sam's request for the Person Ava Example and 1 more thing is waiting for an answer again"
 		);
 	});
 });
@@ -201,7 +203,7 @@ it('reads a long list again in as many answers as the server hands it over in', 
 	get.mockRestore();
 });
 
-describe('Ask for a swap on a thing', () => {
+describe('Ask for a Swap on a thing', () => {
 	it('is one row for every kind of thing: a guest with a handler, never an admin', () => {
 		const asked: string[][] = [];
 		const handlers = { ask: (ids: string[]) => void asked.push(ids) };
@@ -214,16 +216,16 @@ describe('Ask for a swap on a thing', () => {
 		expect(askForThing(true, 'person', { id: 'p1', name: 'Ava Example' })).toEqual([]);
 		expect(askForThing(false, 'person', null)).toEqual([]);
 		expect(askForThing(false, 'tag', { id: 't1', name: 'poolside' })[0].label).toBe(
-			'Ask for a swap'
+			'Ask for a Swap'
 		);
 	});
 
 	it('names one thing by its kind and counts several, in two sentences at most', () => {
 		expect(REQUEST_WORDS.askThingsTitle('person', ['Ava Example'])).toBe(
-			'Ask for the person "Ava Example" in a swap?'
+			'Ask for the Person "Ava Example" in a Swap?'
 		);
 		expect(REQUEST_WORDS.askThingsTitle('photo_set', ['a', 'b'])).toBe(
-			'Ask for 2 Photo Sets in a swap?'
+			'Ask for 2 Photo Sets in a Swap?'
 		);
 		for (const kind of Object.keys(THING_WORDS) as (keyof typeof THING_WORDS)[]) {
 			for (const names of [['poolside'], ['a', 'b', 'c']]) {
@@ -232,18 +234,18 @@ describe('Ask for a swap on a thing', () => {
 				expect(said).toContain(
 					names.length === 1 ? `the ${THING_WORDS[kind][0]} "poolside"` : `these 3 `
 				);
-				expect(said).toContain('when the admin approves');
+				expect(said).toContain('when the request is approved');
 				expect(said).not.toMatch(/\b(it|them|they|their)\b/i);
 			}
 		}
 		expect(REQUEST_WORDS.the({ kind: 'site', media_type: null })).toBe('the Site');
-		expect(REQUEST_WORDS.unnamed({ kind: 'song', media_type: null })).toBe('a song');
+		expect(REQUEST_WORDS.unnamed({ kind: 'song', media_type: null })).toBe('a Song');
 		expect(REQUEST_WORDS.the({ media_type: 'image' })).toBe('the photo');
 		expect(REQUEST_WORDS.andMore(1)).toBe('and 1 more file');
 		expect(REQUEST_WORDS.andMore(2, true)).toBe('and 2 more things');
 		expect(REQUEST_WORDS.holds(1, null)).toBe('1 file shared with you now');
 		expect(REQUEST_WORDS.leftOut('1', 1)).toBe(
-			'1 of the things you chose was left out, because that one already waits in another request of yours.'
+			"1 of the things you chose wasn't included, because it's already in another request."
 		);
 	});
 });

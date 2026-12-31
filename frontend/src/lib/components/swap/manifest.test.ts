@@ -113,11 +113,13 @@ describe('the manifest', () => {
 
 	it('splits the held row by its two reasons', () => {
 		expect(heldWords(32, 171)).toBe(
-			"You already have 32 identical files, so they aren't sent. 171 of these files look like files you have. Tick a file to take it anyway."
+			"You already have 32 identical files, so Sift won't receive them again. 171 of these files look like ones you already have. Select a file to receive it anyway."
 		);
-		expect(heldWords(1, 0)).toBe("You already have 1 identical file, so it isn't sent.");
+		expect(heldWords(1, 0)).toBe(
+			"You already have 1 identical file, so Sift won't receive it again."
+		);
 		expect(heldWords(0, 1)).toBe(
-			'1 of these files looks like a file you have. Tick a file to take it anyway.'
+			'1 of these files looks like one you already have. Select a file to receive it anyway.'
 		);
 		expect(heldWords(0, 0)).toBeNull();
 	});
@@ -157,10 +159,10 @@ describe('the manifest', () => {
 		expect(elapsedWords(1000, 1000 + 9 * 60 + 5)).toBe('9 min so far');
 		expect(elapsedWords(1000, 1030)).toBe('Under a minute so far');
 		expect(goodForWords(1000 + 23 * 3600 + 50 * 60, 1000)).toBe(
-			'The token is good for another 23 h 50 min.'
+			'The token expires in 23 h 50 min.'
 		);
-		expect(goodForWords(900, 1000)).toBe('The token has run out.');
-		expect(goodForWords(1030, 1000)).toBe('The token is about to run out.');
+		expect(goodForWords(900, 1000)).toBe('The token expired.');
+		expect(goodForWords(1030, 1000)).toBe('The token is about to expire.');
 		expect(swappedBeforeWords(2)).toBe(
 			"You've swapped with the other person's device 2 times before."
 		);
@@ -176,9 +178,9 @@ describe('the manifest', () => {
 		expect(retryWords(1)).toBe('Trying again after 1 second');
 		expect(retryWords(0)).toBe('Trying again');
 		expect(rejoinWords(1000 + 14 * 60 + 20, 1000, 'host')).toBe(
-			'The other person can rejoin for another 14 min.'
+			'The other person can reconnect for another 14 min.'
 		);
-		expect(rejoinWords(1030, 1000, 'guest')).toBe('You can rejoin this swap for under a minute.');
+		expect(rejoinWords(1030, 1000, 'guest')).toBe('You can reconnect for under a minute.');
 		expect(rejoinWords(900, 1000, 'guest')).toBeNull();
 	});
 

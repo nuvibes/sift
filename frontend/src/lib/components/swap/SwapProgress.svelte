@@ -115,7 +115,7 @@
 	);
 
 	/* An exchange is a swap that sends and receives, and says so. */
-	const noun = $derived(isExchange(session) ? 'exchange' : 'swap');
+	const noun = $derived(isExchange(session) ? 'exchange' : 'Swap');
 	const files = $derived(
 		session.role === 'host'
 			? sentWords(session.sent_files, session.added_files, session.wanted_files)
@@ -206,7 +206,7 @@
 		<p class="figures whole"><span>{timeLeftBothWays(session)}</span></p>
 	{:else}
 		<p class="files">{files}</p>
-		<ProgressBar value={fraction} label="How much of the swap is done" />
+		<ProgressBar value={fraction} label="How much of the Swap is done" />
 		<p class="figures">
 			<span>{bytes}</span>
 			<span>{left}</span>

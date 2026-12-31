@@ -136,15 +136,15 @@ it('asks nothing of the server while swap mode has never been entered', () => {
 	drawn = mount(SwapDrawer, { target: host });
 	flushSync();
 	expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([]);
-	expect(document.body.textContent).not.toContain('Start the swap');
+	expect(document.body.textContent).not.toContain('Start the Swap');
 
 	swapMode.enter();
 	flushSync();
-	expect(document.body.textContent).toContain('Start the swap');
+	expect(document.body.textContent).toContain('Start the Swap');
 	swapMode.leave();
 	flushSync();
 	// Kept once drawn, so the drawer closes with its doors still in it.
-	expect(document.body.textContent).toContain('Start the swap');
+	expect(document.body.textContent).toContain('Start the Swap');
 });
 
 it('draws each pick under the name it has now, not the one it was picked under', async () => {
@@ -200,10 +200,10 @@ it('can start a swap this side only receives in, which offers nothing picked', a
 		flushSync();
 	};
 	press('Receive');
-	press('Start the swap instead');
-	expect(document.body.textContent).toContain('nothing of yours is offered.');
+	press('Start the Swap instead');
+	expect(document.body.textContent).toContain('They choose what to offer, and you choose what');
 	expect(document.querySelector('#swap-receive-folder'), 'no folder asked for').not.toBeNull();
-	expect(document.body.textContent).not.toContain('Share stash-box ids');
-	press('Join a swap instead');
+	expect(document.body.textContent).not.toContain('Include stash-box IDs');
+	press('Join a Swap instead');
 	expect(document.body.textContent).toContain('Paste the token');
 });

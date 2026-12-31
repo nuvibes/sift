@@ -73,22 +73,22 @@ describe('a file that only looks like one here', () => {
 		});
 		flushSync();
 		expect(host.textContent).toContain(
-			'1 of these files looks like a file you have. Tick a file to take it anyway.'
+			'of these files looks like one you already have. Select a file to receive it anyway.'
 		);
 		press('Show the files you already have (2)');
 
-		expect(box('clip one, not taken').disabled).toBe(true);
+		expect(box('clip one, not selected').disabled).toBe(true);
 		const look = box('Take clip two');
 		expect(look.disabled).toBe(false);
 		expect(look.getAttribute('aria-checked')).toBe('false');
 
-		press('Take what you chose');
+		press('Receive selected files');
 		look.click();
 		flushSync();
 		expect(box('Take clip two').getAttribute('aria-checked')).toBe('true');
 		await Promise.resolve();
 		expect(api.weighAnswer).toHaveBeenLastCalledWith('S1', [], [], [], ['look-1']);
-		press('Take what you chose');
+		press('Receive selected files');
 
 		expect(taken).toEqual([
 			[[], [], [], []],

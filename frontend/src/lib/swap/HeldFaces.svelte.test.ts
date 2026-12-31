@@ -60,10 +60,10 @@ describe('what a swap brought, on the person page', () => {
 		await draw();
 
 		expect(host.querySelector('.number')?.textContent?.trim()).toBe(
-			'12 facial fingerprints from a swap'
+			'12 facial fingerprints from a Swap'
 		);
 		const press = host.querySelector('button');
-		expect(press?.getAttribute('aria-label')).toBe('Add 12 facial fingerprints from a swap');
+		expect(press?.getAttribute('aria-label')).toBe('Add 12 facial fingerprints from a Swap');
 		expect(add).not.toHaveBeenCalled();
 	});
 
@@ -89,10 +89,10 @@ describe('what a swap brought, on the person page', () => {
 		});
 		await draw();
 		const said = () => host.querySelector('.number')?.textContent?.replace(/\s+/g, ' ').trim();
-		expect(said()).toContain('from swaps with A1, B2 and 2 more devices');
+		expect(said()).toContain('from Swaps with A1, B2 and 2 more devices');
 		host.querySelector<HTMLElement>('.number button')?.click();
 		flushSync();
-		expect(said()).toContain('from swaps with A1, B2, C3 and D4');
+		expect(said()).toContain('from Swaps with A1, B2, C3 and D4');
 	});
 
 	it('adds on the press, says so, and the offer goes once nothing is left', async () => {
@@ -104,7 +104,7 @@ describe('what a swap brought, on the person page', () => {
 
 		await draw((added) => told.push(added));
 		expect(host.querySelector('.number')?.textContent?.trim()).toBe(
-			'1 facial fingerprint from a swap'
+			'1 facial fingerprint from a Swap'
 		);
 		host.querySelector('button')?.click();
 		await vi.waitFor(() => {

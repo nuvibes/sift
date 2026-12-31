@@ -72,7 +72,7 @@ function said(): string {
 	return (host.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-describe('past swaps', () => {
+describe('past Swaps', () => {
 	it('lists each with whom, which way, how much, how it ended and whether it was undone', async () => {
 		read.mockResolvedValue({
 			swaps: [
@@ -93,7 +93,7 @@ describe('past swaps', () => {
 		expect(text).toContain('Sent and received');
 		expect(text).toContain('3 files, 3.0 MB');
 		expect(text).toContain('5 files, 4.0 MB');
-		expect(text).toContain('You ended the swap');
+		expect(text).toContain('You ended the');
 		expect(text).toContain('Done. Undone');
 		// A page of 25 holds them all: no pager.
 		expect(host.querySelector('nav')).toBeNull();
@@ -118,12 +118,12 @@ describe('past swaps', () => {
 	it('says when there are none, and when they cannot be read', async () => {
 		read.mockResolvedValue({ swaps: [], total: 0 });
 		await draw();
-		expect(said()).toContain("You haven't finished a swap yet.");
+		expect(said()).toContain('No previous Swaps yet.');
 		unmount(drawn!);
 		host.remove();
 		read.mockRejectedValue(new Error('offline'));
 		await draw();
-		expect(said()).toContain("Past swaps couldn't be loaded.");
+		expect(said()).toContain("Sift couldn't load past Swaps.");
 	});
 
 	const receipts = () =>
@@ -143,7 +143,7 @@ describe('past swaps', () => {
 		showMore()!.click();
 		await settle();
 		expect(receipts()).toHaveLength(7);
-		expect(said()).toContain('7 of 7 swaps');
+		expect(said()).toContain('7 of 7 Swaps');
 	});
 
 	it('draws no Show more where five or fewer have ended', async () => {

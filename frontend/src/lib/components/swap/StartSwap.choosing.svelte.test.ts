@@ -95,7 +95,7 @@ describe("a guest's own offer", () => {
 		const bound = await draw({ pickOnly: true });
 		await choose('Choose people', 'Wren Hale');
 		await choose('Choose Sites', 'lantern');
-		await choose('Choose tags', 'pier');
+		await choose('Choose Tags', 'pier');
 		await choose('Choose Collections', 'Summer');
 		await choose('Choose Photo Sets', 'Dusk');
 		await choose('Choose facial fingerprints', 'Odo Venne');
@@ -172,7 +172,7 @@ describe('on a phone', () => {
 		phoneWidth.yes = true;
 		const bound = await draw({ pickOnly: true });
 		const line = host.querySelector<HTMLElement>('label.ticked')!;
-		expect(words(line)).toBe('Share stash-box ids');
+		expect(words(line)).toBe('Include stash-box IDs');
 		line.click();
 		await settle();
 		expect(bound.shareBoxes).toBe(false);
@@ -183,8 +183,8 @@ describe('a list that cannot be read', () => {
 	it('is said on the page', async () => {
 		refuse = '/tags';
 		await draw({ pickOnly: true });
-		await press('Choose tags', host);
-		expect(words(host)).toContain("The list couldn't be loaded. Try again.");
+		await press('Choose Tags', host);
+		expect(words(host)).toContain("Sift couldn't load the list. Try again.");
 	});
 });
 

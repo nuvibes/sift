@@ -61,12 +61,12 @@ async function ring(): Promise<void> {
 describe('the swap page on a jobs bell', () => {
 	it('reads neither an ended swap nor its receipt again, and the receipt stays drawn', async () => {
 		await drawn({ ...SESSION, state: 'ended', end_reason: 'ended by you', ended_at: 2 });
-		expect(host.textContent).toContain('Undo this swap');
+		expect(host.textContent).toContain('Undo this Swap');
 		expect([api.readSession.mock.calls.length, api.readReceipt.mock.calls.length]).toEqual([1, 1]);
 		for (let rung = 0; rung < RINGS; rung++) {
 			await ring();
 			expect(host.querySelector('.bone')).toBeNull();
-			expect(host.textContent).toContain('Undo this swap');
+			expect(host.textContent).toContain('Undo this Swap');
 		}
 		expect([api.readSession.mock.calls.length, api.readReceipt.mock.calls.length]).toEqual([1, 1]);
 	});

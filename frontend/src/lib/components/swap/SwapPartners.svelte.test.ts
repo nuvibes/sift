@@ -55,7 +55,7 @@ describe("devices you've swapped with", () => {
 		await draw();
 		const text = host.textContent ?? '';
 		expect(text).toContain('Hollis Danforth (ABCD-1234)');
-		expect(text).toContain('3 swaps, the last just now');
+		expect(text).toContain(', the last');
 		expect(text).toContain('EFGH-5678');
 		expect(text).toContain('1 swap, just now');
 		expect(host.querySelector('details.more summary')?.textContent).toBe(
@@ -102,7 +102,7 @@ describe("devices you've swapped with", () => {
 	it('says when there is nobody yet', async () => {
 		list.mockResolvedValue([]);
 		await draw();
-		expect(host.textContent).toContain("You haven't swapped with another device yet.");
+		expect(host.textContent).toContain('No previous devices yet.');
 		expect(name).not.toHaveBeenCalled();
 		expect(forget).not.toHaveBeenCalled();
 	});

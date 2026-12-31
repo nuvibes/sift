@@ -147,14 +147,14 @@ describe('what the card opens', () => {
 			const onopenswap = vi.fn();
 			await draw({ request: asked({ state, session_id: 's7' }), onopenswap });
 			expect(button('Approve')).toBeUndefined();
-			button('Open the swap')!.click();
+			button('Open the Swap')!.click();
 			expect(onopenswap).toHaveBeenCalledExactlyOnceWith('s7');
 		});
 	}
 
 	it('is no swap once the swap is over', async () => {
 		await draw({ request: asked({ state: 'done', session_id: 's7' }) });
-		expect(button('Open the swap')).toBeUndefined();
+		expect(button('Open the Swap')).toBeUndefined();
 	});
 });
 
@@ -167,14 +167,14 @@ describe('what is no longer shared', () => {
 				no_longer_shared: 2
 			})
 		});
-		expect(notes()).toEqual(['2 of these files are no longer shared with tern']);
+		expect(notes()).toEqual(["2 of these files aren't shared with tern anymore"]);
 	});
 
 	it('is said to be everything where nothing is left', async () => {
 		await draw({
 			request: asked({ files: holding([file('a', { shared: false })]), no_longer_shared: 1 })
 		});
-		expect(notes()).toEqual(['Nothing tern asked for is shared with tern now']);
+		expect(notes()).toEqual(['None of the items tern asked for are shared with tern anymore']);
 	});
 });
 

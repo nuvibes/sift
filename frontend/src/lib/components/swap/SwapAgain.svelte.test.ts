@@ -84,13 +84,13 @@ describe('Swap again with one device', () => {
 		await draw(SwapAgainStart, { device: 'D1', onstarted: () => undefined });
 		expect(start).not.toHaveBeenCalled();
 		const text = host.textContent ?? '';
-		expect(text).toContain('is for Hollis only.');
+		expect(text).toContain('Only Hollis can use this token.');
 		expect(text).toContain('You still need to send a new token');
 	});
 
 	it('says why when it cannot', async () => {
 		again.mockRejectedValue(new Error('down'));
 		await draw(SwapAgainStart, { device: 'D1', onstarted: () => undefined });
-		expect(host.textContent).toContain("The swap couldn't start. Try again.");
+		expect(host.textContent).toContain("The Swap couldn't start. Try again.");
 	});
 });

@@ -80,7 +80,7 @@
 	});
 
 	const question = $derived(receipt ? undoQuestion(receipt) : null);
-	const undoLabel = $derived(receipt?.two_way ? 'Undo this exchange' : 'Undo this swap');
+	const undoLabel = $derived(receipt?.two_way ? 'Undo this exchange' : 'Undo this Swap');
 
 	async function undo(): Promise<void> {
 		if (!receipt || undoing) return;
@@ -93,7 +93,7 @@
 			problem =
 				error instanceof ApiError
 					? (error.detail ?? error.message)
-					: "The swap couldn't be undone. Try again.";
+					: "Sift couldn't undo the Swap. Try again.";
 		} finally {
 			undoing = false;
 		}
@@ -122,9 +122,9 @@
 		/>
 	{/if}
 {:else if missing}
-	<Empty icon="swap_horiz" scope="block">Sift kept no receipt for this swap.</Empty>
+	<Empty icon="swap_horiz" scope="block">This Swap doesn't have a receipt.</Empty>
 {:else if failed}
-	<Problem {failure} message="The receipt couldn't be read. Try again later." />
+	<Problem {failure} message="Sift couldn't load the receipt. Try again later." />
 {:else}
 	<Skeleton lines={4} />
 {/if}

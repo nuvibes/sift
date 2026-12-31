@@ -106,7 +106,9 @@ describe('the lists', () => {
 
 it('says nothing is left by whose request it is', () => {
 	expect(REQUEST_WORDS.noneFrom('wrenfield')).toBe(
-		'Nothing wrenfield asked for is in your library now.'
+		'None of the items wrenfield asked for are in your library anymore.'
 	);
-	expect(REQUEST_WORDS.noneOfYours).toBe('Nothing you asked for is shared with you now.');
+	expect(REQUEST_WORDS.noneOfYours).toBe(
+		'None of the items you asked for are shared with you anymore.'
+	);
 });

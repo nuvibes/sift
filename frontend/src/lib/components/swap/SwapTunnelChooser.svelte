@@ -78,7 +78,7 @@
 			read = await swapTunnels();
 		} catch {
 			tunnels = [];
-			onproblem?.("Your tunnels couldn't be loaded. Reload the page to try again.");
+			onproblem?.("Sift couldn't load your tunnels. Reload the page to try again.");
 			return;
 		}
 		// Which there are, or that there are none, waits for no setting; the selection does.

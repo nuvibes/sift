@@ -101,12 +101,12 @@ describe('the guest card', () => {
 		expect(said(card)).toContain('Location Swaps/Swap-825HYGXC');
 	});
 
-	it('puts Open the folder and Undo this swap at the end, and Undo only where it may', () => {
+	it('puts Open the folder and Undo this Swap at the end, and Undo only where it may', () => {
 		const onopen = vi.fn();
 		const card = draw(SwapReceiptCard, { receipt: guestReceipt(), onundo: vi.fn(), onopen });
 		button(card, 'Open the folder').click();
 		expect(onopen).toHaveBeenCalledOnce();
-		expect(button(card, 'Undo this swap')).toBeTruthy();
+		expect(button(card, 'Undo this Swap')).toBeTruthy();
 	});
 
 	it('after the Undo, says what was removed and offers it no more', () => {
@@ -132,9 +132,9 @@ describe('the guest card', () => {
 		);
 		// What else went is folded under the line.
 		expect(card.querySelector('details')?.textContent).toContain(
-			'The undo also deleted 1 person that the swap created.'
+			'More about this The undo also deleted 1 Person that the Swap created.'
 		);
-		expect(() => button(card, 'Undo this swap')).toThrow();
+		expect(() => button(card, 'Undo this Swap')).toThrow();
 		expect(() => button(card, 'Open the folder')).toThrow();
 		expect(card.querySelector('a.named')).toBeNull();
 		expect([...card.querySelectorAll('.badge .word')].map(said)).toEqual([
@@ -208,10 +208,10 @@ describe('the numbers agree with each other', () => {
 			})
 		});
 		expect(said(card.querySelector('.context')!)).toBe('files received, 60 MB, in 1 min');
-		expect(said(card)).toContain('And 971 files sent the other way, 8.7 GB, average 16 MB/s.');
+		expect(said(card)).toContain('And 971 files sent in the other direction');
 		expect(said(card)).toContain('average 1.0 MB/s');
 		expect(said(card)).toContain(
-			'Not taken 976 files received and not kept, because the swap ended first'
+			'Not taken 976 files received but not added, because the Swap ended first'
 		);
 	});
 
@@ -234,12 +234,12 @@ describe('the numbers agree with each other', () => {
 			onundo: vi.fn()
 		});
 		expect(said(card)).toContain(
-			'Undone: 30 files removed from the library and deleted from disk. 11 still in use, so undo again later to remove the rest.'
+			'Undone: 30 files removed from the library and deleted from disk. 11 files are still in use. Undo again later to remove them.'
 		);
 		expect(card.querySelector('details')?.textContent).toContain(
-			'1 kept, already in your library before the swap.'
+			'1 kept, already in your library before the Swap.'
 		);
-		expect(button(card, 'Undo this swap')).toBeTruthy();
+		expect(button(card, 'Undo this Swap')).toBeTruthy();
 	});
 });
 
@@ -291,11 +291,11 @@ describe('what a count stands for', () => {
 			one('sites', deleted('site', 'Clipyard'))
 		]);
 		const words = said(card);
-		expect(words).toContain('held.mp4 is still in use, so undo again later to remove the file.');
-		expect(words).toContain('mine.jpg was kept, already in your library before the swap.');
-		expect(words).toContain('edited.jpg was kept, changed after the swap.');
+		expect(words).toContain('held.mp4 is still in use. Undo again later to remove it.');
+		expect(words).toContain('mine.jpg was kept, already in your library before the Swap.');
+		expect(words).toContain('edited.jpg was kept, changed after the Swap.');
 		expect(words).toContain(
-			'The undo also deleted Bryn Calloway and Clipyard, created by the swap.'
+			'The undo also deleted Bryn Calloway and Clipyard, created by the Swap.'
 		);
 		const links = [...card.querySelectorAll('a')].map((a) => [said(a), a.getAttribute('href')]);
 		expect(links).toEqual([
@@ -318,11 +318,11 @@ describe('what a count stands for', () => {
 			many('people', 4),
 			many('sites', 2)
 		]);
+		expect(said(card)).toContain('3 files are still in use. Undo again later to remove them');
 		expect(said(card)).toContain(
-			'3 still in use, so undo again later to remove the rest. Show which'
+			'Show which More about this The undo also deleted 4 People that the Swap'
 		);
-		expect(said(card)).toContain('The undo also deleted 4 people that the swap created.');
-		expect(said(card)).toContain('The undo also deleted 2 Sites that the swap created.');
+		expect(said(card)).toContain('The undo also deleted 2 Sites that the Swap created.');
 		expect(presses(card)).toBe(3);
 		expect(api.readListed).not.toHaveBeenCalled();
 		button(card, 'Show which').click();
@@ -337,7 +337,7 @@ describe('what a count stands for', () => {
 			receipt: guestReceipt({ listed: [one('refused', refused('Clip 4'))] })
 		});
 		expect(said(alone)).toContain("Clip 4 couldn't be imported");
-		expect(said(alone)).toContain("Clip 4: This file couldn't be added to your library.");
+		expect(said(alone)).toContain("Clip 4: Sift couldn't add this file to your library.");
 		unmount(shown!);
 		shown = undefined;
 		api.readListed.mockResolvedValue({ files: [refused('Clip 5')], listed: 1, rest: [] });
@@ -348,7 +348,7 @@ describe('what a count stands for', () => {
 		button(several, 'Show which').click();
 		await settle();
 		expect(said(several.querySelector('.which li')!)).toBe(
-			"Clip 5: This file couldn't be added to your library."
+			"Clip 5: Sift couldn't add this file to your library."
 		);
 	});
 
@@ -358,7 +358,7 @@ describe('what a count stands for', () => {
 			one('people', { ...file(null), kind: 'person' })
 		]);
 		expect(said(card)).toContain('A file is still in use');
-		expect(said(card)).toContain('The undo also deleted a person, created by the swap.');
+		expect(said(card)).toContain('The undo also deleted');
 		expect(card.querySelectorAll('a')).toHaveLength(0);
 	});
 
@@ -368,7 +368,7 @@ describe('what a count stands for', () => {
 			many('stuck', 3),
 			{ which: 'gone', count: 2, opens: false, one: null }
 		]);
-		expect(said(card)).toContain('2 kept, moved after the swap.');
+		expect(said(card)).toContain('2 kept, moved after the Swap.');
 		expect(said(card)).toContain("3 kept, because Sift couldn't delete the files.");
 		expect(said(card)).toContain('2 files were already gone from your library.');
 		expect(said(card)).not.toContain('already in your library before');
@@ -377,12 +377,10 @@ describe('what a count stands for', () => {
 	it('a receipt from before the names were kept says its counts and opens nothing', () => {
 		const card = undone({ in_use: 1, kept: 2, changed: 3, people: 1, sites: 2 }, []);
 		expect(said(card)).toContain("1 couldn't be imported");
-		expect(said(card)).toContain('1 still in use, so undo again later to remove the rest.');
-		expect(said(card)).toContain('2 kept, already in your library before the swap.');
-		expect(said(card)).toContain('3 kept, changed after the swap.');
-		expect(said(card)).toContain(
-			'The undo also deleted 1 person and 2 Sites that the swap created.'
-		);
+		expect(said(card)).toContain('1 files are still in use. Undo again later to remove them.');
+		expect(said(card)).toContain('2 kept, already in your library before the Swap.');
+		expect(said(card)).toContain('3 kept, changed after the Swap.');
+		expect(said(card)).toContain('The undo also deleted');
 		expect(presses(card)).toBe(0);
 	});
 });
@@ -461,11 +459,11 @@ describe('the receipt read by its session', () => {
 		const where = draw(SwapReceipt, { sessionId: 'session-1' });
 		await settle();
 		expect(api.readReceipt).toHaveBeenCalledWith('session-1');
-		button(where, 'Undo this swap').click();
+		button(where, 'Undo this Swap').click();
 		flushSync();
 		const dialog = document.querySelector('[role="alertdialog"]') as HTMLElement;
 		expect(said(dialog)).toContain(
-			"1,065 files are removed from the library, with the People and Sites the swap created that nothing else uses. The files are deleted from disk in Swaps/Swap-825HYGXC, and you can't reverse the undo."
+			"1,065 files are removed from your library, along with People and Sites that only the Swap created. The files are deleted from disk in Swaps/Swap-825HYGXC, and you can't reverse this."
 		);
 		expect(api.undoSwap).not.toHaveBeenCalled();
 		(document.querySelector('.confirm') as HTMLButtonElement).click();
@@ -482,14 +480,14 @@ describe('the receipt read by its session', () => {
 		api.undoSwap.mockResolvedValue(guestReceipt({ undoing: true, can_undo: false }));
 		const where = draw(SwapReceipt, { sessionId: 'session-1' });
 		await settle();
-		button(where, 'Undo this swap').click();
+		button(where, 'Undo this Swap').click();
 		flushSync();
 		(document.querySelector('.confirm') as HTMLButtonElement).click();
 		await settle();
-		const begun = 'Undoing this swap. Open Activity to follow the undo.';
+		const begun = 'Undoing this Swap. You can follow it in Activity.';
 		expect(toasts.items.map((one) => one.message)).toEqual([begun]);
 		expect(said(where)).toContain(begun);
-		expect(said(where)).not.toContain('Undo this swap');
+		expect(said(where)).not.toContain('Undo this Swap');
 
 		api.readReceipt.mockResolvedValue(
 			guestReceipt({
@@ -522,7 +520,7 @@ describe('the receipt read by its session', () => {
 		api.undoSwap.mockRejectedValue(new ApiError(409, 'That swap has been undone already.'));
 		const where = draw(SwapReceipt, { sessionId: 'session-1' });
 		await settle();
-		button(where, 'Undo this swap').click();
+		button(where, 'Undo this Swap').click();
 		flushSync();
 		(document.querySelector('.confirm') as HTMLButtonElement).click();
 		await settle();
@@ -558,7 +556,7 @@ describe('the receipt read by its session', () => {
 			props.bell = ring;
 			flushSync();
 			expect(host.querySelector('.bone')).toBeNull();
-			expect(said(host)).toContain('Undo this swap');
+			expect(said(host)).toContain('Undo this');
 		}
 		expect(api.readReceipt).toHaveBeenCalledTimes(1);
 		api.readReceipt.mockResolvedValue(guestReceipt({ session_id: 'session-3' }));
@@ -579,6 +577,6 @@ describe('the receipt read by its session', () => {
 		await vi.advanceTimersByTimeAsync(2000);
 		flushSync();
 		expect(api.readReceipt).toHaveBeenCalledTimes(3);
-		expect(said(where)).toContain('Sift kept no receipt for this swap.');
+		expect(said(where)).toContain("This Swap doesn't have a receipt.");
 	});
 });

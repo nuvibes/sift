@@ -64,16 +64,16 @@ describe('how a swap ended', () => {
 
 	it.each<[string | null, string]>([
 		['done', 'Done'],
-		['ended by you', 'You ended the swap'],
-		['ended by them', 'NY-711 ended the swap'],
+		['ended by you', 'You ended the Swap'],
+		['ended by them', 'NY-711 ended the Swap'],
 		['lost', 'The connection to NY-711 was lost'],
 		['disk full', 'This device ran out of disk space'],
-		['not taken', "NY-711 didn't accept the token"],
-		['not reached', "Sift couldn't reach NY-711"],
-		['tunnel down', "Your tunnel couldn't carry the swap"],
-		['device key', "Sift couldn't open the key for your device id"],
-		['something new', 'The swap ended'],
-		[null, 'The swap ended']
+		['not selected', 'The Swap ended'],
+		['not reached', "Sift couldn't connect to NY-711"],
+		['tunnel down', "Your tunnel couldn't connect"],
+		['device key', "Sift couldn't open the key for your device ID"],
+		['something new', 'The Swap ended'],
+		[null, 'The Swap ended']
 	])('%s is said in words', (reason, said) => {
 		expect(ended(reason)).toBe(said);
 	});
@@ -85,9 +85,9 @@ describe('how a swap ended', () => {
 
 	it('names the device where it can, and starts the sentence with a capital where it cannot', () => {
 		expect(ended('ended by them', { device_name: 'studio' })).toBe(
-			'studio (NY-711) ended the swap'
+			'studio (NY-711) ended the Swap'
 		);
-		expect(ended('not taken', { device: null })).toBe("Another device didn't accept the token");
+		expect(ended('not selected', { device: null })).toBe('The Swap ended');
 		expect(ended('lost', { device: null })).toBe('The connection to another device was lost');
 	});
 });

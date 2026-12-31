@@ -103,7 +103,7 @@
 	const rows = $derived(
 		[...receipt.groups].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
 	);
-	const noun = $derived(receipt.two_way ? 'exchange' : 'swap');
+	const noun = $derived(receipt.two_way ? 'exchange' : 'Swap');
 	const notTaken = $derived(notTakenWords(receipt));
 	const refused = $derived(listedOf(receipt, 'refused'));
 	const inUse = $derived(receipt.undo ? inUseLine(receipt, receipt.undo) : null);

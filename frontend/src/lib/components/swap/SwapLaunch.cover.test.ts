@@ -105,14 +105,14 @@ describe('Start with something missing', () => {
 	it('says to choose something to offer', async () => {
 		await draw({ chosen: [] });
 		await pressStart();
-		expect(alerts()).toEqual(['Choose something to offer, then start.']);
+		expect(alerts()).toEqual(['Choose something to offer first.']);
 		expect(sent()).toEqual([]);
 	});
 
 	it('says to choose a folder, under the folder, where files come back', async () => {
 		await draw({ way: 'exchange' });
 		await pressStart();
-		expect(alerts()).toEqual(['Choose a folder to put received files in.']);
+		expect(alerts()).toEqual(['Choose a folder for the files you receive.']);
 		expect(host.querySelector('#swap-receive-folder-error')).not.toBeNull();
 		expect(sent()).toEqual([]);
 	});
@@ -120,17 +120,17 @@ describe('Start with something missing', () => {
 	it('says to choose a tunnel, and with none at all leads to where one is added', async () => {
 		tunnels = [];
 		await draw();
-		expect(words(host)).toContain("You don't have a tunnel yet");
+		expect(words(host)).toContain('You need a tunnel for');
 		button('Open Sites and Tunnels settings')!.click();
 		expect(held.settings).toHaveBeenCalledExactlyOnceWith('sites', 'sites.tunnels');
 		await pressStart();
-		expect(alerts()).toEqual(['Choose a tunnel for the swap to go through.']);
+		expect(alerts()).toEqual(['Select a tunnel for the Swap.']);
 		expect(sent()).toEqual([]);
 	});
 
 	it('offers the tunnel there is, and never says that none is there', async () => {
 		await draw();
-		expect(words(host)).not.toContain("You don't have a tunnel yet");
+		expect(words(host)).not.toContain('You need a tunnel for');
 		expect(button('Open Sites and Tunnels settings')).toBeUndefined();
 		const chooser = host.querySelector('#swap-tunnel-host')!;
 		expect(words(chooser)).toContain('dunes');
@@ -141,7 +141,7 @@ describe('Start with something missing', () => {
 describe('Start', () => {
 	it('sends the picks through the tunnel, for one device where it is for one', async () => {
 		await draw({ forDevice: 'device-9' });
-		host.querySelector<HTMLElement>('[aria-label="Share stash-box ids"]')!.click();
+		host.querySelector<HTMLElement>('[aria-label="Include stash-box IDs"]')!.click();
 		flushSync();
 		await pressStart();
 		expect(sent()).toEqual([
@@ -162,7 +162,7 @@ describe('Start', () => {
 		await pressStart();
 		await chooseFolder();
 		expect(words(host.querySelector('.note'))).toContain(
-			'a new folder for this exchange inside arrivals'
+			'aves the files you receive in a new folder for this'
 		);
 		await pressStart();
 		expect(sent()).toEqual([

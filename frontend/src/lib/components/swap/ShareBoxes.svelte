@@ -19,14 +19,14 @@
 	<svelte:element this={phoneWidth.yes ? 'label' : 'span'} class="ticked">
 		<Checkbox
 			state={on ? 'on' : 'off'}
-			label="Share stash-box ids"
+			label="Include stash-box IDs"
 			onchange={(next) => (on = next === 'on')}
 		/>
-		<span>Share stash-box ids</span>
+		<span>Include stash-box IDs</span>
 	</svelte:element>
 	<p>
-		Tick to send each person's stash-box ids, so the other person's Sift can match people by id and
-		not only by name.
+		Include each Person's stash-box IDs, so the other person's Sift can match People more accurately
+		than by name.
 	</p>
 </div>
 

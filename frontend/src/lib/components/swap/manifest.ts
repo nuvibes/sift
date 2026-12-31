@@ -32,7 +32,7 @@ const GROUP_ORDER: readonly GroupKind[] = [
 ];
 
 const KINDS: Record<GroupKind, { icon: IconName; one: string; many: string }> = {
-	person: { icon: 'person', one: 'person', many: 'People' },
+	person: { icon: 'person', one: 'Person', many: 'People' },
 	site: { icon: 'public', one: 'Site', many: 'Sites' },
 	collection: { icon: 'box', one: 'Collection', many: 'Collections' },
 	photo_set: { icon: 'photo_library', one: 'Photo Set', many: 'Photo Sets' },
@@ -62,7 +62,7 @@ export function groupContext(group: ManifestGroup): string {
 				group.matched_by === 'alias'
 					? ', by another name'
 					: group.matched_by === 'box'
-						? ', by stash-box id'
+						? ', by stash-box ID'
 						: '';
 			parts.push(`Matches your ${group.match_name}${by}`);
 		} else if (group.have !== null) {
@@ -160,14 +160,16 @@ export function heldFileWords(held: ManifestFile['held']): string | null {
  * one not held, and that is not said.
  */
 export const HELD_SEEN =
-	"The other person can tell which of these files you already have, because Sift doesn't ask for them.";
+	"The other person can tell which of these files you already have, because Sift doesn't download them again.";
 
 /** Files with no fingerprint: a lookalike among them has no tick and no word of its own. */
 export function uncomparedWords(files: number | undefined): string | null {
 	if (!files) return null;
 	const why =
-		files === 1 ? 'because the file has no fingerprint' : 'because the files have no fingerprint';
-	return `Sift couldn't compare ${filesSaid(files)}, ${why}, so a file offered may look like one you have.`;
+		files === 1
+			? "because the file doesn't have a fingerprint"
+			: "because the files don't have fingerprints";
+	return `Sift couldn't compare ${filesSaid(files)}, ${why}, so you may already have similar ones.`;
 }
 
 /* The very same files are held back for good; those that only look like one here are shown apart,
@@ -176,11 +178,11 @@ export function heldWords(same: number, look: number): string | null {
 	if (same + look === 0) return null;
 	const have =
 		same > 0
-			? `You already have ${counted(same)} identical ${plural(same, 'file', 'files')}, so ${plural(same, "it isn't", "they aren't")} sent.`
+			? `You already have ${counted(same)} identical ${plural(same, 'file', 'files')}, so Sift won't receive ${plural(same, 'it', 'them')} again.`
 			: '';
 	const looks =
 		look > 0
-			? `${counted(look)} of these files ${plural(look, 'looks', 'look')} like ${plural(look, 'a file', 'files')} you have. Tick a file to take it anyway.`
+			? `${counted(look)} of these files ${plural(look, 'looks like one', 'look like ones')} you already have. Select a file to receive it anyway.`
 			: '';
 	return [have, looks].filter(Boolean).join(' ');
 }
@@ -230,7 +232,7 @@ export function throughWords(
 
 /** What the other side learns from an offer, said once at Start. */
 export const LEARNS_SENTENCE =
-	"The other person's Sift is sent these names, aliases, Sites and Usernames, and how many faces each of your people has. File paths, ratings, notes and History are never sent.";
+	'The other person receives these names, aliases, Sites and usernames, and the number of faces for each Person. They never receive file paths, ratings, notes or History.';
 
 /** The counts behind it, when the weigh has them. */
 export function learnsCounts(learns: Learns | null | undefined): string | null {
@@ -268,9 +270,9 @@ export function elapsedWords(since: number | null | undefined, now: number): str
 /** How long a token is still good for. */
 export function goodForWords(expires: number | null | undefined, now: number): string | null {
 	if (!expires) return null;
-	if (expires <= now) return 'The token has run out.';
+	if (expires <= now) return 'The token expired.';
 	const left = overAMinute(expires - now);
-	return left ? `The token is good for another ${left}.` : 'The token is about to run out.';
+	return left ? `The token expires in ${left}.` : 'The token is about to expire.';
 }
 
 /** How long a cut-off swap can still be joined again, counted down. */
@@ -283,8 +285,8 @@ export function rejoinWords(
 	const left = overAMinute(until - now);
 	const time = left ? `another ${left}` : UNDER_A_MINUTE;
 	return role === 'host'
-		? `The other person can rejoin for ${time}.`
-		: `You can rejoin this swap for ${time}.`;
+		? `The other person can reconnect for ${time}.`
+		: `You can reconnect for ${time}.`;
 }
 
 export function swappedBeforeWords(count: number | null | undefined): string | null {
@@ -322,10 +324,10 @@ export function rateWords(
 }
 
 export function refusedWords(reason: RefusedFile['reason']): string {
-	if (reason === 'landing') return "This file couldn't be added to your library.";
+	if (reason === 'landing') return "Sift couldn't add this file to your library.";
 	if (reason === 'strip')
-		return "Sift couldn't remove this file's private details, such as its location, so the file wasn't added.";
-	return "What Sift received didn't match the file that was offered, so the file wasn't added.";
+		return "Sift didn't add this file, because it couldn't remove its GPS location.";
+	return "Sift didn't add this file, because it doesn't match the one the other person offered.";
 }
 
 /** The guest's next try, counted down in whole seconds. */

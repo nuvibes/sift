@@ -35,7 +35,7 @@ it('says so, and leaves them offered to be added again', async () => {
 	});
 	const add = () =>
 		document.querySelector<HTMLButtonElement>(
-			'[aria-label="Add 3 facial fingerprints from a swap"]'
+			'[aria-label="Add 3 facial fingerprints from a Swap"]'
 		);
 	await vi.waitFor(() => {
 		flushSync();
@@ -45,7 +45,7 @@ it('says so, and leaves them offered to be added again', async () => {
 	add()?.click();
 	await vi.waitFor(() =>
 		expect(said).toHaveBeenCalledExactlyOnceWith(
-			"The facial fingerprints couldn't be added. Try again in a moment.",
+			"Sift couldn't add the facial fingerprints. Try again in a moment.",
 			{ tone: 'error', failure: expect.anything() }
 		)
 	);

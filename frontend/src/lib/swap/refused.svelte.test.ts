@@ -60,7 +60,7 @@ function marks(): (string | null)[] {
 	);
 }
 
-describe('a card that will not go in a swap', () => {
+describe('a card that will not go to a Swap', () => {
 	it('wears the refused mark in swap mode, both marks counted, and nothing out of it', () => {
 		expect(marks()).toEqual([null, null, null]);
 		swapMode.enter();
@@ -80,7 +80,7 @@ describe('a card that will not go in a swap', () => {
 		expect(swapMode.picks.map((one) => one.id)).toEqual(['p-bryn']);
 		expect(marks()).toEqual(['refused', 'swap', 'refused']);
 		const said = toasts.items.at(-1);
-		expect(said?.message).toBe("Ava Example is kept local, so it isn't offered");
+		expect(said?.message).toBe("Ava Example can't be included because lookups are turned off");
 		expect(said?.action?.label).toBe('Allow enrichment');
 	});
 
@@ -106,7 +106,7 @@ describe('the marks in words', () => {
 		expect(refusedMark({ keep_from_swaps: true })).toBe('swap');
 		expect(refusedMark({})).toBeNull();
 		expect(refusedWords('Northlight Media', 'swap')).toEqual({
-			words: "Northlight Media is kept out of swaps, so it isn't offered",
+			words: "Northlight Media can't be included because swapping is turned off",
 			change: 'Allow swapping'
 		});
 	});
@@ -117,10 +117,10 @@ describe("a swap's chooser", () => {
 		const ava: PickChoice = { id: 'p-ava', name: 'Ava Example' };
 		expect(refusedChoice(ava, { keep_local: true })).toEqual({
 			...ava,
-			refused: 'Kept local, so not offered'
+			refused: 'Not included because lookups are off'
 		});
 		expect(refusedChoice(ava, { keep_from_swaps: true }).refused).toBe(
-			'Kept out of swaps, so not offered'
+			"You can't add this to a Swap"
 		);
 		expect(refusedChoice(ava, { keep_local: false, keep_from_swaps: false })).toEqual(ava);
 	});

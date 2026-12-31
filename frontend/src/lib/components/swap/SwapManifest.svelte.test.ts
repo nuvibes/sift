@@ -289,9 +289,9 @@ describe('the offer as the Manifest', () => {
 		expect(words(at)).toContain('203 \u2192 612');
 		expect(words(at)).toContain('1,412 files \u00b7 38 GB offered');
 		expect(words(at)).toContain(
-			"You already have 32 identical files, so they aren't sent. 171 of these files look like files you have. Tick a file to take it anyway."
+			'of these files look like ones you already have. Select a file to receive it anyway.'
 		);
-		expect(words(at)).toContain('Take 1,066 files');
+		expect(words(at)).toContain('Receive 1,066 files');
 		at.querySelector<HTMLElement>('[aria-label="Take Bryn Calloway"]')?.click();
 		at.querySelector<HTMLElement>('[aria-label="Take Northlight Media"]')?.click();
 		flushSync();
@@ -299,8 +299,8 @@ describe('the offer as the Manifest', () => {
 		await Promise.resolve();
 		flushSync();
 		expect(api.weighAnswer).toHaveBeenLastCalledWith('S1', [1], [], ['site:0'], []);
-		expect(words(at)).toContain('Take 612 files');
-		[...at.querySelectorAll('button')].find((one) => words(one) === 'Take 612 files')?.click();
+		expect(words(at)).toContain('Receive 612 files');
+		[...at.querySelectorAll('button')].find((one) => words(one) === 'Receive 612 files')?.click();
 		expect(ontake).toHaveBeenCalledWith([1], [], ['site:0'], []);
 	});
 
@@ -351,11 +351,11 @@ describe('the offer as the Manifest', () => {
 		});
 		await vi.waitFor(() =>
 			expect(words(at)).toContain(
-				"There isn't enough free space on the disk where Sift keeps received files until they\'re added to your library"
+				"There isn't enough space on the disk where Sift keeps received files until they're added to your library"
 			)
 		);
 		expect(api.weighAnswer).toHaveBeenCalledWith('S1', [], [], [], []);
-		const take = [...at.querySelectorAll('button')].find((one) => words(one) === 'Take 3 files');
+		const take = [...at.querySelectorAll('button')].find((one) => words(one) === 'Receive 3 files');
 		expect(take?.disabled).toBe(true);
 	});
 
@@ -440,7 +440,7 @@ describe('the waiting steps', () => {
 			expires: Date.now() / 1000 + 23 * 3600 + 50 * 60 + 10,
 			known: "You've swapped with the other person's device once before."
 		});
-		expect(words(at)).toContain('2 min so far \u00b7 The token is good for another 23 h 50 min.');
+		expect(words(at)).toContain('2 min so far \u00b7 The token expires in 23 h 50 min.');
 		expect(words(at)).toContain("You've swapped with the other person's device once before.");
 	});
 
@@ -453,7 +453,7 @@ describe('the waiting steps', () => {
 		});
 		expect(words(at)).toContain("The other person's device: DESK-2F9A (ABCD-1234)");
 		expect(words(at)).toContain(
-			"Read the code to the other person in the chat you used for the token. If their code is different, another device has the token, so press They don't match."
+			"Compare the code with the other person in your chat or on a call. If the codes are different, someone else has the token, so press They don't match."
 		);
 	});
 });

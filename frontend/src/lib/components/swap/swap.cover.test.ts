@@ -65,10 +65,10 @@ describe('a swap that ended early', () => {
 	it('says who ended it and what had moved by then, by the side being told', () => {
 		const you = { end_reason: 'ended by you' };
 		expect(ended({ ...you, role: 'host', sent_files: 1200 })).toBe(
-			'You ended the swap. 1,200 files sent.'
+			'You ended the Swap. 1,200 files sent.'
 		);
 		expect(ended({ ...you, role: 'guest', sent_files: 1 })).toBe(
-			'You ended the swap. 1 file received.'
+			'You ended the Swap. 1 file received.'
 		);
 	});
 
@@ -87,7 +87,7 @@ describe('a swap that ended early', () => {
 	});
 
 	it('repeats a reason it has no words for, and says only that it ended where none was given', () => {
-		expect(ended({ end_reason: 'the tunnel closed' })).toBe('The swap ended: the tunnel closed.');
-		expect(ended({ end_reason: null })).toBe('The swap ended.');
+		expect(ended({ end_reason: 'the tunnel closed' })).toBe('The Swap ended: the tunnel closed.');
+		expect(ended({ end_reason: null })).toBe('The Swap ended.');
 	});
 });

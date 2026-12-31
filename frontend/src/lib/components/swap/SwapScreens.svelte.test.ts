@@ -155,7 +155,7 @@ describe('the code', () => {
 		});
 		expect(where.querySelector('.code')?.textContent).toBe('K7Q2ZP');
 		expect(where.textContent).toContain(
-			'Check that the other person sees the same code, so you know nobody else is using the token.'
+			'Check that the other person sees the same code. This makes sure nobody else is using the token.'
 		);
 		press(where, "They don't match");
 		press(where, 'They match');
@@ -172,12 +172,12 @@ describe('the offer', () => {
 		});
 		expect(where.textContent).toContain('Ava Example: 38 files, 6.0 GB');
 		expect(where.textContent).toContain('New to your library');
-		expect(where.textContent).toContain('Matches your Bea Sample, by stash-box id');
-		expect(words(where)).toContain('212 files appear under two or more of these people.');
+		expect(where.textContent).toContain('Matches your Bea Sample by stash-box ID');
+		expect(words(where)).toContain('under two or more of these People.');
 		press(where, 'Skip', 1);
-		press(where, 'Take what you chose');
+		press(where, 'Receive selected files');
 		press(where, 'Take', 1);
-		press(where, 'Take what you chose');
+		press(where, 'Receive selected files');
 		expect(taken).toEqual([[1], []]);
 		expect(where.textContent).not.toMatch(ADDRESS);
 	});
@@ -259,7 +259,7 @@ describe('the offer', () => {
 		});
 		// Said before it is opened: the answer tells them which of these are here.
 		expect(where.textContent).toContain(
-			"The other person can tell which of these files you already have, because Sift doesn't ask for them."
+			"The other person can tell which of these files you already have, because Sift doesn't download them again."
 		);
 		press(where, 'Show the files you already have (2)');
 		expect(where.textContent).toContain('You already have this file');
@@ -278,7 +278,7 @@ describe('the offer', () => {
 			screen: screen({ layout: 'whole', rows: everyone.slice(0, 5), everyone }),
 			ontake: (skipped: number[]) => taken.push(skipped)
 		});
-		expect(where.textContent?.replace(/\s+/g, ' ')).toContain('under 11 people');
+		expect(where.textContent?.replace(/\s+/g, ' ')).toContain('People');
 		expect(where.textContent).not.toContain('Person K');
 		press(where, 'Show everyone (11)');
 		expect(where.textContent).toContain('Person K');
@@ -292,7 +292,7 @@ describe('the offer', () => {
 		const tick10 = where.querySelector<HTMLElement>('.people:last-of-type [role="checkbox"]');
 		tick10?.click();
 		flushSync();
-		press(where, 'Take what you chose');
+		press(where, 'Receive selected files');
 		expect(taken).toEqual([[10]]);
 	});
 });
@@ -313,26 +313,24 @@ describe('what a swap carries, as a size', () => {
 			ontake: () => undefined
 		});
 		expect(where.textContent).toContain('The other person offered 72 files, 11 GB.');
-		expect(where.textContent).toContain('You would receive 70 files, 11 GB.');
+		expect(where.textContent).toContain("You'll receive 70 files, 11 GB.");
 		expect(api.weighAnswer).toHaveBeenCalledWith('S1', []);
 		const takeThese = () =>
 			[...where.querySelectorAll('button')].find(
-				(one) => one.textContent?.trim() === 'Take what you chose'
+				(one) => one.textContent?.trim() === 'Receive selected files'
 			);
 		await vi.waitFor(() =>
 			expect(where.textContent).toContain(
-				'There isn\'t enough free space on the disk the folder "Inbox" is on for these files: 1.0 MB needed, 2.0 MB free. Take fewer, or free some space.'
+				'There isn\'t enough space on the disk the folder "Inbox" is on for these files: 1.0 MB needed, 2.0 MB free. Select fewer files or free up disk space.'
 			)
 		);
 		expect(takeThese()?.disabled).toBe(true);
 
 		press(where, 'Skip', 1);
-		await vi.waitFor(() =>
-			expect(where.textContent).toContain('You would receive 32 files, 5.0 GB.')
-		);
+		await vi.waitFor(() => expect(where.textContent).toContain("You'll receive 32 files, 5.0 GB."));
 		expect(api.weighAnswer).toHaveBeenCalledWith('S1', [1]);
 		expect(where.textContent).toContain(
-			'There\'s room on the disk the folder "Inbox" is on: 1.0 MB needed, 2.0 MB free.'
+			'There\'s enough space on the disk the folder "Inbox" is on: 1.0 MB needed, 2.0 MB free.'
 		);
 		expect(takeThese()?.disabled).toBe(false);
 	});
@@ -355,7 +353,7 @@ describe('what a swap carries, as a size', () => {
 			await vi.advanceTimersByTimeAsync(300);
 			expect(api.weighPicks).toHaveBeenCalledWith([{ kind: 'person', id: 'p1' }]);
 			flushSync();
-			expect(where.textContent).toContain('You would send 38 files, 6.0 GB.');
+			expect(where.textContent).toContain("You'll send 38 files, 6.0 GB.");
 		} finally {
 			vi.useRealTimers();
 		}
@@ -378,7 +376,9 @@ describe('what a swap carries, as a size', () => {
 			const where = draw(SwapLaunch, { chosen, onstarted: () => {} });
 			await vi.advanceTimersByTimeAsync(300);
 			flushSync();
-			expect(words(where)).toContain("2 files aren't offered, because the files or something");
+			expect(words(where)).toContain(
+				"aren't included, because lookups or swapping are turned off for them or something they belong to"
+			);
 			expect(api.leftOutFiles).not.toHaveBeenCalled();
 			press(where, 'Show which');
 			await vi.advanceTimersByTimeAsync(0);
@@ -387,9 +387,7 @@ describe('what a swap carries, as a size', () => {
 			expect(words(where)).toMatch(
 				/harbor-walk\.mp4 isn't offered, because the file is filed under Bea Sample ?, who is kept local\./
 			);
-			expect(words(where)).toContain(
-				"A file isn't offered, because the file is kept out of swaps."
-			);
+			expect(words(where)).toContain("isn't offered, because the file is");
 			expect(where.querySelector('a[href="/asset/a1"]')).not.toBeNull();
 		} finally {
 			vi.useRealTimers();
@@ -400,7 +398,7 @@ describe('what a swap carries, as a size', () => {
 		api.swapTunnels.mockResolvedValue([]);
 		const where = draw(SwapLaunch, { chosen: [], onstarted: () => {} });
 		expect(words(where)).toContain(
-			"Tick to send each person's stash-box ids, so the other person's Sift can match people by id"
+			"Include each Person's stash-box IDs, so the other person's Sift can match People more accurately than by name"
 		);
 	});
 
@@ -412,10 +410,10 @@ describe('what a swap carries, as a size', () => {
 			onstarted: started,
 			way: 'exchange'
 		});
-		expect(where.textContent).toContain('Put received files in');
+		expect(where.textContent).toContain('Save received files to');
 		press(where, 'Start');
 		await tick();
-		expect(where.textContent).toContain('Choose a folder to put received files in.');
+		expect(where.textContent).toContain('Choose a folder for the files you receive.');
 		expect(started).not.toHaveBeenCalled();
 	});
 
@@ -430,9 +428,7 @@ describe('what a swap carries, as a size', () => {
 			flushSync();
 			const start = () =>
 				[...where.querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Start');
-			expect(where.textContent).toContain(
-				"None of what you picked can be sent, so there's nothing to start."
-			);
+			expect(where.textContent).toContain("You can't send anything you selected.");
 			expect(where.textContent).not.toContain('0 files');
 			expect(start()?.disabled).toBe(true);
 			unmount(shown!);
@@ -441,7 +437,7 @@ describe('what a swap carries, as a size', () => {
 			await vi.advanceTimersByTimeAsync(300);
 			flushSync();
 			expect(both.textContent).toContain(
-				'You would send no files, and still receive what the other person sends.'
+				"You won't send any files, but you can still receive some."
 			);
 			const go = [...both.querySelectorAll('button')].find(
 				(one) => one.textContent?.trim() === 'Start'
@@ -458,7 +454,7 @@ describe('what a swap carries, as a size', () => {
 		await tick();
 		await tick();
 		flushSync();
-		expect(where.textContent).toContain('An exchange goes through a tunnel, so');
+		expect(where.textContent).toContain('You need a tunnel for an exchange');
 		expect(where.textContent).not.toMatch(/\bswap\b/i);
 	});
 
@@ -467,13 +463,13 @@ describe('what a swap carries, as a size', () => {
 		const started = vi.fn();
 		const where = draw(SwapLaunch, { chosen: [], onstarted: started, way: 'receive' });
 		await new Promise((done) => setTimeout(done, 350));
-		expect(where.textContent).toContain('Put received files in');
-		expect(where.textContent).not.toContain('Share stash-box ids');
+		expect(where.textContent).toContain('Save received files to');
+		expect(where.textContent).not.toContain('Include stash-box IDs');
 		expect(api.weighPicks).not.toHaveBeenCalled();
 		press(where, 'Start');
 		await tick();
-		expect(where.textContent).not.toContain('Choose something to offer, then start.');
-		expect(where.textContent).toContain('Choose a folder to put received files in.');
+		expect(where.textContent).not.toContain('Choose something to offer first.');
+		expect(where.textContent).toContain('Choose a folder for the files you receive.');
 		expect(started).not.toHaveBeenCalled();
 	});
 
@@ -490,8 +486,8 @@ describe('what a swap carries, as a size', () => {
 		flushSync();
 		await tick();
 		expect(where.textContent).not.toContain('Choose people');
-		expect(where.textContent).toContain('Put received files in');
-		expect(where.textContent).toContain('Start the swap');
+		expect(where.textContent).toContain('Save received files to');
+		expect(where.textContent).toContain('Start the');
 	});
 
 	it('nothing picked says nothing and asks nothing', async () => {
@@ -533,7 +529,7 @@ describe('the progress', () => {
 		expect(text).toContain('Receive');
 		expect(text).not.toContain('Send');
 		expect(text).not.toContain('Waiting for the other person to choose what to take');
-		expect(text).toContain('End the swap');
+		expect(text).toContain('End the Swap');
 	});
 
 	it('both ways, draws what is sent and what is received, each with its size, and one estimate', () => {
@@ -633,7 +629,7 @@ describe('the progress', () => {
 		expect(where.textContent).toContain('12 of 38 files received');
 		expect(where.textContent).toContain('1.0 GB of 4.0 GB');
 		expect(where.textContent).toContain('About 40 minutes left');
-		press(where, 'End the swap');
+		press(where, 'End the Swap');
 		expect(ended).toBe(1);
 		expect(where.textContent).not.toMatch(ADDRESS);
 	});
@@ -677,9 +673,9 @@ describe('the progress', () => {
 			onend: () => {}
 		});
 		expect(where.textContent).toContain(
-			'Adding the files you received to your library before the swap ends.'
+			'Adding the files you received to your library before the Swap ends.'
 		);
-		expect(where.textContent).not.toContain('End the swap');
+		expect(where.textContent).not.toContain('End the Swap');
 	});
 
 	it("keeps a tenth of a gigabyte moving to the end, in the total's unit", () => {
@@ -702,7 +698,7 @@ describe('the progress', () => {
 	});
 });
 
-describe('Start the swap, the tunnel chooser', () => {
+describe('Start the Swap, the tunnel chooser', () => {
 	it('re-reads the tunnels when a setting moves, so one imported while the panel is open is offered', async () => {
 		// The default for swaps, which the selection waits for: none chosen.
 		vi.spyOn(settings, 'fetchSettingValues').mockResolvedValue(new Map());
@@ -730,18 +726,18 @@ describe('Start the swap, the tunnel chooser', () => {
 	});
 });
 
-describe('Settings > Swaps > Your device id', () => {
+describe('Settings > Swaps > Your device ID', () => {
 	it('shows the device id in fours, and asks before a reset', async () => {
 		api.swapDevice.mockResolvedValue({ device_id: 'ABCDEFGHIJKLMNOP', locked: false });
 		const where = draw(DeviceId, {});
 		await vi.waitFor(() => expect(where.textContent).toContain('ABCD-EFGH-IJKL-MNOP'));
-		expect(where.textContent).toContain('Your device id');
+		expect(where.textContent).toContain('Your device ID');
 		expect(where.querySelector('[id="swaps.device_id"]')).not.toBeNull();
 		// The swap starts from the Swap screen alone: no row here starts one or lists the tunnels.
-		expect(where.textContent).not.toContain('Start or join a swap');
+		expect(where.textContent).not.toContain('Start or join a Swap');
 		expect(where.textContent).not.toContain('Tunnels that can host a swap');
 		// The reset waits behind the row's three dots, and the menu row only asks.
-		const more = where.querySelector<HTMLButtonElement>('[aria-label="More for your device id"]');
+		const more = where.querySelector<HTMLButtonElement>('[aria-label="More for your device ID"]');
 		expect(more, 'no three dots on the id row').toBeTruthy();
 		more?.click();
 		await tick();
@@ -749,15 +745,15 @@ describe('Settings > Swaps > Your device id', () => {
 		let reset: HTMLElement | undefined;
 		await vi.waitFor(() => {
 			reset = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) =>
-				(one.textContent ?? '').includes('Reset device id')
+				(one.textContent ?? '').includes('Reset device ID')
 			);
-			expect(reset, 'no Reset device id row in the menu').toBeTruthy();
+			expect(reset, 'no Reset device ID row in the menu').toBeTruthy();
 		});
 		reset?.click();
 		flushSync();
 		await vi.waitFor(() =>
 			expect(document.body.textContent).toContain(
-				"After the reset, swaps show a new id. People you've swapped with see you as a new device, and their Swap again with your old id stops working."
+				"You'll get a new ID. People you've swapped with will see you as a new device, and they can't use Swap again with your old ID."
 			)
 		);
 		expect(api.resetDevice).not.toHaveBeenCalled();

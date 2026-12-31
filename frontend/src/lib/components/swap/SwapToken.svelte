@@ -37,13 +37,13 @@
 	async function copy(): Promise<void> {
 		if (await copyText(token)) toasts.show('Token copied');
 		else
-			toasts.show("The token couldn't be copied. Select the token and copy it yourself.", {
+			toasts.show("Sift couldn't copy the token. Select the token and copy it yourself.", {
 				tone: 'error'
 			});
 	}
 </script>
 
-<Panel label="Your swap token">
+<Panel label="Your Swap token">
 	<p class="lede">Send this token to the person you're swapping with.</p>
 	<div class="box">
 		<Panel tone="recessed" inset="sm">

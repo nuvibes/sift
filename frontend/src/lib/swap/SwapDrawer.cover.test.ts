@@ -123,7 +123,7 @@ it('starts a swap of the picks, leaves the mode and goes to that swap', async ()
 
 it('joins a swap under Receive, leaves the mode and goes to it, the picks kept for nobody', async () => {
 	await press('Receive');
-	await join('Join the swap');
+	await join('Join the Swap');
 	expect(sentTo('/swap/join')).toEqual([
 		['/swap/join', { body: { token: 'example-token', dest_folder_id: 'f1', tunnel_id: 'tun1' } }]
 	]);

@@ -61,12 +61,12 @@ const page = (id: string, name: string) => ({
 	total: 1
 });
 const listed = () => [...document.querySelectorAll('.rows button')].map((one) => words(one)).join();
-const FAILED = "The list couldn't be loaded. Try again.";
+const FAILED = "Sift couldn't load the list. Try again.";
 
 it('lists what the open sheet asks for, whichever answer comes last', async () => {
 	await press('Choose people');
 	await press('Cancel');
-	await press('Choose tags');
+	await press('Choose Tags');
 	out['/tags'].land(page('t1', 'pier'));
 	await settle();
 	out['/people'].land(page('p1', 'Wren Hale'));
@@ -78,7 +78,7 @@ it('lists what the open sheet asks for, whichever answer comes last', async () =
 it('says nothing over the open sheet about a list no longer asked for', async () => {
 	await press('Choose people');
 	await press('Cancel');
-	await press('Choose tags');
+	await press('Choose Tags');
 	out['/people'].refuse(new Error('no'));
 	await settle();
 	expect(words(document.body)).not.toContain(FAILED);
@@ -90,7 +90,7 @@ it('takes the failure away when a list is asked for again', async () => {
 	await settle();
 	expect(words(document.body)).toContain(FAILED);
 	await press('Cancel');
-	await press('Choose tags');
+	await press('Choose Tags');
 	out['/tags'].land(page('t1', 'pier'));
 	await settle();
 	expect(words(document.body)).not.toContain(FAILED);

@@ -72,12 +72,12 @@ const stoodIn = (drawn: HTMLElement) =>
 const presses = (drawn: HTMLElement) =>
 	[...drawn.querySelectorAll('button')].map((one) => one.textContent?.trim());
 
-it('draws an admin the doors, then requests, in progress, devices and past swaps', async () => {
+it('draws an admin the doors, then requests, in progress, devices and past Swaps', async () => {
 	const drawn = await draw(true);
 	expect(drawn.querySelector('h1')?.textContent).toContain(SWAPS_WORDS.title);
 	expect(drawn.textContent).toContain(SWAPS_WORDS.lede);
 	expect(presses(drawn)).toEqual(
-		expect.arrayContaining(['Start a swap', 'Join a swap', 'Start an exchange'])
+		expect.arrayContaining(['Start a Swap', 'Join a Swap', 'Start an exchange'])
 	);
 	expect(stoodIn(drawn)).toEqual(['requests', 'running', 'devices', 'past']);
 	expect(drawn.querySelector('a[href="/settings/swaps"]')?.textContent).toContain(
@@ -103,7 +103,7 @@ it('draws an admin two rows on a phone, with the exchange inside each', async ()
 
 it.each([
 	['join', 'Join an exchange instead', 'both-join'],
-	['both-join', 'Join a swap instead', 'join']
+	['both-join', 'Join a Swap instead', 'join']
 ])('has the other way to join under %s on a phone', async (door, says, to) => {
 	const other = (drawn: HTMLElement) =>
 		[...drawn.querySelectorAll('button')].find((one) => one.textContent?.trim() === says);
@@ -124,7 +124,7 @@ it('draws a guest how to ask and their requests, and no door', async () => {
 	/* In the columns an admin's lists stand in, so the two halves share the page's width. */
 	expect(drawn.querySelector('.sections > .running')?.textContent).toContain(SWAPS_WORDS.ask.how);
 	expect(drawn.querySelector('.sections > .asked [data-stands-for="requests"]')).not.toBeNull();
-	expect(presses(drawn)).not.toContain('Start a swap');
+	expect(presses(drawn)).not.toContain('Start a Swap');
 	expect(drawn.querySelector('a[href="/settings/swaps"]')).toBeNull();
 });
 

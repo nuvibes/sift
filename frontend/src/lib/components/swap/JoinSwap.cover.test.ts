@@ -81,7 +81,7 @@ const said = () => [...document.querySelectorAll('[role="alert"]')].map((one) =>
 
 describe('a join pressed too early', () => {
 	it.each([
-		[false, 'swap'],
+		[false, 'Swap'],
 		[true, 'exchange']
 	])('asks for each part in turn, under that part, given %s', async (exchange, noun) => {
 		await draw(exchange);
@@ -93,14 +93,14 @@ describe('a join pressed too early', () => {
 
 		await paste('ABCD-EFGH');
 		await join();
-		expect(said()).toEqual(['Choose a folder to put received files in.']);
+		expect(said()).toEqual(['Choose a folder for the files you receive.']);
 
 		pressWithMouse(document.querySelector('#swap-folder')!);
 		flushSync();
 		pressWithMouse(document.querySelector('.ui-select-item')!);
 		await settle();
 		await join();
-		expect(said()).toEqual([`Choose a tunnel for the ${noun} to go through.`]);
+		expect(said()).toEqual([`Select a tunnel for the ${noun}.`]);
 		// This library has no tunnel, so its chooser is not drawn: said over Join instead, once.
 		expect(document.querySelector('#swap-tunnel-guest-error')).toBeNull();
 
@@ -156,7 +156,7 @@ describe('the token box on a phone', () => {
 
 		pastePress()!.click();
 		await settle();
-		expect(said()).toEqual(["There's no token to paste. Copy the token first."]);
+		expect(said()).toEqual(["Your clipboard doesn't contain a token. Copy the token first."]);
 
 		mocks.clipboard.mockResolvedValueOnce({ text: 'ABCD-EFGH', file: null });
 		pastePress()!.click();

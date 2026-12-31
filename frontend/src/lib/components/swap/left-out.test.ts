@@ -20,17 +20,17 @@ describe('what keeps a file out of a swap', () => {
 	it('says one reason, and links the thing that carries the mark', () => {
 		expect(said('local')).toBe('is kept local');
 		expect(said(null, ada)).toBe('is filed under Ada Byron, who is kept local');
-		expect(said(null, trips)).toBe('is in the folder Trips, which is kept out of swaps');
+		expect(said(null, trips)).toBe('is in the folder Trips, which is kept out of Swaps');
 		const runs = leftOutPieces('a.mp4', { by: [vale] }) as ToastPiece[];
 		expect(runs.find((run) => run.kind === 'site')).toMatchObject({ id: 's1', text: 'Cedar Vale' });
 	});
 
 	it('says two, and opens the others past two', () => {
 		expect(said('swap', ada)).toBe(
-			'is kept out of swaps and is filed under Ada Byron, who is kept local'
+			'is kept out of Swaps and is filed under Ada Byron, who is kept local'
 		);
 		expect(said(null, ada, vale)).toBe(
-			'is filed under Ada Byron, who is kept local, and is filed under the Site Cedar Vale, which is kept out of swaps'
+			'is filed under Ada Byron, who is kept local, and is filed under the Site Cedar Vale, which is kept out of Swaps'
 		);
 		expect(said(null, ada, vale, trips)).toBe(
 			'is filed under Ada Byron, who is kept local, and for 2 more reasons'
@@ -39,15 +39,15 @@ describe('what keeps a file out of a swap', () => {
 			.map(pieceOf)
 			.at(-1)!;
 		expect(wordsOf(fold.rest)).toBe(
-			', is filed under the Site Cedar Vale, which is kept out of swaps, and is in the folder Trips, which is kept out of swaps'
+			', is filed under the Site Cedar Vale, which is kept out of Swaps, and is in the folder Trips, which is kept out of Swaps'
 		);
 	});
 
 	it('says a thing by its kind where its name is not shown, and a file the same way', () => {
 		expect(said(null, { ...ada, id: null, name: null })).toBe(
-			'is filed under a person, who is kept local'
+			'is filed under a Person, who is kept local'
 		);
 		expect(namedFile({ id: null, name: null, mark: null, by: [] })).toBe('A file');
-		expect(wordsOf(leftOutPieces('a.mp4', { by: [] }))).toBe("a.mp4 isn't offered in a swap");
+		expect(wordsOf(leftOutPieces('a.mp4', { by: [] }))).toBe("a.mp4 isn't offered in a Swap");
 	});
 });

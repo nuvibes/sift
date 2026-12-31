@@ -121,13 +121,13 @@ const oneFile = (name: string | null) => (name ? `the file "${name}"` : 'the fil
 const KINDS: Record<string, string> = { video: 'video', image: 'photo', gif: 'GIF' };
 /** What one thing of each kind is called, and several: History's own words. */
 export const THING_WORDS: Record<ThingKind, readonly [string, string]> = {
-	person: ['person', 'people'],
+	person: ['Person', 'People'],
 	site: ['Site', 'Sites'],
-	tag: ['tag', 'tags'],
+	tag: ['Tag', 'Tags'],
 	folder: ['folder', 'folders'],
 	collection: ['Collection', 'Collections'],
 	photo_set: ['Photo Set', 'Photo Sets'],
-	song: ['song', 'songs']
+	song: ['Song', 'Songs']
 };
 type Asked = Pick<RequestedFile, 'media_type'> & { kind?: string };
 const isThing = (kind: string | undefined): kind is ThingKind =>
@@ -136,54 +136,54 @@ const kindOf = (asked: Asked) =>
 	isThing(asked.kind) ? THING_WORDS[asked.kind][0] : (KINDS[asked.media_type ?? ''] ?? 'file');
 
 export const REQUEST_WORDS = {
-	act: 'Ask for a swap',
+	act: 'Ask for a Swap',
 	askTitle: (n: number, name: string | null = null) =>
-		`Ask for ${n > 1 ? files(n) : oneFile(name)} in a swap?`,
+		`Ask for ${n > 1 ? files(n) : oneFile(name)} in a Swap?`,
 	askWhat: (n: number, name: string | null = null) =>
-		`Ask the admin to send ${n > 1 ? `these ${files(n)}` : oneFile(name)} to your own Sift. After your request is approved, join the swap with the token shown under Requests.`,
+		`Ask an admin to send ${n > 1 ? `these ${files(n)}` : oneFile(name)} to your own Sift. After they approve your request, join the Swap using the token under Requests.`,
 	/** One thing by its kind and name, or several of one kind counted. */
 	askThingsTitle: (kind: ThingKind, names: string[]) =>
 		names.length === 1
-			? `Ask for the ${THING_WORDS[kind][0]} "${names[0]}" in a swap?`
-			: `Ask for ${counted(names.length)} ${THING_WORDS[kind][1]} in a swap?`,
+			? `Ask for the ${THING_WORDS[kind][0]} "${names[0]}" in a Swap?`
+			: `Ask for ${counted(names.length)} ${THING_WORDS[kind][1]} in a Swap?`,
 	askThingsWhat: (kind: ThingKind, names: string[]) => {
 		const [one, many] = THING_WORDS[kind];
 		const alone = names.length === 1;
 		const these = alone ? `the ${one} "${names[0]}"` : `these ${counted(names.length)} ${many}`;
 		const as = alone ? `the ${one} is` : `the ${many} are`;
-		return `Ask the admin to send every file of ${these} shared with you, as ${as} when the admin approves. After your request is approved, join the swap with the token shown under Requests.`;
+		return `Ask an admin to send every file of ${these} that's shared with you, as ${as} when the request is approved. After that, join the Swap using the token under Requests.`;
 	},
 	/** Files and things together, or things of several kinds. */
-	askPicksTitle: (n: number) => `Ask for ${counted(n)} things in a swap?`,
+	askPicksTitle: (n: number) => `Ask for ${counted(n)} things in a Swap?`,
 	askPicksWhat:
-		'Ask the admin to send the files you chose, and every file shared with you of the other things you chose, to your own Sift. After your request is approved, join the swap with the token shown under Requests.',
+		'Ask an admin to send the files you chose to your own Sift, along with shared files from anything else you chose. After they approve your request, join the Swap using the token under Requests.',
 	ask: 'Send request',
 	/** Said before what was asked for, by name. */
 	sent: 'Request sent for ',
 	/** What was left out because it already waits in another request of the asker. */
 	leftOut: (said: string, n: number) =>
-		`${said} of the things you chose ${n === 1 ? 'was' : 'were'} left out, because ${n === 1 ? 'that one already waits' : 'those already wait'} in another request of yours.`,
-	notSent: "The request couldn't be sent",
+		`${said} of the things you chose ${n === 1 ? "wasn't" : "weren't"} included, because ${n === 1 ? "it's" : "they're"} already in another request.`,
+	notSent: "Sift couldn't send the request",
 	show: 'Show requests',
 	title: 'Requests',
 	mineEmpty:
-		'You have no requests. To send one, press Ask for a swap in the menu of a file, a person, a tag or any other thing.',
-	everyEmpty: 'No guest has asked for a swap.',
-	failed: "Sift couldn't read the requests.",
-	filesFailed: "Sift couldn't read the rest of this request's files.",
-	noTunnel: 'Choose a tunnel for the swap to go through.',
-	notDone: "The request couldn't be updated. Try again.",
+		'No requests yet. To send one, choose Ask for a Swap in the menu of a file, Person, Tag or other item.',
+	everyEmpty: 'No guests have asked for a Swap yet.',
+	failed: "Sift couldn't load your requests.",
+	filesFailed: "Sift couldn't load the rest of this request's files.",
+	noTunnel: 'Select a tunnel for the Swap.',
+	notDone: "Sift couldn't update the request. Try again.",
 	again: 'Try again',
 	withdraw: 'Withdraw',
 	approve: 'Approve',
 	decline: 'Decline',
 	undo: 'Undo',
-	openSwap: 'Open the swap',
+	openSwap: 'Open the Swap',
 	copy: 'Copy',
 	copied: 'Token copied',
-	notCopied: "The token couldn't be copied. Select the token and copy it yourself.",
-	tokenHow: 'Paste this token under Join a swap in your own Sift.',
-	codeHow: 'Check that your own Sift shows the same code, then press They match on your own Sift.',
+	notCopied: "Sift couldn't copy the token. Select the token and copy it yourself.",
+	tokenHow: 'In your own Sift, choose Join a Swap and paste this token.',
+	codeHow: 'Check that your own Sift shows the same code, then click They match there.',
 	from: (guest: string) => `Request from ${guest}`,
 	yours: 'Your request',
 	you: 'You',
@@ -208,28 +208,28 @@ export const REQUEST_WORDS = {
 	sendAgain: 'Send again',
 	leavesOut: (n: number, guest: string) =>
 		n === 1
-			? `Approve leaves out the file ${guest} was already sent. To send that file again, tick Send again.`
-			: `Approve leaves out the ${counted(n)} files ${guest} was already sent. To send those files again, tick Send again.`,
-	sentFailed: "Sift couldn't read which files were already sent.",
+			? `${guest} already received this file. To send it again, select Send again before you approve.`
+			: `${guest} already received these ${counted(n)} files. To send them again, select Send again before you approve.`,
+	sentFailed: "Sift couldn't check which files you already sent.",
 	deleted: (n: number, guest: string) =>
 		n === 1
-			? `A thing ${guest} asked for has been deleted since`
-			: `${counted(n)} things ${guest} asked for have been deleted since`,
+			? `One item ${guest} asked for was deleted since`
+			: `${counted(n)} items ${guest} asked for were deleted since`,
 	/* None left to name: the line under it says so. */
-	aSwap: 'a swap',
+	aSwap: 'a Swap',
 	each: 'Show each',
 	unshared: (guest: string) => `no longer shared with ${guest}`,
-	noneFrom: (guest: string) => `Nothing ${guest} asked for is in your library now.`,
-	noneOfYours: 'Nothing you asked for is shared with you now.',
+	noneFrom: (guest: string) => `None of the items ${guest} asked for are in your library anymore.`,
+	noneOfYours: 'None of the items you asked for are shared with you anymore.',
 	isNoLongerShared: (guest: string) => `is no longer shared with ${guest}`,
 	noLongerShared: (n: number, of: number, guest: string, things = false) =>
 		n === of
-			? `Nothing ${guest} asked for is shared with ${guest} now`
-			: `${counted(n)} of these ${things ? 'things' : 'files'} are no longer shared with ${guest}`,
-	tunnel: 'Choose the tunnel the swap goes through when you approve a request.',
+			? `None of the items ${guest} asked for are shared with ${guest} anymore`
+			: `${counted(n)} of these ${things ? 'items' : 'files'} aren't shared with ${guest} anymore`,
+	tunnel: 'Select the tunnel to use when you approve a request.',
 	sentTitle: 'Sent to guests',
 	sentWhy:
-		"The files each guest was sent in the swaps you approved for that guest. A swap you started yourself isn't listed here, because that swap records no guest.",
+		"Files you sent to each guest by approving their requests. This doesn't include Swaps you started yourself.",
 	/** Said after the guest's name, which is a link. */
 	sentTo: (files: number, requests: number) =>
 		`was sent ${filesSaid(files)} and has ${counted(requests)} ${requests === 1 ? 'request' : 'requests'}`,
@@ -251,23 +251,23 @@ const MINE: Record<MySwapRequest['state'], string> = {
 	withdrawn: 'You withdrew this request',
 	declined: 'The admin declined this request',
 	/* Only a request an older Sift ended so: none is ended with nothing left now. */
-	emptied: 'Nothing you asked for was shared with you any more, so nothing was sent',
-	open: 'Approved. Join the swap from your own Sift',
+	emptied: "The items you asked for aren't shared with you anymore, so Sift didn't send anything",
+	open: 'Approved. Join the Swap in your own Sift',
 	moving: 'In progress',
 	done: 'Done',
-	ended: 'The swap ended before everything was sent'
+	ended: 'The Swap ended before everything was sent'
 };
 
 /** Each state in words, as an admin reads it on the Swaps page. */
 const EVERY: Record<Exclude<SwapRequestRow['state'], 'declined'>, string> = {
 	waiting: 'Waiting for an answer',
-	expired: 'No answer came within 14 days',
+	expired: 'Nobody answered within 14 days',
 	withdrawn: 'Withdrawn',
-	emptied: 'Nothing left to send, because nothing asked for was shared with the guest any more',
+	emptied: "The requested items aren't shared with the guest anymore, so there's nothing to send",
 	open: "Approved. Waiting for the guest's Sift to join",
 	moving: 'In progress',
 	done: 'Done',
-	ended: 'The swap ended before everything was sent'
+	ended: 'The Swap ended before everything was sent'
 };
 
 export function mineWords(state: MySwapRequest['state']): string {

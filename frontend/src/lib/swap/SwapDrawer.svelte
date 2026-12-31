@@ -176,7 +176,7 @@
 	/* A phone picks with the drawer folded to a bar, and what it holds comes up over the wall. */
 	const up = $derived(swapMode.on && (!phoneWidth.yes || swapMode.reviewing));
 	const picks = $derived(
-		swapMode.picks.length > 0 ? `${counted(swapMode.picks.length)} picked` : 'Nothing picked'
+		swapMode.picks.length > 0 ? `${counted(swapMode.picks.length)} selected` : 'Nothing selected'
 	);
 
 	function fold(): void {
@@ -259,8 +259,8 @@
 		<div class="groups">
 			{#if swapMode.picks.length === 0}
 				<p class="lede">
-					Press files, People, Sites, tags, Collections, Photo Sets and songs to add them to the
-					swap. Press the same thing again to remove it.
+					Choose files, People, Sites, Tags, Collections, Photo Sets or Songs to add them to the
+					Swap.
 				</p>
 			{:else}
 				{#each groups as group (group.kind)}
@@ -313,7 +313,7 @@
 			{:else if entered}
 				<section>
 					<SectionHeading>
-						{direction === 'both' ? 'Start the exchange' : 'Start the swap'}
+						{direction === 'both' ? 'Start the exchange' : 'Start the Swap'}
 					</SectionHeading>
 					<Tabs
 						look="segmented"
@@ -330,24 +330,24 @@
 								<!-- Not on show: nothing asked for. -->
 							{:else if which === 'receive' && asking}
 								<p class="lede">
-									Send the token Sift gives you to the other person, who then offers files. You take
-									what you want, and nothing of yours is offered.
+									Send the token to the other person. They choose what to offer, and you choose what
+									to receive.
 								</p>
 								<SwapLaunch chosen={[]} onstarted={started} way="receive" />
 								<div class="instead">
-									<Button tone="quiet" onclick={() => (asking = false)}>Join a swap instead</Button>
+									<Button tone="quiet" onclick={() => (asking = false)}>Join a Swap instead</Button>
 								</div>
 							{:else if which === 'receive'}
 								<JoinSwap framed={false} onjoined={joined} />
 								<div class="instead">
 									<Button tone="quiet" onclick={() => (asking = true)}>
-										Start the swap instead
+										Start the Swap instead
 									</Button>
 								</div>
 							{:else if which === 'both' && pasting}
 								<p class="lede">
-									Paste the token the other person sent you. After you've both compared the code,
-									Sift offers what you chose.
+									Paste the token the other person sent you. After you both confirm the code, Sift
+									offers what you chose.
 								</p>
 								<JoinSwap framed={false} exchange onjoined={joinedExchange} />
 								<div class="instead">
@@ -386,7 +386,7 @@
 	<ConfirmDialog
 		bind:open={leaving}
 		title="Leave swap mode?"
-		consequence="Everything you picked is deselected. Pressing a file opens it again."
+		consequence="This deselects everything you chose."
 		confirmLabel="Deselect all and leave"
 		cancelLabel="Keep picking"
 		destructive={false}

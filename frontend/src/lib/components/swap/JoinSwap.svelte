@@ -65,7 +65,7 @@
 
 	let { onjoined, framed = true, exchange = false }: Props = $props();
 	/* What this form joins, in its words: under Exchange, every sentence says exchange. */
-	const noun = $derived(exchange ? 'exchange' : 'swap');
+	const noun = $derived(exchange ? 'exchange' : 'Swap');
 
 	let token = $state('');
 	let folderId = $state('');
@@ -117,7 +117,7 @@
 
 	/* What the joining side needs, said where its tunnel is chosen. */
 	const JOINS_THROUGH =
-		'You can join through any working tunnel, even one from a free VPN plan. Only the person who starts the swap needs port forwarding.';
+		'You can use any working tunnel to join, including one from a free VPN plan. Only the person who starts the Swap needs port forwarding.';
 
 	const destinations = new Destinations();
 	destinations.follow();
@@ -133,7 +133,7 @@
 		if (text) token = text;
 		problem = text
 			? undefined
-			: { part: 'token', words: "There's no token to paste. Copy the token first." };
+			: { part: 'token', words: "Your clipboard doesn't contain a token. Copy the token first." };
 	}
 
 	async function join(): Promise<void> {
@@ -142,11 +142,11 @@
 			return;
 		}
 		if (!folderId) {
-			problem = { part: 'folder', words: 'Choose a folder to put received files in.' };
+			problem = { part: 'folder', words: 'Choose a folder for the files you receive.' };
 			return;
 		}
 		if (!tunnelId) {
-			problem = { part: 'tunnel', words: `Choose a tunnel for the ${noun} to go through.` };
+			problem = { part: 'tunnel', words: `Select a tunnel for the ${noun}.` };
 			return;
 		}
 		busy = true;
@@ -210,7 +210,7 @@
 				<p class="lands">{swappedBeforeWords(from?.swapped_before)}</p>
 			{/if}
 		{/if}
-		<label class="named" for="swap-folder">Put received files in</label>
+		<label class="named" for="swap-folder">Save received files to</label>
 		<Select
 			id="swap-folder"
 			bind:value={folderId}
@@ -235,8 +235,8 @@
 		</div>
 		{#if noTunnel}
 			<p class="lands">
-				{exchange ? 'An exchange' : 'A swap'} goes through a tunnel, so the other person never sees your
-				home's address. You don't have a tunnel yet, so import one in Settings > Sites and Tunnels.
+				You need a tunnel for {exchange ? 'an exchange' : 'a Swap'}, so the other person can't see
+				your IP address. Import one in Settings > Sites and Tunnels.
 			</p>
 			<div class="finish">
 				<Button onclick={() => openSettings('sites', 'sites.tunnels')}>
@@ -249,19 +249,19 @@
 		<Problem message={saidUnder(null) ?? (noTunnel ? saidUnder('tunnel') : undefined)} />
 		<div class="finish">
 			<Button type="submit" tone="primary" {busy}>
-				{exchange ? 'Join the exchange' : 'Join the swap'}
+				{exchange ? 'Join the exchange' : 'Join the Swap'}
 			</Button>
 		</div>
 	</form>
 {/snippet}
 
 {#if framed}
-	<Panel label={exchange ? 'Join an exchange' : 'Join a swap'}>
+	<Panel label={exchange ? 'Join an exchange' : 'Join a Swap'}>
 		{#if exchange}
 			<SectionHeading>Join an exchange</SectionHeading>
 			<p class="lands">
-				Paste the token the other person sent you. After you've both compared the code, you choose
-				what to send back.
+				Paste the token the other person sent you. After you both confirm the code, choose what to
+				send.
 			</p>
 		{/if}
 		{@render form()}

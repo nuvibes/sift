@@ -155,8 +155,8 @@
 	{#if uncompared}<p class="note">{uncompared}</p>{/if}
 	<p class="bringing">
 		{bringing.files > 0
-			? `You would receive ${joined(filesAndBytes(bringing.files, bringing.bytes), throughWords(bringing.bytes, rate, null))}.`
-			: 'You would receive nothing.'}
+			? `You'll receive ${joined(filesAndBytes(bringing.files, bringing.bytes), throughWords(bringing.bytes, rate, null))}.`
+			: "You won't receive anything."}
 	</p>
 	{#if room && bringing.files > 0}<p class="note" class:short>{roomWords(room)}</p>{/if}
 	<div class="finish">
@@ -169,15 +169,15 @@
 		</Button>
 		<Hint
 			onlyWhy
-			heading="Take what you chose"
+			heading="Receive selected files"
 			sentence={bringing.files === 0 ? GREYED.nothingTicked : short ? GREYED.noRoom : ''}
 		>
 			<Button tone="primary" {busy} disabled={bringing.files === 0 || short} onclick={take}>
 				{bringing.files === 0
-					? 'Take what you chose'
+					? 'Receive selected files'
 					: bringing.files === 1
-						? 'Take 1 file'
-						: `Take ${counted(bringing.files)} files`}
+						? 'Receive 1 file'
+						: `Receive ${counted(bringing.files)} files`}
 			</Button>
 		</Hint>
 	</div>

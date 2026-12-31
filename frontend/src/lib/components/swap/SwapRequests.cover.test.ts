@@ -99,7 +99,7 @@ describe('a list that could not be read', () => {
 		read.mockRejectedValueOnce(new Error('no'));
 		await draw();
 
-		expect(words(problem())).toContain("Sift couldn't read the requests.");
+		expect(words(problem())).toContain("Sift couldn't load your requests.");
 		expect(words(host)).not.toContain('Loading the requests');
 		expect(host.querySelectorAll('.list > li')).toHaveLength(0);
 
@@ -131,7 +131,7 @@ describe('the token of an approved request', () => {
 		await press('Copy');
 
 		expect(mocks.show.mock.calls).toEqual([
-			["The token couldn't be copied. Select the token and copy it yourself.", { tone: 'error' }]
+			["Sift couldn't copy the token. Select the token and copy it yourself.", { tone: 'error' }]
 		]);
 	});
 });
@@ -144,7 +144,7 @@ describe('withdrawing a request', () => {
 		await press('Withdraw');
 
 		expect(mocks.withdraw.mock.calls).toEqual([['r1']]);
-		expect(words(host)).toContain('You have no requests.');
+		expect(words(host)).toContain('No requests yet.');
 		expect(mocks.show).not.toHaveBeenCalled();
 	});
 
@@ -157,7 +157,10 @@ describe('withdrawing a request', () => {
 
 		expect(mocks.show.mock.calls).toEqual([
 			['It was just approved.', { tone: 'error', failure: expect.anything() }],
-			["The request couldn't be updated. Try again.", { tone: 'error', failure: expect.anything() }]
+			[
+				"Sift couldn't update the request. Try again.",
+				{ tone: 'error', failure: expect.anything() }
+			]
 		]);
 		expect(host.querySelectorAll('.list > li')).toHaveLength(1);
 	});
@@ -168,7 +171,7 @@ it('opens the swap an approved request started', async () => {
 	mocks.every.mockResolvedValue(page(asked({ state: 'open', session_id: 's1' })));
 	await draw();
 
-	await press('Open the swap');
+	await press('Open the Swap');
 
 	expect(goto).toHaveBeenCalledTimes(1);
 	expect(String(vi.mocked(goto).mock.calls[0][0])).toContain('s1');

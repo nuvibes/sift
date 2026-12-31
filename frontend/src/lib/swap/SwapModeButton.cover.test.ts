@@ -63,7 +63,7 @@ it('says its name in words on a phone, in and out of the mode', () => {
 	phoneWidth.yes = true;
 	const button = draw('admin')!;
 	expect(button.querySelector('.label')?.textContent?.trim()).toBe(
-		'Choose what to offer in a swap'
+		'Choose what to offer in a Swap'
 	);
 	button.click();
 	flushSync();

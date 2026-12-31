@@ -140,7 +140,7 @@ const ACTS: [string, Record<string, unknown>, () => Promise<void>][] = [
 		}
 	],
 	['Try again now', CUT_OFF, () => press('Try again now')],
-	['End the swap', CUT_OFF, () => press('End the swap')]
+	['End the Swap', CUT_OFF, () => press('End the Swap')]
 ];
 
 describe.each(ACTS)('%s, answered for the swap just left', (_name, over, act) => {
@@ -211,11 +211,13 @@ it('says a token pasted while cut off reached nothing, until the next dial', asy
 	sessions.S1 = session('S1', missed);
 	sessions.S2 = session('S2', { ...missed, ...CUT_OFF, token_missed: false });
 	await open();
-	expect(said()).toContain("The token you pasted didn't reach the other person's Sift");
+	expect(said()).toContain("Ask for the token on the other person's screen, then paste it here");
 	expect(button('Paste a new token').disabled).toBe(false);
 	await go('S2');
-	expect(said()).toContain('Sift keeps trying to reach the other person');
-	expect(said()).not.toContain('The token you pasted');
+	expect(said()).toContain(
+		'Sift keeps trying to reconnect, and asks you for a new token if this takes more than a few minutes'
+	);
+	expect(said()).not.toContain("That token didn't work");
 });
 
 it('wraps the presses under a swap, so three of them never widen the panel past a phone', () => {

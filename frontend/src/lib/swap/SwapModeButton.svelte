@@ -27,7 +27,7 @@
 	let { onpressed }: Props = $props();
 
 	const label = $derived(
-		swapMode.on ? 'Deselect all and leave swap mode' : 'Choose what to offer in a swap'
+		swapMode.on ? 'Deselect all and leave swap mode' : 'Choose what to offer in a Swap'
 	);
 
 	function pressed(): void {

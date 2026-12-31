@@ -153,7 +153,9 @@ it('says a request with nothing left to name in words, never as a count of none'
 
 	const drawn = await draw();
 
-	expect(drawn.textContent).toContain('Nothing you asked for is shared with you now.');
+	expect(drawn.textContent).toContain(
+		'None of the items you asked for are shared with you anymore.'
+	);
 	expect(drawn.textContent).not.toMatch(/\b0\b/);
 });
 
@@ -362,7 +364,7 @@ it('names a thing by its kind, links it to its page and says how many files it h
 
 	const drawn = await draw();
 
-	expect(words(drawn, '.what')).toBe('sam asked for the person Ava Example and 2 more things');
+	expect(words(drawn, '.what')).toBe('sam asked for the Person Ava Example and 2 more things');
 	expect(links(drawn, '.what')).toEqual([
 		['sam', '/settings/users'],
 		['Ava Example', '/people/p1']
@@ -371,11 +373,11 @@ it('names a thing by its kind, links it to its page and says how many files it h
 		one.textContent?.replace(/\s+/g, ' ').trim()
 	);
 	expect(rows).toEqual([
-		'the person Ava Example 3 files shared with sam now',
-		'the tag poolside no longer shared with sam',
+		'the Person Ava Example 3 files shared with sam now',
+		'the Tag poolside no longer shared with sam',
 		'the video a1.mp4'
 	]);
-	expect(drawn.textContent).toContain('A thing sam asked for has been deleted since');
+	expect(drawn.textContent).toContain('One item sam asked for was deleted since');
 });
 
 it('says to the guest how many files of the one thing they asked for are shared with them', async () => {
@@ -486,7 +488,7 @@ it('leaves out what the guest was already sent unless Send again is ticked', asy
 			?.click();
 
 	expect(drawn.textContent).toContain(
-		'Approve leaves out the 2 files sam was already sent. To send those files again, tick Send again.'
+		'sam already received these 2 files. To send them again, select Send again before you approve.'
 	);
 	press('Approve');
 	await settle();
@@ -526,7 +528,7 @@ it('opens the swap an Approve started, and only offers that swap to an admin who
 	expect(goto).not.toHaveBeenCalled();
 	const [said] = toasts.items;
 	expect(JSON.stringify(said)).toContain('"text":"sam"');
-	expect(said.action?.label).toBe('Open the swap');
+	expect(said.action?.label).toBe('Open the Swap');
 	said.action?.run();
 	expect(goto).toHaveBeenCalledExactlyOnceWith('/swap?session=S2');
 });
@@ -571,5 +573,5 @@ it('says a tunnel comes first where none is chosen, and asks the server nothing'
 		?.click();
 	await settle();
 	expect(held.approve).not.toHaveBeenCalled();
-	expect(JSON.stringify(toasts.items)).toContain('Choose a tunnel for the swap to go through');
+	expect(JSON.stringify(toasts.items)).toContain('Select a tunnel for the Swap');
 });

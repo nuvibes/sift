@@ -3,7 +3,7 @@ import { signInAsAdmin } from './admin';
 
 /*
  * A swap's receipt, opened from the line History keeps for it: the heavy number, the groups and how
- * each was filed, then Undo this swap, which asks once and then says what it removed. An Undo that
+ * each was filed, then Undo this Swap, which asks once and then says what it removed. An Undo that
  * met files another program held open says so and is pressed again for those.
  *
  * The e2e server has one library and no second Sift to swap with, so the line and the receipt are
@@ -153,16 +153,16 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	await expect(card).toContainText('created, 3 faces added');
 	await expect(card).toContainText('2 already in library');
 
-	await card.getByRole('button', { name: 'Undo this swap' }).click();
+	await card.getByRole('button', { name: 'Undo this Swap' }).click();
 	const dialog = page.getByRole('alertdialog');
 	await expect(dialog).toContainText('The files are deleted from disk in Swaps/Swap-E2E');
 	expect(undos).toBe(0);
-	await dialog.getByRole('button', { name: 'Undo this swap' }).click();
+	await dialog.getByRole('button', { name: 'Undo this Swap' }).click();
 
 	await expect(card).toContainText(
-		'Undone: 9 files removed from the library and deleted from disk. 2 still in use, so undo again later to remove the rest.'
+		'Undone: 9 files removed from the library and deleted from disk. 2 files are still in use. Undo again later to remove them.'
 	);
-	await expect(card).toContainText('kept.jpg was kept, already in your library before the swap.');
+	await expect(card).toContainText('kept.jpg was kept, already in your library before the Swap.');
 	await card.getByRole('button', { name: 'Show which' }).click();
 	await expect(card.getByRole('link', { name: 'one.jpg' })).toHaveAttribute(
 		'href',
@@ -171,13 +171,13 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	expect(undos).toBe(1);
 
 	// Again, for the two that were in use: the question names only those.
-	await card.getByRole('button', { name: 'Undo this swap' }).click();
+	await card.getByRole('button', { name: 'Undo this Swap' }).click();
 	await expect(dialog).toContainText('2 files are removed from the library');
-	await dialog.getByRole('button', { name: 'Undo this swap' }).click();
+	await dialog.getByRole('button', { name: 'Undo this Swap' }).click();
 	await expect(card).toContainText(
 		'Undone: 11 files removed from the library and deleted from disk.'
 	);
-	await expect(card).toContainText('The undo also deleted Bryn Calloway, created by the swap.');
+	await expect(card).toContainText('The undo also deleted Bryn Calloway, created by the Swap.');
 	expect(undos).toBe(2);
-	await expect(card.getByRole('button', { name: 'Undo this swap' })).toHaveCount(0);
+	await expect(card.getByRole('button', { name: 'Undo this Swap' })).toHaveCount(0);
 });

@@ -96,7 +96,7 @@
 	let pickedBefore = $state<ExchangePick[]>([]);
 	/* A swap that goes both ways is an exchange, and its screens say so; one that goes only from
 	   the guest to the host is a swap. */
-	const noun = $derived(session && isExchange(session) ? 'exchange' : 'swap');
+	const noun = $derived(session && isExchange(session) ? 'exchange' : 'Swap');
 
 	const stage = $derived(session ? stageOf(session, compared, took) : null);
 
@@ -113,7 +113,7 @@
 		} catch (error) {
 			if (id === sessionId && isMissing(error)) {
 				session = null;
-				problem = "Sift couldn't find that swap. The swap may have ended when Sift last restarted.";
+				problem = "Sift couldn't find that Swap. It may have ended when Sift restarted.";
 			}
 			// Anything else is the server briefly out of reach: the next poll or bell asks again.
 		}
@@ -227,7 +227,7 @@
 		}
 		problem = null;
 		const offered = sends ? { chosen: offering, shareBoxes: offeringBoxes } : undefined;
-		if (await wrote((id) => answerCode(id, match, offered), "Your answer couldn't be sent."))
+		if (await wrote((id) => answerCode(id, match, offered), "Sift couldn't send your answer."))
 			compared = match;
 	}
 
@@ -239,7 +239,7 @@
 	): Promise<void> {
 		const answered = await wrote(
 			(id) => takeOffer(id, skipped, unticked, skippedGroups, ticked),
-			"Your answer couldn't be sent."
+			"Sift couldn't send your answer."
 		);
 		if (answered) took = true;
 	}
@@ -270,7 +270,7 @@
 	const retryIn = $derived(secondsTo(session?.retry_at, now));
 
 	async function end(): Promise<void> {
-		await wrote(endSwap, "The swap couldn't be ended.");
+		await wrote(endSwap, "Sift couldn't end the Swap.");
 	}
 </script>
 
@@ -361,9 +361,7 @@
 						/>
 					{:else if meantExchange && session.role === 'guest'}
 						<!-- Pasted under Exchange, and their token is a swap that only sends. -->
-						<p class="lands">
-							This swap goes one way. You receive the other person's files and send nothing back.
-						</p>
+						<p class="lands">You're only receiving files in this Swap.</p>
 					{/if}
 					<SwapCode
 						code={session.code}
@@ -440,7 +438,7 @@
 					<SwapReceipt sessionId={session.id} />
 				{/if}
 			{:else if !problem}
-				<Empty busy scope="block">Loading the swap</Empty>
+				<Empty busy scope="block">Loading the Swap</Empty>
 			{/if}
 		{:else if againDevice}
 			{#key againDevice}
@@ -461,7 +459,7 @@
 			<StartSwap both onstarted={(started) => open({ session: started.session_id })} />
 		{:else if door === 'both-join'}
 			<JoinSwap exchange onjoined={(id) => open({ session: id, exchange: '1' })} />
-			{@render instead('join', 'Join a swap instead')}
+			{@render instead('join', 'Join a Swap instead')}
 		{:else if !admin}
 			<!-- How to ask first; on a wide window it stands beside the requests, in an admin's columns. -->
 			<div class="sections">
@@ -486,28 +484,22 @@
 				</ul>
 			{:else}
 				<div class="doors">
-					<Panel label="Start a swap">
-						<p class="door">
-							Send files to another person's Sift, receive files from it, or both. Sift gives you a
-							token to send to that person.
-						</p>
+					<Panel label="Start a Swap">
+						<p class="door">Send files to another person's Sift, receive files from it, or both.</p>
 						<div class="finish">
-							<Button tone="primary" onclick={() => open({ door: 'start' })}>Start a swap</Button>
+							<Button tone="primary" onclick={() => open({ door: 'start' })}>Start a Swap</Button>
 						</div>
 					</Panel>
-					<Panel label="Join a swap">
-						<p class="door">
-							Paste the token the other person sent you, and choose where the files you receive are
-							saved.
-						</p>
+					<Panel label="Join a Swap">
+						<p class="door">Join a Swap.</p>
 						<div class="finish">
-							<Button onclick={() => open({ door: 'join' })}>Join a swap</Button>
+							<Button onclick={() => open({ door: 'join' })}>Join a Swap</Button>
 						</div>
 					</Panel>
 					<Panel label="Exchange">
 						<p class="door">
-							You and the other person each send files. One of you starts the exchange and sends a
-							token, and the other joins with that token.
+							You and the other person each send files. One of you starts the exchange, and the
+							other joins.
 						</p>
 						<div class="finish">
 							<Button onclick={() => open({ door: 'both-join' })}>Join an exchange</Button>

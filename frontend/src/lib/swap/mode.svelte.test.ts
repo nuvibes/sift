@@ -76,13 +76,15 @@ describe('swapMode', () => {
 			name: `clip-${at}.mp4`
 		}));
 		const one = swapIsFull(left.slice(0, 1));
-		expect(wordsOf(one)).toBe("A swap offers at most 1,000 things, so clip-0.mp4 wasn't picked.");
+		expect(wordsOf(one)).toBe(
+			"You can offer up to 1,000 things in a Swap, so clip-0.mp4 wasn't added."
+		);
 		expect(one[1]).toMatchObject({ kind: 'asset', id: 'a0' });
 		expect(wordsOf(swapIsFull(left.slice(0, 2)))).toContain(
-			"so clip-0.mp4 and clip-1.mp4 weren't picked."
+			"so clip-0.mp4 and clip-1.mp4 weren't added."
 		);
 		const many = swapIsFull(left);
-		expect(wordsOf(many)).toContain("so clip-0.mp4 and 1,199 more weren't picked.");
+		expect(wordsOf(many)).toContain("so clip-0.mp4 and 1,199 more weren't added.");
 		const { rest } = pieceOf(many[2]);
 		expect(rest.filter((run) => run.kind === 'asset')).toHaveLength(20);
 		expect(rest.at(-1)?.text).toBe('1,179 more');

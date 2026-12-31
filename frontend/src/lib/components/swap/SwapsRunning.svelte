@@ -3,26 +3,26 @@
 
 	export const RUNNING_WORDS = {
 		heading: LABELS.running,
-		help: "Go back to any swap that hasn't ended, whichever admin or browser opened it.",
-		none: 'No swap is in progress.',
-		cannotLoad: "Sift couldn't read the swaps in progress.",
+		help: "Resume a Swap that hasn't ended yet.",
+		none: 'No Swaps in progress.',
+		cannotLoad: "Sift couldn't load your Swaps.",
 		again: 'Try again',
 		/* A host's swap before anyone has joined: there is no device to name yet. */
-		started: 'A swap nobody has joined yet',
-		joined: 'A swap joined from this Sift',
+		started: 'Waiting for someone to join',
+		joined: 'You joined',
 		send: 'You send files.',
 		receive: 'You receive files.',
 		both: 'You each send files.',
-		startedAt: (ago: string) => `The swap began ${ago}.`,
-		joinedAt: (ago: string) => `This Sift joined ${ago}.`,
+		startedAt: (ago: string) => `You started this Swap ${ago}.`,
+		joinedAt: (ago: string) => `You joined this Swap ${ago}.`,
 		forToken: (who: string | null | undefined) =>
-			`Waiting for ${who ?? 'the other person'} to join with the token.`,
+			`Waiting for ${who ?? 'the other person'} to join.`,
 		connecting: "Connecting to the other person's Sift.",
-		compare: 'Open the swap to compare the codes.',
-		goOn: 'Open the swap to continue.',
-		moving: 'The files are being sent.',
-		open: 'Open the swap',
-		noun: 'swaps'
+		compare: 'Open the Swap to compare the codes.',
+		goOn: 'Open the Swap to continue.',
+		moving: 'Sending files.',
+		open: 'Open the Swap',
+		noun: 'Swaps'
 	} as const;
 </script>
 
@@ -99,12 +99,12 @@
 	}
 
 	function lostWords(one: RunningSwap): string {
-		const lost = 'The connection to the other person was lost.';
+		const lost = 'Sift lost the connection to the other person.';
 		if (gaveUp(one))
-			return `${lost} Sift is still trying, and you can open the swap to paste a new token.`;
-		if (one.role === 'guest') return `${lost} Sift is trying to reach the other person again.`;
+			return `${lost} Sift is still trying to reconnect. You can also open the Swap to paste a new token.`;
+		if (one.role === 'guest') return `${lost} Sift is trying to reconnect to the other person.`;
 		const until = one.rejoin_until ? ` until ${exactly(one.rejoin_until)}` : '';
-		return `${lost} The other person can rejoin${until}.`;
+		return `${lost} The other person can reconnect${until}.`;
 	}
 
 	function doing(one: RunningSwap): string {

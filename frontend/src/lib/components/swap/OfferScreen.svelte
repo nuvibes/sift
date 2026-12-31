@@ -150,8 +150,8 @@
 
 	function here(row: PersonRow): string {
 		if (!row.match_id || !row.match_name) return 'New to your library';
-		if (row.matched_by === 'box') return `Matches your ${row.match_name}, by stash-box id`;
-		if (row.matched_by === 'alias') return `Matches your ${row.match_name}, by another name`;
+		if (row.matched_by === 'box') return `Matches your ${row.match_name} by stash-box ID`;
+		if (row.matched_by === 'alias') return `Matches your ${row.match_name} by an alias`;
 		return `Matches your ${row.match_name}`;
 	}
 
@@ -176,8 +176,8 @@
 <Panel label="What the other person offered">
 	{#if screen.layout === 'whole'}
 		<p class="lede">
-			The other person offered {offered} under {screen.everyone.length.toLocaleString()} people. The five
-			people whose files take up the most space:
+			The other person offered {offered} from {screen.everyone.length.toLocaleString()} People. The five
+			with the largest files:
 		</p>
 	{:else}
 		<p class="lede">The other person offered {offered}.</p>
@@ -192,8 +192,8 @@
 	<SharedUnderTwo {screen} {sessionId} />
 	{#if screen.unfiled_files > 0}
 		<p class="note">
-			The offer also holds {filesAndSize(screen.unfiled_files, screen.unfiled_bytes)} with none of these
-			people.
+			The offer also includes {filesAndSize(screen.unfiled_files, screen.unfiled_bytes)} without any of
+			these People.
 		</p>
 	{/if}
 
@@ -247,7 +247,7 @@
 									heading={file.title}
 									sentence={sentenceOf(heldFileWords('same') ?? '')}
 								>
-									<Checkbox state="off" disabled label="{file.title}, not taken" />
+									<Checkbox state="off" disabled label="{file.title}, not selected" />
 								</Hint>
 							{:else}
 								<Checkbox
@@ -263,7 +263,7 @@
 					</li>
 				{/each}
 			</ul>
-			<ShowMore of={heldSteps} noun="files you have" />
+			<ShowMore of={heldSteps} noun="files you already have" />
 		{/if}
 		<p class="note">{heldWords(same, screen.held.length - same)} {HELD_SEEN}</p>
 	{/if}
@@ -271,11 +271,11 @@
 		<p class="note">{uncomparedWords(screen.uncompared)}</p>
 	{/if}
 
-	<p class="bringing">You would receive {bringing}.</p>
+	<p class="bringing">You'll receive {bringing}.</p>
 	{#if room}<p class="note" class:short>{roomWords(room)}</p>{/if}
 
 	<div class="finish">
-		<Hint onlyWhy heading="Take what you chose" sentence={short ? GREYED.noRoom : ''}>
+		<Hint onlyWhy heading="Receive selected files" sentence={short ? GREYED.noRoom : ''}>
 			<Button
 				tone="primary"
 				{busy}
@@ -288,7 +288,7 @@
 						[...ticked].sort()
 					)}
 			>
-				Take what you chose
+				Receive selected files
 			</Button>
 		</Hint>
 	</div>

@@ -11,10 +11,10 @@ const MOST_NAMED = 3;
  * named by a press, and "from a swap" when no device is known (faces from a swap History no longer has).
  */
 export function fromWords(devices: readonly HeldFrom[]): ToastPiece[] {
-	if (devices.length === 0) return [{ text: 'from a swap' }];
+	if (devices.length === 0) return [{ text: 'from a Swap' }];
 	const names = devices.map((one) => deviceWords(one.name, one.device) ?? one.device);
 	if (names.length === 1) return [{ text: `from ${names[0]}` }];
-	const listed = (some: readonly string[]) => `from swaps with ${some.join(', ')}`;
+	const listed = (some: readonly string[]) => `from Swaps with ${some.join(', ')}`;
 	if (names.length <= MOST_NAMED)
 		return [{ text: `${listed(names.slice(0, -1))} and ${names[names.length - 1]}` }];
 	const rest = names.slice(MOST_NAMED - 1);

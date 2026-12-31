@@ -32,15 +32,15 @@ function ask(names: Record<string, string | null>): string {
 
 it('asks for one file by its name, with no list', () => {
 	const said = ask({ a: 'harbor-walk.mp4' });
-	expect(said).toContain('Ask for the file "harbor-walk.mp4" in a swap?');
-	expect(said).toContain('Ask the admin to send the file "harbor-walk.mp4" to your own Sift.');
+	expect(said).toContain('Ask for the file "harbor-walk.mp4" in a Swap?');
+	expect(said).toContain('Ask an admin to send the file "harbor-walk.mp4" to your own Sift.');
 	expect(said).not.toContain('Show which');
 });
 
 it('counts several and lists each, one with no name to show as a file', () => {
 	const said = ask({ a: 'harbor-walk.mp4', b: null, c: 'late-ferry.mp4' });
-	expect(said).toContain('Ask for 3 files in a swap?');
-	expect(said).toContain('Ask the admin to send these 3 files to your own Sift.');
+	expect(said).toContain('Ask for 3 files in a Swap?');
+	expect(said).toContain('Ask an admin to send these 3 files to your own Sift.');
 	expect(said).toContain('Show which');
 	const rows = [...document.querySelectorAll('details li')].map((one) => one.textContent);
 	expect(rows).toEqual(['harbor-walk.mp4', 'A file', 'late-ferry.mp4']);
@@ -68,7 +68,7 @@ it('says what the request is for by name, and leads to that request', async () =
 	post.mockResolvedValue({ ...sent, already_waiting: 2 } as never);
 	await swapAsk.send();
 	expect(wordsOf(show.mock.calls[1][0])).toBe(
-		'Request sent for harbor-walk.mp4. 2 of the things you chose were left out, because those already wait in another request of yours.'
+		"Request sent for harbor-walk.mp4. 2 of the things you chose weren't included, because they're already in another request."
 	);
 	vi.restoreAllMocks();
 });

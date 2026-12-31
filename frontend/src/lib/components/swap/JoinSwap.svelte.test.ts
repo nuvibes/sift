@@ -95,12 +95,12 @@ describe('Join an exchange', () => {
 		expect(where.querySelector('button[type="submit"]')?.textContent?.trim()).toBe(
 			'Join the exchange'
 		);
-		expect(where.textContent).toContain('An exchange goes through a tunnel, so');
+		expect(where.textContent).toContain('an exchange');
 		expect(where.textContent).not.toMatch(/\bswap\b/i);
 	});
 });
 
-describe('Join a swap', () => {
+describe('Join a Swap', () => {
 	it('offers the tunnel chosen last time, names its server, and joins through it', async () => {
 		const joined = vi.fn();
 		const where = draw(joined);
@@ -113,7 +113,7 @@ describe('Join a swap', () => {
 
 		// What this side needs, said under the choice.
 		expect(where.textContent).toContain(
-			'You can join through any working tunnel, even one from a free VPN plan. Only the person who starts the swap needs port forwarding.'
+			'You can use any working tunnel to join, including one from a free VPN plan. Only the person who starts the Swap needs port forwarding.'
 		);
 
 		// Only the tunnels this library has, each by its name.
@@ -124,10 +124,10 @@ describe('Join a swap', () => {
 	it('says where files land, before the join and once there is a session', async () => {
 		const { landingWords } = await import('./swap');
 		expect(landingWords('Received')).toBe(
-			'Files you receive are saved in a new folder for this swap inside Received, in folders named for their people and Sites.'
+			'Sift saves the files you receive in a new folder for this Swap, in Received, with a subfolder for each Person or Site.'
 		);
 		expect(landingWords('Received', '7K3QM2RD')).toBe(
-			'Files you receive are saved in Swap-7K3QM2RD inside Received, in folders named for their people and Sites.'
+			'Sift saves the files you receive in Swap-7K3QM2RD, in Received, with a subfolder for each Person or Site.'
 		);
 	});
 
@@ -142,7 +142,7 @@ describe('Join a swap', () => {
 		await settled();
 		expect(api.joinSwap).not.toHaveBeenCalled();
 		expect(where.textContent?.replace(/\s+/g, ' ')).toContain(
-			"A swap goes through a tunnel, so the other person never sees your home's address. You don't have a tunnel yet, so import one in Settings > Sites and Tunnels."
+			", so the other person can't see your IP address. Import one in Settings > Sites and Tunnels."
 		);
 	});
 
@@ -245,9 +245,7 @@ describe('who the token is from', () => {
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		await vi.waitFor(() =>
-			expect(where.textContent).toContain(
-				'From ABCD-1234 \u00b7 The token is good for another 3 h 1 min.'
-			)
+			expect(where.textContent).toContain('From ABCD-1234 \u00b7 The token expires in 3 h 1 min.')
 		);
 		expect(api.readToken).toHaveBeenCalledWith('ABCDEFGH');
 		expect(where.textContent).toContain(
@@ -265,15 +263,15 @@ describe('who the token is from', () => {
 		const ENDED = 'You joined a swap with this token, and that swap has ended.';
 		api.joinSwap.mockRejectedValue(new ApiError(409, 'refused', ENDED, 'token'));
 		const where = await filledIn();
-		await vi.waitFor(() => expect(where.textContent).toContain('The token is good for'));
+		await vi.waitFor(() => expect(where.textContent).toContain('The token expires in'));
 		where.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
 		await vi.waitFor(() => expect(where.textContent).toContain(ENDED));
 		expect(where.textContent).toContain('From ABCD-1234');
-		expect(where.textContent).not.toContain('The token is good for');
+		expect(where.textContent).not.toContain('The token expires in');
 
 		const box = where.querySelector<HTMLTextAreaElement>('textarea')!;
 		box.value = 'WXYZ-2345';
 		box.dispatchEvent(new Event('input', { bubbles: true }));
-		await vi.waitFor(() => expect(where.textContent).toContain('The token is good for'));
+		await vi.waitFor(() => expect(where.textContent).toContain('The token expires in'));
 	});
 });

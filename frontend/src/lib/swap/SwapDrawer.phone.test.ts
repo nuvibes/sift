@@ -79,15 +79,15 @@ describe('picking on a phone', () => {
 	it('folds the drawer to one bar that counts the picks', () => {
 		draw();
 		expect(up()).toBe(false);
-		expect(words(pull())).toBe('3 picked \u00b7 Review');
+		expect(words(pull())).toBe('3 selected \u00b7 Review');
 		swapMode.drop('asset', 'a0');
 		flushSync();
-		expect(words(pull())).toBe('2 picked \u00b7 Review');
+		expect(words(pull())).toBe('2 selected \u00b7 Review');
 	});
 
 	it('says so where nothing is picked yet', () => {
 		draw(0);
-		expect(words(pull())).toBe('Nothing picked \u00b7 Review');
+		expect(words(pull())).toBe('Nothing selected \u00b7 Review');
 	});
 
 	it('gives the wall a row of its own to end above', () => {
@@ -106,7 +106,7 @@ describe('picking on a phone', () => {
 		draw();
 		await tick();
 		expect(guide.offer).not.toHaveBeenCalled();
-		press('3 picked \u00b7 Review');
+		press('3 selected \u00b7 Review');
 		await vi.waitFor(() => expect(guide.offer).toHaveBeenCalledWith('tour.first_swap'));
 	});
 });
@@ -114,7 +114,7 @@ describe('picking on a phone', () => {
 describe('the review', () => {
 	it('opens from a press, over the page, with a handle and Close', () => {
 		draw();
-		press('3 picked \u00b7 Review');
+		press('3 selected \u00b7 Review');
 		expect(up()).toBe(true);
 		expect(drawer().classList.contains('beside')).toBe(false);
 		expect(drawer().querySelector('.handle')).not.toBeNull();
@@ -138,7 +138,7 @@ describe('the review', () => {
 
 	it('folds when a pick opens its page', () => {
 		draw();
-		press('3 picked \u00b7 Review');
+		press('3 selected \u00b7 Review');
 		const arrived = vi.mocked(afterNavigate).mock.calls.at(-1)![0];
 		const by = (type: string) => arrived({ type } as Parameters<typeof arrived>[0]);
 		by('goto');
@@ -161,7 +161,7 @@ describe('the review', () => {
 describe('Back in swap mode', () => {
 	it('folds the review, then asks before leaving', async () => {
 		draw();
-		press('3 picked \u00b7 Review');
+		press('3 selected \u00b7 Review');
 
 		expect(await back()).toBe(true);
 		expect(up()).toBe(false);
@@ -201,12 +201,12 @@ describe("a guest's picking", () => {
 
 	it('asks for everything picked in one question, and starts no swap', () => {
 		draw();
-		press('3 picked \u00b7 Review');
+		press('3 selected \u00b7 Review');
 		expect(guide.offer).not.toHaveBeenCalled();
-		expect(document.body.textContent).not.toContain('Start the swap');
+		expect(document.body.textContent).not.toContain('Start the Swap');
 		expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).not.toContain('/swap/tunnels');
 
-		press('Ask for a swap');
+		press('Ask for a Swap');
 		expect(swapAsk.open).toBe(true);
 		expect(swapAsk.asking.files).toEqual(['a0', 'a1', 'a2']);
 		swapAsk.asking.done?.();
@@ -240,7 +240,7 @@ it('stands each group apart from the one above it', () => {
 	const code = source.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 	// The heading says the exchange under Exchange, the swap otherwise; either way it heads a section.
 	expect(code).toMatch(
-		/<div class="groups">[\s\S]*<section>\s*<SectionHeading\s*>\s*\{direction === 'both'\s*\? 'Start the exchange'\s*: 'Start the swap'\}/
+		/<div class="groups">[\s\S]*<section>\s*<SectionHeading\s*>\s*\{direction === 'both'\s*\? 'Start the exchange'\s*: 'Start the Swap'\}/
 	);
 	expect(code).toMatch(/\{#each groups as group \(group\.kind\)\}\s*<section>/);
 	expect(code).toMatch(

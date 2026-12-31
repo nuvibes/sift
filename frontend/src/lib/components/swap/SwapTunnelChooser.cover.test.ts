@@ -89,7 +89,7 @@ it('passes over a default that cannot start a swap, and says which tunnel is sel
 	await draw('host', 't1');
 
 	expect(words(document.querySelector('.passed')!)).toBe(
-		"Your default tunnel, quay, can't start a swap, so harbor is selected."
+		"Your default tunnel, quay, can't start a Swap, so harbor is selected."
 	);
 });
 

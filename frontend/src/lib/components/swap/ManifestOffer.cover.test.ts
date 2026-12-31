@@ -94,14 +94,14 @@ it('sends people by their place in the offer, in order, and everything else by i
 		[]
 	);
 
-	button('Take 3 files').click();
+	button('Receive 3 files').click();
 
 	expect(ontake.mock.calls).toEqual([[[2, 10], ['f1', 'f2'], ['box:1', 'site:1'], []]]);
 });
 
 it('says no time without a tunnel to measure, and still takes the files', () => {
-	expect(bringing()).toMatch(/^You would receive 3 files \S+ 3\.0 MB\.$/);
-	expect(button('Take 3 files').disabled).toBe(false);
+	expect(bringing()).toMatch(/^You'll receive 3 files \S+ 3\.0 MB\.$/);
+	expect(button('Receive 3 files').disabled).toBe(false);
 });
 
 it('falls back to everything not here yet where the answer could not be weighed', async () => {
@@ -110,8 +110,8 @@ it('falls back to everything not here yet where the answer could not be weighed'
 	choose().skipped.add('reed');
 	await settle();
 
-	expect(bringing()).toContain('You would receive 4 files');
-	button('Take 4 files').click();
+	expect(bringing()).toContain("You'll receive 4 files \u00b7 0 B");
+	button('Receive 4 files').click();
 	expect(ontake.mock.calls).toEqual([[[10], [], [], []]]);
 });
 
@@ -125,6 +125,6 @@ it('says how many files could not be compared, and nothing where every file was'
 	}) as Record<string, unknown>;
 	await settle();
 	expect(words(document.body)).toContain(
-		"Sift couldn't compare 3 files, because the files have no fingerprint, so a file offered may look like one you have."
+		"3 files \u00b7 1 B offered \u00b7 3 you don't have Sift couldn't compare 3 files, because the files don't have fingerprints, so you may already have similar ones."
 	);
 });

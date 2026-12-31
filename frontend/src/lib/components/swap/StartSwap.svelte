@@ -128,11 +128,11 @@
 	}
 
 	const FILES_SUBJECT =
-		"Files under what you choose are offered after you've both confirmed the code. Nothing in Hidden is ever offered.";
+		'The other person sees the files in what you choose after you both confirm the code. Hidden files are never included.';
 
 	/** The category's own line, under the pickers: what it offers, and what it does not. */
 	const FINGERPRINTS_LINE =
-		"Send facial fingerprints so the other person's Sift can recognize the same people. No files go with facial fingerprints.";
+		"Send facial fingerprints so the other person's Sift can recognize the same People. This doesn't include any files.";
 
 	const PICKERS: readonly Picker[] = [
 		{
@@ -159,9 +159,9 @@
 		},
 		{
 			kind: 'tag',
-			label: 'Choose tags',
+			label: 'Choose Tags',
 			name: 'Tags',
-			title: 'Choose tags to offer',
+			title: 'Choose Tags to offer',
 			subject: FILES_SUBJECT,
 			placeholder: 'Tag name',
 			icon: 'shoppingmode',
@@ -196,7 +196,7 @@
 			name: 'Facial fingerprints',
 			title: 'Choose whose facial fingerprints to offer',
 			subject:
-				"The facial fingerprints of the people you choose are offered after you've both confirmed the code. None of those people's files are offered.",
+				"The other person can receive the facial fingerprints of the People you choose after you both confirm the code. This doesn't include any of their files.",
 			placeholder: "Person's name",
 			icon: 'face',
 			// Only people with a page of their own: a name a file is holding for has nothing here yet.
@@ -211,17 +211,17 @@
 		{
 			value: 'send',
 			name: 'Send',
-			note: 'You offer what you choose, and the other person chooses what to take.'
+			note: 'You choose what to offer, and the other person chooses what to receive.'
 		},
 		{
 			value: 'receive',
 			name: 'Receive',
-			note: 'The other person offers, and you take what you want. Nothing of yours is offered.'
+			note: 'The other person chooses what to offer, and you choose what to receive.'
 		},
 		{ value: 'exchange', name: 'Exchange', note: 'You and the other person each send files.' }
 	];
 	let way = $state<SwapWay>(untrack(() => again?.way ?? (both ? 'exchange' : 'send')));
-	const noun = $derived(way === 'exchange' ? 'exchange' : 'swap');
+	const noun = $derived(way === 'exchange' ? 'exchange' : 'Swap');
 
 	/** What is offered so far, each with the name it was picked by: from the picks made in swap
 	 *  mode before, where there were any, once. */
@@ -248,7 +248,7 @@
 			const answer = await picker.ask('');
 			if (mine === opening) choices = answer;
 		} catch (error) {
-			if (mine === opening) problem = faultOr(error, "The list couldn't be loaded. Try again.");
+			if (mine === opening) problem = faultOr(error, "Sift couldn't load the list. Try again.");
 		}
 	}
 
@@ -342,21 +342,21 @@
 	<Panel label="What you send">
 		<p class="line">
 			{sendsOnly
-				? 'The other person only receives in this swap. Choose what to send, then compare the code.'
-				: 'You each send files in an exchange. Choose what to send, then compare the code.'}
+				? 'The other person only receives files in this Swap. Choose what to send, then confirm the code.'
+				: 'You both send files in an exchange. Choose what to send, then confirm the code.'}
 		</p>
 		{@render pickers()}
 		<ShareBoxes bind:on={shareBoxes} />
 		<SendingWeight chosen={picks} />
 	</Panel>
 {:else}
-	<Panel label={way === 'exchange' ? 'Start an exchange' : 'Start a swap'}>
+	<Panel label={way === 'exchange' ? 'Start an exchange' : 'Start a Swap'}>
 		{#if again}
 			<p class="line">{forWords(again.device, again.name)}</p>
 			<p class="line">{TOKEN_STILL_NEEDED}</p>
 		{/if}
 		<ChoiceGroup
-			label="What the swap does"
+			label="What the Swap does"
 			bind:value={() => way, (next) => (way = next as SwapWay)}
 		>
 			{#each WAYS as one (one.value)}
