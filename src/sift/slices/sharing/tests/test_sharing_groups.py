@@ -10,6 +10,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel import messages
+
 from .conftest import Library, sign_in, visible_ids
 
 GROUPS = "/api/sharing/groups"
@@ -285,6 +287,30 @@ def test_a_guest_who_joins_is_told_of_each_thing_the_group_shares_and_once(
     assert [one["username"] for one in again.json()["members"]] == ["inside"]
     assert _told(client, "inside") == told
     assert _history(client) == said
+
+
+def test_joining_a_group_that_shares_many_things_keeps_the_guests_other_messages(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(messages, "MOST_UNREAD", 3)
+    inside, _, _ = _guests(client)
+    one = _group(client, "Zebrafinch")
+    _give(client, one, "person", library.person)
+    many = _group(client, "Waxwing")
+    for file in (library.first, library.second):
+        _give(client, many, "item", file)
+    _give(client, many, "tag", library.tag)
+
+    for group in (one, many):
+        joined = client.put(f"{GROUPS}/{group}/members", json={"user_ids": [inside]})
+        assert joined.status_code == 200, joined.text
+
+    # One message for the two files, one for the tag: the older one is still there.
+    assert sorted(_told(client, "inside")) == [
+        "You were given access to 2 files",
+        "You were given access to seeded person",
+        "You were given access to seeded tag",
+    ]
 
 
 def test_taking_out_a_guest_who_is_not_in_the_group_changes_nothing(

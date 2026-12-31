@@ -28,7 +28,7 @@ from sift.kernel.access.repository.guest_groups import (
 )
 from sift.kernel.db import Database
 from sift.kernel.log import security_event
-from sift.kernel.messages import Kind, Thing, post_message
+from sift.kernel.messages import HELD_TOGETHER, Kind, Thing, post_message, post_shared
 from sift.kernel.sql_splice import splice
 
 __all__ = [
@@ -293,20 +293,25 @@ class GroupSharing:
         )
 
     async def _tell_what_is_shared(self, group_id: str, users: list[str]) -> None:
-        """A message for each thing the group shares, to each guest who just joined it."""
+        """What the group shares, to each guest who just joined it: one message a kind of thing,
+        so a group that shares many pushes none of their other unread messages out."""
         if not users:
             return
-        shared = await self._db.fetch_all(_SHARED_BY, (group_id,))
-        owed = [
-            (
-                user_id,
-                self._about(ObjectType(str(row["object_type"])), str(row["object_id"]) or None),
-            )
-            for row in shared
-            for user_id in users
-        ]
-        for start in range(0, len(owed), TOLD_PER_WRITE):
-            async with self._db.write() as connection:
-                for user_id, about in owed[start : start + TOLD_PER_WRITE]:
-                    await post_message(connection, user_id, Kind.SHARED, about)
-            await asyncio.sleep(0)
+        of_kind: dict[str, list[str]] = {}
+        for row in await self._db.fetch_all(_SHARED_BY, (group_id,)):
+            about = self._about(ObjectType(str(row["object_type"])), str(row["object_id"]) or None)
+            of_kind.setdefault(about.kind, []).append(about.id)
+        for user_id in users:
+            for kind, ids in of_kind.items():
+                into: str | None = None
+                for start in range(0, len(ids), TOLD_PER_WRITE):
+                    page = ids[start : start + TOLD_PER_WRITE]
+                    async with self._db.write() as connection:
+                        if kind in HELD_TOGETHER:
+                            into = await post_shared(connection, user_id, kind, page, into=into)
+                        else:
+                            for each in page:
+                                await post_message(
+                                    connection, user_id, Kind.SHARED, Thing(kind, each)
+                                )
+                    await asyncio.sleep(0)
