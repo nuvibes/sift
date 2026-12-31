@@ -55,7 +55,7 @@
 	<div class="one" aria-hidden="true">
 		<span class="still"><Skeleton shape="block" fill /></span>
 		<span class="said middle"><Skeleton /></span>
-		{#if more}<span class="said middle"><Skeleton /></span>{/if}
+		{#if more}<span class="said middle pressed"><Skeleton /></span>{/if}
 	</div>
 {:else if shape !== 'card'}
 	<div class="pile" class:asked={shape === 'decision'} aria-hidden="true">
@@ -193,6 +193,11 @@
 	/* On a phone the question takes a second line. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.asked .heading {
+			block-size: calc(1lh + var(--space-3));
+		}
+
+		/* And the presses under a face are a finger tall. */
+		.pressed {
 			block-size: calc(1lh + var(--space-3));
 		}
 	}

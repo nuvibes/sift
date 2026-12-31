@@ -91,6 +91,7 @@ it('draws a card with what its wall says its cards carry', () => {
 
 	const face = draw(CardSkeleton, { shape: 'face', more: 'line' });
 	expect(face.querySelectorAll('.one .said')).toHaveLength(2);
+	expect(face.querySelectorAll('.one .said.pressed')).toHaveLength(1);
 });
 
 it('fills the box it stands in only when asked', () => {
