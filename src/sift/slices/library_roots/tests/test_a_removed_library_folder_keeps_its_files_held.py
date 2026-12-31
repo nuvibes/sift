@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 import pytest
 
@@ -148,7 +148,9 @@ async def test_an_admins_hidden_keeps_a_folders_files_through_its_removal_and_re
 
 @pytest.mark.parametrize("hidden", ["folder", "root"])
 async def test_a_place_shown_again_shows_its_files_that_stand_under_it_again(
-    library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch, hidden: str
+    library: tuple[Library, dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+    hidden: Literal["folder", "root"],
 ) -> None:
     """Removed and added again, the place is hidden still and each file has a hide of its own.
     Showing the place shows the files that are under it again; one that is elsewhere stays."""
