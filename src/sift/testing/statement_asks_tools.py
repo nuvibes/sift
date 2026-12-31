@@ -73,6 +73,13 @@ SELECT ?, a.identity, 'W' || substr(a.id, 2), a.rowid
    AND (a.rowid % ? = 0 OR a.id IN (SELECT asset_id FROM swap_request_files))
 """
 
+#: Three files with no place left, each out of a group of duplicates that goes on without it.
+_LEFT = """
+DELETE FROM asset_locations WHERE asset_id IN (
+  SELECT p.asset_a FROM dedup_candidates p JOIN dedup_candidates q ON q.asset_a = p.asset_b
+   WHERE p.asset_a NOT IN (?, ?, ?) ORDER BY p.id LIMIT 3)
+"""
+
 #: This module's part of `statement_asks.OWED`.
 OWED: Mapping[str, str] = {}
 
@@ -83,7 +90,8 @@ def _row(letter: str, lib: FixtureLibrary) -> str:
 
 
 def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
-    """Downloads that ended, swaps that are over, and what a guest asked for and was sent."""
+    """Downloads that ended, swaps that are over with what a guest asked for and was sent, and files
+    whose library folder was removed."""
     chosen = (_EVERY, lib.asset)
     guest = lib.guests[0]
     connection.execute(_DOWNLOADED, chosen)
@@ -94,6 +102,7 @@ def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
     connection.execute(_ASKED, (guest, _FAR, _FAR, lib.asset, lib.asset, *chosen, lib.asset, KEPT))
     connection.execute(_ASKED_FOR, (guest,))
     connection.execute(_SENT, (guest, _EVERY))
+    connection.execute(_LEFT, (lib.asset, lib.video, lib.guest_asset))
 
 
 def usernames(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
