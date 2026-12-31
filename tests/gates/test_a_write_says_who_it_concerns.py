@@ -102,7 +102,7 @@ SILENT: dict[str, str] = {
     "kernel.access.folders_gone.keep_held": "a hide or a restrict a folder gave a file is written on the file before the folder goes; nobody's answer changes by it, since the file is out of their sight already, and the removal's own write announces",
     "kernel.access.visibility_withdrawing._read_the_waiting": "the files a move left waiting read ahead of the next one; no answer and no count changes, and the move's own write announces",
     "kernel.access.visibility_withdrawing._take_the_root": "the pages that take a library folder's files from everybody before it is removed; the removal that follows them announces the folder gone",
-    "kernel.access.visibility_withdrawing._read_first": "the counted members of a removed library folder's files read ahead of its removal and left owed; no count or answer changes",
+    "kernel.access.visibility_withdrawing._read_first": "the counted members of a removed library folder's files read ahead of its removal; no count or answer changes, and the removal that follows announces the folder gone",
     "auth.rekey.change": "saved secrets sealed again under a new key and the key locked again; no screen draws a sealed value or the key",
     "kernel.content.identity_derivatives.copy_played": "the time a repaired copy was last played, read only by the task that deletes unplayed copies; no screen draws it",
     "performance.rates.keep_numbers_settled": "a mark that an upgrade's step ran, read only by that step; no screen draws it",

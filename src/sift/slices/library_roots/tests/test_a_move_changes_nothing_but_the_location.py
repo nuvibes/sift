@@ -98,10 +98,16 @@ TOLD_ALSO = {
     "workbench_press_totals": "the lines of one press, counted",
     "workbench_press_subjects": "the lines of one press, counted",
     "workbench_press_objects": "the lines of one press, counted",
-    "workbench_seen_presses": "the presses in a guest's sight, kept from those lines",
+}
+
+#: What a guest's App History keeps from the record of acts, built and emptied by its own pages
+#: whenever they run, whatever was pressed: the seeded act of this test is taken in by them
+#: during any of the four moves. A row here follows that record, never a file's place.
+PAGES_EMPTY = {
+    "workbench_seen_presses": "the presses in a guest's sight, kept from the record",
     "workbench_seen_owed": "the files whose presses are to be looked at again",
-    "workbench_seen_acts": "the lines still to be looked at, emptied by the pages",
-    "workbench_seen_build": "how far the first building of them has come",
+    "workbench_seen_acts": "the lines still to be looked at",
+    "workbench_seen_build": "how far the first building has come",
 }
 
 #: Empty between two writes, so a row seeded there means nothing.
@@ -281,7 +287,7 @@ def _changed(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
 def _every_exclusion_is_real(path: Path) -> None:
     connection = sqlite3.connect(path)
     try:
-        for named in MOVES_THIS | CHANGE_ALSO | TOLD_ALSO:
+        for named in MOVES_THIS | CHANGE_ALSO | TOLD_ALSO | PAGES_EMPTY:
             table, _, column = named.partition(".")
             columns = [one[1] for one in connection.execute(_COLUMNS, (table,))]
             assert columns and (not column or column in columns), named
@@ -388,7 +394,7 @@ async def test_a_move_changes_nothing_but_the_location(
     ):
         assert kind in seeded, (kind, REFUSED.get(kind))
     _every_exclusion_is_real(path)
-    left_out = MOVES_THIS | (CHANGE_ALSO if how == "Change location" else TOLD_ALSO)
+    left_out = MOVES_THIS | PAGES_EMPTY | (CHANGE_ALSO if how == "Change location" else TOLD_ALSO)
     before = _snapshot(path, left_out)
 
     if how == "a file and an archive by a rule":
