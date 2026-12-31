@@ -26,9 +26,11 @@ from sift.kernel.workbench import DOER, Named, Recorded
 from sift.slices.organize import service as organize_service
 from sift.slices.organize import transfer
 from sift.slices.organize.emptied import Emptied, Out
+from sift.slices.organize.made_folders import MadeFolders
 from sift.slices.organize.moving import LEFT_AFTER_UNDO, Mover, MoveReceipts
+from sift.slices.organize.receipts import record_act
 from sift.slices.organize.rules import Rule, RuleStore, Timing
-from sift.slices.organize.service import Organizer
+from sift.slices.organize.service import Organized, Organizer
 
 from .conftest import Library
 
@@ -497,3 +499,65 @@ def test_folders_with_no_move_to_take_back_offer_no_undo() -> None:
     receipts = MoveReceipts(None, touched=_untold)  # type: ignore[arg-type]
     assert receipts.is_final('{"moves": [], "folders": ["a"]}')
     assert not receipts.is_final('{"moves": ["m"]}')
+
+
+@pytest.mark.parametrize("away", ["removed", "not there"])
+async def test_a_library_folder_that_is_away_keeps_the_folders_sift_knows(
+    mover: Mover,
+    library_store: LibraryStore,
+    access: Repository,
+    managed: Library,
+    second_managed: Library,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+    away: str,
+) -> None:
+    """A drive that has gone away answers as an empty one would."""
+    placed = await mover.rules.placed(await _ruled(mover, library_store, managed, second_managed))
+    assert placed is not None
+    (managed.path / "in/a").mkdir()
+    await library_store.upsert_folder(managed.root.id, "in/a")
+
+    async def nowhere(_root_id: str) -> None:
+        return None
+
+    with monkeypatch.context() as patch:
+        if away == "removed":
+            patch.setattr(library_store, "get_root", nowhere)
+        else:
+            managed.path.rename(managed.path.with_name("elsewhere"))
+        gone = await Emptied(temp_db, library_store, access).remove(
+            placed, set(), [Out("in/a/one.mp4", None)]
+        )
+
+    assert gone == 0
+    assert "in/a" in await _known(library_store, managed)
+
+
+async def test_an_empty_folder_the_library_does_not_know_goes_off_the_disk(
+    library_store: LibraryStore, access: Repository, managed: Library, temp_db: Database
+) -> None:
+    (managed.path / "made").mkdir()
+    made = MadeFolders(temp_db, library_store, access)
+    assert await made.remove(managed.root, ["made"]) == 1
+    assert not (managed.path / "made").exists()
+
+
+async def test_a_rename_nobody_pressed_is_no_line_on_history(
+    content_store: ContentStore, managed: Library, add_file: Any, temp_db: Database
+) -> None:
+    where = (await add_file(managed, "one.mp4")).location
+    async with temp_db.write() as connection:
+        assert await record_act(connection, "m", where, where, kind="rename", by=None) == ""
+
+
+async def test_an_undo_whose_target_was_removed_still_ends(
+    organizer: Organizer, library_store: LibraryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def nowhere(_root_id: str) -> None:
+        return None
+
+    monkeypatch.setattr(library_store, "get_root", nowhere)
+    row: Any = {"moved_by_sift": 1, "kind": "move", "root_id": "gone", "id": "m"}
+    undone = await organizer._after_a_rules_undo(row, Organized("a", "l", "one.mp4", None, "m"))
+    assert undone.left_by_rules

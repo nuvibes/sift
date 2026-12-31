@@ -11,7 +11,12 @@ from typing import Any, cast
 
 import pytest
 
-from sift.kernel.access import history_feed_pages, history_held_presses, visibility_refill
+from sift.kernel.access import (
+    history_feed,
+    history_feed_pages,
+    history_held_presses,
+    visibility_refill,
+)
 from sift.kernel.access.history_feed import Press, presses_recent
 from sift.kernel.access.history_held_differences import held_differences
 from sift.kernel.access.history_held_presses import (
@@ -617,3 +622,8 @@ async def test_a_guest_reads_none_of_it_and_a_locked_admin_no_name_or_count_from
         await record.fetch_all("SELECT 1 FROM workbench_held_files WHERE user_id = ?", (GUEST.id,))
         == []
     )
+
+
+async def test_a_page_with_no_folded_line_asks_nothing_of_what_is_kept() -> None:
+    nowhere: Any = None
+    assert await history_feed._kept_lines(nowhere, {}, [], "") == {}

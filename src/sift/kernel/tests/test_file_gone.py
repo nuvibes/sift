@@ -153,3 +153,26 @@ async def test_activity_is_told_when_tasks_go_and_not_when_none_do(
 
     assert await ForgetWaitingTasks(temp_db).forget(["one"]) == 1
     assert watching.take(as_admin=True).about == (About.JOBS,)
+
+
+async def test_a_delete_stops_only_the_tasks_running_on_its_files(job_queue: JobQueue) -> None:
+    """A picture of a creator outlives its file, and a task not started holds nothing open."""
+
+    async def handler(context: JobContext) -> None:
+        return None
+
+    noop_handler("probe")
+    register_handler("portrait", handler, name="Test job", outlives_its_file=True)
+    ids = {}
+    for name, (job_type, asset_id) in {
+        "reads": ("probe", "one"),
+        "waits": ("probe", "one"),
+        "outlives": ("portrait", "one"),
+        "another's": ("probe", "two"),
+    }.items():
+        ids[name] = await job_queue.enqueue(job_type, {"asset_id": asset_id, "n": name})
+        if name != "waits":
+            await _state(job_queue, ids[name], "running")
+
+    assert await job_queue.call_off_readers(["none"]) == {}
+    assert await job_queue.call_off_readers(["one"]) == {"one": [ids["reads"]]}

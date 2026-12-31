@@ -53,4 +53,10 @@ def test_it_imports_nothing_but_the_standard_library_and_the_redaction_rules() -
         [sys.executable, "-I", "-c", probe], capture_output=True, text=True, timeout=60, check=True
     )
 
-    assert done.stdout.split() == ["sift", "sift.kernel", "sift.kernel.redaction", "sift.logbundle"]
+    assert done.stdout.split() == [
+        "sift",
+        "sift.kernel",
+        "sift.kernel.long_paths",
+        "sift.kernel.redaction",
+        "sift.logbundle",
+    ]

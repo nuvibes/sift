@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.access import visibility_withdrawing
 from sift.kernel.ids import new_id
 from sift.slices.sharing import group_selection
 from sift.slices.sharing.models import MAX_SHARED_AT_ONCE
@@ -166,3 +167,30 @@ def test_it_is_one_write_until_it_holds_the_writer_too_long(
     assert client.put(SELECTION, json=body).status_code == 200
     assert len(done) == writes and sum(done) == 8
     assert [len(_left(client, one)[0]) for one in guests] == [8, 8, 8]
+
+
+def test_who_is_told_of_a_press_on_a_group(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A guest with files still to be taken is told their library moved, and that things went once
+    they have; a group with nobody in it tells nobody."""
+    group, guests = _group(client, "Friends", "ada")
+    empty, _nobody = _group(client, "Nobody yet")
+    thing = {"object_type": "tag", "object_id": library.tag}
+    body = {"things": [thing], "effect": "share"}
+    assert client.put(SELECTION, json={**body, "group_id": group}).status_code == 200
+    told: list[tuple[str, Any]] = []
+    monkeypatch.setattr(group_selection, "announce", lambda to, _about: told.append(("moved", to)))
+    monkeypatch.setattr(group_selection, "announce_taken", lambda to: told.append(("went", to)))
+
+    assert client.put(SELECTION, json={**body, "group_id": empty}).status_code == 200
+    assert told == []
+
+    async def files_left(_connection: Any, _user_id: str) -> bool:
+        return True
+
+    monkeypatch.setattr(visibility_withdrawing, "takes_later", files_left)
+    answer = client.post(f"{SELECTION}/revoke", json={**body, "group_id": group})
+    assert answer.status_code == 200
+    [(what, whom)] = told
+    assert what == "moved" and guests[0] in whom.users

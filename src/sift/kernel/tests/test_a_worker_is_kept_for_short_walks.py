@@ -7,11 +7,20 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 
 import pytest
 
-from sift.kernel.jobs import JobContext, JobQueue, JobState, WorkerPool, register_handler
+from sift.kernel.jobs import (
+    JobContext,
+    JobQueue,
+    JobState,
+    WorkerPool,
+    register_handler,
+    worker_pool,
+)
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.kept_workers import take_kept
 from sift.kernel.jobs.registry import hands_out_walks, keep_a_worker_for
 from sift.kernel.jobs.tuning import PRESSED_FILE_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.tests.test_jobs_pool import wait_until
@@ -158,3 +167,26 @@ async def test_a_pressed_scan_of_every_folder_is_known_by_its_type(job_queue: Jo
     assert await job_queue.positions_of([older, every]) == {every: 1, older: 2}
     taken = [await job_queue.claim("w"), await job_queue.claim("w")]
     assert [one.id for one in taken if one is not None] == [every, older]
+
+
+async def test_a_kept_worker_whose_claim_fails_goes_on_to_the_next(
+    job_queue: JobQueue,
+    work: Work,
+    running: Callable[..., object],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    failed: list[bool] = []
+
+    async def fails_once(*args: Any, **kwargs: Any) -> Any:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("database is locked")
+        return await take_kept(*args, **kwargs)
+
+    monkeypatch.setattr(worker_pool, "take_kept", fails_once)
+    async with running():  # type: ignore[attr-defined]
+        first = await job_queue.enqueue("walk", {"root_id": "a"})
+        await wait_until(lambda: work.began == [first])
+        count = await job_queue.enqueue("count", {"scan_id": "b"}, priority=WAITED_ON_PRIORITY)
+        await wait_until(lambda: work.began == [first, count])
+    assert failed

@@ -263,6 +263,19 @@ def test_a_typed_name_somebody_has_puts_them_on(client: TestClient, library: Lib
     assert _people(client) == [ADA, BRYN]
 
 
+def test_a_person_created_for_files_that_went_as_the_press_ran_is_let_go_of(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def none_left(*_asked: object, **_more: object) -> int:
+        return 0
+
+    sign_in(client)
+    monkeypatch.setattr(PeopleService, "assign", none_left)
+    done = _put(client, [library.shared], new_name=ADA)
+    assert (done["changed"], done["person"], done["decision_ids"]) == (0, None, [])
+    assert _people(client) == []
+
+
 def test_nobody_is_created_where_no_file_is_in_reach(client: TestClient, library: Library) -> None:
     sign_in(client)
     done = _put(client, [NEVER_EXISTED], new_name=ADA)

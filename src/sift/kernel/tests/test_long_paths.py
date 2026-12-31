@@ -184,6 +184,31 @@ def test_a_deep_file_is_read_every_way(deep: Path) -> None:
     assert uncached.ends(file)[:3] == (14, b"moving picture", b"moving picture")
 
 
+def test_a_heard_path_is_asked_in_its_own_way(deep: Path) -> None:
+    waited = Waited()
+    heard = HeardPath(deep, waited)
+    assert long_paths.is_folder(heard) and not long_paths.is_file(heard)
+    assert waited.moved
+    assert real_path(heard) == real_path(deep)
+
+
+def test_a_deep_scratch_file_is_created_read_and_dropped(deep: Path) -> None:
+    folder = long_paths.scratch_folder(deep, "sift-")
+    assert folder.parent == deep and folder.name.startswith("sift-")
+    file = folder / "a.bin"
+    long_paths.write_bytes(file, b"whole")
+    assert long_paths.there(file) and long_paths.is_file(file)
+    assert long_paths.read_bytes(file) == b"whole"
+
+    long_paths.drop_scratch(file)
+    long_paths.drop_scratch(file)
+    assert not long_paths.there(file) and not long_paths.is_file(file)
+
+
+def test_words_with_no_path_in_them_are_left_as_they_are() -> None:
+    assert plain_text("Is it a file?") == "Is it a file?"
+
+
 def test_a_deep_file_is_read_through_the_cache_where_it_must_be(
     deep: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

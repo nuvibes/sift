@@ -8,9 +8,10 @@ import asyncio
 import contextlib
 import threading
 import time
-from collections.abc import AsyncIterator, Coroutine, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -311,6 +312,65 @@ async def test_a_piece_cancelled_while_it_computes_keeps_its_turn_until_it_ends(
     assert await _soon(behind) == 3
 
 
+async def test_a_piece_cancelled_as_its_turn_comes_hands_the_turn_on(one_turn: None) -> None:
+    async with _held():
+        waiting = asyncio.create_task(threads.in_turn(str))
+        await _waits(waiting)
+        line = threads._LINES[asyncio.get_running_loop()]
+        threads._turns = None
+        line.let_in()
+        waiting.cancel()
+        await asyncio.wait({waiting})
+        assert waiting.cancelled() and line.held == 1, "the piece that computes, and no other"
+
+
+class _Late(ThreadPoolExecutor):
+    """A pool whose thread has the work and has not begun it."""
+
+    def __init__(self) -> None:
+        super().__init__(1)
+        self.has_it, self.let_go = threading.Event(), threading.Event()
+
+    def submit[**P, T](self, fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> Future[T]:
+        def late() -> T:
+            self.has_it.set()
+            self.let_go.wait(HELD_SECONDS)
+            return fn(*args, **kwargs)
+
+        return super().submit(late)
+
+
+async def test_a_piece_cancelled_before_its_thread_begins_never_computes(one_turn: None) -> None:
+    pool, ran = _Late(), threading.Event()
+    asyncio.get_running_loop().set_default_executor(pool)
+    piece = asyncio.create_task(threads.in_turn(ran.set))
+    await until(pool.has_it.is_set, "a thread has the piece")
+    piece.cancel()
+    await asyncio.wait({piece})
+    pool.let_go.set()
+    pool.shutdown(wait=True)
+
+    assert piece.cancelled() and not ran.is_set()
+    assert threads._LINES[asyncio.get_running_loop()].held == 0, "its turn went back, once"
+
+
+async def test_a_turn_held_long_is_logged_by_the_name_of_its_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    said: list[tuple[str, Any]] = []
+    monkeypatch.setattr(threads, "LONG_TURN_SECONDS", -1.0)
+    monkeypatch.setattr(
+        threads, "log", SimpleNamespace(info=lambda event, **about: said.append((event, about)))
+    )
+
+    def reads() -> None:
+        return None
+
+    await threads.in_turn(reads)
+    [(event, about)] = said
+    assert event == "threads.long_turn" and about["work"].endswith("reads")
+
+
 async def test_a_piece_that_fails_gives_its_turn_back(one_turn: None) -> None:
     with pytest.raises(ZeroDivisionError):
         await threads.in_turn(divmod, 1, 0)
@@ -348,3 +408,8 @@ async def test_while_a_long_piece_holds_the_turn_the_workers_go_on(
             await job_queue.enqueue("plain_kind", {"n": 3})
         finally:
             await _soon(pool.stop())
+
+
+def test_the_limit_set_again_as_it_was_changes_nothing(one_turn: None) -> None:
+    assert threads.set_turns(1) is False
+    assert threads.set_turns(2) is True

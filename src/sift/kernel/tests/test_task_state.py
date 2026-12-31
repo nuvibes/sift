@@ -3,10 +3,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from sift.kernel.jobs import Ending, JobState, LaterFor
-from sift.kernel.jobs.failure_words import retry_helps
+from sift.kernel.jobs.failure_words import in_plain_words, retry_helps
+from sift.kernel.jobs.queue_rows import TaskRun
+from sift.kernel.jobs.run_records import RunRecord
 from sift.kernel.jobs.task_state import (
     Doing,
     Ends,
@@ -14,10 +18,13 @@ from sift.kernel.jobs.task_state import (
     Failed,
     HeldBy,
     HeldWork,
+    LastRun,
     Later,
     Left,
     NoEnd,
     Outcome,
+    last_of_pass,
+    last_run_of,
     outcome_of,
     record_of,
     with_refused,
@@ -141,3 +148,52 @@ def test_another_try_does_not_help_where_the_cause_is_in_the_work() -> None:
     assert retry_helps("Sift was restarted while this job was running")
     assert retry_helps("something nobody has words for")
     assert not retry_helps("FolderIsGone: folder x was removed before its scan ran")
+
+
+def test_the_last_run_of_a_task_is_said_once_it_is_over() -> None:
+    going = TaskRun(
+        id="r", started_at=10, finished_at=None, state=JobState.RUNNING, note=None, runs_total=1
+    )
+    assert last_run_of(going) is None
+    done = replace(going, finished_at=30, state=JobState.DONE, note="Saved.")
+    assert last_run_of(done) == LastRun(
+        ended_at=30, seconds=20, outcome=Outcome.DONE, said="Saved."
+    )
+    failed = replace(done, state=JobState.FAILED, error="It broke.")
+    assert last_run_of(failed) == LastRun(
+        ended_at=30, seconds=20, outcome=Outcome.FAILED, said=in_plain_words("It broke.")
+    )
+
+
+def test_the_last_run_of_a_pass_is_its_own_part_of_a_shared_one() -> None:
+    run = RunRecord(
+        id="r",
+        family="generate",
+        started_at=10,
+        finished_at=90,
+        stopped=False,
+        jobs_done=3,
+        jobs_failed=1,
+        worker_ms=0,
+        files={},
+        stages={},
+        machine="",
+        profile="",
+        settings={},
+        version="",
+        spans={"previews": (20, 50)},
+    )
+    assert last_of_pass(None) is None
+    assert last_of_pass(replace(run, finished_at=None)) is None
+
+    whole = last_of_pass(run)
+    assert whole == LastRun(ended_at=90, seconds=80, outcome=Outcome.DONE, said=None)
+    part = last_of_pass(run, ["previews"])
+    assert part == LastRun(ended_at=50, seconds=30, outcome=Outcome.DONE, said=None)
+    drained = last_of_pass(replace(run, finished_at=None), ended=70)
+    assert drained is not None and drained.ended_at == 70
+
+    stopped = last_of_pass(replace(run, stopped=True))
+    broken = last_of_pass(replace(run, jobs_done=0))
+    assert stopped is not None and stopped.outcome is Outcome.CANCELED
+    assert broken is not None and broken.outcome is Outcome.FAILED

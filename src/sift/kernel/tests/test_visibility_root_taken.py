@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, NamedTuple
 
 import pytest
@@ -26,7 +27,7 @@ from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.testing.fixture_library import fixture_library
-from sift.testing.fixtures import create_user
+from sift.testing.fixtures import Actors, World, create_user, hide
 from sift.testing.library import hidden_row
 
 pytestmark = pytest.mark.anyio
@@ -296,3 +297,33 @@ async def test_a_copy_nobody_has_the_file_of_costs_no_decision(coast: Coast) -> 
             return counted
 
     assert await steps(taken=True) * 2 < await steps(taken=False)
+
+
+async def test_a_folder_that_holds_no_file_keeps_nothing_as_it_goes(
+    temp_db: Database, world: World, actors: Actors, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    said: list[str] = []
+    monkeypatch.setattr(
+        folders_gone, "log", SimpleNamespace(info=lambda event, **_about: said.append(event))
+    )
+    await hide(temp_db, "folder", world.mid, actors.admin.id)
+    await folders_gone.keep_held(temp_db, [new_id()])
+    assert said == []
+
+
+async def test_a_library_without_its_groups_yet_keeps_every_grant_at_a_start(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect,"
+            " created_at) VALUES ('g', 'folder', 'gone', ?, 'share', 0)",
+            (actors.guest.id,),
+        )
+        await connection.execute("ALTER TABLE acl_group_grants RENAME TO later")
+        await folders_gone.forget_grants_of_no_place(connection)
+        await connection.execute("ALTER TABLE later RENAME TO acl_group_grants")
+        left = "SELECT id FROM acl_grants WHERE id = 'g'"
+        assert await connection.execute_fetchall(left)
+        await folders_gone.forget_grants_of_no_place(connection)
+        assert not await connection.execute_fetchall(left)

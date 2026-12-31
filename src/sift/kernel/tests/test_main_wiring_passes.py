@@ -8,6 +8,7 @@ from __future__ import annotations
 # is what the settings converger catches, and the test below proves that arm is load-bearing by
 # raising one; nothing here opens a database.
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -53,6 +54,8 @@ from sift.slices import (
 from sift.slices.faces.service_base import FACES_SWITCHED_OFF
 from sift.wiring import (
     catch_up,
+    file_actions,
+    imports,
     products,
     readiness,
     understanding,
@@ -840,3 +843,110 @@ async def test_a_start_on_kept_answers_asks_the_programs_again_for_the_next(
     assert asked == [tmp_path / "hardware-probe.json"]
     await machine.probe_again(settings, SimpleNamespace(answers_kept=False))  # type: ignore[arg-type]
     assert len(asked) == 1, "a start that asked the programs itself asks nothing more"
+
+
+async def test_a_pass_that_reads_only_watermarks_here_says_it_can_run_in_part() -> None:
+    class _Faces:
+        async def enabled(self) -> bool:
+            return False
+
+    class _Marks:
+        def __init__(self, ready: bool) -> None:
+            self.state = ready
+
+        async def ready(self) -> tuple[bool, str | None]:
+            return self.state, None
+
+    for reads_marks in (True, False):
+        answer = await readiness.identify_can_run(
+            cast(Any, _Faces()), cast(Any, _Marks(reads_marks))
+        )
+        assert (answer.ready, answer.problem) == (False, FACES_SWITCHED_OFF)
+        assert answer.part is reads_marks
+
+
+@pytest.mark.parametrize("more", [True, False])
+async def test_models_copied_in_start_what_is_parked_only_where_more_can_be_made(
+    monkeypatch: pytest.MonkeyPatch, more: bool
+) -> None:
+    started: list[dict[str, Any]] = []
+
+    async def again(_queue: Any, **asked: Any) -> None:
+        started.append(asked)
+
+    async def no_models() -> str:
+        return "No models."
+
+    async def can_make_more(_queue: Any) -> bool:
+        return more
+
+    monkeypatch.setattr(catch_up, "try_parked_again", again)
+    await catch_up._models_put_here(
+        cast(Any, None),
+        cast(Any, SimpleNamespace(weights_problem=no_models)),
+        cast(Any, SimpleNamespace(can_make_more=can_make_more)),
+    )
+    assert started == ([{}] if more else [])
+
+
+async def test_the_switch_over_is_counted_beside_the_products_and_by_itself_once_asked_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def walks(_queue: Any, _service: Any) -> bool:
+        return by_itself
+
+    class Content:
+        async def owed(self, asks: Mapping[str, Any], _live: object) -> dict[str, Owed]:
+            return {one: Owed(left={"video": 3}, coming=0) for one in asks}
+
+    class Switching:
+        async def beside_owes(self) -> object:
+            return object()
+
+    monkeypatch.setattr(semantic, "walks_again", walks)
+    for by_itself in (True, False):
+        found = await work_ahead._at_one_moment(
+            cast(Any, SimpleNamespace(files_under_way=None)),
+            cast(Any, _Registry()),
+            cast(Any, Content()),
+            cast(Any, Switching()),
+        )
+        beside = found[semantic.SEMANTIC_DESCRIBE_BESIDE]
+        assert beside.owed.waiting == 3
+        assert beside.on_request is not by_itself
+        assert found["thumbnail"].on_request is True
+
+
+async def test_files_held_open_are_tried_again_through_the_delete() -> None:
+    asked: list[Any] = []
+
+    class Deleter:
+        async def remove_held(self, asset_ids: Any, **more: Any) -> list[str]:
+            asked.append((list(asset_ids), more))
+            return ["b"]
+
+    async def may_go(_asset_id: str) -> bool:
+        return True
+
+    viewer = Viewer(id="u1", role=Role.ADMIN)
+    seam = file_actions._RemovalSeam(cast(Any, Deleter()))
+    assert await seam.remove_held(["a", "b"], actor=viewer, may_go=may_go) == ["b"]
+    assert asked == [(["a", "b"], {"actor": viewer, "may_go": may_go})]
+
+
+async def test_what_a_file_is_still_owed_is_asked_of_the_products_built_after_the_scan() -> None:
+    app = FastAPI()
+    lacking = cast(Any, partial(imports._unfinished, app, cast(Any, _storage())))
+    with pytest.raises(RuntimeError, match="never built"):
+        await lacking(["a"])
+
+    class Policy:
+        async def allowed_among(self, _job_type: str, asset_ids: Any) -> set[str]:
+            return set(asset_ids)
+
+    async def midnight() -> str:
+        return "00:00"
+
+    setattr(app.state, importing.SERVICE.name, Policy())
+    setattr(app.state, importing.PRODUCTS.name, importing.ProductRegistry(night_start=midnight))
+    assert await lacking(["a"]) == set(), "no product, so nothing is owed"

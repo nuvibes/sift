@@ -302,3 +302,15 @@ def test_a_slow_plan_says_where_it_went(monkeypatch: pytest.MonkeyPatch) -> None
     asked, unasked = said
     assert (asked["access_ms"], asked["decide_ms"], asked["lookup_ms"]) == (1000, 1000, 2000)
     assert unasked["lookup_ms"] is None and float(str(unasked["rest_ms"])) >= 3000
+
+
+def test_a_file_whose_drive_stops_answering_is_missing_to_a_drag(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client)
+
+    async def never_answers(path: Path, _work: object) -> None:
+        raise lanes.StoppedAnswering(path, "a share")
+
+    monkeypatch.setattr(_ROUTES, "_heard", never_answers)
+    assert client.get(f"/api/assets/{library.id_of('h264')}/outgoing").status_code == 404

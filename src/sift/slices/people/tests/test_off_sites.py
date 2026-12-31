@@ -3,20 +3,26 @@
 
 from __future__ import annotations
 
+import json
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 
-from sift.kernel.access import Repository
+from sift.kernel import changes, ledger
+from sift.kernel.access import Effect, ObjectType, Repository
 from sift.kernel.access.viewer import Role
-from sift.kernel.db import Database
+from sift.kernel.changes import About, ChangeBus
+from sift.kernel.db import Connection, Database
 from sift.kernel.ledger import Actor
-from sift.slices.people import service_files
+from sift.kernel.workbench import Recorded
+from sift.slices.people import off_sites, service_files
 from sift.slices.people.off_sites import GONE_SAID, OffSites
 from sift.slices.people.service import PeopleService
 from sift.slices.people.tests.conftest import Library, db_path, read, sign_in, write
 from sift.slices.people.tests.test_off_files import _Told
 from sift.slices.workbench.store import Store as WorkbenchStore
-from sift.testing.fixtures import create_user
+from sift.testing.fixtures import Actors, World, create_user, hide
 from sift.testing.writes import some_files
 
 pytestmark = [pytest.mark.integration]
@@ -165,3 +171,80 @@ async def test_pages_of_one_press_share_a_receipt_until_it_is_taken_back(
     assert third.decision_id not in ("", first.decision_id)
     on = await temp_db.fetch_all("SELECT asset_id FROM asset_usernames")
     assert {str(row["asset_id"]) for row in on} == set(files[:5])
+
+
+async def taken_back_first(connection: Connection, receipt: str, **more: Any) -> bool:
+    """A page's addition to its receipt, where the press was taken back just before it."""
+    await connection.execute(
+        "UPDATE workbench_decisions SET reversed_at = 1 WHERE id = ?", (receipt,)
+    )
+    return await ledger.extend_receipt(connection, receipt, **more)
+
+
+async def test_a_receipt_taken_back_while_the_press_runs_is_left_and_another_begun(
+    temp_db: Database, access: Repository, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service_files, "PAGE_FIRST", 2)
+    monkeypatch.setattr(service_files, "PAGE_MOST", 2)
+    admin = await create_user(temp_db, Role.ADMIN)
+    off = OffSites(temp_db, access, recorder=WorkbenchStore(temp_db), touched=_Told())
+    files = await some_files(temp_db, 4)
+    await PeopleService(temp_db, access).file_under_sites(
+        files, ["site"], actor=Actor.user(admin.id)
+    )
+    site = await temp_db.fetch_one("SELECT id FROM sites WHERE name = 'site'")
+    assert site is not None
+    monkeypatch.setattr(off_sites, "extend_receipt", taken_back_first)
+
+    done = await off.take_off(admin, str(site["id"]), "site", files)
+
+    assert done.files == files
+    kept = await temp_db.fetch_all(
+        "SELECT receipt_id, COUNT(*) AS n FROM undo_rows GROUP BY receipt_id"
+    )
+    assert [int(row["n"]) for row in kept] == [2, 2]
+    assert done.decision_id in {str(row["receipt_id"]) for row in kept}
+
+
+async def test_an_undo_tells_a_guest_the_site_is_restricted_for_and_a_locked_site_moves_nothing(
+    temp_db: Database, access: Repository, actors: Actors, world: World
+) -> None:
+    receipts = WorkbenchStore(temp_db)
+    off = OffSites(temp_db, access, recorder=receipts, touched=_Told())
+    done = await off.take_off(actors.admin, world.site, "site", [world.solo])
+    line = await receipts.decision(done.decision_id)
+    assert line is not None
+    await hide(temp_db, "site", world.site, actors.admin.id)
+    assert await off.reverse(actors.admin, line.id, line.payload) is False
+    await temp_db.execute("UPDATE site_user_state SET hidden = 0")
+
+    await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
+    await access.grant(ObjectType.SITE, world.site, actors.guest.id, Effect.RESTRICT)
+    bus = ChangeBus()
+    changes.listens(bus)
+    try:
+        guest = bus.subscribe(actors.guest.id)
+        guest.take(as_admin=False)
+        assert await off.reverse(actors.admin, line.id, line.payload) is True
+        assert guest.take(as_admin=False).about == (About.LIBRARY, About.TAKEN)
+    finally:
+        changes.listens(None)
+
+
+async def test_the_pictures_and_the_words_of_a_line(
+    temp_db: Database, access: Repository, actors: Actors, world: World
+) -> None:
+    off = OffSites(temp_db, access, recorder=WorkbenchStore(temp_db), touched=_Told())
+    payload = json.dumps({"files": [world.solo]})
+
+    assert [one.id for one in await off.pictures_of(actors.admin, payload)] == [world.solo]
+    await hide(temp_db, "asset", world.solo, actors.admin.id)
+    assert await off.pictures_of(actors.admin, payload) == ()
+    assert off.worded(Recorded("a", off.name, "{}", "", "", 0)) is None
+
+
+async def test_a_site_that_is_gone_has_no_name_to_record(
+    temp_db: Database, access: Repository, world: World
+) -> None:
+    people = PeopleService(temp_db, access)
+    assert set(await people._site_names([world.site, "gone"])) == {world.site}

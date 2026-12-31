@@ -25,7 +25,9 @@ from sift.slices.organize.service import (
     Organizer,
     OrganizeRefused,
     check_filename,
+    claim_and_move,
 )
+from sift.slices.organize.transfer import GONE
 
 from .conftest import Library
 
@@ -612,3 +614,10 @@ async def test_a_file_is_on_its_way_until_the_library_is_told(
     await organizer.rename(stored.asset.id, new_name="named.mp4", actor=admin)
 
     assert (meanwhile, file_gone.on_its_way(*old)) == ([True], False)
+
+
+def test_a_file_gone_before_its_move_is_said_and_leaves_no_placeholder(tmp_path: Path) -> None:
+    with pytest.raises(OrganizeRefused) as refused:
+        claim_and_move(tmp_path / "gone.mp4", tmp_path / "new.mp4")
+    assert str(refused.value) == GONE
+    assert list(tmp_path.iterdir()) == []

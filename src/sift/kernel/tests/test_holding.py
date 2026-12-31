@@ -159,3 +159,21 @@ async def test_what_holds_first_is_asked_only_of_the_tables_this_library_has(
             "acl_grants",
             1,
         )
+
+
+async def test_a_library_with_no_record_is_asked_by_its_tables_alone(
+    temp_db: Database, world: World
+) -> None:
+    _ = world
+    await _people(temp_db, "p-acted")
+    await _run(
+        temp_db,
+        "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb,"
+        " actor_kind, actor_id, object_kind, object_id, object_name)"
+        " VALUES ('d1', 'ledger', '', '', '{}', 1, 'renamed', 'user', 'u1', 'person', 'p-acted', 'x')",
+    )
+    async with temp_db.write() as connection:
+        here = await tables_here(connection)
+    assert await _held(temp_db, "person", ["p-acted"], here=here) == {"p-acted"}
+    without = here - {"workbench_decisions"}
+    assert await _held(temp_db, "person", ["p-acted"], here=without) == frozenset()

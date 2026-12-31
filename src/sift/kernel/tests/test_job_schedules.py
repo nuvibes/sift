@@ -519,3 +519,7 @@ def test_a_clock_time_is_checked_where_it_arrives() -> None:
         with pytest.raises(ValueError):
             time_of_day(wrong)
     assert within(datetime.now().replace(hour=3).time(), "23:00", "07:00")
+
+
+def test_a_row_put_off_in_words_waits_for_those_and_not_for_a_schedule() -> None:
+    assert schedules.later_for("scan", words="The disk is full.") is schedules.LaterFor.PUT_OFF

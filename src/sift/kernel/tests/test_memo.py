@@ -248,3 +248,20 @@ async def test_an_asker_who_comes_as_the_last_one_leaves_starts_one_of_its_own()
     slow.go.set()
 
     assert await comes == 2
+
+
+async def test_an_asker_who_leaves_after_a_forget_takes_nothing_from_the_next() -> None:
+    memo: MarkedMemo[int] = MarkedMemo()
+    slow = _Slow()
+    leaves = asyncio.ensure_future(memo.get("facets", "m1", slow))
+    await asyncio.sleep(0)
+    memo.forget()
+    stays = asyncio.ensure_future(memo.get("facets", "m1", slow))
+    await asyncio.sleep(0)
+    leaves.cancel()
+    await asyncio.wait({leaves})
+    joins = asyncio.ensure_future(memo.get("facets", "m1", slow))
+    await asyncio.sleep(0)
+    slow.go.set()
+
+    assert await stays == await joins == 2, "the one that stayed is still the one asked for"

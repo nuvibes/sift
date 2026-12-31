@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import time
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 
@@ -14,7 +15,7 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import time_left
-from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.families import Family, products_of
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.ledger_counts import FileCount
 from sift.kernel.jobs.ledger_run import STEPPED, Run
@@ -242,3 +243,43 @@ def test_a_type_is_timed_by_what_it_did_over_the_whole_span_asked_for(ledger: Le
 
     assert over(3600.0) == pytest.approx(1000 * 3600 / (50 * 1200 + 10 * 600), rel=0.02)
     assert over(600.0) == pytest.approx(1000 * 600 / (10 * 600), rel=0.02)
+
+
+async def test_a_pass_whose_products_another_makes_reads_that_ones_run(ledger: Ledger) -> None:
+    run = ledger.started("thumbnail")
+    assert ledger.run_making(Family.IDENTIFY) is None
+    run.spans[products_of(Family.IDENTIFY)[0]] = (1, 2)
+    assert ledger.run_making(Family.IDENTIFY) is run
+
+
+async def test_the_kinds_a_pass_finished_are_none_before_it_has_run(ledger: Ledger) -> None:
+    assert ledger.kinds_done(Family.GENERATE) == {}
+    ledger._throughput[Family.GENERATE] = one = time_left.Throughput()
+    one.done(time.monotonic(), items=1, tasks=1, kind="video")
+    assert ledger.kinds_done(Family.GENERATE) == {"video": 1.0}
+
+
+async def test_a_press_with_a_kind_nothing_has_priced_says_no_time_left(ledger: Ledger) -> None:
+    priced = time_left.task_of("thumbnail", ["previews"])
+    never = time_left.task_of("thumbnail", ["sprites"])
+    for _ in range(time_left.FEWEST_PRICED):
+        ledger._tasks.done(priced, time.monotonic(), 1.0)
+    assert await ledger._of_tasks({priced: 5, never: 500}, 505, 1, time.time()) is None
+
+
+async def test_a_run_a_press_ended_while_it_was_read_is_not_settled_again(
+    ledger: Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = ledger.started("thumbnail")
+    settled: list[Run] = []
+
+    async def ended_meanwhile(_read: object) -> None:
+        ledger._open.pop(Family.GENERATE, None)
+
+    async def settle(one: Run, *_rest: object) -> None:
+        settled.append(one)
+
+    monkeypatch.setattr(run, "done", SimpleNamespace(ask=ended_meanwhile))
+    monkeypatch.setattr(ledger, "_settle_run", settle)
+    await ledger.settle({"thumbnail": 1}, settings={})
+    assert settled == []

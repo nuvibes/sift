@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,9 +14,9 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobState
 from sift.kernel.selections.acting import ACT_ON_SELECTION, NAME
-from sift.kernel.selections.store import GONE, LIST_FILES
+from sift.kernel.selections.store import GONE, LIST_FILES, UNDO
 from sift.slices.auth import current_viewer
-from sift.slices.browse.selections_router import NOTHING_HERE
+from sift.slices.browse.selections_router import NOTHING_HERE, _undo_of
 from sift.slices.browse.tests.conftest import Library, db_path, share, sign_in, write
 from sift.testing.auth import hide_for_caller
 from sift.testing.jobs import seed_job
@@ -206,3 +208,31 @@ def test_a_selection_says_whether_its_files_are_listed(
 
     write(db_path(client), [("UPDATE jobs SET state = 'failed' WHERE id = ?", (listing,))])
     assert client.get(f"/api/selections/{made}").json()["state"] == "failed"
+
+
+@pytest.mark.parametrize(
+    ("state", "kept", "offered"),
+    [
+        (JobState.DONE, {"kind": "decision", "id": "r"}, ("decision", "r")),
+        (JobState.RUNNING, {"kind": "decision", "id": "r"}, None),
+        (JobState.DONE, None, None),
+        (JobState.DONE, {"kind": "press", "id": "p", "of": 2}, ("press", "p")),
+        # Another move folded into the same line: its Undo would take that one back too.
+        (JobState.DONE, {"kind": "press", "id": "p", "of": 1}, None),
+    ],
+)
+async def test_the_undo_of_a_task_is_offered_once_it_is_over_and_only_for_its_own_files(
+    monkeypatch: pytest.MonkeyPatch,
+    state: JobState,
+    kept: dict[str, Any] | None,
+    offered: tuple[str, str] | None,
+) -> None:
+    async def of_the_line(*_asked: Any) -> list[str]:
+        return ["one", "two"]
+
+    # The package hands out the router under its module's name, so the module is reached by its own.
+    monkeypatch.setitem(_undo_of.__globals__, "press_of", of_the_line)
+    nobody: Any = None
+    job: Any = SimpleNamespace(state=state, payload={UNDO: kept})
+    undo = await _undo_of(job, nobody, nobody)
+    assert (undo and (undo.kind, undo.id)) == offered

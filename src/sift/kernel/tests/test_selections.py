@@ -7,7 +7,8 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
@@ -33,6 +34,7 @@ from sift.kernel.jobs import (
     registered_handlers,
 )
 from sift.kernel.selections import (
+    ACTIONS,
     Action,
     Actions,
     FilesAsked,
@@ -41,12 +43,17 @@ from sift.kernel.selections import (
     SelectionRefused,
     Selections,
     Words,
+    actions_of,
     every_file,
     register_handlers,
     schema,
     store,
 )
-from sift.kernel.selections.acting import NOT_THEIRS_NOW
+from sift.kernel.selections.acting import (
+    ACT_ON_SELECTION,
+    NOT_THEIRS_NOW,
+    words_of_one_thing,
+)
 from sift.kernel.selections.store import GONE, LIST_FILES, NOT_LISTED, NOTHING_IN_IT
 from sift.kernel.selections.tasks import SELECTIONS_PRUNE
 from sift.testing.fixtures import Actors, World, create_user, plain_files
@@ -913,3 +920,97 @@ async def test_a_day_later_a_selection_is_let_go(
     assert job is not None and job.note == "Deleted 1 selection"
     rows = await temp_db.fetch_all("SELECT id FROM selections")
     assert [str(row["id"]) for row in rows] == [new.id] and old.id != new.id
+
+
+async def test_an_action_with_an_undo_and_nothing_to_settle_keeps_its_way_back(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    actions: Actions,
+    marks: Marks,
+    job_queue: JobQueue,
+) -> None:
+    actions.register(
+        Action(
+            name="file",
+            admins_only=False,
+            title=lambda asked: words_of_one_thing("dunes", asked, done=False),
+            done=lambda asked: words_of_one_thing("dunes", asked, done=True),
+            carry_out=marks.carry_out,
+            undo=lambda carried: ("receipt", str(carried["pages"])),
+        )
+    )
+    await _library(temp_db, world, 5)
+    kept = await selections.make(actors.admin, EVERYTHING, wall="", files=5)
+    job_id = await actions.start(actors.admin, SelectionAsked(id=kept.id), "file", {"add": True})
+    await actions.run(await _claimed(job_queue))
+
+    job = await job_queue.get(job_id)
+    assert job is not None and marks.settled == []
+    assert job.payload["title"] == f"Add to dunes: {kept.files} files"
+    assert job.note == f"Added to dunes: {kept.files} files."
+    assert job.payload[store.UNDO] == {"kind": "receipt", "id": "1"}
+
+
+@pytest.mark.parametrize(
+    ("add", "done", "said"),
+    [
+        (True, False, "Add to dunes: 1 file"),
+        (True, True, "Added to dunes: 1 file."),
+        (False, False, "Remove from dunes: 1 file"),
+        (False, True, "Removed from dunes: 1 file."),
+    ],
+)
+def test_filing_on_one_thing_is_said_with_its_name(add: bool, done: bool, said: str) -> None:
+    words = words_of_one_thing("dunes", {"add": add}, done=done)
+    assert plain(words.counting(1, {})) == said
+
+
+async def test_a_task_of_an_action_this_version_does_not_have_has_no_title_yet(
+    actions: Actions,
+) -> None:
+    assert actions._title_before({"action": "from a later version"}, 3) == {}
+
+
+async def test_an_action_of_a_service_that_checks_for_itself_is_handed_every_file(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    actions: Actions,
+    job_queue: JobQueue,
+    small_pages: None,
+) -> None:
+    await _library(temp_db, world, 5)
+    kept = await selections.make(actors.admin, EVERYTHING, wall="", files=5)
+    listed = [
+        one for page in await _pages_of(selections, SelectionAsked(id=kept.id)) for one in page
+    ]
+    asked = SelectionAsked(id=kept.id, except_ids=listed[:1])
+    job = await job_queue.enqueue(ACT_ON_SELECTION, {})
+    assert await selections.files_for(asked, user_id=actors.admin.id, job_id=job) == listed[1:]
+
+
+async def test_a_page_with_no_file_left_in_reach_decides_nothing_about_the_rest(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    small_pages: None,
+) -> None:
+    await _library(temp_db, world, 5)
+    kept = await selections.make(actors.admin, EVERYTHING, wall="", files=5)
+    [first, *rest] = await _pages_of(selections, SelectionAsked(id=kept.id))
+    put = "INSERT OR IGNORE INTO asset_tags (asset_id, tag_id) VALUES (?, ?)"
+    for file in (one for page in rest for one in page):
+        await temp_db.execute(put, (file, world.tag))
+    asked = SelectionAsked(id=kept.id, except_ids=first)
+    on = await selections.on_every_file(actors.admin, asked, ("tags",))
+    assert on["tags"] == {world.tag}
+
+
+def test_a_route_is_handed_the_actions_of_its_application() -> None:
+    made: Any = object()
+    app = SimpleNamespace(state=SimpleNamespace(**{ACTIONS.name: made}))
+    assert actions_of(cast(Any, SimpleNamespace(app=app))) is made

@@ -6,11 +6,13 @@ from __future__ import annotations
 import asyncio
 import random
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
 from sift.kernel import db as kernel_db
 from sift.kernel.db import Database, DatabaseError
+from sift.kernel.db_judged import in_one_trip
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.log import JobCost, costing
 from sift.slices.semantic import writing
@@ -201,3 +203,27 @@ async def test_a_close_leaves_no_task_waiting(writer: DescriptionWriter, temp_db
         writer._writing.cancel()
         with pytest.raises(DatabaseError, match="closed"):
             await waiting
+
+
+@pytest.mark.parametrize("fails", [False, True], ids=["kept", "refused"])
+async def test_a_task_stopped_while_its_file_is_written_leaves_the_write_to_end(
+    writer: DescriptionWriter, temp_db: Database, monkeypatch: pytest.MonkeyPatch, fails: bool
+) -> None:
+    tasks: list[asyncio.Task[None]] = []
+
+    async def stopped_meanwhile(*args: Any) -> None:
+        await in_one_trip(*args)
+        tasks[0].cancel()
+        await until(tasks[0].done, "the task stopped")
+        if fails:
+            raise DatabaseError("damaged")
+
+    monkeypatch.setattr(writing, "in_one_trip", stopped_meanwhile)
+    tasks.append(keep(writer, FILES[0]))
+    await asyncio.wait(tasks)
+    assert writer._writing is not None
+    await writer._writing
+
+    assert tasks[0].cancelled()
+    written = set() if fails else {FILES[0]}
+    assert await held(temp_db) == (written, written)

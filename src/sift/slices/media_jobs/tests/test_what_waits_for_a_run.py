@@ -56,8 +56,10 @@ def _row(client: TestClient, family: str) -> dict[str, Any]:
     client.app.state.work_ahead._asked_at = None  # type: ignore[attr-defined]
     client.get("/api/jobs")  # begins the count
     for _ in range(100):
+        # Asked before the page is read: a count that lands while it is read is not in it.
+        landed = client.app.state.work_ahead._asked_at is not None  # type: ignore[attr-defined]
         body = client.get("/api/jobs").json()["families"][family]["record"]
-        if client.app.state.work_ahead._asked_at is not None:  # type: ignore[attr-defined]
+        if landed:
             return dict(body)
         time.sleep(0.05)
     raise AssertionError("no count landed")

@@ -352,6 +352,8 @@ _cov_jobs() {
     src/sift/kernel/tests/test_run_failures.py \
     src/sift/kernel/tests/test_file_gone.py src/sift/kernel/tests/test_jobs_pool_gone_copies.py \
     src/sift/slices/library_roots/tests/test_a_scan_of_a_removed_folder.py \
+    src/sift/slices/library_roots/tests/test_a_file_that_moves_under_a_task.py \
+    src/sift/slices/delete/tests/test_waiting_tasks_go_with_their_file.py \
     src/sift/slices/media_jobs/tests/test_working_figure.py \
     --cov=sift.kernel.content.live_kinds --cov=sift.kernel.jobs --cov=sift.kernel.paging --cov=sift.kernel.foreground
 }
@@ -438,6 +440,9 @@ access_part() {  # access_part <k>
     src/sift/slices/faces/tests/test_known_people_page.py \
     src/sift/slices/workbench/tests/test_ledger_route.py src/sift/slices/songs/tests/test_songs.py \
     src/sift/slices/tags_ratings/tests/test_tag_tree.py \
+    src/sift/slices/tags_ratings/tests/test_on_files.py \
+    src/sift/slices/sharing/tests/test_sharing_selection.py \
+    src/sift/slices/workbench/tests/test_history_page.py \
     src/sift/slices/photo_sets/tests/test_origin_step.py \
     src/sift/slices/download/tests/test_filed_by_id.py \
     src/sift/slices/watermarks/tests/test_filing.py src/sift/slices/stash_migration/tests/test_run.py \

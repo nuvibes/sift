@@ -24,6 +24,7 @@ if sys.platform == "win32":
 from watchdog.events import FileClosedNoWriteEvent
 from watchdog.observers.polling import PollingEmitter
 
+from sift.kernel import lanes
 from sift.kernel.content import LibraryStore, Root, RootKind
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import configure_logging
@@ -1401,3 +1402,38 @@ async def test_a_late_watch_that_never_attached_starts_nothing(
         watcher_module._let_go_late(attaching)
 
     assert started == [] and threading.active_count() == before
+
+
+async def test_a_folder_gone_from_a_root_nobody_watches_is_not_asked_about(
+    watcher: LibraryWatcher, root_path: Path
+) -> None:
+    watcher._notice_gone("01HX0000000000000000000000", root_path / "shelf")
+    assert watcher._went == {}
+
+
+async def test_a_gone_folder_is_asked_about_again_where_the_disk_stopped_answering(
+    watcher: LibraryWatcher,
+    root: Root,
+    root_path: Path,
+    job_queue: JobQueue,
+    library_store: LibraryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (root_path / "shelf").mkdir()
+    await library_store.upsert_folder(root.id, "shelf")
+    watcher._bases[root.id] = root_path
+    watcher._notice_gone(root.id, root_path / "shelf")
+    await asyncio.sleep(QUIET * 2)
+
+    async def silent(*_args: Any) -> None:
+        raise lanes.StoppedAnswering(root_path, "disk")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(watcher, "_look_at", silent)
+        await watcher._sweep_gone()
+    assert list(watcher._went) == [(root.id, "shelf")]
+
+    await asyncio.sleep(QUIET * 2)
+    await watcher._sweep_gone()
+    assert watcher._went == {}
+    assert await scans_of(job_queue) == [], "the folder was there after all"

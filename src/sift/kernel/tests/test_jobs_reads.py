@@ -22,6 +22,8 @@ from sift.kernel.jobs import (
     queue_core,
     queue_pages,
     queue_rows,
+    register_handler,
+    registry,
 )
 from sift.kernel.jobs import schema as jobs_schema
 from sift.kernel.tests.jobs_helpers import (
@@ -1748,3 +1750,31 @@ async def test_a_press_s_videos_are_one_line_with_their_lengths(
     assert {kind: line.count for kind, line in lines.items()} == {"video": 3, "image": 1}
     assert dict(lines["video"].lengths) == {4: 2, 12: 1}
     assert not lines["image"].lengths
+
+
+def test_rows_that_name_the_same_products_are_parked_where_they_are_blocked() -> None:
+    rows = queue_rows.LiveProducts("scan", JobState.BLOCKED, False, ("faces",), 3)
+    assert (rows.parked, rows.running) == (3, 0)
+
+
+@pytest.mark.integration
+async def test_a_file_being_read_brings_every_product_nearer(job_queue: JobQueue) -> None:
+    from sift.kernel.content.identity_owed import BEING_READ
+
+    async def reads(_context: object) -> None:
+        return None
+
+    register_handler("reads_a_file", reads, name="Test job", family=families.Family.SCAN)
+    await job_queue.enqueue("reads_a_file", {"asset_id": "a-1"})
+    async with job_queue._db.read() as connection:
+        under_way = await job_queue.files_under_way(connection)
+    assert under_way[BEING_READ] == {"a-1"}
+
+
+def test_types_counted_in_the_same_words_do_the_same_work() -> None:
+    async def nothing(_context: object) -> None:
+        return None
+
+    for job_type, words in (("one", "Things"), ("two", "Things"), ("three", "Others")):
+        register_handler(job_type, nothing, name="Test job", counts=words)
+    assert registry.counted_alike("one") == {"two"}

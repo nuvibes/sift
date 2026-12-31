@@ -309,3 +309,15 @@ def test_a_condition_asked_twice_is_written_once() -> None:
     once, _ = AssetFilter(where=AllOf((_VALUES["none"],))).predicate()
     often, _ = AssetFilter(where=AllOf((_VALUES["none"],) * 9)).predicate()
     assert often == once
+
+
+async def test_the_shared_wall_is_counted_file_by_file_while_the_counts_are_filled(
+    access: Repository, actors: Actors, temp_db: Database, world: World
+) -> None:
+    await access.grant(ObjectType.FOLDER, world.mid, actors.guest.id, Effect.SHARE)
+    shared = AssetFilter(where=Where("shared"))
+    whole = await access.visible_assets(actors.admin, limit=50, asset_filter=shared)
+    assert whole.total == len(whole.items) > 0
+    await temp_db.execute("INSERT INTO visibility_refill (user_id) VALUES (?)", (actors.admin.id,))
+    filling = await access.visible_assets(actors.admin, limit=50, asset_filter=shared)
+    assert filling.total == whole.total

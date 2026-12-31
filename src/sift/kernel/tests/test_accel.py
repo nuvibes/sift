@@ -390,6 +390,27 @@ def test_a_runtime_that_cannot_start_drives_no_card(monkeypatch: pytest.MonkeyPa
     assert accel.already_capable() is False
 
 
+def test_a_screen_is_told_what_is_known_of_the_card_and_never_waits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers: list[tuple[str, ...] | DeviceUnavailable | None] = [
+        None,
+        ("CUDAExecutionProvider",),
+        ("CPUExecutionProvider",),
+        DeviceUnavailable("it stopped with code 0xC0000005"),
+    ]
+
+    class Asked:
+        def look(self, _settings: Settings, _feature: str) -> tuple[str, ...] | None:
+            answer = answers.pop(0)
+            if isinstance(answer, DeviceUnavailable):
+                raise answer
+            return answer
+
+    monkeypatch.setattr(ml_child, "DEVICES", Asked())
+    assert [accel.capable_known() for _ in range(4)] == [None, True, False, False]
+
+
 async def test_a_package_that_cannot_be_downloaded_is_reported_as_one(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

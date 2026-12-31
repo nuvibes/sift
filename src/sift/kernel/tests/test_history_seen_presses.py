@@ -16,6 +16,7 @@ from sift.kernel.access import (
     history_guest_pages,
     history_held_presses,
     history_seen_presses,
+    tables_held,
     visibility_refill,
 )
 from sift.kernel.access.history_feed import Press, presses_recent
@@ -381,3 +382,27 @@ async def test_a_page_costs_a_guest_the_page_and_not_the_record(record: Database
     await _give(record, 1, 2, 3, to=OTHER)
     few = await steps(range(40))
     assert await steps(range(40, 200)) < few * 1.1
+
+
+async def test_a_first_count_goes_on_a_page_at_a_time_and_one_of_nothing_ends(
+    record: Database,
+) -> None:
+    for n in range(5):
+        await _act(record, n, AT + n, (n,))
+    build = "INSERT INTO workbench_seen_build (at, act_id) VALUES (?, ?)"
+    async with record.write() as connection:
+        await connection.execute(build, (AT + 4, _id(4)))
+        assert await history_seen_presses._build(connection, 2)
+    [at] = await record.fetch_all("SELECT at, act_id FROM workbench_seen_build")
+    assert (at["at"], at["act_id"]) == (AT + 2, _id(2)), "the next page begins at the third"
+    async with record.write() as connection:
+        await connection.execute("UPDATE workbench_seen_build SET at = 0, act_id = ''")
+        assert await history_seen_presses._build(connection, 2)
+        assert not await history_seen_presses._build(connection, 2)
+
+
+async def test_a_write_after_the_tables_were_dropped_is_not_refused(record: Database) -> None:
+    async with record.write() as connection:
+        assert await tables_held.holds(connection, "workbench_seen_owed")
+        await connection.execute("DROP TABLE workbench_seen_acts")
+    await _give(record, 1, to=OTHER)

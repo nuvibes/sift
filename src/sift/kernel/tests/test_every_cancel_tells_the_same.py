@@ -63,6 +63,8 @@ async def test_a_run_placed_for_later_keeps_its_moment_and_a_retry_put_off_does_
 
     (left,) = (await queue.list(job_type="tidy_up", state=JobState.QUEUED)).jobs
     assert (left.id, left.run_after) == (placed.id, moment)
+    assert await queue.placed_for_later([]) == 1
+    assert await queue.placed_for_later(["tidy_up"]) == 0
     gone = [await queue.get(one) for one in (pressed, failing)]
     assert [one.state for one in gone if one] == [JobState.CANCELED] * 2
 
@@ -170,3 +172,25 @@ async def test_what_a_cancel_took_is_told_of_when_a_later_part_of_it_fails(
 
     canceled = (await job_queue.list(state=JobState.CANCELED)).jobs
     assert told == [one.id for one in canceled] and len(told) == 1
+
+
+@WAYS
+async def test_a_listener_that_fails_keeps_no_other_from_hearing_of_a_cancel(
+    job_queue: JobQueue, way: str
+) -> None:
+    noop_handler("tidy_up")
+    heard: list[str] = []
+
+    async def broken() -> None:
+        raise RuntimeError("it broke")
+
+    async def hears() -> None:
+        heard.append("canceled")
+
+    job_queue.listen_for_canceled("tidy_up", broken)
+    job_queue.listen_for_canceled("tidy_up", hears)
+    job_id = await job_queue.enqueue("tidy_up", {})
+
+    await _cancel(job_queue, way, job_id, "tidy_up")
+
+    assert heard == ["canceled"]

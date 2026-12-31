@@ -268,6 +268,21 @@ async def test_a_name_is_matched_to_somebody_who_exists_before_one_is_created(
     assert await service.person_named("   ", by="who-typed-it") == (None, False)
 
 
+async def test_a_name_two_people_share_is_whoever_of_them_may_be_shown(
+    service: FaceService, temp_db: Database
+) -> None:
+    both = {await make_person(temp_db, "Ada Lovelace") for _ in range(2)}
+    for one in both:
+
+        async def shown(person_id: str, only: str = one) -> bool:
+            return person_id == only
+
+        assert await service.person_named("Ada Lovelace", by="somebody", shown=shown) == (
+            one,
+            False,
+        )
+
+
 # --- adding a person opens nothing ------------------------------------------------------------------
 
 

@@ -9,8 +9,9 @@ from collections.abc import Sequence
 
 import pytest
 
-from sift.kernel.jobs import JobContext, JobQueue, WorkerPool, register_handler
-from sift.kernel.jobs.holding import Pause
+from sift.kernel.jobs import JobContext, JobQueue, JobState, WorkerPool, register_handler
+from sift.kernel.jobs.holding import Holding, Pause
+from sift.kernel.jobs.registry import made_by
 from sift.kernel.tests.test_jobs_pool import wait_until
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_handlers")]
@@ -123,3 +124,56 @@ def test_a_paused_type_that_carries_products_is_judged_by_them() -> None:
     assert GENERATE.holds("generate_file"), "read as a pass, it is paused"
     alone = Pause(types=frozenset({"generate_file"}))
     assert alone.holds("generate_file", ["fingerprints"]), "paused by its own name, and no pass's"
+
+
+async def test_a_waiting_task_reads_paused_where_the_pause_holds_it(job_queue: JobQueue) -> None:
+    _carrier("thumbnails")
+
+    async def kept(_pause: Pause) -> None:
+        return None
+
+    holding = Holding(lambda: None, kept)
+    holding.restore(GENERATE)
+    said = {}
+    for name, products in {"its": ["thumbnails"], "another's": ["faces"], "unnamed": []}.items():
+        job = await job_queue.get(await _add(job_queue, *products))
+        assert job is not None
+        said[name] = await holding.state_of(job)
+    assert said == {
+        "its": JobState.PAUSED,
+        "another's": JobState.QUEUED,
+        "unnamed": JobState.PAUSED,
+    }
+    running = await job_queue.claim("w", limits={}, pause=Pause())
+    assert running is not None
+    assert await holding.state_of(running) is JobState.RUNNING
+
+
+async def test_the_runs_a_pause_holds_are_counted(job_queue: JobQueue) -> None:
+    _carrier()
+    register_handler("thumbnail", _nothing, name="Test job")
+    await _add(job_queue, "thumbnails")
+    await _add(job_queue, "faces")
+    await job_queue.enqueue("thumbnail", {})
+
+    assert await job_queue.held_runs(Pause(everything=True), []) == 0, "no type is held by itself"
+    assert await job_queue.held_runs(GENERATE, []) == 2
+    assert await job_queue.held_runs(GENERATE, ["thumbnail"]) == 1
+
+
+async def test_a_free_task_of_a_kind_not_asked_about_is_no_demand(job_queue: JobQueue) -> None:
+    _carrier()
+    register_handler("thumbnail", _nothing, name="Test job")
+    await _add(job_queue, "faces")
+
+    asked = await job_queue.demand_by_type(["thumbnail"], most=5, pause=GENERATE)
+    assert [one.get("generate_file", 0) for one in asked] == [0, 0]
+
+
+async def test_products_that_cannot_be_read_are_none_and_stop_nothing() -> None:
+    async def broken() -> Sequence[str]:
+        raise RuntimeError("the settings could not be read")
+
+    register_handler("generate_file", _nothing, name="Test job", unnamed_make=broken)
+    assert await made_by("generate_file", ()) == ()
+    assert await made_by("generate_file", ["faces"]) == ("faces",)

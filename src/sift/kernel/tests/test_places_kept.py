@@ -83,6 +83,11 @@ def test_a_start_empties_what_an_earlier_run_left(tmp_path: Path) -> None:
     places_kept.sweep(tmp_path / "never-made")
 
 
+def test_a_folder_that_cannot_be_listed_has_nothing_to_drop(tmp_path: Path) -> None:
+    places_kept.keep_within(tmp_path / "never-made", most=0)
+    assert not (tmp_path / "never-made").exists()
+
+
 def test_a_copy_that_would_not_go_still_counts_against_the_bound(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

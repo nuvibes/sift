@@ -540,41 +540,36 @@ class Repository(
         sql: str,
         params: Params,
         *,
-        events: Sequence[Recording] = (),
-        opinion: OpinionWrite | None = None,
-        write: AbstractAsyncContextManager[Connection] | None = None,
+        events: Sequence[Recording],
+        opinion: OpinionWrite,
+        write: AbstractAsyncContextManager[Connection],
     ) -> None:
         """A write that changes what one user may see, and the note that says so. `write` is the
-        write it is made in where it is not a plain one.
+        write it is made in.
 
         One transaction, so no window leaves old pictures readable after the change. `events` ride
         in it too, since these acts leave nothing else behind. `opinion` is read BEFORE the
         statement, because after the upsert nothing remembers the value it replaced.
         """
-        async with write or self._db.write() as connection:
-            before = (
-                None
-                if opinion is None
-                else await opinion_before(
-                    connection,
-                    subject_kind=opinion.subject_kind,
-                    subject_id=opinion.subject_id,
-                    user_id=opinion.user_id,
-                    kind=opinion.kind,
-                )
+        async with write as connection:
+            before = await opinion_before(
+                connection,
+                subject_kind=opinion.subject_kind,
+                subject_id=opinion.subject_id,
+                user_id=opinion.user_id,
+                kind=opinion.kind,
             )
             await connection.execute(sql, params)
-            if opinion is not None:
-                await record_opinion(
-                    connection,
-                    user_id=opinion.user_id,
-                    subject_kind=opinion.subject_kind,
-                    subject_id=opinion.subject_id,
-                    kind=opinion.kind,
-                    before=before,
-                    after=opinion.after,
-                    at=self._now(),
-                )
+            await record_opinion(
+                connection,
+                user_id=opinion.user_id,
+                subject_kind=opinion.subject_kind,
+                subject_id=opinion.subject_id,
+                kind=opinion.kind,
+                before=before,
+                after=opinion.after,
+                at=self._now(),
+            )
             await _record(connection, events)
             announce(await bump_cache_stamp(connection, user_id), About.LIBRARY)
 

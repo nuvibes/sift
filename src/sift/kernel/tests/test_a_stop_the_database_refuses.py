@@ -11,7 +11,14 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel.jobs import JobContext, JobQueue, JobState, WorkerPool, register_handler
+from sift.kernel.jobs import (
+    JobContext,
+    JobQueue,
+    JobState,
+    WorkerPool,
+    recovery,
+    register_handler,
+)
 from sift.kernel.jobs.recovery import IN_HAND_FILENAME, recover
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_handlers")]
@@ -119,3 +126,14 @@ async def test_a_cancel_tells_who_asked_once_however_many_rows_it_took(
     assert told == [0, 0, 0]
     await job_queue.stop_types(["other"])
     assert told == [0, 0, 0]
+
+
+async def test_a_list_that_cannot_be_written_does_not_stop_the_stop(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def full(*_args: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(recovery, "write_json_whole", full)
+    await recovery.write_down_in_hand(tmp_path / IN_HAND_FILENAME, job_queue)
+    assert not (tmp_path / IN_HAND_FILENAME).exists()

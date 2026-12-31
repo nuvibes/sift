@@ -26,10 +26,11 @@ from sift.kernel.content import (
 )
 from sift.kernel.db import Database
 from sift.kernel.hardware import HardwareReport
-from sift.kernel.ingress import Origin, verify_ingress
+from sift.kernel.ingress import Origin, Reason, verify_ingress
 from sift.kernel.jobs import (
     JobQueue,
 )
+from sift.kernel.media import FFmpegError
 from sift.slices.media_jobs import (
     ffmpeg,
     fingerprints,
@@ -680,3 +681,12 @@ async def test_a_stills_read_asks_the_tool_once(
     assert asset is not None and asset.width and asset.height
     kept = await content_store.kept_probe(asset_id)
     assert kept is not None and ffmpeg.read_kept_probe(kept)["streams"]
+
+
+def test_a_file_in_a_format_kept_from_the_tools_is_refused_for_its_format(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shared, "refused_format", lambda _said: "CineForm")
+    refused = shared.undecodable(FFmpegError("the tool's own words"))
+    assert "CineForm" in str(refused)
+    assert refused.reason is Reason.FORMAT_NOT_PROCESSED

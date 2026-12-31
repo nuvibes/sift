@@ -408,6 +408,19 @@ def test_the_processor_rate_is_the_threads_part_of_the_machine() -> None:
     assert processor_rate(1, 100_000) == 1
 
 
+def test_background_work_computes_one_piece_at_a_time_on_a_share_of_the_device() -> None:
+    assert budget.turns(STEP_BACK_SHARE) == 1
+    assert budget.turns(WHOLE_DEVICE) is None
+
+
+def test_the_children_together_have_the_share_less_what_sift_uses_itself() -> None:
+    # A quarter of twenty-four cores is six, and Sift's own process has two of them.
+    assert budget.together_rate(24, percent=25, own=2.0) == round(4 * 10_000 / 24)
+    assert budget.together_rate(24, percent=25, own=50.0) == round(10_000 / 24), "one core, always"
+    assert budget.together_rate(1, percent=25, own=0.0) == 10_000
+    assert budget.together_rate(24, percent=WHOLE_DEVICE, own=2.0) is None
+
+
 # --- the division by what the last minutes measured
 
 SPRITE = "sprite"

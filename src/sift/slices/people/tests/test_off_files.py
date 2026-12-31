@@ -8,19 +8,21 @@ import asyncio
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel import ledger
 from sift.kernel.access import Repository
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.attribution import FacesUnnamed
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.kernel.vocabulary import OFF_FILES_QUEUE
 from sift.kernel.workbench import DOER, Named, Recorded, Reversal
-from sift.slices.people import service_files
+from sift.slices.people import off_files, service_files
 from sift.slices.people.off_files import GONE_SAID, OffFiles
 from sift.slices.people.service import PeopleService
 from sift.slices.people.tests.conftest import (
@@ -472,6 +474,31 @@ async def test_a_run_cut_between_pages_leaves_what_it_took_on_its_receipt(
     assert await off.reverse(admin, receipt.id, receipt.payload) is True
     on = await temp_db.fetch_all("SELECT asset_id FROM asset_people")
     assert {str(row["asset_id"]) for row in on} == set(files[2:])
+
+
+async def test_a_receipt_taken_back_while_the_press_runs_is_left_and_another_begun(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def taken_back_first(connection: Connection, receipt: str, **more: Any) -> bool:
+        await connection.execute(
+            "UPDATE workbench_decisions SET reversed_at = 1 WHERE id = ?", (receipt,)
+        )
+        return await ledger.extend_receipt(connection, receipt, **more)
+
+    monkeypatch.setattr(service_files, "PAGE_FIRST", 2)
+    monkeypatch.setattr(service_files, "PAGE_MOST", 2)
+    monkeypatch.setattr(off_files, "extend_receipt", taken_back_first)
+    off, receipts, admin, ada = await _built(temp_db, access, _Told())
+    files = await some_files(temp_db, 4)
+    await PeopleService(temp_db, access).assign(files, [ada], actor=Actor.user(admin.id))
+
+    done = await off.take_off(admin, ada, ADA, files)
+
+    assert done.files == files
+    last = await receipts.decision(done.decision_id)
+    assert last is not None and last.title == "You removed Ada Lovelace from 2 files"
+    begun = await temp_db.fetch_all("SELECT DISTINCT receipt_id FROM undo_rows")
+    assert len(begun) == 2
 
 
 async def test_an_undo_after_the_person_was_deleted_says_why_nothing_goes_back(

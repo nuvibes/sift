@@ -52,3 +52,14 @@ async def test_a_hidden_folder_is_recorded_by_its_name(
 
     recorded = [row["name"] for row in await temp_db.fetch_all(_FOLDER, (world.mid,))]
     assert recorded == [called["name"]] and called["name"]
+
+
+async def test_a_file_already_in_hidden_is_recorded_once(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    asked = "SELECT COUNT(*) AS n FROM workbench_decisions WHERE verb = 'hidden'"
+    unlocked = replace(actors.admin, show_hidden=True)
+    for _press in range(2):
+        assert await access.set_asset_vault(unlocked, world.solo, vault=True)
+        row = await temp_db.fetch_one(asked)
+        assert row is not None and row["n"] == 1

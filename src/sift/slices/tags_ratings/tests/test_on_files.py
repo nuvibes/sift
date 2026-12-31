@@ -176,6 +176,21 @@ def test_no_tag_is_created_where_no_file_is_in_reach(client: TestClient, library
     assert _tags(client) == []
 
 
+def test_a_tag_created_for_files_gone_as_the_press_ran_is_not_left_behind(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client)
+    real = TagService.assign
+
+    async def too_late(self: TagService, _files: list[str], *args: Any, **about: Any) -> int:
+        return await real(self, [], *args, **about)
+
+    monkeypatch.setattr(TagService, "assign", too_late)
+    done = _put(client, [library.shared], new_name=DUNES)
+    assert (done["changed"], done["tag"], done["decision_ids"]) == (0, None, [])
+    assert _tags(client) == []
+
+
 def test_a_name_of_a_tag_in_a_shut_hidden_is_refused_as_creating_it_is(
     client: TestClient, library: Library
 ) -> None:

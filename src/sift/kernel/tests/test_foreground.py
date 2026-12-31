@@ -148,3 +148,9 @@ async def test_a_job_gives_the_screens_a_share_of_its_time_not_a_wait_per_statem
         with costing(JobCost()):
             await asyncio.gather(foreground.screens_first(False), foreground.screens_first(False))
         assert len(waits.bounds) == asked + 1
+
+
+def test_background_work_somebody_waits_for_counts_as_a_requests() -> None:
+    with foreground.for_a_person():
+        assert foreground.serving() is True
+    assert foreground.serving() is False

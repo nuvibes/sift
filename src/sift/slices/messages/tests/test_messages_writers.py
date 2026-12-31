@@ -137,3 +137,12 @@ async def test_a_table_already_there_is_left_as_it_is(temp_db: Database) -> None
     async with temp_db.write() as connection:
         await messages._initialize(connection, messages.VERSION)
     assert await temp_db.fetch_all("SELECT id FROM messages") == []
+
+
+@pytest.mark.parametrize(("kind", "things"), [("asset", []), ("nothing", ["a"])])
+async def test_a_share_of_nothing_or_of_no_known_kind_writes_no_message(
+    kind: str, things: list[str]
+) -> None:
+    nowhere: Any = None
+    with pytest.raises(ValueError, match="shared together"):
+        await messages.post_shared(nowhere, "u1", kind, things)

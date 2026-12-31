@@ -10,6 +10,7 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -249,3 +250,27 @@ def test_a_copy_is_written_out_as_it_goes_and_less_often_on_a_quick_disk(
     with source.open("rb") as reading, target.open("wb") as writing:
         assert copy_bytes(reading, writing, Waited(), Waited()) == 14
     assert held == sizes and target.read_bytes() == source.read_bytes()
+
+
+async def test_a_change_that_ends_after_the_give_up_is_undone(
+    released: threading.Event, files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here, _there = files
+    here.write_bytes(b"")
+    renamed = here.with_name("b.bin")
+    said: list[str] = []
+    monkeypatch.setattr(storage_waits, "log", SimpleNamespace(info=said.append))
+
+    await storage_waits.or_undone(here, lambda: here.rename(renamed), lambda: said.append("undone"))
+    assert renamed.exists() and said == [], "one that ends in time stays"
+
+    def renames() -> None:
+        released.wait(EVENTUALLY_SECONDS)
+        renamed.rename(here)
+
+    with pytest.raises(lanes.StoppedAnswering):
+        await storage_waits.or_undone(renamed, renames, lambda: here.rename(renamed))
+    released.set()
+    await _until(lambda: said)
+    assert said == ["storage.late_change_undone"]
+    assert renamed.exists() and not here.exists()

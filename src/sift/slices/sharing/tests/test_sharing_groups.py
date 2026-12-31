@@ -85,6 +85,9 @@ def test_a_sheet_open_on_many_things_reads_them_in_one_request(
     assert [one["subject_user_id"] for one in of_tag["grants"]] == [guest]
 
     assert client.post("/api/sharing/on", json={"things": []}).status_code == 422
+    nameless = client.post("/api/sharing/on", json={"things": [{**tag, "object_id": None}]})
+    assert nameless.status_code == 422
+    assert nameless.json()["detail"] == "a tag grant needs an object to name"
     sign_in(client, "guest", username="inside")
     assert client.post("/api/sharing/on", json={"things": [tag]}).status_code == 403
 

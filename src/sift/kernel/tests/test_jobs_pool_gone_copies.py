@@ -19,6 +19,7 @@ from sift.kernel.jobs import (
     SystemCapabilities,
     WorkerPool,
     register_handler,
+    worker_pool,
 )
 from sift.kernel.jobs.file_gone import (
     NOT_IN_THE_LIBRARY,
@@ -212,3 +213,34 @@ async def test_a_task_that_finds_no_file_while_a_delete_takes_it_did_not_fail(
         assert await ended_with_its_file(content_store, job, failed) is None, "it is still there"
     (library_root.path / "gone.mp4").unlink()
     assert await ended_with_its_file(content_store, job, failed) is None
+
+
+@pytest.mark.integration
+async def test_a_failure_stands_where_the_library_cannot_be_asked_about_its_file(
+    job_queue: JobQueue,
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    library_root: LibraryRoot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    copy = await _a_file_gone_from_the_disk(content_store, library_root)
+
+    async def cut_short(_context: JobContext) -> None:
+        raise JobFailedPermanently("the picture was cut short")
+
+    async def unasked(*_args: Any) -> None:
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(worker_pool, "ended_with_its_file", unasked)
+    register_handler("thumbnail", cut_short, name="Test job")
+    job_id = await job_queue.enqueue("thumbnail", {"asset_id": copy.asset_id})
+    capabilities = SystemCapabilities(content=content_store, library=library_store)
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, capabilities=capabilities)
+    await pool.start()
+    try:
+        await drain(job_queue)
+    finally:
+        await pool.stop()
+
+    job = await job_queue.get(job_id)
+    assert job is not None and job.state is JobState.FAILED

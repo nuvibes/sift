@@ -154,6 +154,7 @@ async def test_whether_somebody_may_be_acted_on_at_all(
 
     assert await service.may_see_person(admin, person_id) is True
     assert await service.may_see_person(admin, "no-such-person") is False
+    assert await service.position_of_appearance(admin, "no-such-person", "no-such-track") is None
 
 
 async def test_how_strong_somebodys_recognition_is(service: FaceService, temp_db: Database) -> None:

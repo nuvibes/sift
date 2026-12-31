@@ -1425,11 +1425,14 @@ def test_quiet_hours_closed_hold_back_their_work_and_only_theirs(job_queue: JobQ
 
 
 async def test_a_kept_read_past_its_time_is_answered_old_and_read_again_behind(
-    job_queue: JobQueue,
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A failed read again keeps the answer it had."""
+    from sift.kernel.jobs import queue_core
     from sift.kernel.jobs.queue_core import _Kept
 
+    # Every other test has no read kept, however slow (`the_queue_is_read_each_time`).
+    monkeypatch.setattr(queue_core, "KEPT_FROM_SECONDS", 0.1)
     kept = job_queue._kept.setdefault(("dear",), _Kept())
     kept.answer, kept.cost, kept.taken = "old", 1.0, time.monotonic() - 3600
 
@@ -1646,3 +1649,17 @@ async def test_a_worker_given_nothing_is_remembered_for_a_while(job_queue: JobQu
         await pool.stop()
     assert pool.found_nothing_within(60)
     assert not pool.found_nothing_within(0)
+
+
+@pytest.mark.integration
+async def test_a_callers_statement_lands_with_the_children_it_hands_out(
+    job_queue: JobQueue,
+) -> None:
+    parent = await job_queue.enqueue(noop_handler("scan"))
+    beside = ("UPDATE jobs SET note = ? WHERE id = ?", ("Read.", parent))
+
+    await job_queue.enqueue_children(parent, [(noop_handler("picture"), {})], beside=beside)
+
+    row = await job_queue.get(parent)
+    assert row is not None and row.note == "Read."
+    assert len(await job_queue.children(parent)) == 1

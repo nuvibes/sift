@@ -5,6 +5,7 @@ nothing changed."""
 
 from __future__ import annotations
 
+import errno
 import os
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
@@ -14,12 +15,15 @@ import pytest
 
 from sift.kernel import lanes, library_write
 from sift.kernel.library_write import (
+    FOLDER_TOO_LONG,
     LibraryWriteRefused,
+    because,
     check_folder_may_change,
     check_may_change,
     create_directory,
     deletes_anyway,
     move_directory,
+    those_kept,
 )
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.tests.silent_disk import SilentDisk
@@ -90,3 +94,25 @@ async def test_a_file_on_a_silent_disk_is_not_said_to_be_free_to_go(
     disk.hangs(library_write, "may_delete", about=base)
     assert not await deletes_anyway(base / "Holidays")
     assert lanes.stuck() == {"library": 1}
+
+
+async def test_every_file_of_a_folder_that_stops_answering_stays(
+    disk: SilentDisk, base: Path
+) -> None:
+    targets = [base / "one.mp4", base / "two.mp4"]
+    disk.hangs(library_write, "may_delete", about=base)
+    assert await those_kept(base, targets, seconds=60) == set(targets)
+    # None is asked about once the time is up.
+    assert await those_kept(base, targets, seconds=0) == set()
+
+
+async def test_a_path_too_long_is_said_so_before_the_folder_is_made_and_after_a_refusal(
+    base: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refused = OSError(errno.ENAMETOOLONG, "too long")
+    assert because(refused) == " because its full path is too long for Windows"
+
+    monkeypatch.setattr(library_write, "too_long", lambda _path: True)
+    with pytest.raises(LibraryWriteRefused, match=FOLDER_TOO_LONG):
+        await create_directory(base, "Trips")
+    assert not (base / "Trips").exists()

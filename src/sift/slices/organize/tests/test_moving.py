@@ -39,7 +39,7 @@ from sift.slices.organize.moving import (
     waited,
 )
 from sift.slices.organize.rules import Rule, RuleStore, Timing
-from sift.slices.organize.service import Organizer
+from sift.slices.organize.service import Organized, Organizer, OrganizeRefused
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import FakeClock
 
@@ -1090,3 +1090,62 @@ async def test_a_moves_line_draws_no_pictures() -> None:
     receipts = MoveReceipts(None, touched=_nowhere)  # type: ignore[arg-type]
     viewer = Viewer(id="u", role=Role.ADMIN)
     assert await receipts.pictures_of(viewer, '{"moves": ["m1"]}') == ()
+
+
+async def test_an_archive_no_picture_is_indexed_from_is_not_ready(
+    mover: Mover, library_store: LibraryStore, managed: Library, second_managed: Library
+) -> None:
+    placed = await mover.rules.placed(await _rule(mover, library_store, managed, second_managed))
+    assert placed is not None
+    waiting: set[str] = set()
+    found = await mover._archive_ready(placed, managed.root.id, "day.zip", set(), waiting)
+    assert (found, waiting) == (None, set())
+
+
+async def test_a_file_refused_as_a_library_folder_of_its_rule_leaves_is_not_kept_as_tried(
+    mover: Mover,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    placed = await mover.rules.placed(await _rule(mover, library_store, managed, second_managed))
+    assert placed is not None
+    await add_file(managed, "a.mp4")
+    (one,) = await mover.ready(placed)
+
+    async def refuses(*_args: Any) -> None:
+        raise OrganizeRefused("the disk refused it")
+
+    async def none(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    async def kept(*_args: Any, **_kwargs: Any) -> None:
+        raise AssertionError("there is no folder to look at it in")
+
+    monkeypatch.setattr(mover, "_move_ready", refuses)
+    monkeypatch.setattr(mover, "_cannot_take", none)
+    monkeypatch.setattr(mover, "_bases", none)
+    monkeypatch.setattr(mover._left, "refused", kept)
+    nobody: Any = None
+    tally = moving._Tally(nobody, total=1)
+    await mover._one_ready(one, placed, None, tally)
+    assert tally.assets == []
+
+
+async def test_a_move_with_no_line_on_history_counts_none(
+    mover: Mover, organizer: Organizer, admin: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def moved(asset_id: str, **_kwargs: Any) -> Organized:
+        return Organized(asset_id, "l", "one.mp4", None, "m")
+
+    async def told(*_args: Any) -> None:
+        return None
+
+    monkeypatch.setattr(organizer, "move", moved)
+    nobody: Any = None
+    tally = moving._Tally(nobody, total=1)
+    monkeypatch.setattr(tally, "moved", told)
+    await mover._one_pressed("a", "f", admin, None, tally, 1)
+    assert (tally.act, tally.acts) == ("", 0)

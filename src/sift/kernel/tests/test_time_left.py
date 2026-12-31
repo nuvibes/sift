@@ -633,3 +633,19 @@ def test_an_item_that_took_next_to_nothing_leaves_the_other_prices_fitted(
     found = time_left.fitted_elapsed(minutes, prices)
     assert found is not None
     assert found.prices == pytest.approx(fitted.prices, rel=0.001)
+
+
+def test_pictures_with_no_price_over_every_kind_leave_the_prices_as_they_are() -> None:
+    prices = {("describe", "video"): 2.0}
+    left = {("describe", "video"): 1.0, ("describe", "image"): 5.0}
+    assert time_left.pictures_apart(prices, left) == prices
+
+
+def test_the_kinds_finished_are_counted_over_the_minutes_the_rate_is_read_over() -> None:
+    done = time_left.Throughput()
+    done.done(0.0, items=2, tasks=2, kind="video", frames=60)
+    done.busy(60.0, 1.0)
+    done.done(60.0, items=1, tasks=1, kind="image")
+    assert done.kinds(60.0, 600.0) == {"image": 1.0, "video": 2.0}
+    assert done.kinds(60.0, 600.0, frames=True) == {"image": 1.0, "video": 60.0}
+    assert done.kinds(60.0, 0.5) == {"image": 1.0}, "the newest minute alone fills the time asked"
