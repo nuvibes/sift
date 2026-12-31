@@ -127,6 +127,10 @@
 			"workbench_decision_subjects",
 			"workbench_decisions"
 		],
+		"src/sift/kernel/access/history_held_by.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
 		"src/sift/kernel/access/history_held_presses.py": [
 			"workbench_decision_subjects",
 			"workbench_decisions"

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from sift.kernel.access.history_held_by import put
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 
@@ -26,12 +27,6 @@ THINGS_TABLE: Final = """CREATE TABLE IF NOT EXISTS workbench_held_things (
   FOREIGN KEY (press_id, user_id)
     REFERENCES workbench_held_presses(press_id, user_id) ON DELETE CASCADE
 ) WITHOUT ROWID"""
-
-
-def _put(template: str, **parts: str) -> str:
-    for name, part in parts.items():
-        template = template.replace("{{" + name + "}}", part)
-    return template
 
 
 def untold(row: str) -> str:
@@ -54,7 +49,7 @@ _THERE = """EXISTS (SELECT 1 FROM workbench_held_things t
                   AND t.kind = g.kind AND t.thing = g.thing)"""
 
 # A row for each thing of the act `{{ACT}}` and each User `{{USERS}}` selects, under `{{PRESS}}`.
-_OF_ACT = _put(
+_OF_ACT = put(
     """SELECT {{PRESS}} AS press_id, u.user_id AS user_id, 0 AS about, d.object_kind AS kind,
        d.object_id AS thing
   FROM {{USERS}} u CROSS JOIN workbench_decisions d ON d.id = {{ACT}}
@@ -64,14 +59,14 @@ UNION ALL
 SELECT {{PRESS}}, u.user_id, 1, s.kind, s.subject_id
   FROM {{USERS}} u CROSS JOIN workbench_decision_subjects s ON s.decision_id = {{ACT}}
  WHERE {{PRESS}} IS NOT NULL AND {{SUBJECT}}""",
-    OBJECT=_put(_KEPT, KIND="d.object_kind", THING="d.object_id", U="u.user_id"),
-    SUBJECT=_put(_KEPT, KIND="s.kind", THING="s.subject_id", U="u.user_id"),
+    OBJECT=put(_KEPT, KIND="d.object_kind", THING="d.object_id", U="u.user_id"),
+    SUBJECT=put(_KEPT, KIND="s.kind", THING="s.subject_id", U="u.user_id"),
 )
 
 
 def act_in(users: str, act: str, press: str) -> str:
     """The act newly held back from the Users `users` selects: one act more of each of its things."""
-    of_act = _put(_OF_ACT, USERS=users, ACT=act, PRESS=press)
+    of_act = put(_OF_ACT, USERS=users, ACT=act, PRESS=press)
     return (
         f"{_INTO} SELECT press_id, user_id, about, kind, thing, 1"  # noqa: S608
         f" FROM ({of_act}) WHERE 1{_ADDED}"
@@ -81,8 +76,8 @@ def act_in(users: str, act: str, press: str) -> str:
 def act_out(users: str, act: str, press: str) -> str:
     """The act held back from them no more: each of its things sought by its own key, which an IN
     over them would walk the table for."""
-    of_act = _put(_OF_ACT, USERS=users, ACT=act, PRESS=press)
-    there = _put(_THERE, U="g.user_id")
+    of_act = put(_OF_ACT, USERS=users, ACT=act, PRESS=press)
+    there = put(_THERE, U="g.user_id")
     return (
         f"{_INTO} SELECT g.press_id, g.user_id, g.about, g.kind, g.thing, -1"  # noqa: S608
         f" FROM ({of_act}) g WHERE {there}{_ADDED}"
@@ -94,7 +89,7 @@ def thing_in(users: str, press: str, about: int, kind: str, thing: str) -> str:
     return (
         f"{_INTO} SELECT {press}, u.user_id, {about}, {kind}, {thing}, 1 FROM {users} u"  # noqa: S608
         f" WHERE {press} IS NOT NULL AND {kind} IS NOT NULL AND {thing} IS NOT NULL"
-        f" AND {_put(_KEPT, KIND=kind, THING=thing, U='u.user_id')}{_ADDED}"
+        f" AND {put(_KEPT, KIND=kind, THING=thing, U='u.user_id')}{_ADDED}"
     )
 
 
@@ -117,7 +112,7 @@ SPENT: Final = (
 # --- a page of files counted in or out: `:acts` are the acts on one file or a few they alone hold,
 # each its press, and `:objects` what those were done with, each `press, kind, thing, acts` ---
 
-_OF_ACTS = _put(
+_OF_ACTS = put(
     """SELECT o.press_id AS press_id, 0 AS about, o.kind AS kind, o.thing AS thing, o.acts AS acts
   FROM (SELECT json_extract(value, '$[0]') AS press_id, json_extract(value, '$[1]') AS kind,
                json_extract(value, '$[2]') AS thing, json_extract(value, '$[3]') AS acts
@@ -127,8 +122,8 @@ UNION ALL
 SELECT a.value, 1, s.kind, s.subject_id, 1
   FROM json_each(:acts) a CROSS JOIN workbench_decision_subjects s ON s.decision_id = a.key
  WHERE {{SUBJECT}}""",
-    OBJECT=_put(_KEPT, KIND="o.kind", THING="o.thing", U=":user"),
-    SUBJECT=_put(_KEPT, KIND="s.kind", THING="s.subject_id", U=":user"),
+    OBJECT=put(_KEPT, KIND="o.kind", THING="o.thing", U=":user"),
+    SUBJECT=put(_KEPT, KIND="s.kind", THING="s.subject_id", U=":user"),
 )
 THINGS_IN: Final = splice(
     """{{INTO}}
@@ -144,7 +139,7 @@ SELECT g.press_id, :user, g.about, g.kind, g.thing, -SUM(g.acts) FROM ({{OF_ACTS
  WHERE {{THERE}}
  GROUP BY g.press_id, g.about, g.kind, g.thing{{ADDED}}""",
     INTO=_INTO,
-    THERE=_put(_THERE, U=":user"),
+    THERE=put(_THERE, U=":user"),
     OF_ACTS=_OF_ACTS,
     ADDED=_ADDED,
 )
@@ -166,7 +161,7 @@ OWN_ROWS_OUT: Final = splice(
     """DELETE FROM workbench_held_things
  WHERE (press_id, user_id, about, kind, thing) IN (
        SELECT press_id, :user, about, 'asset', file FROM ({{NAMING}}))""",
-    NAMING=_put(NAMING, WHAT="", AND=""),
+    NAMING=put(NAMING, WHAT="", AND=""),
 )
 
 
@@ -179,7 +174,7 @@ SELECT press_id, :user, about, 'asset', file, COUNT(*) FROM ({{NAMING}})
  GROUP BY press_id, about, file
     ON CONFLICT DO UPDATE SET acts = excluded.acts""",
         INTO=_INTO,
-        NAMING=_put(NAMING, WHAT="", AND=f" AND {counted}"),
+        NAMING=put(NAMING, WHAT="", AND=f" AND {counted}"),
     )
 
 
@@ -199,6 +194,6 @@ SELECT press_id, user_id, about, kind, thing, COUNT(*) FROM (
  GROUP BY press_id, user_id, about, kind, thing""",
         INTO=_INTO,
         HELD=held,
-        OBJECT=_put(_KEPT, KIND="d.object_kind", THING="d.object_id", U="h.user_id"),
-        SUBJECT=_put(_KEPT, KIND="s.kind", THING="s.subject_id", U="h.user_id"),
+        OBJECT=put(_KEPT, KIND="d.object_kind", THING="d.object_id", U="h.user_id"),
+        SUBJECT=put(_KEPT, KIND="s.kind", THING="s.subject_id", U="h.user_id"),
     )

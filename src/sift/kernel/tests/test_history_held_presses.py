@@ -288,8 +288,8 @@ async def test_a_press_on_many_files_is_off_once_the_last_of_them_is_in_hidden(
     assert await record.fetch_all("SELECT 1 FROM workbench_held_many") == []
 
 
-@pytest.mark.parametrize("queue", ["ledger", "receipt"])
-@pytest.mark.parametrize("hidden", ["none", "one", "all"])
+@pytest.mark.parametrize("queue", ["ledger", "receipt", "two receipts"])
+@pytest.mark.parametrize("hidden", ["none", "one", "later", "all"])
 async def test_a_page_of_files_costs_the_same_however_many_the_act_is_on(
     record: Database, hidden: str, queue: str
 ) -> None:
@@ -305,13 +305,19 @@ async def test_a_page_of_files_costs_the_same_however_many_the_act_is_on(
     async def cost(n: int, before: int) -> int:
         nonlocal steps
         page = [f"p{n}-{file:05d}" for file in range(before + 40)]
-        # The one is the last a read in order comes to, of those written before the count.
-        await _put_in_hidden(record, {"none": [], "one": [page[before - 1]], "all": page}[hidden])
+        # The one is the last a read in order comes to, of those written before the count; the later
+        # are what a save adds, behind all it had.
+        kept_out = {"none": [], "one": [page[before - 1]], "later": page[before:], "all": page}
+        await _put_in_hidden(record, kept_out[hidden])
         at, whole = AT + n * 10**6, before + 40
         await _act(record, n, at, (), touched=whole)
-        if queue == "receipt":
-            # Beside its act, in one press, as `touched` left out has it.
+        if queue != "ledger":
+            # It says no `touched`; a second one a moment before is in its press, and held back.
             await _act(record, n + 100, at, (), queue="tags")
+        if queue == "two receipts":
+            await _put_in_hidden(record, [f"q{n}"])
+            await _act(record, n + 200, at, (), queue="tags")
+            await _name(record, n + 200, [f"q{n}"])
         on = _id(n if queue == "ledger" else n + 100)
         async with record.write() as connection:
             await connection.executemany(_NAME, [(on, file) for file in page[:before]])
@@ -331,6 +337,11 @@ async def test_a_page_of_files_costs_the_same_however_many_the_act_is_on(
     few, many = await cost(0, 100), await cost(1, 1000)
     assert await held_differences(record) == []
     assert many < few * 1.2, f"{few} steps after 100 files, {many} after 1,000"
+
+
+async def _name(db: Database, n: int, files: list[str]) -> None:
+    async with db.write() as connection:
+        await connection.executemany(_NAME, [(_id(n), file) for file in files])
 
 
 async def _put_in_hidden(db: Database, files: list[str]) -> None:

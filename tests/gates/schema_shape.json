@@ -50,7 +50,7 @@
     "viewer_words": 3,
     "watermarks": 9,
     "selections": 1,
-    "workbench_held": 2,
+    "workbench_held": 3,
     "workbench_seen": 1
   },
   "tables": {
@@ -3895,6 +3895,17 @@
         "press_id": "text primary key"
       },
       "constraints": [],
+      "options": "without rowid"
+    },
+    "workbench_held_asked": {
+      "columns": {
+        "act_id": "text not null",
+        "held": "integer not null",
+        "user_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( act_id , user_id )"
+      ],
       "options": "without rowid"
     },
     "workbench_held_files": {

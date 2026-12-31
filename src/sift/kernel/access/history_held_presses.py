@@ -23,6 +23,16 @@ from typing import Final
 
 from sift.kernel import foreground
 from sift.kernel.access import tables_held, visibility_refill
+from sift.kernel.access.history_held_by import (
+    ASK_ONCE,
+    ASKED_TABLE,
+    HELD_BY,
+    HELD_BY_ANOTHER,
+    HELD_NOW,
+    MANY_HELD,
+    NEWLY,
+    put,
+)
 from sift.kernel.access.history_held_things import (
     NAMING,
     OWN_ROWS_OUT,
@@ -66,6 +76,7 @@ TABLES: Final = (
   PRIMARY KEY (user_id, file_id)
 ) WITHOUT ROWID""",
     "CREATE TABLE IF NOT EXISTS workbench_held_again (press_id TEXT PRIMARY KEY) WITHOUT ROWID",
+    ASKED_TABLE,
     """CREATE TABLE IF NOT EXISTS workbench_held_many (
   user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   act_id    TEXT NOT NULL REFERENCES workbench_decisions(id) ON DELETE CASCADE,
@@ -102,29 +113,13 @@ TABLES: Final = (
 )
 
 
-def _put(template: str, **parts: str) -> str:
-    for name, part in parts.items():
-        template = template.replace("{{" + name + "}}", part)
-    return template
-
-
-# Whether the User `{{U}}` has the act `{{D}}`, on one file or a few, held by a file but `{{BUT}}`.
-HELD_BY_ANOTHER = """((({{D}}.object_kind = 'asset') AND EXISTS (
-        SELECT 1 FROM workbench_held_files oh
-         WHERE oh.user_id = {{U}} AND oh.file_id = {{D}}.object_id))
-     OR EXISTS (SELECT 1 FROM workbench_decision_subjects os
-                 CROSS JOIN workbench_held_files oh
-                    ON oh.user_id = {{U}} AND oh.file_id = os.subject_id
-                 WHERE os.decision_id = {{D}}.id AND os.kind = 'asset'{{BUT}}))"""
-_MANY_HELD = "({{R}}.by_object = 1 OR ({{R}}.named > 0 AND {{R}}.files >= {{R}}.named))"
-
 #: Whether the act `d` is counted among those the viewer's files hold back.
 COUNTED: Final = splice(
     """(CASE WHEN d.touched IS NULL THEN {{BY_ANOTHER}}
      ELSE EXISTS (SELECT 1 FROM workbench_held_many m
                    WHERE m.user_id = :viewer AND m.act_id = d.id AND {{HELD}}) END)""",
-    BY_ANOTHER=_put(HELD_BY_ANOTHER, D="d", U=":viewer", BUT=""),
-    HELD=_put(_MANY_HELD, R="m"),
+    BY_ANOTHER=put(HELD_BY_ANOTHER, D="d", U=":viewer", BUT=""),
+    HELD=put(MANY_HELD, R="m"),
 )
 
 #: Whether what is kept answers for the viewer: no file of theirs owed, every press summed, and no
@@ -170,26 +165,6 @@ _HOLDERS = """(SELECT h.user_id FROM workbench_decision_subjects s
         UNION
         SELECT h.user_id FROM workbench_held_files h
          WHERE NEW.object_kind = 'asset' AND h.file_id = NEW.object_id)"""
-# Those who have the act `{{ACT}}` held by a file, however many it is on. Asked for each file of a
-# large press, so its files are not read for it: an act on many has its own row, and one that never
-# says how many it is on (a receipt) is told by how many acts of its press are held. Where that is
-# some of several and not all, its files are read.
-_HELD_BY = _put(
-    """(SELECT c.user_id FROM workbench_decisions q
-          CROSS JOIN workbench_held_presses c ON c.press_id = q.press_id AND c.acts > 0
-         WHERE q.id = {{ACT}} AND q.touched IS NULL
-           AND CASE c.acts - (SELECT COUNT(*) FROM workbench_held_many m
-                               WHERE m.press_id = q.press_id AND m.user_id = c.user_id AND {{HELD}})
-               WHEN 0 THEN 0
-               WHEN (SELECT CASE WHEN COUNT(*) < 4 THEN COUNT(*) END
-                       FROM (SELECT 1 FROM workbench_decisions f
-                              WHERE f.press_id = q.press_id AND f.touched IS NULL LIMIT 4)) THEN 1
-               ELSE {{BY_ANOTHER}} END
-        UNION
-        SELECT m.user_id FROM workbench_held_many m WHERE m.act_id = {{ACT}} AND {{HELD}})""",
-    BY_ANOTHER=_put(HELD_BY_ANOTHER, D="q", U="c.user_id", BUT=""),
-    HELD=_put(_MANY_HELD, R="m"),
-)
 _PRESS_OF = "(SELECT q.press_id FROM workbench_decisions q WHERE q.id = {{ACT}})"
 _FEW_HOLDERS = f"(SELECT user_id FROM {_HOLDERS} WHERE NEW.touched IS NULL)"  # noqa: S608
 _LABELLED = splice(
@@ -218,19 +193,11 @@ SELECT NEW.press_id WHERE NEW.press_id IS NOT NULL
     HOLDERS=_HOLDERS,
     ONE_MORE=_ONE_MORE,
 )
-# The Users an act on one file or a few comes to be held for by the file `NEW` it now names.
-_NEWLY = _put(
-    """(SELECT h.user_id
-  FROM workbench_held_files h CROSS JOIN workbench_decisions d ON d.id = NEW.decision_id
- WHERE h.file_id = NEW.subject_id AND d.touched IS NULL AND NOT {{BY_ANOTHER}})""",
-    BY_ANOTHER=_put(
-        HELD_BY_ANOTHER, D="d", U="h.user_id", BUT=" AND os.subject_id <> NEW.subject_id"
-    ),
-)
 # One write of `named` and `files` together: apart, an act all of whose files are in Hidden would be
 # let go and taken in again for each of them.
 _FILE_NAMED = splice(
-    """{{THING}};
+    """{{ASK_ONCE}};
+{{THING}};
 UPDATE workbench_held_many
    SET named = named + 1,
        files = files + EXISTS (SELECT 1 FROM workbench_held_files h
@@ -243,30 +210,31 @@ SELECT h.user_id, d.id, d.press_id, 1, {{NAMED}}
  WHERE h.file_id = NEW.subject_id AND d.touched IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM workbench_held_many m
                     WHERE m.act_id = d.id AND m.user_id = h.user_id);
+{{THINGS}};
 INSERT INTO workbench_held_presses {{SUMS}}
-SELECT h.user_id, d.press_id, 1, {{UNTOLD}}, {{STANDS}}
-  FROM workbench_held_files h CROSS JOIN workbench_decisions d ON d.id = NEW.decision_id
- WHERE h.file_id = NEW.subject_id AND d.touched IS NULL AND NOT {{BY_ANOTHER}}{{ONE_MORE}};
-{{THINGS}}""",
+SELECT u.user_id, d.press_id, 1, {{UNTOLD}}, {{STANDS}}
+  FROM {{NEWLY}} u CROSS JOIN workbench_decisions d ON d.id = NEW.decision_id
+ WHERE 1{{ONE_MORE}};
+{{HELD_NOW}}""",
+    ASK_ONCE=ASK_ONCE,
     THING=thing_in(
-        _put(_HELD_BY, ACT="NEW.decision_id"),
-        _put(_PRESS_OF, ACT="NEW.decision_id"),
+        put(HELD_BY, ACT="NEW.decision_id"),
+        put(_PRESS_OF, ACT="NEW.decision_id"),
         1,
         "NEW.kind",
         "NEW.subject_id",
     ),
-    NAMED=_put(FILES_NAMED, ACT="d.id"),
+    NAMED=put(FILES_NAMED, ACT="d.id"),
     SUMS=_SUMS,
     UNTOLD=untold("d"),
     STANDS=stands("d"),
-    BY_ANOTHER=_put(
-        HELD_BY_ANOTHER, D="d", U="h.user_id", BUT=" AND os.subject_id <> NEW.subject_id"
-    ),
+    NEWLY=NEWLY,
+    HELD_NOW=HELD_NOW,
     ONE_MORE=_ONE_MORE,
-    THINGS=act_in(_NEWLY, "NEW.decision_id", _put(_PRESS_OF, ACT="NEW.decision_id")),
+    THINGS=act_in(NEWLY, "NEW.decision_id", put(_PRESS_OF, ACT="NEW.decision_id")),
 )
 
-_WAS_HELD, _IS_HELD = _put(_MANY_HELD, R="OLD"), _put(_MANY_HELD, R="NEW")
+_WAS_HELD, _IS_HELD = put(MANY_HELD, R="OLD"), put(MANY_HELD, R="NEW")
 _OF_MANY = (
     """COALESCE((SELECT {{WHAT}} FROM workbench_decisions d WHERE d.id = {{ROW}}.act_id), 0)"""
 )
@@ -275,7 +243,7 @@ _OF_MANY = (
 def _many_moves(row: str, held: str) -> tuple[str, str]:
     """The Users `row` of the acts on many files says hold it, and its two sums."""
     users = f"(SELECT {row}.user_id AS user_id WHERE {held})"
-    sums = [_put(_OF_MANY, WHAT=what("d"), ROW=row) for what in (untold, stands)]
+    sums = [put(_OF_MANY, WHAT=what("d"), ROW=row) for what in (untold, stands)]
     return users, f"{sums[0]} AS a, {sums[1]} AS b"
 
 
@@ -309,7 +277,7 @@ _STANDS_ELSE = splice(
     UNTOLD=untold("NEW"),
     STOOD=stands("OLD"),
     STANDS=stands("NEW"),
-    HELD_BY=_put(_HELD_BY, ACT="NEW.id"),
+    HELD_BY=put(HELD_BY, ACT="NEW.id"),
 )
 # Not a file on either side: an act done with another file is held by others (`act_changes`).
 _NO_FILE = "OLD.{{KIND}} IS NOT 'asset' AND NEW.{{KIND}} IS NOT 'asset'"
@@ -350,15 +318,15 @@ _OWE_GONE = (
 )
 
 _THING_NAMED = thing_in(
-    _put(_HELD_BY, ACT="NEW.decision_id"),
-    _put(_PRESS_OF, ACT="NEW.decision_id"),
+    put(HELD_BY, ACT="NEW.decision_id"),
+    put(_PRESS_OF, ACT="NEW.decision_id"),
     1,
     "NEW.kind",
     "NEW.subject_id",
 )
 _THING_UNNAMED = thing_out(
-    _put(_HELD_BY, ACT="OLD.decision_id"),
-    _put(_PRESS_OF, ACT="OLD.decision_id"),
+    put(HELD_BY, ACT="OLD.decision_id"),
+    put(_PRESS_OF, ACT="OLD.decision_id"),
     1,
     "OLD.kind",
     "OLD.subject_id",
@@ -399,14 +367,14 @@ TRIGGERS: Final[dict[str, str]] = {
         (
             "workbench_held_object_moves",
             "AFTER UPDATE OF object_kind, object_id ON workbench_decisions"
-            f" WHEN {_SAME_PRESS} AND {_put(_NO_FILE, KIND='object_kind')}"
+            f" WHEN {_SAME_PRESS} AND {put(_NO_FILE, KIND='object_kind')}"
             " AND (OLD.object_kind IS NOT NEW.object_kind OR OLD.object_id IS NOT NEW.object_id)",
             thing_out(
-                _put(_HELD_BY, ACT="NEW.id"), "NEW.press_id", 0, "OLD.object_kind", "OLD.object_id"
+                put(HELD_BY, ACT="NEW.id"), "NEW.press_id", 0, "OLD.object_kind", "OLD.object_id"
             )
             + "; "
             + thing_in(
-                _put(_HELD_BY, ACT="NEW.id"), "NEW.press_id", 0, "NEW.object_kind", "NEW.object_id"
+                put(HELD_BY, ACT="NEW.id"), "NEW.press_id", 0, "NEW.object_kind", "NEW.object_id"
             ),
         ),
         (
@@ -435,12 +403,12 @@ TRIGGERS: Final[dict[str, str]] = {
             "workbench_held_file_changes",
             "AFTER UPDATE ON workbench_decision_subjects"
             " WHEN OLD.kind = 'asset' OR NEW.kind = 'asset'",
-            _put(_AGAIN, ACT="OLD.decision_id") + "; " + _put(_AGAIN, ACT="NEW.decision_id"),
+            put(_AGAIN, ACT="OLD.decision_id") + "; " + put(_AGAIN, ACT="NEW.decision_id"),
         ),
         (
             "workbench_held_file_unnamed",
             "AFTER DELETE ON workbench_decision_subjects WHEN OLD.kind = 'asset'",
-            _put(_AGAIN, ACT="OLD.decision_id"),
+            put(_AGAIN, ACT="OLD.decision_id"),
         ),
         (
             "workbench_held_act_changes",
@@ -448,7 +416,7 @@ TRIGGERS: Final[dict[str, str]] = {
             " WHEN (OLD.touched IS NULL) <> (NEW.touched IS NULL)"
             " OR ((OLD.object_kind = 'asset' OR NEW.object_kind = 'asset')"
             " AND (OLD.object_kind IS NOT NEW.object_kind OR OLD.object_id IS NOT NEW.object_id))",
-            _WAS_IN_AGAIN + "; " + _put(_AGAIN, ACT="NEW.id"),
+            _WAS_IN_AGAIN + "; " + put(_AGAIN, ACT="NEW.id"),
         ),
         (
             "workbench_held_act_goes",
@@ -491,36 +459,36 @@ TRIGGERS: Final[dict[str, str]] = {
             "AFTER INSERT ON viewer_assets WHEN NEW.concealed = 1 OR EXISTS ("
             "SELECT 1 FROM workbench_held_files h"
             " WHERE h.user_id = NEW.user_id AND h.file_id = NEW.asset_id)",
-            _put(_OWE_ROW, R="NEW", FILE="asset_id"),
+            put(_OWE_ROW, R="NEW", FILE="asset_id"),
         ),
         (
             "workbench_held_row_out",
             "AFTER DELETE ON viewer_assets WHEN OLD.concealed = 1",
-            _put(_OWE_ROW, R="OLD", FILE="asset_id"),
+            put(_OWE_ROW, R="OLD", FILE="asset_id"),
         ),
         (
             "workbench_held_row_turns",
             "AFTER UPDATE OF concealed ON viewer_assets WHEN OLD.concealed <> NEW.concealed",
-            _put(_OWE_ROW, R="NEW", FILE="asset_id"),
+            put(_OWE_ROW, R="NEW", FILE="asset_id"),
         ),
         (
             "workbench_held_gone_in",
             "AFTER INSERT ON gone_from_hidden WHEN NEW.kind = 'asset' AND NEW.held = 1",
-            _put(_OWE_ROW, R="NEW", FILE="thing_id"),
+            put(_OWE_ROW, R="NEW", FILE="thing_id"),
         ),
         (
             "workbench_held_gone_out",
             "AFTER DELETE ON gone_from_hidden WHEN OLD.kind = 'asset' AND OLD.held = 1",
-            _put(_OWE_ROW, R="OLD", FILE="thing_id"),
+            put(_OWE_ROW, R="OLD", FILE="thing_id"),
         ),
         (
             "workbench_held_gone_turns",
             "AFTER UPDATE OF held ON gone_from_hidden"
             " WHEN NEW.kind = 'asset' AND OLD.held <> NEW.held",
-            _put(_OWE_ROW, R="NEW", FILE="thing_id"),
+            put(_OWE_ROW, R="NEW", FILE="thing_id"),
         ),
-        ("workbench_held_file_comes", "AFTER INSERT ON assets", _put(_OWE_GONE, R="NEW")),
-        ("workbench_held_file_goes", "AFTER DELETE ON assets", _put(_OWE_GONE, R="OLD")),
+        ("workbench_held_file_comes", "AFTER INSERT ON assets", put(_OWE_GONE, R="NEW")),
+        ("workbench_held_file_goes", "AFTER DELETE ON assets", put(_OWE_GONE, R="OLD")),
     )
 }
 
@@ -554,7 +522,7 @@ _PAID = (
 )
 # Every act naming one of these files, read once for all a page counts of it: `others` where it is on
 # many, or another file holds it (asked while none of these is counted in).
-_NAMED_BY = _put(
+_NAMED_BY = put(
     NAMING,
     WHAT=splice(
         """, d.id AS id, d.object_kind AS object_kind, d.object_id AS object_id,
@@ -562,7 +530,7 @@ _NAMED_BY = _put(
        d.touched IS NOT NULL OR {{BY_ANOTHER}} AS others""",
         UNTOLD=untold("d"),
         STANDS=stands("d"),
-        BY_ANOTHER=_put(HELD_BY_ANOTHER, D="d", U=":user", BUT=""),
+        BY_ANOTHER=put(HELD_BY_ANOTHER, D="d", U=":user", BUT=""),
     ),
     AND="",
 )
@@ -587,7 +555,7 @@ SELECT :user, d.id, d.press_id, g.files, {{NAMED}}
  CROSS JOIN workbench_decisions d ON d.id = g.id
  WHERE d.press_id IS NOT NULL
     ON CONFLICT DO UPDATE SET files = files + excluded.files""",
-    NAMED=_put(FILES_NAMED, ACT="d.id"),
+    NAMED=put(FILES_NAMED, ACT="d.id"),
 )
 _MANY_WITH = splice(
     """INSERT INTO workbench_held_many (user_id, act_id, press_id, files, named, by_object)
@@ -596,7 +564,7 @@ SELECT :user, d.id, d.press_id, 0, {{NAMED}}, 1 FROM json_each(:files) f
     ON d.object_kind = 'asset' AND d.object_id = f.value
  WHERE d.touched IS NOT NULL AND d.press_id IS NOT NULL
     ON CONFLICT DO UPDATE SET by_object = 1""",
-    NAMED=_put(FILES_NAMED, ACT="d.id"),
+    NAMED=put(FILES_NAMED, ACT="d.id"),
 )
 _MANY_LESS = """UPDATE workbench_held_many SET files = files - g.gone
   FROM (SELECT s.decision_id AS id, COUNT(*) AS gone FROM json_each(:files) f
@@ -682,7 +650,7 @@ SELECT user_id, press_id, SUM(acts), SUM(untold), SUM(standing), SUM(objects), S
 SELECT h.user_id, d.id, d.press_id, COUNT(*), {{NAMED}} {{ACTS}}{{FILES}}
  WHERE d.touched IS NOT NULL
  GROUP BY h.user_id, d.id""",
-        NAMED=_put(FILES_NAMED, ACT="d.id"),
+        NAMED=put(FILES_NAMED, ACT="d.id"),
         ACTS=_AGAIN_ACTS,
         FILES=_AGAIN_FILES,
     ),
@@ -691,13 +659,16 @@ SELECT h.user_id, d.id, d.press_id, COUNT(*), {{NAMED}} {{ACTS}}{{FILES}}
 SELECT h.user_id, d.id, d.press_id, 0, {{NAMED}}, 1 {{ACTS}}{{OBJECT}}
  WHERE d.touched IS NOT NULL
     ON CONFLICT DO UPDATE SET by_object = 1""",
-        NAMED=_put(FILES_NAMED, ACT="d.id"),
+        NAMED=put(FILES_NAMED, ACT="d.id"),
         ACTS=_AGAIN_ACTS,
         OBJECT=_AGAIN_OBJECT,
     ),
     "DELETE FROM workbench_held_again",
+    "DELETE FROM workbench_held_asked",
 )
-ANY_AGAIN: Final = "SELECT 1 FROM workbench_held_again LIMIT 1"
+ANY_AGAIN: Final = (
+    "SELECT 1 FROM workbench_held_again UNION ALL SELECT 1 FROM workbench_held_asked LIMIT 1"
+)
 
 
 @dataclass(slots=True)
@@ -888,6 +859,7 @@ _EMPTIED = (
     "DELETE FROM workbench_held_presses",
     "DELETE FROM workbench_held_files",
     "DELETE FROM workbench_held_again",
+    "DELETE FROM workbench_held_asked",
 )
 _TRIGGERS_THERE = (
     "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'"
