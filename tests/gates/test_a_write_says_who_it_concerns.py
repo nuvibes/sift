@@ -698,7 +698,7 @@ SILENT: dict[str, str] = {
         "the schema's invariants held at start-up, or under a restore that replaces the"
         " database, with nobody connected to tell"
     ),
-    "kernel.jobs.ledger._settle": (
+    "kernel.jobs.ledger._settle_run": (
         "writes running passes through `_write` and closes them through `_finish`, which rings"
         " the jobs bell"
     ),

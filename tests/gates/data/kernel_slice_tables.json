@@ -119,7 +119,19 @@
 			"workbench_decision_subjects",
 			"workbench_decisions"
 		],
+		"src/sift/kernel/access/history_held_differences.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_held_lines.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
 		"src/sift/kernel/access/history_held_presses.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_held_things.py": [
 			"workbench_decision_subjects",
 			"workbench_decisions"
 		],
