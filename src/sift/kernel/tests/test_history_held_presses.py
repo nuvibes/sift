@@ -352,6 +352,18 @@ async def test_a_start_counts_again_where_a_trigger_went_and_owes_what_was_misse
         assert await connection.execute_fetchall(ANY_OWED, ()) == []
 
 
+async def test_a_start_with_every_trigger_in_place_reads_nothing_of_hidden(
+    record: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What Hidden holds is not walked before Sift answers: the triggers kept the counts."""
+    await _act(record, 0, AT, (0,))
+    await _hide(record, 0)
+    monkeypatch.setattr(history_held_presses, "_OWE_DIFFERENCES", "SELECT not_read FROM nowhere")
+    async with record.write() as connection:
+        await keep_true(connection)
+    assert await _right(record) == 0
+
+
 async def _steps(db: Database, viewer: Viewer) -> tuple[int, list[str]]:
     counted = Counted(db.path)
     try:

@@ -638,8 +638,9 @@ HELD_DROPS: Final = tuple(splice(_NO_TRIGGER, NAME=name) for name in TRIGGERS)
 
 
 async def keep_true(connection: Connection) -> None:
-    """The step and every start: the tables and triggers there, everything counted again where a
-    trigger was missing or older, and owed whatever Hidden holds that is not counted in."""
+    """The step and every start: the tables and triggers there. Where a trigger was missing or
+    older everything is counted again, owed whatever Hidden holds; with every trigger in place
+    the counts were kept by them, and a start reads nothing that grows with Hidden."""
     for statement in TABLES:
         await connection.execute(statement)
     there = {
@@ -650,9 +651,10 @@ async def keep_true(connection: Connection) -> None:
     for name in behind:
         # nosemgrep: sift-no-string-built-sql (this module's own triggers)
         await connection.execute(splice(_NO_TRIGGER, NAME=name))
-    if behind:
-        for statement in _EMPTIED:
-            await connection.execute(statement)
+    if not behind:
+        return
+    for statement in _EMPTIED:
+        await connection.execute(statement)
     for name in behind:
         await connection.execute(TRIGGERS[name])
     await connection.execute(_OWE_DIFFERENCES)
