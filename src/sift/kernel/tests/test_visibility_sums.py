@@ -503,8 +503,8 @@ async def test_the_pages_end_while_every_batch_is_thrown_away(
     await _hidden(library)
     real, sizes = visibility_sums.read_batch, []
 
-    async def raced(of: Database, limit: int) -> visibility_sums.Batch | None:
-        batch = await real(of, limit)
+    async def raced(of: Database, limit: int, gained: int) -> visibility_sums.Batch | None:
+        batch = await real(of, limit, gained)
         if batch is not None:
             sizes.append(limit)
             await of.execute(

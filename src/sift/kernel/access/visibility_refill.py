@@ -36,7 +36,7 @@ from sift.kernel.access import visibility_settled as vs
 from sift.kernel.access import visibility_sums as vsum
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection, Row, after_commit, before_commit
-from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PagePacer
+from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PAGE_PAUSE_SHARE, PagePacer
 from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
@@ -178,6 +178,7 @@ class Paced:
         self.newest = PagePacer(FIRST_FOLDERS, most=vn.FIND_PAGE, apart=True)
         self.sums = PagePacer(vsum.FIRST_BATCH, most=vsum.BATCH, target_ms=vsum.HOLD_MS)
         self.moved = PagePacer(FIRST_PAGE, most=vsum.MOVE_PAGE, apart=True)
+        self.gained = PagePacer(vsum.FIRST_BATCH, most=vsum.BATCH, target_ms=vsum.GAINED_HOLD_MS)
         #: Batches thrown away in a row, and the pages of files to fold before another is read.
         self.thrown, self.folds_first = 0, 0
         self.newest_within_ms = PAGE_HOLD_TARGET_MS
@@ -195,6 +196,7 @@ class Paced:
         paced.fold = PagePacer(owed, most=owed, least=owed)
         paced.newest = PagePacer(vn.FIND_PAGE, most=vn.FIND_PAGE, least=vn.FIND_PAGE)
         paced.sums = PagePacer(vsum.BATCH, most=vsum.BATCH, least=vsum.BATCH)
+        paced.gained = PagePacer(vsum.BATCH, most=vsum.BATCH, least=vsum.BATCH)
         paced.moved = PagePacer(vsum.MOVE_PAGE, most=vsum.MOVE_PAGE, least=vsum.MOVE_PAGE)
         paced.newest_within_ms = math.inf
         return paced
@@ -316,8 +318,10 @@ async def _add_up(database: Database, paced: Paced, *, alone: bool = False) -> b
     """One batch of owed files read and added up, then its sums kept in one write. Read while no
     page is kept waiting: a file taken meanwhile throws it away. False where the fold takes them.
     `alone` where the caller holds `no_page_runs`."""
+    from sift.kernel.changes import About, announce
+
     with vsum.reading() as folded:
-        batch = await vsum.read_batch(database, paced.sums.size)
+        batch = await vsum.read_batch(database, paced.sums.size, paced.gained.size)
         if batch is None:
             paced.folds_first = vsum.FOLDS_BETWEEN
             return False
@@ -325,18 +329,22 @@ async def _add_up(database: Database, paced: Paced, *, alone: bool = False) -> b
         async with turn, database.write() as connection:
             began = time.monotonic()
             kept = await vsum.write_batch(connection, batch, folded)
+            if kept and batch.gained:
+                announce(batch.theirs, About.LIBRARY)
         held_ms = (time.monotonic() - began) * 1000
+    pacer, aim = (paced.gained, vsum.GAINED_HOLD_MS) if batch.gained else (paced.sums, vsum.HOLD_MS)
     if kept:
         paced.thrown = 0
-        # Nobody is told: what is read is the same.
-        paced.sums.held(max(held_ms, batch.ms * vsum.HOLD_MS / vsum.LOOK_MS))
+        # Of a loss nobody is told: what is read is the same.
+        pacer.held(max(held_ms, batch.ms * aim / vsum.LOOK_MS))
     else:
         paced.thrown += 1
         # Half as many: the shorter it is read, the less is written meanwhile.
-        paced.sums.held(2 * vsum.HOLD_MS)
+        pacer.held(2 * aim)
         if paced.thrown >= vsum.THROWN_AWAY:
             paced.thrown, paced.folds_first = 0, vsum.FOLDS_BETWEEN
-    paced.pause = paced.sums.pause
+    # What it held the writer for, not what it read beside it.
+    paced.pause = held_ms * PAGE_PAUSE_SHARE / 1000
     return True
 
 

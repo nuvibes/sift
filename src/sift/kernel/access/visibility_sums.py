@@ -7,9 +7,9 @@ row a thing, and not every file owed (`visibility_due`). Once no file is left to
 move into the counts a page a write (`move_page`). The library total of a reader named in
 `visibility_owing` is never owed, so it is added up for the others alone.
 
-A batch is thrown away where another write took one of its files meanwhile. A file whose pair would
-gain an answer is left to the fold: so a sum never adds a file, and every thing with one has its
-row of counts.
+A batch is thrown away where another write took one of its files meanwhile. Files somebody is newly
+shown (a share) are added up in batches of their own, whose sums go straight into the counts as a
+fold's do: so a kept sum never adds a file, and every thing with one has its row of counts.
 """
 
 from __future__ import annotations
@@ -18,11 +18,11 @@ import functools
 import time
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
 from sift.kernel.access import visibility_tables as vt
-from sift.kernel.access.visibility_newest import _ORDER, COLUMNS
+from sift.kernel.access.visibility_newest import _ID_FROM, _ORDER, COLUMNS
 from sift.kernel.audience import Audience
 
 if TYPE_CHECKING:
@@ -121,6 +121,8 @@ FIRST_BATCH = 500
 #: What a batch's write aims to hold the writer for, and its read to last.
 HOLD_MS = 100.0
 LOOK_MS = 1_000.0
+#: The same of a batch of files gained, whose write moves the counts themselves.
+GAINED_HOLD_MS = 50.0
 #: Batches thrown away in a row before the fold takes its turn, and the pages it then runs.
 THROWN_AWAY = 3
 FOLDS_BETWEEN = 8
@@ -134,36 +136,52 @@ _BATCH: Final = "temp.visibility_summing"
 # On the connection's own side: a reader's copy goes with its transaction, the writer's is emptied.
 _CREATE_BATCH = (
     "CREATE TEMP TABLE IF NOT EXISTS visibility_summing (asset_id TEXT NOT NULL,"
-    " user_id TEXT NOT NULL, was INTEGER NOT NULL, now INTEGER, dn INTEGER NOT NULL,"
-    " dc INTEGER NOT NULL, size INTEGER NOT NULL, time INTEGER NOT NULL,"
+    " user_id TEXT NOT NULL, was INTEGER, now INTEGER, dn INTEGER NOT NULL,"
+    " dc INTEGER NOT NULL, size INTEGER NOT NULL, time INTEGER NOT NULL, added INTEGER NOT NULL,"
     " PRIMARY KEY (asset_id, user_id)) WITHOUT ROWID"
 )
 _WAITS = (
     "EXISTS (SELECT 1 FROM visibility_members m WHERE m.asset_id = {file})"
     " OR EXISTS (SELECT 1 FROM visibility_move_files w WHERE w.asset_id = {file})"
 )
-# Whole files, none read before it changed or waiting on a move, no pair of one without an answer.
-_FILL_BATCH = (
-    "INSERT INTO temp.visibility_summing (asset_id, user_id, was, now, dn, dc, size, time)"  # noqa: S608
-    " SELECT o.asset_id, o.user_id, o.concealed, v.concealed, (v.asset_id IS NOT NULL) - 1,"
-    " COALESCE(v.concealed, 0) - o.concealed, COALESCE(a.size_bytes, 0),"
-    " COALESCE(a.duration_ms, 0) FROM (SELECT f.asset_id FROM visibility_owed f"
+# Whole files, none read before it changed or waiting on a move.
+_FILL = (
+    "INSERT INTO temp.visibility_summing (asset_id, user_id, was, now, dn, dc, size, time, added)"  # noqa: S608
+    " SELECT o.asset_id, o.user_id, o.concealed, v.concealed,"
+    " (v.asset_id IS NOT NULL) - (o.concealed IS NOT NULL),"
+    " COALESCE(v.concealed, 0) - COALESCE(o.concealed, 0), COALESCE(a.size_bytes, 0),"
+    " COALESCE(a.duration_ms, 0), a.added_at FROM (SELECT f.asset_id FROM visibility_owed f"
     " WHERE f.owed = 1 AND NOT (" + _WAITS.format(file="f.asset_id") + ")"
-    " GROUP BY f.asset_id HAVING COUNT(f.concealed) = COUNT(*) LIMIT ?) f"
+    " GROUP BY f.asset_id<<HAVING>> LIMIT ?) f"
     " CROSS JOIN visibility_owed o ON o.asset_id = f.asset_id"
     " LEFT JOIN viewer_assets v ON v.user_id = o.user_id AND v.asset_id = o.asset_id"
     " CROSS JOIN assets a ON a.id = o.asset_id"
 )
-_LISTED = "SELECT asset_id, user_id, was, now, dn, dc, size, time FROM temp.visibility_summing"
+# Those no pair of which is without an answer, or any.
+_FILL_LOST = _FILL.replace("<<HAVING>>", " HAVING COUNT(f.concealed) = COUNT(*)")
+_FILL_ANY = _FILL.replace("<<HAVING>>", "")
+_LISTED = (
+    "SELECT asset_id, user_id, was, now, dn, dc, size, time, added FROM temp.visibility_summing"
+)
 _KEEP_BATCH = (
-    "INSERT INTO temp.visibility_summing (asset_id, user_id, was, now, dn, dc, size, time)"
-    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO temp.visibility_summing (asset_id, user_id, was, now, dn, dc, size, time, added)"
+    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 _CLEAR_BATCH = "DELETE FROM temp.visibility_summing"
-# The pairs still owed as they were when the batch was read.
+# The pairs still owed as they were when the batch was read, of files with the same import time.
 _STILL_OWED = (
     "SELECT COUNT(*) FROM temp.visibility_summing b CROSS JOIN visibility_owed o"
-    " ON o.asset_id = b.asset_id AND o.user_id = b.user_id AND o.owed = 1 AND o.concealed = b.was"
+    " ON o.asset_id = b.asset_id AND o.user_id = b.user_id AND o.owed = 1 AND o.concealed IS b.was"
+    " CROSS JOIN assets a ON a.id = b.asset_id AND a.added_at = b.added"
+)
+# And with the answer they had, no member changed since: nobody is named for a file gained, so one
+# taken back meanwhile and counted would read as still theirs. Nor of anybody whose files are being
+# counted from the first: that count takes them.
+_STILL_GAINED = (
+    _STILL_OWED  # noqa: S608
+    + " LEFT JOIN viewer_assets v ON v.user_id = b.user_id AND v.asset_id = b.asset_id"
+    " WHERE v.concealed IS b.now AND NOT (" + _WAITS.format(file="b.asset_id") + ")"
+    " AND NOT EXISTS (SELECT 1 FROM visibility_refill r WHERE r.user_id = b.user_id)"
 )
 _LET_GO = (
     "DELETE FROM visibility_owed WHERE (asset_id, user_id) IN ("  # noqa: S608
@@ -198,6 +216,25 @@ _CAME = (
 _FOLDERS: Final = {
     "newest": (_WENT.format(column="newest", gone="b.now IS NULL"),),
     "newest_shown": (_WENT.format(column="newest_shown", gone="b.now IS NOT 0"), _CAME),
+}
+# The newest file of a folder that a batch shows somebody, taken as a fold takes it.
+_BEST = (
+    "SELECT b.user_id, an.ancestor_id, MAX(<<ORDER>>) FROM temp.visibility_summing b"
+    " CROSS JOIN assets a ON a.id = b.asset_id"
+    " CROSS JOIN asset_locations l ON l.asset_id = b.asset_id"
+    " CROSS JOIN folder_ancestry an ON an.folder_id = l.folder_id"
+    " WHERE b.now IS NOT NULL AND b.now IS NOT b.was<<HELD>> GROUP BY 1, 2"
+).replace("<<ORDER>>", _ORDER.format(file="a"))
+_NEWEST: Final = {
+    "newest": _BEST.replace("<<HELD>>", ""),
+    "newest_shown": _BEST.replace("<<HELD>>", " AND b.now = 0"),
+}
+_NEWER: Final = {
+    column: f"UPDATE viewer_entity_counts SET {column} = substr(:best, {_ID_FROM})"  # noqa: S608
+    f" WHERE user_id = :user AND kind = 'folder' AND object_id = :folder AND {column} IS NOT ''"
+    f" AND ({column} IS NULL OR :best > (SELECT {_ORDER.format(file='h')} FROM assets h"
+    f" WHERE h.id = viewer_entity_counts.{column}))"
+    for column in COLUMNS
 }
 _TO_BE_FOUND: Final = {
     column: f"UPDATE viewer_entity_counts SET {column} = ''"  # noqa: S608
@@ -294,8 +331,8 @@ def _reads(kinds: tuple[Counted, ...]) -> dict[str, tuple[str, ...]]:
     return {table: tuple(texts) for table, texts in found.items()}
 
 
-def _added(counts: str) -> str:
-    table, key, numbers = _OF[counts]
+def _added(table: str, counts: str) -> str:
+    _sums, key, numbers = _OF[counts]
     names = (*key, *numbers)
     return (
         f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})"  # noqa: S608
@@ -305,17 +342,26 @@ def _added(counts: str) -> str:
 
 
 _NAMED: Final = "SELECT user_id FROM visibility_owing"
-_ADDED: Final = {counts: _added(counts) for counts in _OF}
+_ADDED: Final = {counts: _added(of[0], counts) for counts, of in _OF.items()}
+_COUNTED: Final = {counts: _added(counts, counts) for counts in _OF}
 
 
 @dataclass(frozen=True)
 class Batch:
-    """The pairs read, what each table of sums gains, and the folders whose newest file one was."""
+    """The pairs read, what each table of sums gains, and the folders whose newest file one was.
+    `gained`: somebody is newly shown one, and `newest` is each folder's newest of those."""
 
     pairs: Sequence[Row]
     sums: dict[str, list[Row]]
     folders: dict[str, list[Row]]
     ms: float
+    gained: bool = False
+    newest: dict[str, list[Row]] = field(default_factory=dict)
+
+    @property
+    def theirs(self) -> Audience:
+        """Whose counts it moves."""
+        return Audience.of(self.pairs)
 
 
 #: The files folded since each batch under way began to be read: one owed again meanwhile would
@@ -344,18 +390,25 @@ def reading() -> Iterator[set[str]]:
         _FOLDED[:] = [one for one in _FOLDED if one is not folded]
 
 
-async def read_batch(database: Database, limit: int) -> Batch | None:
-    """The next `limit` files owed, added up from one picture of the library; None where none can
-    be. Only the reader's own temporary table is written, and rolled back."""
+async def read_batch(database: Database, limit: int, gained_limit: int = 0) -> Batch | None:
+    """The next `limit` files owed, those only lost first, added up from one picture of the library;
+    None where none can be. `gained_limit`: the most of files somebody gains, where it is another.
+    Only the reader's own temporary table is written, and rolled back."""
     from sift.kernel.access.visibility_kinds import counted
 
     began = time.monotonic()
     async with database.read() as connection:
         await connection.execute(_CREATE_BATCH)
         try:
+            gained = False
             # nosemgrep: sift-no-string-built-sql (module constants)
-            await connection.execute(_FILL_BATCH, (limit,))
+            await connection.execute(_FILL_LOST, (limit,))
             pairs = list(await connection.execute_fetchall(_LISTED))
+            if not pairs:
+                gained = True
+                # nosemgrep: sift-no-string-built-sql (module constants)
+                await connection.execute(_FILL_ANY, (gained_limit or limit,))
+                pairs = list(await connection.execute_fetchall(_LISTED))
             if not pairs:
                 return None
             sums: dict[str, list[Row]] = {}
@@ -370,31 +423,47 @@ async def read_batch(database: Database, limit: int) -> Batch | None:
                 for text in texts:
                     # nosemgrep: sift-no-string-built-sql (module constants)
                     rows += await connection.execute_fetchall(text)
+            newest = {
+                # nosemgrep: sift-no-string-built-sql (module constants)
+                column: list(await connection.execute_fetchall(text))
+                for column, text in (_NEWEST.items() if gained else ())
+            }
         finally:
             await connection.rollback()
-    return Batch(pairs, sums, folders, (time.monotonic() - began) * 1000)
+    ms = (time.monotonic() - began) * 1000
+    return Batch(pairs, sums, folders, ms, gained, newest)
 
 
 async def write_batch(connection: Connection, batch: Batch, folded: set[str]) -> bool:
     """The sums kept and the files let go, or nothing where another write took one of them. A
-    folder is marked in the write that lets go of its newest file, so none keeps a hidden one."""
+    folder is marked in the write that lets go of its newest file, so none keeps a hidden one. The
+    sums of files gained go into the counts themselves: a thing may have no row of them yet."""
+    from sift.kernel.access import visibility_owing
+
     if folded and any(str(pair["asset_id"]) in folded for pair in batch.pairs):
         return False
     await connection.execute(_CREATE_BATCH)
     await connection.execute(_CLEAR_BATCH)
     await connection.executemany(_KEEP_BATCH, batch.pairs)
-    there = list(await connection.execute_fetchall(_STILL_OWED))
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    there = list(await connection.execute_fetchall(_STILL_GAINED if batch.gained else _STILL_OWED))
     if there[0][0] == len(batch.pairs):
         named = {str(row[0]) for row in await connection.execute_fetchall(_NAMED)}
+        added = _COUNTED if batch.gained else _ADDED
         for counts, rows in batch.sums.items():
             if counts == "viewer_stats":
                 rows = [row for row in rows if str(row["user_id"]) not in named]
-            await connection.executemany(_ADDED[counts], rows)
+            await connection.executemany(added[counts], rows)
         for column, rows in batch.folders.items():
             await connection.executemany(_TO_BE_FOUND[column], rows)
+        for column, rows in batch.newest.items():
+            named_by = [{"user": row[0], "folder": row[1], "best": row[2]} for row in rows]
+            await connection.executemany(_NEWER[column], named_by)
         # nosemgrep: sift-no-string-built-sql (module constants)
         await connection.execute(_LET_GO)
         await connection.execute(_OWED_FROM_HERE)
+        if batch.gained:
+            await connection.execute(visibility_owing.PAID)
     await connection.execute(_CLEAR_BATCH)
     return bool(there[0][0] == len(batch.pairs))
 

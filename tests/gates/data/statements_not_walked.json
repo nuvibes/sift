@@ -736,6 +736,9 @@
   "usernames_position with:json_each walks asset_usernames": 1,
   "usernames_query with:json_each walks asset_usernames": 1
  },
+ "run by the pages behind a large press, which the walk does not start": {
+  "kernel.access.visibility_sums update:viewer_entity_counts": 2
+ },
  "the files a pass still wants, counted or listed over the whole library: a debt, not a decision": {
   "kernel.content.identity select:assets walks assets": 3,
   "kernel.content.identity_counts select:asset_locations walks asset_locations": 1

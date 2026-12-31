@@ -155,7 +155,6 @@ SILENT: dict[str, str] = {
         "a page of a hide whose press has not answered; the last page's write tells its User"
         " (`_pick_covers`)"
     ),
-    "kernel.access.visibility_refill._add_up": "files already taken from a reader, added up by thing; every count reads the same before and after, and the page that moves the sums announces",
     "kernel.access.visibility_refill.remember": "an empty write at start-up that learns the writer, so the pages a press leaves start; each page announces to its User",
     "kernel.db_boot._recorded_versions": "the schema's own version table, made at start-up with nobody connected to tell",
     "library_roots.service.remember_taken_whole": "the size and age of an archive whose pictures are all taken in, read only by the next scan; no screen draws it",
