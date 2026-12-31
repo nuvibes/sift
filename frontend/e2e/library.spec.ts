@@ -315,7 +315,7 @@ test('the jobs dashboard updates live while a folder is being read', async ({ pa
 	const watcher = await page.context().newPage();
 	await watcher.goto('/settings/tasks?show=now');
 	await expect(watcher.getByRole('heading', { name: 'Tasks and Activity' })).toBeVisible();
-	const opener = watcher.getByRole('button', { name: 'Show more: the steps of Scanned' }).first();
+	const opener = watcher.getByRole('button', { name: 'Show more: the details of Scanned' }).first();
 	await expect(opener).toHaveCount(0);
 
 	await page.goto('/settings/library');
