@@ -245,7 +245,7 @@ function outcome(task: TaskOverAll | null): { words: string; tone: ToastTone } {
 		};
 	if (task.state === 'failed')
 		return {
-			words: task.note || "The task didn't finish. Open Activity to see why.",
+			words: task.note || "The task didn't finish. See why in Activity.",
 			tone: 'error'
 		};
 	if (task.state === 'canceled') return { words: task.note || 'Canceled', tone: 'info' };

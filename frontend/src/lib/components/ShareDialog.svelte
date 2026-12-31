@@ -354,7 +354,7 @@
 						why:
 							one.effect === decisive
 								? ''
-								: 'Has no effect, because Restricted always overrides Shared'
+								: 'This has no effect, because Restricted always overrides Shared'
 					}))
 				)
 		);
@@ -438,7 +438,7 @@
 			toasts.show(said, { tone: 'success' });
 			onapplied?.();
 		} catch (error) {
-			toasts.show(saveProblem(error, "The sharing change couldn't be saved"), {
+			toasts.show(saveProblem(error, "Sift couldn't save your sharing changes"), {
 				tone: 'error',
 				failure: error
 			});
@@ -496,7 +496,7 @@
 {#snippet notes(user: ShareableUser)}
 	{#if user.disabled}
 		<p class="signin-off">
-			This guest's sign-in is turned off, so they see nothing until you turn on sign-in in {@render management()}.
+			This guest can't see anything because their sign-in is off. Turn it on in {@render management()}.
 		</p>
 	{/if}
 	<!-- Taking off their own share while a group still gives it changes nothing
@@ -527,7 +527,7 @@
 				<li class="row" data-kind="group">
 					<span class="who">
 						<span class="name">{group.name}</span>
-						<span class="kind">Group of {guestsSaid(group.members)}</span>
+						<span class="kind">{guestsSaid(group.members)}</span>
 						<span class="standing" data-standing={held}>
 							{SAID[held]}
 						</span>
@@ -556,7 +556,7 @@
 			{/each}
 			{#if groupsFailed}
 				<li class="row">
-					<Problem failure={groupsFailure} message="The groups couldn't be loaded." />
+					<Problem failure={groupsFailure} message="Sift couldn't load your groups." />
 				</li>
 			{/if}
 		</ul>
@@ -689,13 +689,13 @@
 	{:else if failed}
 		<Problem
 			{failure}
-			message="The guests couldn't be loaded. Close this panel and open it again."
+			message="Sift couldn't load your guests. Close this panel and open it again."
 		/>
 	{:else if guests.length === 0 && groups.length === 0}
 		<!-- No guests is the ordinary state: said as a fact. -->
 		<p class="note">
-			You have no guests to share with yet. Add a guest in
-			{@render management()}, and the guest appears here.
+			You don't have any guests yet. Add one in
+			{@render management()}to share with them.
 		</p>
 	{:else}
 		<!-- ONE list for every width, so a phone's presses are a wide window's. A phone's sheet is

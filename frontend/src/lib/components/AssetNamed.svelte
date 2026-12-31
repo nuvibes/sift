@@ -20,7 +20,7 @@
 	<!-- The name is the control: pressing it copies it (`Copyable`), and it is the one thing in the
 	     row that gives ground (`shrinks`). -->
 	<div class="name">
-		<Copyable text={label ?? file.id} what="The file name" class="filename" shrinks />
+		<Copyable text={label ?? file.id} what="The filename" class="filename" shrinks />
 	</div>
 	<!-- Which passes wrote to this file, beside its name, by the marks every page wears. -->
 	<EnrichmentMarks sources={file.enriched_by ?? []} />

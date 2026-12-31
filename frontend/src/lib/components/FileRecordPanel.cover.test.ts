@@ -249,7 +249,7 @@ describe('a stash-box that disagrees', () => {
 		await draw('history');
 		expect(words(host)).toContain('One field StashDB disagrees with');
 
-		await press('Take theirs');
+		await press('Use theirs');
 
 		expect(mocks.post.mock.calls).toEqual([
 			[
@@ -279,7 +279,7 @@ describe('a stash-box that disagrees', () => {
 		await draw('history');
 
 		expect(mocks.get).not.toHaveBeenCalled();
-		expect(buttons('Take theirs')).toHaveLength(0);
+		expect(buttons('Use theirs')).toHaveLength(0);
 	});
 });
 

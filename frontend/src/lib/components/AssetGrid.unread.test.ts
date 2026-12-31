@@ -175,11 +175,13 @@ describe('a tile with no picture', () => {
 
 		await wall();
 
-		expect(host.querySelector('[aria-label="Not read yet"]')).not.toBeNull();
+		expect(host.querySelector('[aria-label="Not processed yet"]')).not.toBeNull();
 		// DRAWN, not only announced. An empty grey box says no more than a shimmer that lies: the
 		// words have to be on the screen, and they have to be the same words the accessible name
 		// gives, or the two come to disagree about what the tile is.
-		expect(host.textContent, 'the tile said nothing a person could read').toContain('Not read yet');
+		expect(host.textContent, 'the tile said nothing a person could read').toContain(
+			'Not processed yet'
+		);
 	});
 
 	it('says a file that HAS been read is only missing its picture', async () => {
@@ -191,8 +193,8 @@ describe('a tile with no picture', () => {
 
 		await wall();
 
-		expect(host.querySelector('[aria-label="No picture yet"]')).not.toBeNull();
-		expect(host.querySelector('[aria-label="Not read yet"]')).toBeNull();
+		expect(host.querySelector('[aria-label="No thumbnail yet"]')).not.toBeNull();
+		expect(host.querySelector('[aria-label="Not processed yet"]')).toBeNull();
 	});
 });
 
@@ -204,8 +206,8 @@ describe('Importing tiles, turned off', () => {
 		await wall();
 
 		expect(host.querySelectorAll('[data-tile-id]')).toHaveLength(2);
-		expect(host.querySelector('[aria-label="Not read yet"]')).not.toBeNull();
-		expect(host.querySelector('[aria-label="No picture yet"]')).not.toBeNull();
+		expect(host.querySelector('[aria-label="Not processed yet"]')).not.toBeNull();
+		expect(host.querySelector('[aria-label="No thumbnail yet"]')).not.toBeNull();
 		expect(host.querySelector('.shimmer, [aria-label="Importing"]')).toBeNull();
 	});
 
@@ -243,7 +245,7 @@ describe('a tile whose file Sift cannot reach', () => {
 			'the gone mark was not drawn'
 		).not.toBeNull();
 		expect(host.textContent, 'it promised an import that cannot happen').not.toContain('Importing');
-		expect(host.querySelector(`[aria-label="Can't reach this file"]`)).not.toBeNull();
+		expect(host.querySelector('[aria-label="Sift can\'t reach this file"]')).not.toBeNull();
 	});
 
 	it('and when nothing is arriving, rather than promising a picture', async () => {
@@ -256,8 +258,8 @@ describe('a tile whose file Sift cannot reach', () => {
 			host.querySelector('.centre-mark .mark.gone'),
 			'the gone mark was not drawn'
 		).not.toBeNull();
-		expect(host.querySelector('[aria-label="No picture yet"]')).toBeNull();
-		expect(host.textContent).toContain("Can't reach this file");
+		expect(host.querySelector('[aria-label="No thumbnail yet"]')).toBeNull();
+		expect(host.textContent).toContain("Sift can't reach this file");
 	});
 
 	it('keeps the marks it carries', async () => {

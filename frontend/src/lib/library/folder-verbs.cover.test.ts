@@ -54,7 +54,7 @@ it("says a folder's swap mark could not be changed, and reads nothing again", as
 	folderMarks({ id: 'f1' }, after).keepFromSwaps(true);
 	await vi.waitFor(() => expect(mocks.show).toHaveBeenCalled());
 	expect(mocks.show.mock.calls).toEqual([
-		["Sift couldn't change whether this folder can be swapped", { tone: 'error' }]
+		["Sift couldn't change the Swap setting", { tone: 'error' }]
 	]);
 	expect(after).not.toHaveBeenCalled();
 });

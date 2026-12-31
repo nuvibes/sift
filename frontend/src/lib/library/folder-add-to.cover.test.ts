@@ -38,7 +38,7 @@ beforeEach(() => vi.clearAllMocks());
 
 const said = () => show.mock.calls.map(([words, how]) => [wordsOf(words), how]);
 const COULD_NOT = [
-	"Sift couldn't read the files in beach",
+	"Sift couldn't load the files in beach",
 	{ tone: 'error', failure: expect.anything() }
 ];
 

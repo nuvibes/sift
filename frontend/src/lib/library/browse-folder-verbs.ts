@@ -9,8 +9,8 @@ import { enrichVerb, scanVerb } from './folder-verbs';
 /** Offer the folders in a swap, every file under them, or take them back out of it. */
 export function swapVerb(inSwap: boolean, run: () => void): Verb {
 	return inSwap
-		? { id: 'swap', label: 'Remove from the swap', icon: 'swap_horiz', group: 'share', run }
-		: { id: 'swap', label: 'Offer in a swap', icon: 'swap_horiz', group: 'share', run };
+		? { id: 'swap', label: 'Remove from the Swap', icon: 'swap_horiz', group: 'share', run }
+		: { id: 'swap', label: 'Offer in a Swap', icon: 'swap_horiz', group: 'share', run };
 }
 
 export interface BrowseFolderHandlers {

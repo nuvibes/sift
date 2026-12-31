@@ -204,10 +204,10 @@ export function groupsSaid(names: string[]): string {
 
 /** What removing a group takes away, as the confirmation says it: only what would be lost. */
 export function removalSaid(group: Pick<GroupDetail, 'losing_guests' | 'losing_things'>): string {
-	const kept = 'What you shared with a guest directly stays.';
-	if (group.losing_guests === 0) return `No guest loses anything they can see now. ${kept}`;
+	const kept = "This doesn't affect anything you shared with a guest directly.";
+	if (group.losing_guests === 0) return `No guests lose access to anything. ${kept}`;
 	const things =
 		group.losing_things === 1 ? '1 shared thing' : `${counted(group.losing_things)} shared things`;
 	const verb = group.losing_guests === 1 ? 'loses' : 'lose';
-	return `${guestsSaid(group.losing_guests)} ${verb} ${things} immediately. ${kept}`;
+	return `${guestsSaid(group.losing_guests)} ${verb} access to ${things} immediately. ${kept}`;
 }

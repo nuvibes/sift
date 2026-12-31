@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	/** Where a person's waiting faces came from while Sift knows them only by starter pictures. */
 	export function startersSay(boxes: readonly string[]): string {
-		return `Found with the starter pictures from ${boxes.length > 0 ? boxes.join(' and ') : 'a stash-box'}.`;
+		return `Found using the starter pictures from ${boxes.length > 0 ? boxes.join(' and ') : 'a stash-box'}.`;
 	}
 </script>
 
@@ -85,13 +85,13 @@
 	/* The server's verdict in words, about the person by name. */
 	function wordsFor(first: string): Record<string, string> {
 		return {
-			none: `Sift can't identify ${first} yet`,
+			none: `Sift can't recognize ${first} yet`,
 			few: `Sift needs a few more faces of ${first}`,
 			unseen: `Sift hasn't found ${first} in your files yet`,
-			weak: `Sift can't identify ${first} reliably yet`,
-			fair: `Sift can now identify ${first} reasonably well`,
-			good: `Sift identifies ${first} reliably`,
-			strong: `Sift identifies ${first} reliably`
+			weak: `Sift can't reliably recognize ${first} yet`,
+			fair: `Sift can recognize ${first} fairly well`,
+			good: `Sift recognizes ${first} well`,
+			strong: `Sift reliably recognizes ${first}`
 		};
 	}
 	const first = $derived(name?.trim().split(/\s+/)[0] || 'the person');
@@ -115,7 +115,7 @@
 			parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
 		const turned =
 			basis.turned > 0
-				? ` ${many(basis.turned, 'face', 'faces')} turned away from the camera, kept but not used to recognize ${first}.`
+				? ` ${many(basis.turned, 'face', 'faces')} turned too far from the camera, so Sift doesn't use ${basis.turned === 1 ? 'it' : 'them'} to recognize ${first}.`
 				: '';
 		return `From ${said ?? many(now.references, 'picture', 'pictures')}.${turned}`;
 	}
@@ -125,9 +125,9 @@
 
 	/** The Hint's one sentence: the share where there is one, then when the meter is drawn. */
 	function rateSaid(now: Reading): string {
-		const floor = `Sift measures this once it has ${many(now.floor, 'picture', 'pictures')} of ${first}.`;
+		const floor = `Sift shows this after it has ${many(now.floor, 'picture', 'pictures')} of ${first}.`;
 		if (now.rate === null || now.rate === undefined) return floor;
-		return `${Math.round(now.rate * 100)}% of the faces Sift named as ${first} were right, by your answers. ${floor}`;
+		return `${Math.round(now.rate * 100)}% of the faces Sift named as ${first} were correct, based on your answers. ${floor}`;
 	}
 </script>
 

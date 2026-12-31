@@ -43,13 +43,13 @@ it('asks once both folders are chosen, and says only the answer for the last one
 	flushSync();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(said()).toContain("Files in a User's Hidden");
+		expect(said()).toContain('Files another User hid will be visible to them');
 	});
 	first({ yours: true, someones: false, guests: [] });
 	await Promise.resolve();
 	flushSync();
 
-	expect(said()).toContain("Files in a User's Hidden");
+	expect(said()).toContain('Files another User hid will be visible to them');
 	expect(post).toHaveBeenLastCalledWith('/organize/rules/into-sight', {
 		body: { folder_path: 'C:\\Fast', target_path: 'D:\\Other' }
 	});

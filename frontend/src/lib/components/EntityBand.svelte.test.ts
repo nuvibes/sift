@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 describe('the Favorites strip', () => {
-	it("marks a file Sift can't reach, and doesn't say it is importing", async () => {
+	it("marks a file Sift can't connect to, and doesn't say it is importing", async () => {
 		const gone = {
 			id: 'f1',
 			media_type: 'video',
@@ -88,7 +88,7 @@ describe('the Favorites strip', () => {
 		await settle();
 
 		expect(host.querySelector('.strip .centre-mark .gone')).not.toBeNull();
-		expect(host.querySelector('.strip')?.textContent).toContain("Can't reach this file");
+		expect(host.querySelector('.strip')?.textContent).toContain("Sift can't reach this file");
 		expect(host.textContent).not.toContain('Importing');
 	});
 });

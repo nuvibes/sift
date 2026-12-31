@@ -27,7 +27,7 @@ describe('a clip of a stretch', () => {
 	it('is refused without asking where the start and the end are the same place', async () => {
 		const refused = {
 			made: false,
-			because: "There's nothing between the start and the end to save."
+			because: 'Move the start and end further apart.'
 		};
 		expect(await clipTheStretch('a1', 1000, 0)).toEqual(refused);
 		expect(await clipTheStretch('a1', 1000, Number.NaN)).toEqual(refused);
@@ -43,7 +43,7 @@ describe('a clip of a stretch', () => {
 		post.mockResolvedValueOnce({ allowed: false, reason: null });
 		expect(await clipTheStretch('a1', 0, 1000)).toEqual({
 			made: false,
-			because: "Sift can't save this part of the video as a clip."
+			because: "Sift can't clip this part of the video."
 		});
 		expect(post.mock.calls.map(([path]) => path)).toEqual(
 			Array(2).fill('/assets/a1/edit/preflight')

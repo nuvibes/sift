@@ -222,14 +222,13 @@ export function folderMarks(folder: FolderMarked, after: () => void): FolderMark
 				() => {
 					toasts.show(
 						kept
-							? "Sift won't offer this folder or the files in it in a swap"
-							: 'This folder can be offered in a swap again',
+							? "You can't add this folder or its files to a Swap"
+							: 'You can add this folder to a Swap again',
 						{ tone: 'success' }
 					);
 					after();
 				},
-				() =>
-					toasts.show("Sift couldn't change whether this folder can be swapped", { tone: 'error' })
+				() => toasts.show("Sift couldn't change the Swap setting", { tone: 'error' })
 			)
 	};
 }

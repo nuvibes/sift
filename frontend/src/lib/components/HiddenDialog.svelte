@@ -110,15 +110,15 @@
 	{/if}
 
 	{#if failed}
-		<Problem {failure} message="Sift couldn't load what hides this {noun}." />
+		<Problem {failure} message="Sift couldn't load why this {noun} is hidden." />
 	{:else if loading}
 		<p class="note">Looking&hellip;</p>
 	{:else if sources.length === 0}
 		<!-- With Hidden shut an empty list means "not telling you". -->
 		<p class="note">
 			{vault.unlocked
-				? `Nothing you've hidden is hiding this ${noun}.`
-				: `Unlock Hidden to see what hides this ${noun}.`}
+				? `None of your hidden items are hiding this ${noun}.`
+				: `Unlock Hidden to see why this ${noun} is hidden.`}
 		</p>
 	{:else}
 		<ul class="by">

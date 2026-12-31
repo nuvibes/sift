@@ -56,7 +56,7 @@ describe('saving a whole selection', () => {
 		await saveEach([file('a1'), file('a2'), file('a3')]);
 
 		expect(clicks).toHaveBeenCalledTimes(3);
-		expect(said()).toEqual(['Downloading 3 files. Find them in your downloads.']);
+		expect(said()).toEqual(['Downloading 3 files to your downloads folder']);
 	});
 
 	it('says the one file was downloaded', async () => {
@@ -76,7 +76,7 @@ describe('saving a whole selection', () => {
 
 		expect(clicks).toHaveBeenCalledTimes(1);
 		expect(said()).toEqual([
-			"1 of 3 files downloaded. Sift couldn't get a2.mp4 and a3.mp4. They aren't in their folders any more."
+			"1 of 3 files downloaded. Sift couldn't get a2.mp4 and a3.mp4. The files aren't in their folders anymore."
 		]);
 	});
 
@@ -86,7 +86,7 @@ describe('saving a whole selection', () => {
 		await saveEach([file('a1')]);
 
 		expect(clicks).not.toHaveBeenCalled();
-		expect(said()).toEqual(["Sift couldn't get a1.mp4. The file isn't in its folder any more."]);
+		expect(said()).toEqual(["Sift couldn't get a1.mp4. The file isn't in its folder anymore."]);
 	});
 
 	it('links the first of several gone files and opens onto the others', async () => {
@@ -108,7 +108,7 @@ describe('saving a whole selection', () => {
 		await saveEach([file('a1'), file('a2'), file('a3'), file('a4')]);
 
 		expect(said()).toEqual([
-			'1 of 4 files downloaded. 2 files are in Hidden. Unlock Hidden to save them.'
+			'1 of 4 files downloaded. 2 files are hidden. Unlock Hidden to save them.'
 		]);
 		const options = vi.mocked(toasts.show).mock.calls[0][1] as {
 			action: { label: string; run: () => void };
@@ -123,7 +123,7 @@ describe('saving a whole selection', () => {
 
 		await saveEach([file('a1')]);
 
-		expect(said()).toEqual(['One file is in Hidden. Unlock Hidden to save it.']);
+		expect(said()).toEqual(['One file is hidden. Unlock Hidden to save it.']);
 	});
 
 	it('says a location could not be taken out of the files, one or several', async () => {
@@ -143,7 +143,7 @@ describe('saving a whole selection', () => {
 
 		await saveEach([{ id: 'a1', original_filename: null }]);
 
-		expect(said()).toEqual(["Sift couldn't get a1. The file isn't in its folder any more."]);
+		expect(said()).toEqual(["Sift couldn't get a1. The file isn't in its folder anymore."]);
 	});
 
 	it('downloads when the question itself could not be asked', async () => {
@@ -180,7 +180,7 @@ describe('saving one file to this device', () => {
 
 		expect(clicks).not.toHaveBeenCalled();
 		expect(said()).toEqual([
-			"Sift couldn't get still.png. The file is in Hidden. Unlock Hidden to save it."
+			"Sift couldn't get still.png. The file is hidden. Unlock Hidden to save it."
 		]);
 	});
 
@@ -286,7 +286,7 @@ describe('a desktop drag fetching its file first', () => {
 
 		await vi.waitFor(() => expect(dismiss).toHaveBeenCalledWith(7));
 		expect(said().at(-1)).toBe(
-			"Sift couldn't get clip.mp4. The file is in Hidden. Unlock Hidden to save it."
+			"Sift couldn't get clip.mp4. The file is hidden. Unlock Hidden to save it."
 		);
 	});
 });

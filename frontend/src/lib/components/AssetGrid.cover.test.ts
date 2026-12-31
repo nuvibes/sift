@@ -409,9 +409,7 @@ describe('the bar over a pick', () => {
 			.click();
 
 		await eventually(() =>
-			expect(said()).toEqual([
-				"Sift couldn't read every file that matches, so no files were selected"
-			])
+			expect(said()).toEqual(["Sift couldn't load every matching file, so it didn't select any"])
 		);
 		expect(picked()).toBe(1);
 	});
@@ -539,7 +537,7 @@ describe('what the wall says about itself', () => {
 		await wall();
 		await eventually(() =>
 			expect(words(host.querySelector('.described'))).toBe(
-				`Smart Search can find ${(1200).toLocaleString()} of the ${(5000).toLocaleString()} files Sift has read so far.`
+				`Smart Search has processed ${(1200).toLocaleString()} of the ${(5000).toLocaleString()} files Sift has so far.`
 			)
 		);
 

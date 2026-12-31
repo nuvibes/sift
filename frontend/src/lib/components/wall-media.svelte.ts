@@ -47,7 +47,7 @@ export function stillMissing(item: Pictured): string | undefined {
 	if (appearance.importingTiles && imports.busy > 0) return undefined;
 	// A file a feature has given up on is not "yet": the tile says so, with the reason.
 	if (item.verdict) return 'No picture';
-	return item.width ? 'No picture yet' : 'Not read yet';
+	return item.width ? 'No thumbnail yet' : 'Not processed yet';
 }
 
 /** Whether a tile's file is still arriving (`Tile.importing`); a gone file is not. */

@@ -172,7 +172,7 @@ export async function enrichFolders(ids: readonly string[], at: PickedAt): Promi
 	tellOnce(
 		settled,
 		{
-			went: (folders) => ['Asking the stash-boxes about the files in ', ...folders],
+			went: (folders) => ['Looking up the files in ', ...folders, ' on your stash-boxes'],
 			not: 'asked about'
 		},
 		at.nameOf
@@ -197,8 +197,8 @@ export async function keepFoldersLocal(
 		{
 			went: (folders) =>
 				kept
-					? ["Sift won't ask the stash-boxes about the files in ", ...folders]
-					: [...folders, ' can be enriched from a stash-box again'],
+					? ["Sift won't look up the files in ", ...folders]
+					: ['Sift can look up ', ...folders, ' on your stash-boxes again'],
 			not: 'changed'
 		},
 		at.nameOf
@@ -218,8 +218,8 @@ export async function keepFoldersFromSwaps(
 		{
 			went: (folders) =>
 				kept
-					? ["Sift won't offer ", ...folders, ' in a swap, or any file inside']
-					: [...folders, ' can be offered in a swap again'],
+					? ["You can't add ", ...folders, ' or any file inside to a Swap']
+					: ['You can add ', ...folders, ' to a Swap again'],
 			not: 'changed'
 		},
 		at.nameOf
@@ -244,7 +244,7 @@ export function hideFoldersWith(
 		const settled = await eachFolder(order, each, 1);
 		if (settled.done.length === 0 && settled.failed.length > 0) throw settled.first;
 		const went = vault ? 'hidden' : 'unhidden';
-		const stayed = settled.failed.length === 1 ? 'stayed as it was' : 'stayed as they were';
+		const stayed = "didn't change";
 		const done = namesOf(settled.done, at.nameOf);
 		const left = still > 0 ? wordsOf(stillInHidden(still, done)) : '.';
 		const reason =

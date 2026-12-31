@@ -84,9 +84,9 @@
 	$effect(() => {
 		if (exploring === null || openFolder !== null) return;
 		screenBar.publish(mine, {
-			filterable: "Folders can't be filtered. Open a folder to filter its files.",
+			filterable: "You can't filter folders. Open a folder to filter its files.",
 			resizable: true,
-			playable: 'A folder has nothing to play',
+			playable: "You can't play a folder",
 			sorts: folderOrders(session.isAdmin),
 			sort: folderSort,
 			onSort: (next) => (folderSort = next)
@@ -347,11 +347,11 @@
 					onclick={() => (view = 'list')}
 				/>
 			</Tooltip>
-			<Tooltip label="Show folders in columns">
+			<Tooltip label="Show folders as columns">
 				<Button
 					tone="ghost"
 					icon="view_column"
-					aria-label="Show folders in columns"
+					aria-label="Show folders as columns"
 					pressed={view === 'columns'}
 					onclick={() => (view = 'columns')}
 				/>
@@ -391,11 +391,11 @@
 		empty={held
 			? held
 			: unread
-				? (scan?.says ?? "Sift hasn't scanned your folders yet. Scan them to see your files here.")
+				? (scan?.says ?? "Sift hasn't scanned your folders yet.")
 				: filtered
-					? emptyWallSays('files', typedWords, filters, 'Nothing here matches.')
+					? emptyWallSays('files', typedWords, filters, 'No matches.')
 					: folderless
-						? 'Sift has no folders yet. Add a folder and its photos and videos appear here.'
+						? "You haven't added any folders yet."
 						: nothingYet(session.isAdmin)}
 		emptyAction={held
 			? benchmarkWait
@@ -469,9 +469,9 @@
 				Scan now
 			</SplitButton>
 			<p class="scan-note">
-				Scan your folders so your photos and videos appear in Sift. A large library can take hours
-				and slow this device down. To wait for quiet hours, press Run during quiet hours, and set
-				the hours in
+				Scan your folders so your photos and videos appear in Sift. A large library can take hours,
+				and the computer running Sift may be slower during that time. To wait, click Run during
+				quiet hours. You can change the hours in
 				<SettingLink section="tasks" setting="tasks.quiet-hours">
 					Settings > Tasks and Activity
 				</SettingLink>.
@@ -482,10 +482,10 @@
 			-->
 			{#if facesOn === false}
 				<p class="scan-note">
-					To find the people in your files, first turn on Recognize faces in your library in
+					To find the People in your files, turn on Use facial recognition in
 					<SettingLink section="tasks" setting={FACES_KEY}>
 						Settings > Tasks and Activity > Import tasks
-					</SettingLink>. Sift then shows you where to download the face models.
+					</SettingLink>. Sift then shows you how to download the models.
 				</p>
 			{/if}
 		</div>

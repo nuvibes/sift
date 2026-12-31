@@ -57,6 +57,6 @@ export function bareWord(question: Record<string, string>): string {
 export function emptyFolderSays(words: string, filters: boolean, looseOnly: boolean): string {
 	if (words || filters) return emptyWallSays('files', words, filters, '');
 	return looseOnly
-		? 'This folder has no files of its own. Open a folder above to see its files.'
-		: 'There are no files in this folder that you can see.';
+		? 'This folder only contains other folders.'
+		: "You don't have access to any files in this folder.";
 }

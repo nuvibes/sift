@@ -169,7 +169,7 @@
 		<!-- Only what the file answers (`appliesToKind` drops a still's frame rate), and
 		     read-only: nothing measured is an opinion. -->
 		{#if mediaCount === 0}
-			<Empty scope="block" icon="info">Sift hasn't read this file's details yet.</Empty>
+			<Empty scope="block" icon="info">Sift hasn't processed this file yet.</Empty>
 		{:else}
 			<RecordGrid
 				subject="asset"
@@ -183,8 +183,7 @@
 		<!-- A standing verdict, not a failure: why this file can never be compared. -->
 		{#if file.fingerprint_verdict}
 			<Note tone="caution">
-				Sift couldn't read this file's frames, so Sift can't compare the file with others to find
-				duplicates. {file.fingerprint_verdict}
+				Sift couldn't process this file, so it can't find duplicates of it. {file.fingerprint_verdict}
 			</Note>
 		{/if}
 	{:else}
@@ -196,9 +195,9 @@
 				<Disagreements subject="asset" localId={shownId} onwritten={() => void onreload()} />
 			{/if}
 			{#if thread.failed}
-				<Problem failure={thread.failure} message="Sift couldn't read this file's history." />
+				<Problem failure={thread.failure} message="Sift couldn't load this file's history." />
 			{:else if thread.events === null}
-				<Empty scope="block" busy>Reading the history of {name}</Empty>
+				<Empty scope="block" busy>Loading the history of {name}</Empty>
 			{:else}
 				<HistoryList
 					events={[...thread.events].reverse()}
@@ -207,7 +206,7 @@
 						if (event.undo) void thread.undo(event.undo, event, onreload);
 					}}
 					own={{ kind: 'asset', id: shownId }}
-					emptyText="Nothing has been recorded about {name} yet."
+					emptyText="No history for {name} yet."
 				/>
 				{#if thread.mayGoFurther}
 					<!-- A word at the thread's cut end, under its oldest line. -->

@@ -172,7 +172,7 @@ describe('what is said about the result', () => {
 
 		await eventually(() =>
 			expect(words(document.body)).toContain(
-				'Saving in this format compresses the picture again, which loses a little quality.'
+				'Saving in this format compresses the picture again, which slightly reduces its quality.'
 			)
 		);
 	});
@@ -181,7 +181,7 @@ describe('what is said about the result', () => {
 		server.preflight.mockRejectedValueOnce(new Error('down'));
 		await draw();
 		press('Turn left');
-		const said = "Sift couldn't work out the result. Change a setting to try again.";
+		const said = "Sift couldn't preview the result. Change a setting to try again.";
 		await eventually(() => expect(words(document.body)).toContain(said));
 		expect(button('Save a copy').disabled).toBe(true);
 

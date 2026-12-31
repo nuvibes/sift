@@ -78,7 +78,7 @@ async function open() {
 it('says the scan is queued, and offers one only when none is', async () => {
 	phoneWidth.yes = true;
 	await open();
-	expect(host.textContent).toContain('The scan of your folders is queued.');
+	expect(host.textContent).toContain('The scan is in the queue.');
 	expect(host.textContent).toContain('Follow the task in');
 	expect(host.textContent).not.toContain('Scan now');
 

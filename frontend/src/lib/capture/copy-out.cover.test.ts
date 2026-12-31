@@ -51,7 +51,7 @@ describe('a file that cannot be downloaded', () => {
 
 		expect(mocks.ask.mock.calls).toEqual([['/out/a1', { method: 'HEAD' }]]);
 		expect(said()).toEqual([
-			"Sift couldn't get quillmoss.mp4. The file isn't in its folder any more."
+			"Sift couldn't get quillmoss.mp4. The file isn't in its folder anymore."
 		]);
 		expect(saved).toEqual([]);
 	});
@@ -63,7 +63,7 @@ describe('a file that cannot be downloaded', () => {
 		await copyOut(VIDEO);
 
 		expect(said()).toEqual([
-			"Sift couldn't get quillmoss.mp4. The file is in Hidden. Unlock Hidden to save it."
+			"Sift couldn't get quillmoss.mp4. The file is hidden. Unlock Hidden to save it."
 		]);
 		const { action } = mocks.show.mock.calls[0][1];
 		expect(action.label).toBe('Unlock');
@@ -82,7 +82,7 @@ describe('a still that could not be copied', () => {
 
 		expect(saved).toEqual(['quillmoss.png']);
 		expect(said()).toEqual([
-			"Sift couldn't copy the image, so Sift downloaded the image instead. Find it in your downloads folder."
+			"Sift couldn't copy the image, so it saved it to your downloads folder instead."
 		]);
 		expect(mocks.copyPicture).not.toHaveBeenCalled();
 	});
@@ -94,7 +94,7 @@ describe('a still that could not be copied', () => {
 
 		expect(saved).toEqual([]);
 		expect(said()).toEqual([
-			"Sift couldn't get quillmoss.png. The file isn't in its folder any more."
+			"Sift couldn't get quillmoss.png. The file isn't in its folder anymore."
 		]);
 	});
 });

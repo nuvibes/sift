@@ -36,8 +36,7 @@
 	} = $props();
 
 	const NAME = 'Add a folder';
-	const SAID =
-		"Import a folder of photos and videos, and every new file that's added to the folder later.";
+	const SAID = 'Add a folder Sift imports and processes media from.';
 
 	let addOpen = $state(false);
 	/* A refusal is about one folder: it goes when the picker stands somewhere else. */
@@ -282,8 +281,8 @@
 						describedBy={addError ? 'picker-help picker-error' : 'picker-help'}
 					/>
 					<p class="help" id="picker-help">
-						Press folders until you're in the one whose photos and videos you want in Sift. Sift
-						imports the files and leaves them where they are.
+						Select folders until you're in the one you want to add. Sift imports its files without
+						moving them.
 					</p>
 					{#if addError}
 						<Problem id="picker-error" message={addError} />
@@ -297,8 +296,8 @@
 				{#if picker.selected && !picker.writable}
 					<p class="quiet">
 						{picker.readOnlyMount
-							? "This folder is read-only for Sift. Sift can show everything in the folder, but can't delete, rename or move anything there."
-							: "Sift isn't allowed to write in this folder, so Sift can show everything in the folder but can't delete, rename or move anything there."}
+							? "This folder is read-only. You can see its files in Sift, but you can't move, rename or delete them."
+							: "Sift doesn't have permission to change files in this folder. You can see them in Sift, but you can't move, rename or delete them."}
 					</p>
 				{/if}
 			</div>

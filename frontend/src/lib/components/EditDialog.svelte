@@ -194,7 +194,7 @@
 					answer = null;
 					failed = faultOr(
 						error,
-						"Sift couldn't work out the result. Change a setting to try again."
+						"Sift couldn't preview the result. Change a setting to try again."
 					);
 				})
 				.finally(() => {
@@ -241,7 +241,7 @@
 
 <!-- One name box, drawn from the start, so nothing appears under the picture as it is dragged. -->
 {#snippet nameField()}
-	<Field label="Name for the copy">
+	<Field label="Filename of the copy">
 		{#snippet control({ id, describedBy })}
 			<div class="naming">
 				<TextInput
@@ -261,8 +261,8 @@
 	bind:open
 	title={isStill ? 'Modify this picture' : 'Trim this video'}
 	consequence={(copies?.length ?? 0) > 1
-		? "Sift saves the result as a new file, in the same folder as the copy you choose. Your original doesn't change."
-		: "Sift saves the result as a new file in the same folder. Your original doesn't change."}
+		? "Sift saves the result as a new file in the same folder. The original doesn't change."
+		: "Sift saves the result as a new file in the same folder. The original doesn't change."}
 	confirmLabel={starting ? 'Saving\u2026' : 'Save a copy'}
 	confirmDisabled={!ready}
 	destructive={false}
@@ -302,7 +302,7 @@
 				{#if nothingYet}
 					<!-- Nothing yet: the box stays quiet until a change is made. -->
 				{:else if asking && !answer}
-					<Empty scope="block" busy>Working out the result</Empty>
+					<Empty scope="block" busy>Preparing the preview</Empty>
 				{:else if failed}
 					<!-- A failure, so `Problem`, as in `CompressDialog`. -->
 					<Problem message={failed} />
@@ -322,20 +322,21 @@
 					{/if}
 					{#if answer.converted_from}
 						<p class="quiet">
-							Sift can't save {answer.converted_from.toUpperCase()} files, so the copy is saved as a JPEG.
+							Sift can't save {answer.converted_from.toUpperCase()} files, so it saves the copy as a JPEG.
 						</p>
 					{/if}
 					{#if answer.approximate_start}
 						<p class="quiet">
-							The copy is ready in seconds and loses no quality. The copy can start up to a moment
-							before the point you chose, never after.
+							This only takes a few seconds and doesn't reduce the quality. The copy may start
+							slightly before the point you chose.
 						</p>
 					{:else if answer.allowed && !isStill && kind !== 'gif'}
 						<!-- A GIF is encoded, so this is never said of one. -->
-						<p class="quiet">The copy is ready in seconds and loses no quality.</p>
+						<p class="quiet">This only takes a few seconds and doesn't reduce the quality.</p>
 					{:else if answer.allowed && answer.lossy}
 						<p class="quiet">
-							Saving in this format compresses the picture again, which loses a little quality.
+							Saving in this format compresses the picture again, which slightly reduces its
+							quality.
 						</p>
 					{/if}
 				{/if}

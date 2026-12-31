@@ -399,7 +399,7 @@ describe('the compression sheet', () => {
 		// overwrite. It is stated on the sheet rather than left to be inferred from its absence.
 		await render();
 		expect(document.body.textContent).toMatch(/in the same folder/);
-		expect(document.body.textContent).toMatch(/originals? do(es)?n't change/);
+		expect(document.body.textContent).toMatch(/originals?, which doesn't change/);
 	});
 });
 
@@ -432,9 +432,7 @@ describe('one file', () => {
 	it('says when the estimate can be too low', async () => {
 		answers.preflight.mockResolvedValue(reply({ files: [verdict({ estimate_unsure: true })] }));
 		await render();
-		expect(words()).toContain(
-			"clip.mp4 uses more data for each frame than Sift's highest quality does, so the copy can come out larger than 8.0 MB. To measure the copy first, press Show a few seconds."
-		);
+		expect(words()).toContain('To check the size first, click Preview a few seconds.');
 	});
 });
 
@@ -450,11 +448,11 @@ describe('the sample', () => {
 		await vi.waitFor(() => {
 			flushSync();
 			expect(words()).toContain(
-				'Measured on the few seconds shown, the copy of clip.mp4 is about 30 MB, over 8.0 MB.'
+				'Based on this preview, the copy of clip.mp4 is about 30 MB, over 8.0 MB.'
 			);
 		});
 		expect(words()).not.toContain('estimated before compressing');
-		expect(words()).not.toContain('can come out larger');
+		expect(words()).not.toContain('could be larger');
 	});
 
 	it('says when the copy would be larger than the original', async () => {
@@ -521,7 +519,7 @@ describe('the sample', () => {
 		await Promise.resolve();
 		flushSync();
 
-		expect(document.body.textContent).toContain("couldn't create the sample");
+		expect(document.body.textContent).toContain("Sift couldn't create the preview");
 		expect(document.querySelector('video')).toBeNull();
 	});
 });
@@ -581,7 +579,7 @@ describe('a file stored in more than one place', () => {
 		});
 		expect(answers.preflight.mock.calls.at(-1)?.[0].location_id).toBe('l1');
 		expect(document.body.textContent).toContain(
-			'Sift saves the smaller copy in the same folder as the copy you choose'
+			"Sift saves it in the same folder as the original, which doesn't change"
 		);
 
 		(document.querySelectorAll('[role="radio"]')[1] as HTMLElement).click();

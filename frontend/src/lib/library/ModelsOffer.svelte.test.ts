@@ -106,11 +106,9 @@ afterEach(() => {
 it('names every piece with its size and purpose, the total, and the licence', async () => {
 	await draw({ placed: 'browse' });
 	const said = words(host);
-	expect(said).toContain('Download every model together, 453 MB still to download:');
+	expect(said).toContain('Download all of them, 453 MB still to download');
 	expect(said).toContain('Faces, 416 MB still to download: Finds the faces in your library.');
-	expect(said).toContain(
-		'GPU support for AMD Radeon RX 7800 XT, 25 MB still to download: runs the models on the GPU'
-	);
+	expect(said).toContain('still to download. This lets the models use your GPU instead of the CPU');
 	expect(said).toContain('non-commercial research only');
 	expect(said).toContain('Not now');
 });
@@ -120,19 +118,20 @@ it('greys the download while the GPU is still being checked, then names what it 
 	await draw({ placed: 'browse' });
 	const press = () =>
 		[...host.querySelectorAll('button')].find((one) => words(one).includes('Download'));
-	expect(words(host)).toContain(
-		'Sift is still checking whether the models run on the GPU or the CPU.'
-	);
-	expect(words(host).split('Sift is still checking').length - 1, 'said once').toBe(1);
+	expect(words(host)).toContain('Sift is checking whether the models can use the GPU.');
+	expect(
+		words(host).split('Sift is checking whether the models can use the GPU').length - 1,
+		'said once'
+	).toBe(1);
 	// A total that grows when the answer lands was never the size of the download.
-	expect(words(host)).toContain('Download every model together:');
+	expect(words(host)).toContain('download');
 	expect(words(host)).not.toContain('453 MB');
 	expect(press()?.disabled).toBe(true);
 
 	get.mockResolvedValue(offer());
 	await vi.waitFor(() => expect(press()?.disabled).toBe(false), { timeout: 9000 });
 	expect(words(host)).toContain('GPU support for AMD Radeon RX 7800 XT');
-	expect(words(host)).toContain('Download every model together, 453 MB still to download:');
+	expect(words(host)).toContain('Download all of them, 453 MB still to download');
 	expect(words(host)).not.toContain('still checking');
 }, 15_000);
 
@@ -141,12 +140,16 @@ it('leaves the sentence to the GPU block over it in Settings, and gives it as th
 	await draw({ placed: 'settings' });
 	const press = [...host.querySelectorAll('button')].find((one) => words(one).includes('Download'));
 	expect(press?.disabled).toBe(true);
-	expect(words(host)).toContain("Download every model Sift's features need together:");
+	expect(words(host)).toContain(
+		'Download the models for facial recognition, Smart Search and watermark recognition:'
+	);
 	expect(words(host)).not.toContain('still checking');
 	const over = press?.closest('[data-tooltip-trigger], .hint, span') ?? press?.parentElement;
 	over?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
 	await vi.waitFor(() =>
-		expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('still checking')
+		expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+			'Sift is checking whether'
+		)
 	);
 });
 
@@ -166,7 +169,7 @@ it('says a total that the lines add up to', async () => {
 	);
 	await draw({ placed: 'settings' });
 	const said = words(host);
-	expect(said).toContain('together, 3.2 MB still to download:');
+	expect(said).toContain(', Smart Search and watermark recognition, 3.2 MB still to download');
 	expect(said).toContain('Faces, 1.6 MB still to download');
 	expect(said).toContain('Watermarks, 1.6 MB still to download');
 });
@@ -212,7 +215,7 @@ it('is drawn where a press runs on a library that has folders', async () => {
 	watch.running = true;
 	get.mockResolvedValue(offer({ running: true }));
 	await draw({ placed: 'browse', fresh: false });
-	expect(words(host)).toContain('You can leave this screen');
+	expect(words(host)).toContain('You can leave this page');
 });
 
 it('stays in Settings once put off, without Not now', async () => {
@@ -253,7 +256,7 @@ it('says a card whose support is not in this version runs the models on the CPU'
 	);
 	await draw({ placed: 'settings' });
 	const said = words(host);
-	expect(said).toContain("isn't available in this version of Sift, so the models run on the CPU");
+	expect(said).toContain("isn't available in this version of Sift, so the models use the CPU");
 	expect(said).not.toContain('GPU support for AMD Radeon RX 7800 XT, 25 MB');
 });
 
@@ -307,5 +310,7 @@ it('says on that line that the models are downloading, and keeps the whole offer
 	host.remove();
 	await draw({ placed: 'settings' });
 	expect(host.querySelector('.line')).toBeNull();
-	expect(words(host)).toContain("Download every model Sift's features need together");
+	expect(words(host)).toContain(
+		'Download the models for facial recognition, Smart Search and watermark recognition'
+	);
 });

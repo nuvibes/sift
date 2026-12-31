@@ -167,7 +167,7 @@ describe('a hidden file reached by stepping', () => {
 		// The frame is still there, which is what keeps the dialog the size it was, and is also the
 		// element a browser holds fullscreen, so it must survive a step onto one of these.
 		expect(host.querySelector('.stage')).not.toBeNull();
-		expect(host.textContent).toContain('Unlock Hidden with your PIN to see the file');
+		expect(host.textContent).toContain('Unlock Hidden with your PIN to see it');
 	});
 
 	it('keeps Previous and Next, so stepping past it works', async () => {
@@ -470,7 +470,7 @@ describe('the rows under the player', () => {
 
 		await vi.waitFor(() => {
 			flushSync();
-			expect(shouted.map((one) => one.words)).toContain("The file name couldn't be copied");
+			expect(shouted.map((one) => one.words)).toContain("The filename couldn't be copied");
 		});
 	});
 
@@ -502,7 +502,7 @@ describe('the rows under the player', () => {
 		 * because nothing announces a group to a pointer, so without it a hover reads "Sift: from a
 		 * face". The row is still the panel's, which keeps one fact to one spelling.
 		 */
-		expect(said).toEqual(['Enriched by Stash-box: Bramblecast', 'Enriched by Sift: from a face']);
+		expect(said).toEqual(['Enriched by Stash-box: Bramblecast', 'Enriched by Sift, from a face']);
 	});
 
 	it('draws a site by its own mark, and what the file is part of by its cover', async () => {

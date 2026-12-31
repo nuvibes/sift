@@ -167,7 +167,7 @@
 <Modal
 	bind:open={renaming}
 	title={named ? `Rename "${named}"` : 'Rename 1 file'}
-	description="Give the file a new name on your disk. The file stays in the same folder."
+	description="Change the filename on your disk. The file stays in the same folder."
 >
 	<form
 		class="naming"

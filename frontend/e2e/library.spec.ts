@@ -180,7 +180,7 @@ test('a fresh install, with nothing handed to Sift yet, explains what to do', as
 	// A region, not a heading: the screen's title already says "Folders".
 	await expect(pane.getByRole('region', { name: 'Your folders' })).toBeVisible();
 	await expect(
-		pane.getByText('No folders yet. Add a folder and Sift imports the photos and videos in it.')
+		pane.getByText('No folders yet. Add a folder to import its photos and videos.')
 	).toBeVisible();
 
 	// A regex: the icon font puts its ligature inside the button's text.
@@ -213,7 +213,7 @@ test('adding a folder shows it, watched, and says what is inside it', async ({ p
 	await rootRow(page, 'Added')
 		.getByRole('button', { name: /what is inside Added/ })
 		.click();
-	await expect(page.getByText('No folders inside this one.')).toBeVisible();
+	await expect(page.getByText("This folder doesn't have any subfolders.")).toBeVisible();
 });
 
 test('a folder is added by clicking, and there is nothing left to type a path into', async ({

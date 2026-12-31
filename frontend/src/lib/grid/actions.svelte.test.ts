@@ -338,10 +338,10 @@ describe('what a verb says when it lands', () => {
 	it.each([
 		['tag', 'Already tagged Beach'],
 		['assign', 'Already on Beach'],
-		['site', 'Already filed under the Site Beach'],
+		['site', 'Already in the Site Beach'],
 		['collect', 'Already in the Collection Beach'],
 		['photoSet', 'Already in the Photo Set Beach'],
-		['song', 'Already on the song Beach']
+		['song', 'Already has this Song Beach']
 	] as const)(
 		'says what was there already, by the count the server changed (%s)',
 		async (verb, all) => {
@@ -727,7 +727,7 @@ describe('removing files', () => {
 		const { actions } = wall([file('a')]);
 		await actions.remove(['a', 'b', 'c', 'd', 'e', 'f'], 'disk');
 		expect(lastToast().message).toBe(
-			"Sift couldn't find 2 files in their folders. The next scan looks for them again. One file is open in another program, so Sift didn't remove it."
+			"Sift couldn't find 2 files. The next scan looks for them again. One file is open in another app, so Sift didn't remove it."
 		);
 	});
 
@@ -823,7 +823,7 @@ describe('a delete handed to a task', () => {
 		await wall().remove(many(0), 'disk');
 		const words = () => vi.mocked(toasts.advance).mock.lastCall?.[2];
 		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
-		expect(words()).toBe('Paused after deleting 15 of 30 files');
+		expect(words()).toBe('Paused. 15 of 30 files deleted.');
 		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
 		expect(words()).toBe('Deleting 15 of 30 files');
 		mocked.post.mockResolvedValueOnce({ state: 'done', progress: 1, gone: many(0) } as never);
@@ -845,7 +845,7 @@ describe('a delete handed to a task', () => {
 		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
 		expect(vi.mocked(toasts.settle)).toHaveBeenCalledWith(
 			7,
-			'Canceled after deleting 15 of 30 files',
+			'Canceled. 15 of 30 files deleted.',
 			'error'
 		);
 	});
@@ -863,7 +863,7 @@ describe('a delete handed to a task', () => {
 		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
 		expect(told).toHaveBeenCalled();
 		expect(vi.mocked(toasts.settle)).not.toHaveBeenCalled();
-		expect(said).toHaveBeenLastCalledWith("2 files weren't removed and are back where they were", {
+		expect(said).toHaveBeenLastCalledWith("2 files weren't removed", {
 			tone: 'error'
 		});
 		told.mockRestore();

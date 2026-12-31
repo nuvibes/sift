@@ -109,7 +109,7 @@ it('says the guests could not be loaded, and draws them once it is opened again'
 	const props = await shown();
 
 	expect(panel()?.textContent).toContain(
-		"The guests couldn't be loaded. Close this panel and open it again."
+		"Sift couldn't load your guests. Close this panel and open it again."
 	);
 	expect(rows()).toHaveLength(0);
 
@@ -230,7 +230,7 @@ describe('a refusal', () => {
 		await press(panel(), 'Apply (1)');
 
 		expect(mocks.show.mock.calls).toEqual([
-			["The sharing change couldn't be saved", { tone: 'error', failure: expect.anything() }]
+			["Sift couldn't save your sharing changes", { tone: 'error', failure: expect.anything() }]
 		]);
 		expect(props.open).toBe(true);
 		expect(onapplied).not.toHaveBeenCalled();

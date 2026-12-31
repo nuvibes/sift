@@ -141,7 +141,7 @@ describe('the sharing sheet on a phone', () => {
 		expect(panel().querySelector('[role="radiogroup"]')).toBeNull();
 		expect(row('sam')).toContain('Shared');
 		expect(lit('lee')).toBe('');
-		expect(row('lee')).toContain("This guest's sign-in is turned off");
+		expect(row('lee')).toContain("This guest can't see anything because their sign-in is off");
 		// A group's presses say who they are for, as a wide window's do.
 		expect([...answers('Friends').children].map((one) => one.getAttribute('aria-label'))).toEqual([
 			'Share with Friends',
@@ -238,6 +238,6 @@ describe('the sharing sheet on a phone', () => {
 		mocks.fetchGroups.mockRejectedValue(new Error('no'));
 		drawn = mount(ShareDialog, { target: document.body, props: { open: true, targets: [TAG] } });
 		await settled();
-		expect(words(panel())).toContain("The groups couldn't be loaded.");
+		expect(words(panel())).toContain("Sift couldn't load your groups.");
 	});
 });

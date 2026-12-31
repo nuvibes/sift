@@ -463,15 +463,13 @@ describe('a clip that skips badly', () => {
 			playback_repair: 'off'
 		});
 		await open();
-		await eventually(() =>
-			expect(labelled('Why skipping through this file is jerky')).toBeDefined()
-		);
+		await eventually(() => expect(labelled('Why this file stutters when you skip')).toBeDefined());
 
 		await eventually(() =>
 			expect(document.querySelector('a.setting-link')?.getAttribute('href')).toContain(
 				'performance.repair_playback'
 			)
 		);
-		expect(words(document.body)).toContain('Skipping through this file may be jerky.');
+		expect(words(document.body)).toContain('This video may stutter when you skip through it.');
 	});
 });

@@ -47,7 +47,7 @@ vi.mock('$app/state', () => ({
 
 const Browse = (await import('./+page.svelte')).default;
 
-const NO_FOLDERS = 'Sift has no folders yet.';
+const NO_FOLDERS = "You haven't added any folders yet.";
 const NOT_SCANNED = "Sift hasn't scanned your folders yet.";
 
 let host: HTMLElement;

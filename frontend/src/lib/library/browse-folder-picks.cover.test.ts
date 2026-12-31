@@ -83,10 +83,10 @@ describe('the rows offered', () => {
 			'Share',
 			"Don't enrich",
 			"Don't swap",
-			'Offer in a swap'
+			'Offer in a Swap'
 		]);
 		held.session.isAdmin = false;
-		expect(labels(made, ['a', 'b'])).toEqual(['Scan now', 'Ask for a swap', 'Hide']);
+		expect(labels(made, ['a', 'b'])).toEqual(['Scan now', 'Ask for a Swap', 'Hide']);
 	});
 
 	it('offer the way back only where every folder picked is marked so', () => {
@@ -200,21 +200,21 @@ describe('a press that opens something', () => {
 
 	it("asks a guest's question about the folders by name", () => {
 		held.session.isAdmin = false;
-		run('Ask for a swap', ['a', 'gone']);
+		run('Ask for a Swap', ['a', 'gone']);
 		expect(swapAsk.open).toBe(true);
 		expect(swapAsk.asking.things).toEqual([{ kind: 'folder', id: 'a', name: 'a folder' }]);
 	});
 
-	it('offers them in a swap, those already in it kept, and takes all of them out again', () => {
+	it('offers them to a Swap, those already in it kept, and takes all of them out again', () => {
 		swapMode.toggle({ kind: 'folder', id: 'a', name: 'a folder' });
 		expect(swapMode.on).toBe(false);
-		run('Offer in a swap', ['a', 'b']);
+		run('Offer in a Swap', ['a', 'b']);
 		expect(swapMode.on).toBe(true);
 		expect(swapMode.picks).toEqual([
 			{ kind: 'folder', id: 'a', name: 'a folder' },
 			{ kind: 'folder', id: 'b', name: 'b folder' }
 		]);
-		run('Remove from the swap', ['a', 'b']);
+		run('Remove from the Swap', ['a', 'b']);
 		expect(swapMode.picks).toEqual([]);
 	});
 });

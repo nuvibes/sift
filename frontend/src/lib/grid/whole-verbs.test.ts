@@ -105,7 +105,7 @@ it('waits, every verb of it, while the files are listed', () => {
 	const over = overEverything(offered(true), whole(312_027, 'listing'), byId);
 	for (const verb of over.filter((one) => !one.singleOnly)) {
 		expect(verb.disabled, verb.id).toBe(true);
-		expect(verb.why).toContain('still listing');
+		expect(verb.why).toContain('Sift is still loading these files');
 	}
 	expect(barShape(over, Number.POSITIVE_INFINITY, true).door).toBeNull();
 });

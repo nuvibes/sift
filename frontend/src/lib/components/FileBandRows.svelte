@@ -29,7 +29,7 @@
 	let { band, fileId, name = null }: Props = $props();
 
 	/* What each kind is called in the question: its name alone would not say. */
-	const THE = { collection: 'the Collection', photo_set: 'the Photo Set', song: 'the song' };
+	const THE = { collection: 'the Collection', photo_set: 'the Photo Set', song: 'the Song' };
 
 	/* Each person's chip, so the menu asks the question the cross asks. */
 	const chips: Record<string, Chip | undefined> = $state({});
@@ -42,7 +42,7 @@
 	     nothing says so, once the lists have answered. -->
 		{#if band.bandFor === fileId && band.people.length + band.filings.length + band.partOf.length + band.tags.length === 0}
 			<Empty scope="block">
-				No People, Sites, Collections, Photo Sets, tags or song on this file yet.
+				This file doesn't have any People, Sites, Collections, Photo Sets, Tags or Songs yet.
 			</Empty>
 		{/if}
 		{#if band.people.length > 0}
@@ -160,7 +160,7 @@
 							removeLabel={one.kind === 'collection'
 								? `Remove from the Collection ${one.name}`
 								: one.kind === 'song'
-									? `Remove the song ${one.name}`
+									? `Remove the Song ${one.name}`
 									: `Remove from the Photo Set ${one.name}`}
 							confirm={{
 								what: `${THE[one.kind]} ${one.name}`,
@@ -205,7 +205,7 @@
 									onremove={session.isAdmin ? () => void band.untag(tag.id) : undefined}
 									removeLabel="Remove {tag.name} from this file"
 									confirm={{
-										what: `the tag ${tag.name}`,
+										what: `the Tag ${tag.name}`,
 										file: name,
 										where: pageOf('tag', tag.id)
 									}}

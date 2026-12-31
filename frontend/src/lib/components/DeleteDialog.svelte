@@ -140,7 +140,7 @@
 
 	/* Says BOTH halves: gone from the disk AND from Sift. */
 	const diskConsequence = $derived(
-		`Free up space by deleting ${count === 1 ? 'the file' : 'the files'} from your disk as well as from Sift. A deleted file can't be recovered.`
+		`Delete ${count === 1 ? 'the file' : 'the files'} from your disk and from Sift to free up space. This is permanent.`
 	);
 
 	const title = $derived(
@@ -154,32 +154,32 @@
 			? allOf('the file')
 			: uncounted || kept > 0 || copies > going
 				? taken
-				: `all ${counted(count)} files`
+				: `these ${counted(count)} files`
 	);
 	const deletes = $derived(
 		counting
 			? `Sift is counting the copies of ${count === 1 ? 'the file' : 'the files'} on your disk.`
 			: uncounted
-				? `Sift couldn't count the copies, and this deletes ${what} from your disk and from Sift.`
+				? `Sift couldn't count the copies. This deletes ${what} from your disk and from Sift.`
 				: `This deletes ${what} from your disk and from Sift.`
 	);
 
 	const consequence = $derived(
 		mode === 'disk'
-			? `${deletes} Nothing goes to the Recycle Bin, so you can't get deleted files back.`
+			? `${deletes} ${count === 1 ? "The file doesn't" : "The files don't"} go to the Recycle Bin, so you can't restore ${count === 1 ? 'it' : 'them'}.`
 			: allInside
-				? `The ZIP file stays as it is, and later scans skip ${count === 1 ? 'this picture' : 'these pictures'}. To get ${count === 1 ? 'the picture' : 'the pictures'} back, press Try again under Organize > Skipped.`
-				: `Your ${count === 1 ? 'file stays' : 'files stay'} on disk, and later scans skip ${count === 1 ? 'it' : 'them'}. To get ${count === 1 ? 'the file' : 'the files'} back in Sift, press Try again under Organize > Skipped.`
+				? `This doesn't change the .zip file, and later scans skip ${count === 1 ? 'this picture' : 'these pictures'}. To add ${count === 1 ? 'the picture' : 'the pictures'} back, use Try again in Organize > Skipped.`
+				: `Your ${count === 1 ? 'file stays' : 'files stay'} on your disk, and later scans skip ${count === 1 ? 'it' : 'them'}. To add ${count === 1 ? 'it' : 'them'} back, use Try again in Organize > Skipped.`
 	);
 
 	/* A removal deletes the file's whole record, so all of it is said, in the words of Skipped's own
 	   card (`SkippedQueue.survey`). */
 	const LOST =
-		'without its tags, people, Collections, Loops, ratings, Favorites, views, sharing or hiding.';
+		'without Tags, People, Collections, Loops, ratings, Favorites, views, sharing or Hidden status.';
 	const siftNote = $derived(
 		count === 1
-			? `Your file stays on disk, and scans skip the file until you press Try again under Organize > Skipped. The file then comes back as a new file, ${LOST}`
-			: `Your files stay on disk, and scans skip the files until you press Try again under Organize > Skipped. Each file then comes back as a new file, ${LOST}`
+			? `Your file stays on your disk, and later scans skip it. To add it back, use Try again in Organize > Skipped. It comes back as a new file, ${LOST}`
+			: `Your files stay on your disk, and later scans skip them. To add them back, use Try again in Organize > Skipped. They come back as new files, ${LOST}`
 	);
 
 	/* The safe card says the same as the sentence over it, and a phone has no room for both. */
@@ -191,13 +191,13 @@
 		const said: string[] = [];
 		if (inside > 0)
 			said.push(
-				`${inside === 1 ? 'One of these is a picture' : `${counted(inside)} of these are pictures`} inside a ZIP file, and Sift leaves ${inside === 1 ? 'it' : 'them'} there.`
+				`${inside === 1 ? 'One of these is a picture' : `${counted(inside)} of these are pictures`} inside a .zip file, so Sift can't delete ${inside === 1 ? 'it' : 'them'} from your disk.`
 			);
 		if (unwritable > 0)
 			said.push(
 				unwritable === 1
-					? "Sift can't delete one of these, and leaves that file there."
-					: `Sift can't delete ${counted(unwritable)} of these, and leaves those files there.`
+					? "Sift can't delete one of these files."
+					: `Sift can't delete ${counted(unwritable)} of these files.`
 			);
 		return said.join(' ');
 	});
@@ -274,11 +274,11 @@
 <ConfirmDialog
 	bind:open={confirming}
 	title="Permanently delete {taken}?"
-	consequence="Sift deletes {kept > 0
+	consequence="This permanently deletes {kept > 0
 		? taken
 		: allOf(
 				count === 1 ? name || 'this file' : `these ${counted(count)} files`
-			)} from your disk immediately and keeps no copy. A deleted file can't be recovered."
+			)} from your disk, and you can't undo it."
 	confirmLabel="Delete permanently"
 	consequenceClass="asked-again"
 	destructive={true}
@@ -297,7 +297,7 @@
 				onclick={() => (dontAskAgain = !dontAskAgain)}
 			>
 				<Checkbox state={dontAskAgain ? 'on' : 'off'} mark />
-				<span>I understand that deleted files can't be recovered. Don't ask me again.</span>
+				<span>I understand that this is permanent. Don't ask me again.</span>
 			</Pressable>
 		</div>
 	{/snippet}

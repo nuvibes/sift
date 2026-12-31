@@ -441,7 +441,9 @@ describe('a file nothing can compare', () => {
 		await show();
 		press('Media');
 
-		expect(pane().textContent).toContain("can't compare the file");
+		expect(pane().textContent).toContain(
+			"Sift couldn't process this file, so it can't find duplicates of it"
+		);
 		expect(pane().textContent).toContain("It wouldn't open.");
 	});
 
@@ -451,7 +453,9 @@ describe('a file nothing can compare', () => {
 		await show();
 		press('Media');
 
-		expect(pane().textContent).not.toContain("can't compare the file");
+		expect(pane().textContent).not.toContain(
+			"Sift couldn't process this file, so it can't find duplicates of it"
+		);
 	});
 });
 
@@ -573,7 +577,7 @@ describe('what happened to the file', () => {
 		press('History');
 		await vi.waitFor(() => {
 			flushSync();
-			if (!pane().textContent?.includes("couldn't read this file's history"))
+			if (!pane().textContent?.includes("Sift couldn't load this file's history"))
 				throw new Error('no word yet');
 		});
 
@@ -614,7 +618,7 @@ describe('where a stash-box disagrees with the file', () => {
 		const words = pane().textContent ?? '';
 		expect(words).toContain('One field StashDB disagrees with');
 		expect(words).toContain('Keep yours');
-		expect(words).toContain('Take theirs');
+		expect(words).toContain('Use theirs');
 	});
 
 	it('marks the History tab before it is opened, from the count the file arrives with', async () => {
@@ -1545,7 +1549,8 @@ describe('the line under Music', () => {
 });
 
 describe('the fold on a file that is on nothing', () => {
-	const NOTHING = 'No People, Sites, Collections, Photo Sets, tags or song on this file yet.';
+	const NOTHING =
+		"This file doesn't have any People, Sites, Collections, Photo Sets, Tags or Songs yet.";
 
 	/* A fold that opens onto nothing reads as a fold that failed; it says what is missing, and only
 	   once the lists have answered. */

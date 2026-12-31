@@ -39,7 +39,7 @@ vi.mock('$lib/shell/vault-preferences', async (importOriginal) => ({
 }));
 
 const MINUTE = 60_000;
-const UNREACHED = "Sift couldn't be reached, so hidden files may still show in other tabs";
+const UNREACHED = "Sift isn't responding, so other tabs may still show hidden files";
 
 function preferences(over: Partial<VaultPreferences> = {}): VaultPreferences {
 	return {
@@ -103,7 +103,7 @@ describe('leaving the tab', () => {
 		await tabBecomes('hidden');
 
 		expect(mocks.vault.lock).toHaveBeenCalledTimes(1);
-		expect(mocks.show).toHaveBeenCalledWith('Hidden is locked, because you left the tab.', {
+		expect(mocks.show).toHaveBeenCalledWith('Hidden is locked because you left the tab.', {
 			tone: 'info'
 		});
 	});

@@ -83,7 +83,7 @@ interface HideOptions {
 export const NO_PIN = [
 	'Create a PIN in ',
 	place('Profile', '/settings/profile#profile.pin'),
-	' first. You need the PIN to see hidden files again.'
+	' first. You need it to see your hidden files again.'
 ];
 
 /* What the PIN prompt says it is for when an Undo raised it: the act waiting on the PIN, rather
@@ -189,7 +189,7 @@ function neededNoChange(count: number, options: HideOptions): string {
 function stillHidden(count: number, options: HideOptions): void {
 	const what = whatOf(count, options);
 	toasts.show(
-		`${what.charAt(0).toUpperCase()}${what.slice(1)} stayed hidden, because Hidden is still locked`,
+		`${what.charAt(0).toUpperCase()}${what.slice(1)} stayed hidden, because Hidden is locked`,
 		{ icon: 'lock' }
 	);
 }
@@ -227,7 +227,7 @@ function announce(
 	const [verb, after] = !hide
 		? ['Unhid ', '']
 		: options.stays
-			? ['Hid ', '. Still shown here because Hidden is unlocked.']
+			? ['Hid ', '. They still show because Hidden is unlocked.']
 			: ['Hid ', '. Unlock Hidden to see what you hid.'];
 	const left = one?.text ?? `the ${moved.length === 1 ? 'folder' : 'folders'}`;
 	const others = unchanged > 0 ? `. ${neededNoChange(unchanged, options)}` : '';
@@ -256,7 +256,7 @@ async function undoHidden(ids: string[], wasHidden: boolean, options: HideOption
 		outcome = await putBack(ids, wasHidden, options);
 	}
 	if (outcome === 'failed' || outcome === 'locked') {
-		toasts.show("That change couldn't be undone", { tone: 'error' });
+		toasts.show("Sift couldn't undo that change", { tone: 'error' });
 		return;
 	}
 	// However they left, the way back is one re-read of everything: what came back belongs on

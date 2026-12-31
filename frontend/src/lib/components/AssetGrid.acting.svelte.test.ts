@@ -199,7 +199,7 @@ describe('what the wall says', () => {
 		await wall();
 
 		expect(host.querySelector('.stopped')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-			'Sift only checks the 500 files closest to your search. To find other files, search for something else or remove a filter.'
+			'Smart Search only checks the 500 closest matches. Change your search or remove a filter to find other files.'
 		);
 	});
 

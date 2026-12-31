@@ -44,7 +44,7 @@ function refused(name: string | ToastPiece, why: unknown): void {
 		toasts.show(
 			[
 				name,
-				` holds ${counted(why.total)} files, and Sift adds up to ${counted(MOST_SELECTED)} at a time. Open the folder and select the files to add.`
+				` has ${counted(why.total)} files, and you can add up to ${counted(MOST_SELECTED)} at a time. Open the folder and select the files to add.`
 			],
 			{ tone: 'error' }
 		);
@@ -54,7 +54,7 @@ function refused(name: string | ToastPiece, why: unknown): void {
 		toasts.show([name, ' has no files to add']);
 		return;
 	}
-	toasts.show(["Sift couldn't read the files in ", name], { tone: 'error', failure: why });
+	toasts.show(["Sift couldn't load the files in ", name], { tone: 'error', failure: why });
 }
 
 /** The two places a folder is NAMED as, by the row's id in the declaration (`grid/verbs.ts`). */

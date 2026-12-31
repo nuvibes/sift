@@ -254,9 +254,11 @@ describe('the three words', () => {
 
 		const notes = [...(panel()?.querySelectorAll('.note') ?? [])].map((one) => one.textContent);
 		expect(notes[0]?.replace(/\s+/g, ' ').trim()).toBe(
-			'A guest set to Restricted never sees holiday.mp4, even if you later share a folder or tag that includes it.'
+			'A guest set to Restricted can never see holiday.mp4, even if you later share a folder or Tag that includes it.'
 		);
-		expect(notes[1]).toContain('take the restriction off the folder first');
+		expect(notes[1]).toContain(
+			"To share one file from a restricted folder, remove the folder's restriction first"
+		);
 		expect(panel()?.querySelector('.rows-box ~ .note')).not.toBeNull();
 	});
 
@@ -264,7 +266,7 @@ describe('the three words', () => {
 		await open([ADMIN, GUEST], [[], []], [TARGET, OTHER]);
 
 		expect(panel()?.querySelector('.note')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-			'A guest set to Restricted never sees these 2 files, even if you later share a folder or tag that includes them.'
+			'A guest set to Restricted can never see these 2 files, even if you later share a folder or Tag that includes them.'
 		);
 	});
 
@@ -274,7 +276,7 @@ describe('the three words', () => {
 		const notes = [...(panel()?.querySelectorAll('.note') ?? [])].map((one) => one.textContent);
 		expect(notes).toContain(ONE_GUEST_EACH);
 		expect(ONE_GUEST_EACH).toBe(
-			"Give each person their own guest, because people using the same guest see and control each other's players."
+			"Create a separate guest for each person. People who share a guest account can see and control each other's players."
 		);
 	});
 
@@ -345,7 +347,7 @@ describe('where the answer came from', () => {
 		await open([ADMIN, GUEST], [[]]);
 
 		expect(text().replace(/\s+/g, ' ')).toContain('Shared by the folder Holiday');
-		expect(text().replace(/\s+/g, ' ')).toContain('Restricted by the tag private');
+		expect(text().replace(/\s+/g, ' ')).toContain('Restricted by the Tag private');
 	});
 
 	it('says what the user can actually do, not only what was written here', async () => {
@@ -520,7 +522,7 @@ describe('who it offers', () => {
 		 * reading this needs the next step rather than a blank panel. */
 		await open([ADMIN], [[]]);
 
-		expect(text()).toContain('no guests to share with yet');
+		expect(text()).toContain("You don't have any guests yet");
 		expect(text()).toContain('User Management');
 	});
 });
@@ -555,7 +557,7 @@ describe('the way to User Management', () => {
 		await open([ADMIN, { ...GUEST, disabled: true }], [[]]);
 		await choose('Shared');
 		await follow();
-		expect(question()?.textContent).toContain("You chose 1 change and haven't applied it.");
+		expect(question()?.textContent).toContain('You have 1 unsaved change.');
 		expect(settings.openSettings).not.toHaveBeenCalled();
 
 		await answer('Cancel');
@@ -789,7 +791,9 @@ describe('what is hiding this', () => {
 		await open([ADMIN, GUEST], [[]]);
 
 		expect(panel()?.querySelector('.hidden-by .icon.filled')).not.toBeNull();
-		expect(text()).toContain('on this file itself');
+		expect(text()).toContain(
+			"To share one file from a restricted folder, remove the folder's restriction first"
+		);
 	});
 
 	it('draws it hollow when the switch is somewhere above', async () => {
@@ -803,7 +807,7 @@ describe('what is hiding this', () => {
 			panel()?.querySelector('.hidden-by .icon.filled'),
 			'a decision made above this file is drawn as though it were made on it'
 		).toBeNull();
-		expect(text()).toContain('by the person Reya Solberg');
+		expect(text()).toContain('by the Person Reya Solberg');
 	});
 
 	it('says nothing at all about an ordinary file', async () => {

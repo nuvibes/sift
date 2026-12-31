@@ -80,14 +80,14 @@ const note = () => words(document.querySelector('.add-body > .quiet'));
 it('says a folder on a read-only mount can be shown and not changed', async () => {
 	await openIn({ writable: false, readOnlyMount: true });
 	expect(note()).toBe(
-		"This folder is read-only for Sift. Sift can show everything in the folder, but can't delete, rename or move anything there."
+		"This folder is read-only. You can see its files in Sift, but you can't move, rename or delete them."
 	);
 });
 
 it('says when Sift is not allowed to write in the folder, and nothing where it is', async () => {
 	await openIn({ writable: false, readOnlyMount: false });
 	expect(note()).toBe(
-		"Sift isn't allowed to write in this folder, so Sift can show everything in the folder but can't delete, rename or move anything there."
+		"Sift doesn't have permission to change files in this folder. You can see them in Sift, but you can't move, rename or delete them."
 	);
 	void unmount(mounted!);
 	document.body.innerHTML = '';

@@ -173,10 +173,10 @@
 {#snippet whole(offer: Offer)}
 	<p class="said">
 		{#if placed === 'browse'}
-			Faces, Smart Search and Watermarks each need a model, a file that recognizes what's in your
-			pictures, which Sift doesn't come with. Download every model together{still}:
+			Facial recognition, Smart Search and watermark recognition each need an AI model, which
+			doesn't come with Sift. Download all of them{still}:
 		{:else}
-			Download every model Sift's features need together{still}:
+			Download the models for facial recognition, Smart Search and watermark recognition{still}:
 		{/if}
 	</p>
 	<ul class="pieces">
@@ -187,8 +187,8 @@
 		{/each}
 		{#if gpu}
 			<li>
-				<strong>GPU support</strong> for {gpu.card}, {size(gpu.download_bytes)} still to download: runs
-				the models on the GPU instead of the CPU.
+				<strong>GPU support</strong> for {gpu.card}, {size(gpu.download_bytes)} still to download. This
+				lets the models use your GPU instead of the CPU.
 			</li>
 		{/if}
 	</ul>
@@ -199,7 +199,7 @@
 	{#if checking && !running && placed === 'browse'}<p class="note">{STILL_CHECKING}</p>{/if}
 	{#if offer.gpu && !offer.gpu.available}
 		<p class="note">
-			GPU support for {offer.gpu.card} isn't available in this version of Sift, so the models run on the
+			GPU support for {offer.gpu.card} isn't available in this version of Sift, so the models use the
 			CPU.
 		</p>
 	{/if}
@@ -207,8 +207,8 @@
 	{#if running}
 		<ProgressBar value={modelsWatch.fraction * 100} label="Downloading the models" />
 		<p class="note">
-			{modelsWatch.note ?? modelsWatch.status}. You can leave this screen. The download continues,
-			and each feature turns on once its model is downloaded.
+			{modelsWatch.note ?? modelsWatch.status}. You can leave this page. Each feature turns on when
+			its model is ready.
 		</p>
 	{/if}
 

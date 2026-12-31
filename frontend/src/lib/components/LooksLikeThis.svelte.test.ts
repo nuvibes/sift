@@ -98,14 +98,18 @@ it('says why the strip is empty when this file can never be compared', async () 
 		'this file could not be decoded (Invalid NAL unit size)'
 	);
 
-	expect(host.textContent).toContain("Sift couldn't read this file's frames");
+	expect(host.textContent).toContain(
+		"Sift couldn't process this file, so it can't find similar ones"
+	);
 });
 
 it('and still draws the matches it has, rather than hiding them behind the sentence', async () => {
 	/* The sentence does not replace the strip. */
 	await shown({ tier: 'matches', items: [like('abc')] }, 'asset-1', 'the frames would not decode');
 
-	expect(host.textContent).toContain("Sift couldn't read this file's frames");
+	expect(host.textContent).toContain(
+		"Sift couldn't process this file, so it can't find similar ones"
+	);
 	expect(host.querySelectorAll('img')).toHaveLength(1);
 });
 
@@ -185,14 +189,14 @@ it('is called Similar to this and says a model answered when a model answered', 
 	await shown({ tier: 'looks', items: [like('abc')] });
 
 	expect(host.querySelector('h3')?.textContent?.trim()).toBe('Similar to this');
-	expect(await answeredBy()).toBe('Files Smart Search found that look like this one.');
+	expect(await answeredBy()).toBe('Files Smart Search found that look similar.');
 });
 
 it('keeps the one name when the perceptual hash answered, and says so in the tooltip', async () => {
 	await shown({ tier: 'matches', items: [like('abc')] });
 
 	expect(host.querySelector('h3')?.textContent?.trim()).toBe('Similar to this');
-	expect(await answeredBy()).toBe("Files whose frames nearly match this one's.");
+	expect(await answeredBy()).toBe('Files that look almost identical.');
 });
 
 it('opens the Files wall filtered to what is similar to this file', async () => {

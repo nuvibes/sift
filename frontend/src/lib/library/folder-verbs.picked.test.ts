@@ -73,18 +73,18 @@ describe('several picked folders', () => {
 
 	it('leave Auto-enrich and the marks to an admin', () => {
 		const verbs = pickedFolderVerbs(context({ isAdmin: false }));
-		expect([...labels(verbs)].sort()).toEqual(['Ask for a swap', 'Hide', 'Scan now']);
+		expect([...labels(verbs)].sort()).toEqual(['Ask for a Swap', 'Hide', 'Scan now']);
 	});
 });
 
-describe('Ask for a swap on folders', () => {
+describe('Ask for a Swap on folders', () => {
 	it('is a guest row that hands over the picked folders, and no row for an admin', () => {
 		const given = handlers();
 		const guest = pickedFolderVerbs(context({ isAdmin: false, handlers: given }));
 		const ask = guest.find((verb) => verb.id === 'ask');
-		expect(ask?.label).toBe('Ask for a swap');
+		expect(ask?.label).toBe('Ask for a Swap');
 		ask?.run?.([]);
 		expect(given.ask).toHaveBeenCalledWith(['a', 'b']);
-		expect(labels(pickedFolderVerbs(context()))).not.toContain('Ask for a swap');
+		expect(labels(pickedFolderVerbs(context()))).not.toContain('Ask for a Swap');
 	});
 });

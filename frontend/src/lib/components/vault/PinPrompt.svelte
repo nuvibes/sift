@@ -33,12 +33,12 @@
 			? {
 					title: reason,
 					description:
-						'Enter your PIN to continue. Hidden files then show on this device until Hidden locks again.'
+						'Enter your PIN to continue. Your hidden files will be visible until Hidden is locked again.'
 				}
 			: {
 					title: 'Unlock Hidden',
 					description:
-						"Enter your PIN to see what you've hidden. Hidden files then show on this device until Hidden locks again."
+						"Enter your PIN to see your hidden files. They'll be visible until Hidden is locked again. Hidden files are only hidden from your eyes and don't have an effect on visibility for other users."
 				}
 	);
 
@@ -96,7 +96,7 @@
 			return;
 		}
 		if (failure === 'too-many-attempts') {
-			error = 'Too many tries. Wait a few minutes and try again.';
+			error = 'Too many attempts. Wait a few minutes and try again.';
 			pin = '';
 			refuse();
 			return;

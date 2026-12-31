@@ -250,7 +250,7 @@ describe('setting a rule', () => {
 		await chooseBoth();
 		expect(words(sheet()!.querySelector('.entry.up'))).toContain('Back');
 		const foot = [...sheet()!.querySelectorAll('.buttons button')].map((one) => words(one));
-		expect(foot).toEqual(['Back to the original folder', 'Save']);
+		expect(foot).toEqual(['Back to the origin folder', 'Save']);
 	});
 
 	it('takes both folders from the dialog of the desktop app', async () => {
@@ -362,9 +362,15 @@ it('says whom a rule shows files to, on its row and in the sheet before it is sa
 	rules = [{ ...rule('incoming'), into_sight: someones } as (typeof rules)[number]];
 	post.mockResolvedValue({ yours: true, someones: false, guests: [] });
 	await draw();
-	expect(document.body.textContent).toContain("Files in a User's Hidden");
+	expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
+		'Files another User hid will be visible to them'
+	);
 	await chooseBoth();
-	await until(() => expect(sheet()!.textContent).toContain('Files in Hidden will show on Browse'));
+	await until(() =>
+		expect(sheet()!.textContent?.replace(/\s+/g, ' ')).toContain(
+			"Your hidden files will be visible on Browse after they move, because the new folder isn't hidden"
+		)
+	);
 	expect(post.mock.calls.at(-1)).toEqual([
 		'/organize/rules/into-sight',
 		{ body: { folder_path: FROM, target_path: TO } }

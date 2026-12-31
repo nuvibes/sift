@@ -14,11 +14,9 @@ describe('an open folder with nothing on its wall', () => {
 
 	it('says the folder holds nothing to see only when nothing narrows it', () => {
 		expect(emptyFolderSays('', false, false)).toBe(
-			'There are no files in this folder that you can see.'
+			"You don't have access to any files in this folder."
 		);
-		expect(emptyFolderSays('', false, true)).toBe(
-			'This folder has no files of its own. Open a folder above to see its files.'
-		);
+		expect(emptyFolderSays('', false, true)).toBe('This folder only contains other folders.');
 	});
 
 	it('is what the folder wall is handed, with the press that clears them', () => {

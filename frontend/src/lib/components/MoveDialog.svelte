@@ -92,7 +92,7 @@
 <ConfirmDialog
 	bind:open
 	title={count === 1 ? `Move ${name || 'this file'}?` : `Move ${counted(count)} files?`}
-	consequence={`This moves ${things} to another folder on your disk and keeps ${count === 1 ? 'its' : 'their'} tags, People and ratings. You can undo the move in App History.`}
+	consequence={`Move ${things} to another folder on your disk. ${count === 1 ? 'It keeps its' : 'They keep their'} Tags, People and ratings. You can undo this in App History.`}
 	confirmLabel="Move"
 	destructive={false}
 	confirmDisabled={asking || !options.some((one) => one.value === chosen)}

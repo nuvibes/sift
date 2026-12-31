@@ -37,14 +37,14 @@ it('marks a name a folder gave and leaves a name a face gave plain', () => {
 	expect(marks).toHaveLength(1);
 	const chips = [...host.querySelectorAll('a[href*="/people/"]')];
 	const labels = chips.map((chip) => chip.getAttribute('aria-label'));
-	expect(labels).toContain('Nadia Vance, Sift: from a folder name');
+	expect(labels).toContain('Nadia Vance, Sift, from a folder name');
 	expect(labels.some((one) => one?.startsWith('Priya Sandoval,'))).toBe(false);
 });
 
 it('says each origin in the words the Enriched by column uses', () => {
 	expect(nameOrigin({ source: null })).toBeNull();
-	expect(nameOrigin({ source: 'folder' })?.label).toBe('Sift: from a folder name');
-	expect(nameOrigin({ source: 'filename' })?.label).toBe('Sift: from a file name');
+	expect(nameOrigin({ source: 'folder' })?.label).toBe('Sift, from a folder name');
+	expect(nameOrigin({ source: 'filename' })?.label).toBe('Sift, from a filename');
 	expect(nameOrigin({ source: 'stash_box', source_name: 'StashDB' })?.label).toBe(
 		'Stash-box: StashDB'
 	);

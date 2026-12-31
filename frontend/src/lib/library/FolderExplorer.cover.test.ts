@@ -192,12 +192,12 @@ describe("a folder's menu", () => {
 		await dialog('Move marram to another drive or NAS');
 	});
 
-	it('offers it in a swap, and takes it back out', async () => {
+	it('offers it to a Swap, and takes it back out', async () => {
 		await open();
-		await choose('inner-1', 'Offer in a swap');
+		await choose('inner-1', 'Offer in a Swap');
 		expect(swapMode.picks).toEqual([{ kind: 'folder', id: 'inner-1', name: 'Holidays' }]);
 
-		await choose('inner-1', 'Remove from the swap');
+		await choose('inner-1', 'Remove from the Swap');
 		expect(swapMode.picks).toEqual([]);
 	});
 
@@ -250,7 +250,7 @@ describe("a folder's menu", () => {
 		expect(asked('GET', '/assets').map((one) => one.query.get('in'))).toEqual(['inner-1']);
 	});
 
-	it('lets a guest ask for it in a swap', async () => {
+	it('lets a guest ask for it to a Swap', async () => {
 		session.viewer = { role: 'guest', can_save_to_device: true } as Viewer;
 		await open({}, 'inner-2');
 		await choose('inner-2', REQUEST_WORDS.act);

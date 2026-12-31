@@ -178,7 +178,7 @@ describe('creating a folder', () => {
 		await settle();
 
 		expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-			'Open the folder you want the new folder in first, then press Create folder again.'
+			'Open the location for the new folder first, then click Create folder again.'
 		);
 		expect(sent.some((one) => one.method === 'POST')).toBe(false);
 	});
@@ -250,7 +250,7 @@ describe('deleting a folder', () => {
 		await pressInMenuOf('Holidays', 'Delete');
 		await vi.waitFor(() => expect(asked().at(-1)).toContain('copies=true'));
 		expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-			'This deletes the folder and every file Sift has indexed inside it from your disk.'
+			'This permanently deletes the folder and all of its files from your disk.'
 		);
 	});
 
@@ -265,7 +265,7 @@ describe('deleting a folder', () => {
 		await pressInMenuOf('Holidays', 'Delete');
 		await vi.waitFor(() =>
 			expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-				'This deletes 12 files and 2 folders from your disk.'
+				'This permanently deletes 12 files and 2 folders from your disk.'
 			)
 		);
 		dialogButton('Delete').click();
@@ -297,7 +297,7 @@ describe('deleting a folder', () => {
 		await settle();
 
 		expect(said()).toContain(
-			"Deleted 3 files from Holidays. The folder is still on your disk because it holds something Sift doesn't index."
+			"Deleted 3 files from Holidays. The folder is still on your disk because it contains files Sift doesn't support."
 		);
 	});
 
@@ -312,9 +312,7 @@ describe('deleting a folder', () => {
 		dialogButton('Delete').click();
 		await settle();
 
-		expect(said()).toContain(
-			'Deleting Holidays and the 6,000 files in it. Activity shows the task.'
-		);
+		expect(said()).toContain('Deleting Holidays and 6,000 files. You can follow it in Activity.');
 		expect(said()).not.toContain('Deleted Holidays');
 	});
 
@@ -330,7 +328,7 @@ describe('deleting a folder', () => {
 			await pressInMenuOf('Holidays', 'Delete');
 			await vi.waitFor(() =>
 				expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-					'This deletes 3 copies of 2 files from your disk.'
+					'This permanently deletes 3 copies of 2 files from your disk.'
 				)
 			);
 			dialogButton('Delete').click();
@@ -342,12 +340,12 @@ describe('deleting a folder', () => {
 		answer = { ...answer, left_behind: true };
 		await press();
 		expect(said()).toContain(
-			"Deleted 3 copies of 2 files from Holidays. The folder is still on your disk because it holds something Sift doesn't index."
+			"Deleted 3 copies of 2 files from Holidays. The folder is still on your disk because it contains files Sift doesn't support."
 		);
 		answer = { ...answer, job_id: 'task-1' };
 		await press();
 		expect(said()).toContain(
-			'Deleting Holidays and the 3 copies of 2 files in it. Activity shows the task.'
+			'Deleting Holidays and 3 copies of 2 files. You can follow it in Activity.'
 		);
 	});
 

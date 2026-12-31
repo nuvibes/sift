@@ -120,19 +120,19 @@ export function announceKept(done: DeleteDone): void {
 		said.push([
 			"Sift couldn't find ",
 			...which('moved', 1, 'one file'),
-			' in its folder. The next scan looks for it again.'
+			'. The next scan looks for it again.'
 		]);
 	else if (moved > 1)
 		said.push([
 			"Sift couldn't find ",
 			...which('moved', moved, `${counted(moved)} files`),
-			' in their folders. The next scan looks for them again.'
+			'. The next scan looks for them again.'
 		]);
 	if (inUse > 0)
 		said.push([
 			...which('in_use', inUse, inUse === 1 ? 'One file' : `${counted(inUse)} files`),
 			`${inUse === 1 ? ' is' : ' are'} open in ${
-				done.in_use_by_sift ? 'Sift, for a task or a player,' : 'another program,'
+				done.in_use_by_sift ? 'Sift, for a task or a player,' : 'another app,'
 			} so Sift didn't remove ${inUse === 1 ? 'it' : 'them'}.${
 				done.in_use_by_sift ? ' Try again in a moment.' : ''
 			}`
@@ -181,7 +181,7 @@ export function announceRefusal(caught: unknown, fallback = "Sift couldn't save 
 		toasts.show(fallback, { tone: 'error', failure: caught });
 		return;
 	}
-	toasts.show(caught.detail ?? 'This item is in Hidden. Unlock Hidden to include it.', {
+	toasts.show(caught.detail ?? 'This item is hidden. Unlock Hidden to include it.', {
 		// Not an error. Nothing failed: the vault did exactly what it was asked to do, and the same
 		// reasoning `announceSkipped` gives for its own tone applies with more force here.
 		tone: 'info',
@@ -251,9 +251,7 @@ export async function overChunks(
 			// One wording for both numbers: a request that failed outright names no count, so the
 			// same sentence is true of the one file left and of the four thousand.
 			const stopped =
-				failure instanceof ApiError
-					? failure.message
-					: 'Sift stopped before it finished. Try again.';
+				failure instanceof ApiError ? failure.message : "Sift couldn't finish. Try again.";
 			done.reason ??= stopped;
 			done.reason_many ??= stopped;
 			done.failure = failure;

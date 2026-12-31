@@ -144,8 +144,8 @@ function deletingWords(done: number, of: number, mode: DeleteMode): string {
 /** What it says while a pause holds the task. */
 function pausedWords(done: number, of: number, mode: DeleteMode): string {
 	return mode === 'disk'
-		? `Paused after deleting ${counted(done)} of ${counted(of)} files`
-		: `Paused after removing ${counted(done)} of ${counted(of)} files from Sift`;
+		? `Paused. ${counted(done)} of ${counted(of)} files deleted.`
+		: `Paused. ${counted(done)} of ${counted(of)} files removed from Sift.`;
 }
 
 interface Followed {
@@ -198,23 +198,21 @@ function finalWords(run: DeleteRun, back: number): ToastWords {
 		return [
 			`${said} `,
 			...leftNamed(left, back, ''),
-			back === 1 ? ' is back where it was.' : ' are back where they were.'
+			back === 1 ? " wasn't changed." : " weren't changed."
 		];
 	}
 	if (run.followed.some((one) => one.state === 'failed'))
-		return "The delete didn't finish. Open Activity to see why.";
+		return "Sift couldn't delete all of the files. See why in Activity.";
 	const { done, total } = reached(run);
 	if (canceled)
 		return run.mode === 'disk'
-			? `Canceled after deleting ${counted(done)} of ${counted(total)} files`
-			: `Canceled after removing ${counted(done)} of ${counted(total)} files from Sift`;
+			? `Canceled. ${counted(done)} of ${counted(total)} files deleted.`
+			: `Canceled. ${counted(done)} of ${counted(total)} files removed from Sift.`;
 	const verb = run.mode === 'disk' ? 'deleted' : 'removed';
 	if (back > 0)
 		return sayable([
 			...leftNamed(left, back, back === 1 ? 'One file' : `${counted(back)} files`),
-			back === 1
-				? ` wasn't ${verb} and is back where it was`
-				: ` weren't ${verb} and are back where they were`
+			back === 1 ? ` wasn't ${verb}` : ` weren't ${verb}`
 		]);
 	return deletingWords(done, total, run.mode);
 }
@@ -271,7 +269,7 @@ class DeleteFollower {
 			} catch {
 				this.#end(
 					run,
-					"Sift lost track of the delete's progress. Open Activity to see whether the delete finished.",
+					'Sift lost track of this task. Check whether it finished in Activity.',
 					'error'
 				);
 				return;
@@ -564,7 +562,7 @@ export class AssetActions<Item extends Actionable> {
 		const taken = single ? withCopies(file, 1, copies) : copiesSaid(answer.changed, copies);
 		toasts.show(
 			mode === 'sift'
-				? `Removed ${what} from Sift. The ${single ? 'file is' : 'files are'} still on disk.`
+				? `Removed ${what} from Sift. The ${single ? 'file is' : 'files are'} still on your disk.`
 				: `Deleted ${taken} from disk`,
 			{ tone: 'success' }
 		);
@@ -649,7 +647,7 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch (error) {
-			toasts.show("Sift couldn't add the tags", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add the Tags", { tone: 'error', failure: error });
 			return null;
 		}
 	}
@@ -767,7 +765,7 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch (error) {
-			toasts.show("Sift couldn't add the files to the song", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add the files to the Song", { tone: 'error', failure: error });
 			return null;
 		}
 	}
@@ -846,7 +844,7 @@ export class AssetActions<Item extends Actionable> {
 		if (await copyText(url)) {
 			toasts.show('Link copied', { tone: 'success' });
 		} else {
-			toasts.show("The link couldn't be copied", { tone: 'error' });
+			toasts.show("Sift couldn't copy the link", { tone: 'error' });
 		}
 	}
 }

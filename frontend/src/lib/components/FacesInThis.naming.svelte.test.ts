@@ -198,7 +198,7 @@ describe('naming a face', () => {
 
 		await nameAs('Fenn Marchetti');
 
-		expect(said.map(text)).toContain("That face couldn't be named");
+		expect(said.map(text)).toContain("Sift couldn't name that face");
 	});
 });
 
@@ -232,7 +232,7 @@ describe('taking a name off', () => {
 		verb('Clear the name Fenn Marchetti').click();
 		await settle();
 
-		expect(said.map(text)).toContain("That face's name couldn't be cleared");
+		expect(said.map(text)).toContain("Sift couldn't clear that face's name");
 	});
 });
 
@@ -260,7 +260,7 @@ describe('discarding and deleting, refused', () => {
 		sheetButton('Discard').click();
 		await settle();
 
-		expect(said.map(text)).toContain("That face couldn't be discarded");
+		expect(said.map(text)).toContain("Sift couldn't discard that face");
 	});
 
 	it('says a face could not be deleted', async () => {
@@ -272,7 +272,7 @@ describe('discarding and deleting, refused', () => {
 		sheetButton('Delete').click();
 		await settle();
 
-		expect(said.map(text)).toContain("That face couldn't be deleted");
+		expect(said.map(text)).toContain("Sift couldn't delete that face");
 	});
 });
 
@@ -307,13 +307,15 @@ describe('the faces on a phone', () => {
 		await open(rows()[0]);
 		expect(items().map(first)).toEqual([
 			expect.stringMatching(/^Play from /),
-			'Show this person',
+			'Show this Person',
 			'Add as person',
 			'Clear the name Wren Halloway',
 			'Delete',
 			'Discard'
 		]);
-		expect(words(items()[4])).toContain("Permanently delete something that isn't a face");
+		expect(words(items()[4])).toContain(
+			"Permanently delete this if it isn't a face, or if it's too blurry to recognize"
+		);
 		items()[0].click();
 		await settle();
 		expect(onseek).toHaveBeenCalledExactlyOnceWith({ ms: 1_500 });

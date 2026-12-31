@@ -200,7 +200,7 @@ test('the delete question carries the count, and the folder it is about is insid
 	const sheet = page.getByRole('alertdialog');
 	await expect(sheet).toContainText('Delete Holiday?');
 	await expect(sheet, 'the count the tally fetched is not in the question').toContainText('1,954');
-	await expect(sheet).toContainText("you can't get the files back");
+	await expect(sheet).toContainText("They don't go to the Recycle Bin, so you can't restore them");
 });
 
 test('a library folder is not offered Delete at all', async ({ page }) => {
@@ -270,7 +270,7 @@ test('the columns view uses the width of the window and the list does not', asyn
 	/* A list puts every name at the same x. */
 	expect(await columnsUsed(page), 'the list view is already in columns').toBe(1);
 
-	await page.getByRole('button', { name: 'Show folders in columns' }).click();
+	await page.getByRole('button', { name: 'Show folders as columns' }).click();
 	await expect.poll(() => columnsUsed(page), { timeout: 5000 }).toBeGreaterThan(1);
 
 	await page.getByRole('button', { name: 'Show folders as a list' }).click();
@@ -294,7 +294,7 @@ test('a long name stays inside its column, cut short', async ({ page }) => {
 	await page.setViewportSize({ width: 1600, height: 900 });
 	await page.goto('/browse');
 	await page.getByRole('button', { name: 'Folders' }).click();
-	await page.getByRole('button', { name: 'Show folders in columns' }).click();
+	await page.getByRole('button', { name: 'Show folders as columns' }).click();
 	const row = page.getByRole('button', { name: long.name, exact: true });
 	await expect(row).toBeVisible();
 

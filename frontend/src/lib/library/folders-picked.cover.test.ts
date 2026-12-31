@@ -31,7 +31,7 @@ it('marks every picked folder, one inside another included, and says it once', a
 		['folder', 'dunes', true]
 	]);
 	expect(said()).toEqual([
-		["Sift won't offer beach and dunes in a swap, or any file inside", 'success']
+		["You can't add beach and dunes or any file inside to a Swap", 'success']
 	]);
 });
 
@@ -46,7 +46,7 @@ it('keeps what stopped a folder beside the words, whether or not another went', 
 	await keepFoldersFromSwaps(['dunes'], false, at);
 	expect(mocks.show.mock.calls.map(([words, how]) => [wordsOf(words), how])).toEqual([
 		[
-			"beach can be offered in a swap again. dunes couldn't be changed.",
+			"You can add beach to a Swap again. dunes couldn't be changed.",
 			{ tone: 'info', partFailure: failure }
 		],
 		["dunes couldn't be changed", { tone: 'error', partFailure: failure }]
@@ -59,6 +59,6 @@ it('says which can be offered again, and which could not be changed', async () =
 	});
 	await keepFoldersFromSwaps(['beach', 'dunes'], false, at);
 	expect(said()).toEqual([
-		["beach can be offered in a swap again. dunes couldn't be changed.", 'info']
+		["You can add beach to a Swap again. dunes couldn't be changed.", 'info']
 	]);
 });

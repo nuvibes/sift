@@ -16,19 +16,20 @@
 {#if anybody(answer)}
 	<Note tone="caution">
 		{#if who && answer.yours}
-			Files in Hidden or restricted from {who} will show after they move, because the new folder isn't
-			hidden or restricted.
+			Files that are hidden or restricted from {who} will be visible after they move, because the new
+			folder isn't hidden or restricted.
 		{:else if who && answer.someones}
-			Files in a User's Hidden or restricted from {who} will show after they move, because the new folder
-			isn't hidden or restricted.
+			Files that another User hid or that are restricted from {who} will be visible after they move, because
+			the new folder isn't hidden or restricted.
 		{:else if who}
 			Files restricted from {who} will show for {them} after they move, because the new folder isn't restricted
 			from {them}.
 		{:else if answer.yours}
-			Files in Hidden will show on Browse after they move, because the new folder isn't in Hidden.
+			Your hidden files will be visible on Browse after they move, because the new folder isn't
+			hidden.
 		{:else}
-			Files in a User's Hidden will show for that User after they move, because the new folder isn't
-			in that User's Hidden.
+			Files another User hid will be visible to them after they move, because they haven't hidden
+			the new folder.
 		{/if}
 	</Note>
 {/if}

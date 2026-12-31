@@ -182,7 +182,7 @@ describe('Folders', () => {
 			?.click();
 		await tick();
 		flushSync();
-		expect(where.textContent).toContain('No folders inside this one.');
+		expect(where.textContent).toContain("This folder doesn't have any subfolders.");
 	});
 
 	it("says why the folders couldn't be read", async () => {

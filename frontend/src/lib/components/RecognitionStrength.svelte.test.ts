@@ -105,7 +105,7 @@ describe('how reliably one person can be recognized', () => {
 		const every = { imported: 1, confirmed: 1, learned: 2, turned: 4 };
 		await draw(strength({ verdict: 'good', rate: 0.8, basis: every } as never));
 		expect(host.querySelector('.basis')?.textContent?.trim()).toBe(
-			'From 1 imported fingerprint, 1 face you confirmed and 2 faces Sift recognized. 4 faces turned away from the camera, kept but not used to recognize Ada.'
+			"From 1 imported fingerprint, 1 face you confirmed and 2 faces Sift recognized. 4 faces turned too far from the camera, so Sift doesn't use them to recognize Ada."
 		);
 
 		host.remove();
@@ -135,10 +135,10 @@ describe('how reliably one person can be recognized', () => {
 		for (const [verdict, words] of [
 			['few', 'Sift needs a few more faces of Ada'],
 			['unseen', "Sift hasn't found Ada in your files yet"],
-			['weak', "Sift can't identify Ada reliably yet"],
-			['fair', 'Sift can now identify Ada reasonably well'],
-			['good', 'Sift identifies Ada reliably'],
-			['strong', 'Sift identifies Ada reliably']
+			['weak', "Sift can't reliably recognize Ada yet"],
+			['fair', 'Sift can recognize Ada fairly well'],
+			['good', 'Sift recognizes Ada well'],
+			['strong', 'Sift reliably recognizes Ada']
 		] as const) {
 			host?.remove();
 			await draw(strength({ verdict }));
@@ -220,7 +220,7 @@ describe('how reliably one person can be recognized', () => {
 		await draw(strength({ verdict: 'unheard-of', references: 6, target: 20 }));
 
 		expect(host.querySelector('.count .words')?.textContent?.trim()).toBe(
-			"Sift can't identify Ada yet"
+			"Sift can't recognize Ada yet"
 		);
 	});
 });
@@ -308,11 +308,11 @@ describe('starter pictures', () => {
 	});
 
 	it('are said as one plain line naming where they came from', () => {
-		expect(startersSay(['StashDB'])).toBe('Found with the starter pictures from StashDB.');
+		expect(startersSay(['StashDB'])).toBe('Found using the starter pictures from StashDB.');
 		expect(startersSay(['StashDB', 'FansDB'])).toBe(
-			'Found with the starter pictures from StashDB and FansDB.'
+			'Found using the starter pictures from StashDB and FansDB.'
 		);
-		expect(startersSay([])).toBe('Found with the starter pictures from a stash-box.');
+		expect(startersSay([])).toBe('Found using the starter pictures from a stash-box.');
 	});
 });
 

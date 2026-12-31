@@ -155,7 +155,7 @@ describe('a file stored more than once', () => {
 		expect(first).toContain('Delete both copies of a.mp4 from disk?');
 		expect(first).toContain('This deletes both copies of the file from your disk and from Sift.');
 		expect(second).toContain('Permanently delete both copies of a.mp4?');
-		expect(second).toContain('Sift deletes both copies of a.mp4 from your disk immediately');
+		expect(second).toContain('This deletes both copies of the file from your disk and from Sift');
 	});
 
 	it('is counted with the copies of the rest of a selection', async () => {
@@ -164,21 +164,21 @@ describe('a file stored more than once', () => {
 		expect(first).toContain('Delete all 5 copies of 2 files from disk?');
 		expect(first).toContain('This deletes all 5 copies of 2 files from your disk');
 		expect(second).toContain('Permanently delete all 5 copies of 2 files?');
-		expect(second).toContain('Sift deletes all 5 copies of these 2 files from your disk');
+		expect(second).toContain('This deletes all 5 copies of 2 files from your disk and from Sift');
 	});
 
 	it('is counted among those that go, where some of the files stay', async () => {
 		reaches({ extra_copies: 1, unwritable: 1, unwritable_why: 'No.' });
 		const [first, second] = await askedAgain({ ids: ['a', 'b', 'c'], count: 3 });
 		expect(first).toContain('This deletes all 3 copies of 2 files from your disk');
-		expect(second).toContain('Sift deletes all 3 copies of 2 files from your disk');
+		expect(second).toContain('This deletes all 3 copies of 2 files from your disk and from Sift');
 	});
 
 	it('changes no word where every file has one copy, nor of a remove from Sift', async () => {
 		reaches({ extra_copies: 0 });
 		const [first, second] = await askedAgain({ ids: ['a', 'b'], count: 2 });
-		expect(first).toContain('This deletes all 2 files from your disk and from Sift.');
-		expect(second).toContain('Sift deletes these 2 files from your disk immediately');
+		expect(first).toContain('This deletes these 2 files from your disk and from Sift.');
+		expect(second).toContain('This deletes these 2 files from your disk and from Sift');
 		document.body.innerHTML = '';
 		reaches({ extra_copies: 4 });
 		open({ ids: ['c', 'd'], count: 2 });
@@ -226,16 +226,16 @@ describe('before the copies are counted, and where they cannot be', () => {
 		[
 			{ ids: ['a', 'b'], count: 2 },
 			'Delete every copy of 2 files from disk?',
-			"Sift couldn't count the copies, and this deletes every copy of 2 files from your disk",
+			"Sift couldn't count the copies. This deletes every copy of 2 files from your disk and from Sift",
 			'Permanently delete every copy of 2 files?',
-			'Sift deletes every copy of these 2 files from your disk immediately'
+			'This deletes every copy of 2 files from your disk and from Sift'
 		],
 		[
 			{ ids: ['a'], name: 'a.mp4' },
 			'Delete every copy of a.mp4 from disk?',
-			"Sift couldn't count the copies, and this deletes every copy of the file from your disk",
+			"Sift couldn't count the copies. This deletes every copy of the file from your disk and from Sift",
 			'Permanently delete every copy of a.mp4?',
-			'Sift deletes every copy of a.mp4 from your disk immediately'
+			'This deletes every copy of the file from your disk and from Sift'
 		]
 	])('says every copy goes where the check failed: %o', async (props, title, what, again, last) => {
 		asked.post.mockReset();
@@ -256,11 +256,9 @@ describe('what each tier promises', () => {
 	it('remove-from-Sift says the file stays and can be brought back', () => {
 		open();
 
-		expect(text()).toContain('stays on disk');
-		expect(text()).toContain(
-			'scans skip the file until you press Try again under Organize > Skipped.'
-		);
-		expect(text()).toContain('To get the file back in Sift, press Try again');
+		expect(text()).toContain('Your file stays on your disk, and later scans skip it');
+		expect(text()).toContain('To add it back, use Try again in Organize > Skipped.');
+		expect(text()).toContain('To add it back, use Try again in Organize > Skipped');
 		expect(text()).not.toContain('re-scanning');
 	});
 
@@ -275,7 +273,7 @@ describe('what each tier promises', () => {
 		flushSync();
 
 		expect(text()).toContain('deletes');
-		expect(text()).toContain('Nothing goes to the Recycle Bin');
+		expect(text()).toContain("go to the Recycle Bin, so you can't restore");
 		expect(text()).not.toContain('moved to');
 		expect(text()).not.toContain('days');
 	});
@@ -393,11 +391,11 @@ describe("on a phone's sheet", () => {
 		phoneWidth.yes = true;
 		open();
 		expect(sentences()).toEqual([]);
-		expect(text()).toContain('Your file stays on disk, and scans skip the file');
+		expect(text()).toContain('Your file stays on your disk, and later scans skip it');
 		tier('Delete from disk').click();
 		flushSync();
 		expect(sentences()).toHaveLength(1);
-		expect(sentences()[0]).toContain('Nothing goes to the Recycle Bin');
+		expect(sentences()[0]).toContain("go to the Recycle Bin, so you can't restore");
 	});
 
 	it('keeps the sentence on a wide window', () => {
@@ -428,9 +426,7 @@ describe('the second question', () => {
 
 	it('offers to stop asking, in words that say what is being agreed to', () => {
 		reachIt();
-		expect(text()).toContain(
-			"I understand that deleted files can't be recovered. Don't ask me again."
-		);
+		expect(text()).toContain("I understand that this is permanent. Don't ask me again.");
 	});
 
 	it('closes the gap on the sentence, not by pulling the row up under it', () => {
@@ -510,8 +506,8 @@ describe('what each card says and shows', () => {
 		open({ count: 1 });
 		// Both halves. "deleting the file from your disk" alone leaves it open to read the safe
 		// tier as the one that keeps a copy in Sift, which is the opposite of what it does.
-		expect(text()).toContain('deleting the file from your disk as well as from Sift.');
-		expect(text()).toContain("A deleted file can't be recovered.");
+		expect(text()).toContain('Delete the file from your disk and from Sift to free up space.');
+		expect(text()).toContain('This is permanent.');
 	});
 
 	it('marks each card with the glyph the app already draws that action with', () => {
@@ -573,7 +569,7 @@ describe('pictures inside a ZIP file', () => {
 	it('some inside: the disk card stays, saying how many are left', async () => {
 		await answered({ inside_archives: 1, why: WHY }, { ids: ['a1', 'a2', 'a3'], count: 3 });
 		expect(tier('Delete from disk').textContent).toContain(
-			'One of these is a picture inside a ZIP file, and Sift leaves it there.'
+			"One of these is a picture inside a .zip file, so Sift can't delete it from your disk."
 		);
 	});
 
@@ -599,7 +595,7 @@ describe('pictures inside a ZIP file', () => {
 			{ inside_archives: 0, why: null, unwritable: 2, unwritable_why: 'x' },
 			{ ids: ['a1', 'a2', 'a3', 'a4', 'a5'], count: 5 }
 		);
-		expect(text()).toContain("Sift can't delete 2 of these, and leaves those files there.");
+		expect(text()).toContain("Sift can't delete 2 of these files.");
 		tier('Delete from disk').click();
 		flushSync();
 		expect(text()).toContain('Delete 3 files from disk?');
@@ -607,7 +603,7 @@ describe('pictures inside a ZIP file', () => {
 		confirmButton().click();
 		flushSync();
 		expect(text()).toContain('Permanently delete 3 files?');
-		expect(text()).toContain('Sift deletes 3 files from your disk immediately');
+		expect(text()).toContain('This deletes 3 files from your disk and from Sift');
 	});
 
 	it('an ordinary file changes nothing on the sheet', async () => {

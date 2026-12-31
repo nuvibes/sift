@@ -101,7 +101,7 @@ for (const [width, height] of [
 		try {
 			const sheet = await askToDelete(page, holder);
 			await expect(sheet).toContainText(
-				"This deletes 45 files from your disk. Nothing goes to the Recycle Bin, so you can't get the files back."
+				"This permanently deletes 45 files from your disk. They don't go to the Recycle Bin, so you can't restore them."
 			);
 
 			// Cancel in the question leaves everything.
@@ -111,7 +111,7 @@ for (const [width, height] of [
 
 			await (await askToDelete(page, holder)).getByRole('button', { name: 'Delete' }).click();
 			await expect(
-				page.getByText('Deleting harbor and the 45 files in it. Activity shows the task.')
+				page.getByText('Deleting harbor and 45 files. You can follow it in Activity.')
 			).toBeVisible();
 
 			await expect

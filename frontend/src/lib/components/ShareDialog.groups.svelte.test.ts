@@ -157,8 +157,8 @@ describe('groups of guests on the sharing panel', () => {
 			'lee'
 		]);
 		expect(rows().map((row) => row.querySelector('.kind')?.textContent)).toEqual([
-			'Group of 2 guests',
-			'Group of 1 guest',
+			'2 guests',
+			'1 guest',
 			undefined,
 			undefined
 		]);
@@ -206,7 +206,7 @@ describe('groups of guests on the sharing panel', () => {
 		await open([grant(SAM, true)]);
 		const sam = rows()[2];
 		expect(lit(sam)).toEqual(['Share']);
-		expect(said(sam)).toBe(['sam', 'Shared', 'on this tag itself through Friends'].join(' '));
+		expect(said(sam)).toBe(['sam', 'Shared', 'on this Tag itself through Friends'].join(' '));
 		expect(sam.querySelector('.still')).toBeNull();
 		await press(sam.querySelector('.choices') ?? undefined, 'Share');
 		const still = rows()[2].querySelector('.still');
@@ -266,7 +266,7 @@ describe('groups of guests on the sharing panel', () => {
 			await tick();
 		}
 		const text = document.querySelector('.share-sheet')?.textContent ?? '';
-		expect(text).toContain("The groups couldn't be loaded.");
+		expect(text).toContain("Sift couldn't load your groups.");
 		expect(sections().map(([, heading]) => heading)).toEqual(['Groups', 'Guests']);
 		expect(text).toContain('sam');
 	});

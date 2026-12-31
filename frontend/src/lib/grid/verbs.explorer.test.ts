@@ -104,7 +104,7 @@ describe('Open in Explorer', () => {
 			await showFile('A1');
 		}
 		expect(shown.mock.calls.map((call) => call[0])).toEqual([
-			"This file isn't on this device, so Explorer can't open its folder",
+			"This file is on another device, so Explorer can't open its folder",
 			NOT_SHOWN.missing,
 			NOT_SHOWN.unavailable,
 			NOT_SHOWN.unavailable

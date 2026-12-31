@@ -118,10 +118,9 @@
 		     hidden, the server sends a marker for it, and PathText draws that as a blur rather than
 		     as the marker's word. -->
 		<p class="said">
-			Create a folder at <span class="path">
+			Create <span class="path">
 				<PathText path={proposedPath} />
-			</span> for what you download? Sift saves your downloads there unless you choose another folder
-			for a Site.
+			</span> as your default download folder?
 		</p>
 		<Problem message={problem} />
 		<div class="answers">

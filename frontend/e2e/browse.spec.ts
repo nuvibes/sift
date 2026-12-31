@@ -170,7 +170,7 @@ test('an empty library says so instead of showing nothing at all', async ({ page
 	await page.goto('/browse');
 
 	// A library with no folders is offered its first folder, not told it is empty.
-	await expect(page.getByText('Sift has no folders yet.')).toBeVisible();
+	await expect(page.getByText("You haven't added any folders yet.")).toBeVisible();
 	await expect(page.locator('.tile')).toHaveCount(0);
 });
 

@@ -94,7 +94,7 @@ test('unlocking Hidden asks for the PIN, and a wrong one is refused', async ({ p
 	await expect(prompt).toBeVisible();
 	await expect(prompt).toContainText('Enter your PIN');
 	// Without this the app reads as broken after a restart.
-	await expect(prompt).toContainText('until Hidden locks again');
+	await expect(prompt).toContainText("They'll be visible until Hidden is locked again");
 
 	await prompt.getByLabel('PIN').fill('000000');
 	await prompt.getByRole('button', { name: 'Show' }).click();
@@ -275,7 +275,7 @@ test('the settings screen offers the PIN and says what it is for', async ({ page
 	await page.goto('/settings/profile');
 	// Exact: the form's own title "Change your PIN" contains it.
 	await expect(page.getByRole('heading', { name: 'PIN', exact: true })).toBeVisible();
-	await expect(page.getByText(/Your PIN unlocks Hidden/)).toBeVisible();
+	await expect(page.getByText(/You need your PIN to unlock Hidden/)).toBeVisible();
 });
 
 test('hiding a file with the vault OPEN leaves it on the grid, marked', async ({ page }) => {

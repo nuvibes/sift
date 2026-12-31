@@ -10,11 +10,11 @@ import type { components } from '$lib/api/schema';
 export type Entry = components['schemas']['BrowseEntry'];
 
 /** What a chooser's grey press waits for, on the list of folders with none open. */
-export const PICK_A_FOLDER = 'Press a folder in the list to open it.';
+export const PICK_A_FOLDER = 'Select a folder in the list to open it.';
 
 /** What the list of folders says while Sift has none. */
 export const NO_FOLDERS_YET =
-	'Sift has no folders yet. Press Browse the computer running Sift to find one.';
+	"You haven't added any folders yet. Click Browse the computer running Sift to find one.";
 
 export type Listing = components['schemas']['BrowseView'];
 

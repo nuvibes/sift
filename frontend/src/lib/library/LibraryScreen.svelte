@@ -126,8 +126,8 @@
 
 	/** What an open root with no folders inside says: still being scanned, or truly none. */
 	const STILL_SCANNING =
-		'Sift is still scanning this folder. The folders inside it appear here as Sift finds them.';
-	const NOTHING_INSIDE = 'No folders inside this one.';
+		'Sift is still scanning this folder. Its subfolders appear here as Sift finds them.';
+	const NOTHING_INSIDE = "This folder doesn't have any subfolders.";
 
 	/* Adding a folder (the button and its dialog) is `AddFolder`, shared with the empty Browse
 	   wall of an install that has no folders yet. */
@@ -360,11 +360,11 @@
 	/* What the mark on a folder on another machine says. */
 	const NAS_SAYS = {
 		here: 'On a network drive',
-		asking: 'On a network drive. Sift is checking whether the drive answers.',
+		asking: 'On a network drive. Sift is checking the connection.',
 		silent:
-			"The drive isn't answering. Sift keeps everything it knows about the folder and tries the drive again.",
+			"Sift can't connect to this drive. It keeps the folder's details and tries again automatically.",
 		missing:
-			"The drive is there, but this folder isn't on the drive any more. If you moved the folder, use Change location."
+			"The drive is connected, but the folder isn't on it anymore. If you moved the folder, use Change location."
 	} as const;
 
 	function nasSays(root: Root): string {
@@ -524,7 +524,7 @@
 			{#if noFolders}
 				<!-- The pane is this one question until there is a folder. -->
 				<Empty scope="page" icon="folder" title="No folders yet">
-					Add a folder and Sift imports the photos and videos in it.
+					Add a folder to import its photos and videos.
 					{#snippet action()}<AddFolder {library} {grants} {picker} offer />{/snippet}
 				</Empty>
 			{:else}
@@ -615,6 +615,7 @@
 										folder.
 									-->
 											<SharingMark
+												what="folder"
 												shared={root.shared}
 												restricted={root.restricted}
 												shared_here={root.shared_here}
@@ -660,12 +661,12 @@
 											</Tooltip>
 										{:else if root.reachable === false}
 											<Tooltip
-												label="Sift can't see this folder. Check that its drive is connected."
+												label="Sift can't find this folder. Check that its drive is connected."
 											>
 												<span
 													class="badge down"
 													role="img"
-													aria-label="Sift can't see this folder. Check that its drive is connected."
+													aria-label="Sift can't find this folder. Check that its drive is connected."
 												>
 													<Icon name="warning" size={14} />
 												</span>
@@ -759,8 +760,8 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title={removing ? `Remove ${removing.name} from Sift?` : 'Remove this folder?'}
-	consequence="Sift stops showing the folder's files, and your files stay on your disk. Add the folder back within thirty days to keep its tags, People and ratings."
-	more="What you hid or restricted in it is hidden or restricted again when you add it back. What you shared with guests isn't shared again until you share it."
+	consequence="This removes the folder's files from your library but doesn't delete them from your disk. If you add the folder back within 30 days, its files keep their Tags, People and ratings."
+	more="Files you hid or restricted stay hidden or restricted if you add the folder back. You need to share files with guests again."
 	confirmLabel="Remove"
 	destructive={false}
 	onconfirm={confirmRemove}

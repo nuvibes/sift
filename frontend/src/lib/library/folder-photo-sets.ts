@@ -52,8 +52,13 @@ export function leftSaid(left: readonly Left[]): string[] {
 	const emptyFolders = empty.filter((one) => !one.zip);
 	if (emptyFolders.length > 0) {
 		const has =
-			emptyFolders.length === 1 ? 'has no photos of its own' : 'have no photos of their own';
-		out.push(`${named(emptyFolders)} ${has}`, 'A Photo Set holds the photos directly in a folder');
+			emptyFolders.length === 1
+				? "doesn't have any photos of its own"
+				: 'have no photos of their own';
+		out.push(
+			`${named(emptyFolders)} ${has}`,
+			'A Photo Set only includes the photos directly in a folder, not in its subfolders'
+		);
 	}
 	const emptyZips = empty.filter((one) => one.zip);
 	if (emptyZips.length > 0) {
@@ -70,7 +75,7 @@ export function leftSaid(left: readonly Left[]): string[] {
 		];
 		const is = goneFolders + goneZips.length === 1 ? 'is' : 'are';
 		out.push(
-			`${whose.join(' and ')} ${is} gone or out of reach`,
+			`${whose.join(' and ')} ${is} missing or not connected`,
 			"Open the folder again to see what's there now"
 		);
 	}

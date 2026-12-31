@@ -297,7 +297,7 @@
 			{#if showsGone && !item.concealed}
 				<span class="centre-mark">
 					<Tooltip
-						label="Sift can't reach this file's folder or drive. The file's tags, People and ratings are still in your library."
+						label="Sift can't connect to this file's folder or drive. The file is still in your library with its Tags, People and ratings."
 						placement="bottom"
 					>
 						<span class="mark tile-badge tile-badge-square gone">

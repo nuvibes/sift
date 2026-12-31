@@ -57,9 +57,9 @@ describe('what a press over folders says', () => {
 			])
 		).toEqual([
 			'Beach and Dunes are already Photo Sets',
-			'Clips has no photos of its own',
-			'A Photo Set holds the photos directly in a folder',
-			'1 folder is gone or out of reach',
+			"Clips doesn't have any photos of its own",
+			'A Photo Set only includes the photos directly in a folder, not in its subfolders',
+			'1 folder is missing or not connected',
 			"Open the folder again to see what's there now"
 		]);
 	});
@@ -76,11 +76,11 @@ describe('what a press over folders says', () => {
 		).toEqual([
 			'Beach and trip.zip are already Photo Sets',
 			'empty.zip has no photos in it',
-			'1 folder and gone.zip are gone or out of reach',
+			'1 folder and gone.zip are missing or not connected',
 			"Open the folder again to see what's there now"
 		]);
 		expect(leftSaid([left('gone.zip', 'not_found', 'gone.zip')])).toEqual([
-			'gone.zip is gone or out of reach',
+			'gone.zip is missing or not connected',
 			"Open the folder again to see what's there now"
 		]);
 	});
@@ -118,7 +118,7 @@ describe('what a press over folders says', () => {
 			expect.objectContaining({ kind: 'photo_set', id: 's1', text: 'Garden' })
 		);
 		expect(text(mocks.shown[1].words)).toBe(
-			'Clips has no photos of its own. A Photo Set holds the photos directly in a folder.'
+			"Clips doesn't have any photos of its own. A Photo Set only includes the photos directly in a folder, not in its subfolders."
 		);
 		expect(mocks.shown[1].options?.action).toBeUndefined();
 	});

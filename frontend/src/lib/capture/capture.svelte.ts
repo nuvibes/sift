@@ -117,7 +117,7 @@ class Capture {
 	async pasteFromClipboard(destFolderId: string | null = null): Promise<void> {
 		const { text, file } = await readClipboard();
 		if (!text && file === null) {
-			toasts.show("There's nothing on the clipboard Sift can add");
+			toasts.show("Your clipboard doesn't contain anything you can add to Sift");
 			return;
 		}
 		await this._clipboard('paste', destFolderId, {

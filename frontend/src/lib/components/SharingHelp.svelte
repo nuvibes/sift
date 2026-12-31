@@ -16,11 +16,11 @@
 
 {#snippet help()}
 	<p class="note">
-		A guest set to Restricted never sees {several ? `these ${subject}` : subject}, even if you later
-		share a folder or tag that includes {several ? 'them' : 'it'}.
+		A guest set to Restricted can never see {several ? `these ${subject}` : subject}, even if you
+		later share a folder or Tag that includes {several ? 'them' : 'it'}.
 	</p>
 	<p class="note">
-		To share one file from a restricted folder, take the restriction off the folder first.
+		To share one file from a restricted folder, remove the folder's restriction first.
 	</p>
 	<p class="note">{ONE_GUEST_EACH}</p>
 {/snippet}

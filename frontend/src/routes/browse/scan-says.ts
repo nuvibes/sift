@@ -13,13 +13,13 @@ const FOLLOW = 'Follow the task in';
 type Going = Extract<TaskRecord['state'], 'working' | 'due' | 'later' | 'held'>;
 
 const QUEUED: ScanSays = {
-	says: 'The scan of your folders is queued. Your files appear here once it starts.',
+	says: 'The scan is in the queue. Your files appear here when it starts.',
 	follow: FOLLOW
 };
 
 const SAYS: Record<Going, ScanSays> = {
 	working: {
-		says: 'Sift is scanning your folders. Your files appear here as it reads them.',
+		says: 'Sift is scanning your folders. Your files appear here during the scan.',
 		follow: FOLLOW
 	},
 	due: QUEUED,
@@ -36,13 +36,13 @@ export function scanSays(record: TaskRecord | null): ScanSays | null {
 	if (running + waiting === 0) return null;
 	if (held?.by === 'paused')
 		return {
-			says: 'The scan of your folders is queued, but the task is paused.',
-			follow: 'To start it, resume the task in'
+			says: "The scan is in the queue, but it's paused.",
+			follow: 'Resume it in'
 		};
 	if (held?.by === 'quiet_hours')
 		return {
-			says: 'The scan of your folders waits for quiet hours.',
-			follow: 'To run it now, open the task in'
+			says: 'The scan starts during quiet hours.',
+			follow: 'To start it now, open'
 		};
 	return SAYS.held;
 }

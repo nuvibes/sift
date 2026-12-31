@@ -33,7 +33,7 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 noServerAt('/api/settings');
 
 const SAID =
-	"This guest's sign-in is turned off, so they see nothing until you turn on sign-in in User Management.";
+	"This guest can't see anything because their sign-in is off. Turn it on in User Management.";
 
 const OFF: ShareableUser = { id: 'u2', username: 'quillmoss', role: 'guest', disabled: true };
 const ON: ShareableUser = { id: 'u3', username: 'sam', role: 'guest', disabled: false };
@@ -134,7 +134,7 @@ describe("a guest's sign-in turned off", () => {
 		expect(drawnFor('quillmoss')).toEqual({
 			word: 'Shared',
 			colour: 'shared',
-			reasons: [['by the person Bramble', false]],
+			reasons: [['by the Person Bramble', false]],
 			buttons: [
 				['false', true, false],
 				['false', false, false]

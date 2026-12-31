@@ -173,8 +173,8 @@ describe('naming what a write left out', () => {
 			})
 		);
 		expect(words()).toBe(
-			"Sift couldn't find a.mp4 in its folder. The next scan looks for it again. " +
-				"b.mp4 and 2 more are open in another program, so Sift didn't remove them. " +
+			"Sift couldn't find a.mp4. The next scan looks for it again. " +
+				"b.mp4 and 2 more are open in another app, so Sift didn't remove them. " +
 				"e.mp4 and f.mp4 couldn't be removed. Those are in a ZIP file."
 		);
 	});
@@ -197,7 +197,7 @@ describe('naming what a write left out', () => {
 			deleted({ skipped: 2, moved: 1, vault_locked: true, other_reason: 'It is in Hidden.' })
 		);
 		expect(words()).toBe(
-			"Sift couldn't find one file in its folder. The next scan looks for it again. " +
+			"Sift couldn't find one file. The next scan looks for it again. " +
 				"One file couldn't be removed. It is in Hidden."
 		);
 		expect(lastToast().action?.label).toBe('Unlock');
@@ -366,14 +366,14 @@ describe('the reason agrees in number with the count beside it', () => {
 			done({
 				changed: 2,
 				skipped: 1,
-				reason: 'This item is in Hidden. Unlock Hidden to include it.',
+				reason: 'This item is hidden. Unlock Hidden to include it.',
 				reason_many: 'These items are in Hidden. Unlock Hidden to include them.',
 				vault_locked: true
 			})
 		);
 
 		expect(lastToast().message).toBe(
-			"One file couldn't be included. This item is in Hidden. Unlock Hidden to include it."
+			"One file couldn't be included. This item is hidden. Unlock Hidden to include it."
 		);
 	});
 
@@ -382,7 +382,7 @@ describe('the reason agrees in number with the count beside it', () => {
 			done({
 				changed: 2,
 				skipped: 3,
-				reason: 'This item is in Hidden. Unlock Hidden to include it.',
+				reason: 'This item is hidden. Unlock Hidden to include it.',
 				reason_many: 'These items are in Hidden. Unlock Hidden to include them.',
 				vault_locked: true
 			})

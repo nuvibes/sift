@@ -99,7 +99,9 @@ describe('Add to aimed at a folder', () => {
 
 		expect(await aimed.children?.[0].pick?.pick([], CHOICE)).toBe('refused');
 		expect(collect.pick).not.toHaveBeenCalled();
-		expect(wordsOf(show.mock.calls[0][0])).toContain('Holiday holds 4,210 files');
+		expect(wordsOf(show.mock.calls[0][0])).toContain(
+			'Holiday has 4,210 files, and you can add up to 1,000 at a time'
+		);
 	});
 
 	it('writes nothing for an empty folder, and says so', async () => {

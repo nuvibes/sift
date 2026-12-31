@@ -471,8 +471,7 @@
 		if (asking === 'make') {
 			// At the top there is no folder open; a library folder is added in Settings.
 			if (folder === null) {
-				refusal =
-					'Open the folder you want the new folder in first, then press Create folder again.';
+				refusal = 'Open the location for the new folder first, then click Create folder again.';
 				return;
 			}
 			refusal = await library.createFolder(folder.id, typed);
@@ -537,7 +536,7 @@
 		if (said.job_id) {
 			// Nothing has gone yet: the tree and the walls follow as the task goes.
 			toasts.show(
-				`Deleting ${folder.name} and the ${copiesSaid(said.files, said.copies)} in it. Activity shows the task.`,
+				`Deleting ${folder.name} and ${copiesSaid(said.files, said.copies)}. You can follow it in Activity.`,
 				{ tone: 'info' }
 			);
 			return;
@@ -545,7 +544,7 @@
 		if (said.left_behind) {
 			// A partial run said out loud: the directory stays for what Sift does not index.
 			toasts.show(
-				`Deleted ${said.files === 1 && said.copies <= 1 ? 'one file' : copiesSaid(said.files, said.copies)} from ${folder.name}. The folder is still on your disk because it holds something Sift doesn't index.`,
+				`Deleted ${said.files === 1 && said.copies <= 1 ? 'one file' : copiesSaid(said.files, said.copies)} from ${folder.name}. The folder is still on your disk because it contains files Sift doesn't support.`,
 				{ tone: 'info' }
 			);
 		} else {
@@ -579,15 +578,13 @@
 >
 	<div class="band" class:whole>
 		{#if failed}
-			<Problem {failure} message="Sift couldn't read your folders." />
+			<Problem {failure} message="Sift couldn't load your folders." />
 		{:else if !loaded}
 			<Loading scope="part"><RowSkeleton rows={6} lines={1} lead="mark" /></Loading>
 		{:else if children.length === 0 && here === null}
 			<!-- Only at the TOP is an empty answer worth a sentence: no folders at all. -->
 			<Empty scope="block">
-				{session.isAdmin
-					? 'No folders yet. Add a folder in Settings > Folders and its files appear here.'
-					: 'No folders have been shared with you yet.'}
+				{session.isAdmin ? 'No folders yet.' : 'No folders have been shared with you yet.'}
 			</Empty>
 		{:else if children.length > 0 || zips.length > 0}
 			<!-- As a BAND it caps itself and scrolls inside; as the WHOLE screen the frame scrolls, and a
@@ -754,6 +751,7 @@
 		<span class="foot">
 			<span class="what">{folder.name}</span>
 			<SharingMark
+				what="folder"
 				shared={folder.shared}
 				restricted={folder.restricted}
 				shared_here={folder.shared_here}
@@ -805,8 +803,8 @@
 	title={asking === 'rename' ? 'Rename this folder' : 'Create folder'}
 	scrolls={false}
 	description={asking === 'rename'
-		? 'Give the folder a new name on your disk. The files inside keep their tags, People and ratings.'
-		: 'Create a folder to sort files into. Sift adds the new folder inside the one you have open, on your disk and in your library.'}
+		? "Change the folder's name on your disk. Its files keep their Tags, People and ratings."
+		: 'Create a folder inside the one you have open. This also creates it on your disk.'}
 >
 	<form
 		onsubmit={(event) => {
@@ -846,8 +844,8 @@
 	bind:open={deleteOpen}
 	title="Delete {deleting?.name ?? 'this folder'}?"
 	consequence={deletingCount?.copies_on_disk == null
-		? "This deletes the folder and every file Sift has indexed inside it from your disk. Nothing goes to the Recycle Bin, so you can't get the files back."
-		: `This deletes ${copiesSaid(Math.min(deletingCount.file_count ?? deletingCount.copies_on_disk, deletingCount.copies_on_disk), deletingCount.copies_on_disk)}${deletingCount.folder_count ? ` and ${countOf(deletingCount.folder_count, 'folder')}` : ''} from your disk. Nothing goes to the Recycle Bin, so you can't get the files back.`}
+		? "This permanently deletes the folder and all of its files from your disk. They don't go to the Recycle Bin, so you can't restore them."
+		: `This permanently deletes ${copiesSaid(Math.min(deletingCount.file_count ?? deletingCount.copies_on_disk, deletingCount.copies_on_disk), deletingCount.copies_on_disk)}${deletingCount.folder_count ? ` and ${countOf(deletingCount.folder_count, 'folder')}` : ''} from your disk. They don't go to the Recycle Bin, so you can't restore them.`}
 	confirmLabel="Delete"
 	onconfirm={() => {
 		const folder = deleting;
@@ -858,7 +856,7 @@
 <PickDialog
 	bind:open={movingOpen}
 	title="Move {subject?.name ?? 'this folder'}"
-	subject="Move the folder anywhere in the same library folder. Everything inside the folder moves too, and Sift keeps what it knows about each file."
+	subject="Move the folder to another location in the same library folder. Its files keep all of their details."
 	choices={destinations}
 	confirmLabel={() => 'Move folder'}
 	onpick={(picked) => void moveTo(picked[0].id)}

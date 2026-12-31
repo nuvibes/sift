@@ -193,7 +193,7 @@ describe('hiding everything', () => {
 		const undo = said()!.action!;
 		undo.run();
 		await vi.advanceTimersByTimeAsync(0);
-		expect(said()?.message).toBe('The files stayed hidden, because Hidden is still locked');
+		expect(said()?.message).toBe("Sift couldn't unhide the files, because Hidden is locked");
 		expect(api.post).toHaveBeenCalledTimes(1);
 
 		asks.mockImplementationOnce(async () => (vault.unlocked = true));
@@ -233,7 +233,7 @@ describe('hiding everything', () => {
 		server.task = done('Updated Hidden for 4,999 files.');
 		await passes();
 		expect(said()).toMatchObject({
-			message: 'Hid 4,999 files. Still shown here because Hidden is unlocked.',
+			message: 'Hid 4,999 files. They still show because Hidden is unlocked.',
 			action: undefined
 		});
 		expect(api.del).toHaveBeenCalledTimes(1);
@@ -295,7 +295,7 @@ describe('its task', () => {
 	it.each([
 		['done', 'Saved the ratings of 4,999 files.', 'success', 'Gave 2 stars to 4,999 files'],
 		['done', null, 'success', 'Save the ratings of 4,999 files'],
-		['failed', null, 'error', "The task didn't finish. Open Activity to see why."],
+		['failed', null, 'error', "The task didn't finish. See why in Activity."],
 		['canceled', null, 'info', 'Canceled']
 	])('that ends %s with the note %j says so once', async (state, note, tone, words) => {
 		await acts.rate(all(), 4);

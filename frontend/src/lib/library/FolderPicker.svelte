@@ -66,8 +66,8 @@
 		!picker.loading || picker.late === 'no'
 			? null
 			: picker.late === 'reading'
-				? 'Reading the folders\u2026'
-				: 'Still reading the folders. A drive that was asleep can take a while to answer.'
+				? 'Loading folders\u2026'
+				: 'Still loading folders. This can take longer if a drive is asleep.'
 	);
 
 	/* A phone's trail is one line: it stands at its end, where the open folder is. */
@@ -266,20 +266,20 @@
 		{#if picker.names.length > 0}
 			{#if picker.files.length === 0}
 				<p class="quiet note">
-					There's no file here you can choose. Open the folder that holds the file.
+					This folder doesn't contain a file you can choose. Open another folder.
 				</p>
 			{/if}
 		{:else if picker.fileCount > 0}
 			<p class="quiet note">
 				{picker.fileCount === 1 ? '1 file' : `${counted(picker.fileCount)} files`} in this folder. {picker
 					.entries.length === 0 && imports
-					? 'Choose this folder and Sift imports the files.'
+					? 'Choose this folder to import its files.'
 					: ''}
 			</p>
 		{:else if picker.entries.length === 0}
 			<p class="quiet note">
-				This folder is empty. You can still choose this folder{imports
-					? ', and Sift imports anything you put in it later'
+				This folder is empty. You can still choose it{imports
+					? ', and Sift imports any files you add to it later'
 					: ''}.
 			</p>
 		{/if}

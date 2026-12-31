@@ -95,7 +95,7 @@
 		if (!open) about = null;
 	}}
 	title={about?.name ?? 'This folder'}
-	description="See where this folder is, how big it is, and whether it's shared or hidden."
+	description="See this folder's location, size, sharing and Hidden status."
 	sheetClass="folder-facts"
 	scrolls={false}
 >

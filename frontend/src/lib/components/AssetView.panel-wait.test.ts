@@ -80,7 +80,7 @@ vi.mock('$lib/player/playback', async () => {
 			if (served.plan === 'missing')
 				throw new (ApiError as unknown as new (s: number) => Error)(404);
 			if (served.plan === 'refused') throw new Error('offline');
-			if (served.plan === 'unread') return plan({ route: 'unread', reason: 'Not read yet' });
+			if (served.plan === 'unread') return plan({ route: 'unread', reason: 'Not processed yet' });
 			if (served.plan === 'stalls')
 				return plan({ route: 'transcode', reason: 'Too slow', streamable: false });
 			return plan({});
@@ -217,7 +217,7 @@ describe("the Options menu's read", () => {
 		answer();
 		await vi.advanceTimersByTimeAsync(20);
 		flushSync();
-		expect(host.textContent).not.toContain('Loading');
+		expect(host.textContent).not.toContain('Loading file info');
 		expect(asked(), 'the menu asked a second time').toBe(1);
 	});
 });

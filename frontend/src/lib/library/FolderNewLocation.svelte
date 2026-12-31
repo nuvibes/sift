@@ -2,20 +2,19 @@
 	export const NEW_LOCATION_COPY = {
 		title: 'Move folder',
 		lede: (name: string) =>
-			`Move ${name} to another drive or NAS, such as when this drive is full, and keep its People, tags and History. Sift moves the files for you, and the folder becomes a library folder of its own.`,
+			`Move ${name} to another drive or NAS as its own library folder. Sift moves the files for you, and they keep their People, Tags and History.`,
 		place: 'New location',
 		help: "Choose an empty folder that isn't inside any of your library folders.",
 		choose: 'Choose\u2026',
 		notChosen: 'Not chosen yet',
-		pick: "Press folders until you're in the empty folder you want.",
+		pick: "Select folders until you're in the empty folder you want.",
 		use: 'Use this folder',
 		go: 'Move folder',
 		cancel: 'Cancel',
 		more:
-			"The folder keeps who it's shared with, its import settings and its rule, and each file keeps " +
-			'its People, tags and History. Sift has no Undo for this move.',
-		started:
-			'Moving the folder to the new location. You can follow the move in Settings > Tasks and Activity.',
+			'The folder keeps its sharing, import settings and rule, and each file keeps ' +
+			"its People, Tags and History. You can't undo this move.",
+		started: 'Moving the folder. You can follow it in Settings > Tasks and Activity.',
 		failed: "Sift couldn't start moving the folder. Try again."
 	};
 </script>

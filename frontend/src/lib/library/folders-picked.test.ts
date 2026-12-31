@@ -96,7 +96,7 @@ describe('a press where some folders go and some do not', () => {
 		await keepFoldersLocal(['music', 'films', 'live'], true, at);
 		expect(shown).toHaveBeenCalledTimes(1);
 		expect(lastToast().message).toBe(
-			"Sift won't ask the stash-boxes about the files in Music and Live. Films couldn't be changed."
+			"Sift won't look up the files in Music and Live. Films couldn't be changed."
 		);
 		expect(lastToast().tone).toBe('info');
 	});
@@ -116,7 +116,7 @@ describe('a press where some folders go and some do not', () => {
 		);
 		const done = await hideFoldersWith(write, at)(['music', 'films'], true);
 		expect(done).toMatchObject({ changed: 1, skipped: 1 });
-		expect(done.reason).toBe('Films stayed as it was. Music was hidden.');
+		expect(done.reason).toBe("Films didn't change. Music was hidden.");
 	});
 
 	it('says how many files stay hidden, over the folders that were brought back', async () => {
@@ -126,7 +126,7 @@ describe('a press where some folders go and some do not', () => {
 		const done = await hideFoldersWith(write, at)(['music', 'live', 'films'], false);
 		expect(done).toMatchObject({ changed: 2, skipped: 1, still_hidden: 4 });
 		expect(done.reason).toBe(
-			'Films stayed as it was. Music and Live were unhidden. 4 files that left Music and Live are still in Hidden.'
+			"Films didn't change. Music and Live were unhidden. 4 files that left Music and Live are still in Hidden."
 		);
 	});
 

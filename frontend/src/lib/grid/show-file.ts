@@ -6,8 +6,8 @@ import { toasts } from '$lib/shell/toasts.svelte';
 
 /** What each way of not showing it says. Never silence: a press with no answer looks broken. */
 export const NOT_SHOWN: Record<Exclude<ShowFileOutcome, 'shown'>, string> = {
-	elsewhere: "This file isn't on this device, so Explorer can't open its folder",
-	missing: "The file isn't in its folder. The drive it's on may not be connected.",
+	elsewhere: "This file is on another device, so Explorer can't open its folder",
+	missing: "Sift can't find the file in its folder. Its drive may not be connected.",
 	unavailable: "Explorer couldn't open the file's folder"
 };
 

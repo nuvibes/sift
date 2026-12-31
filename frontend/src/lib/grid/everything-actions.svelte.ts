@@ -124,14 +124,14 @@ export class EverythingActions {
 				: `${did} the files you selected.`;
 			if (!hid) return what;
 			return vault.unlocked
-				? `${what} Still shown here because Hidden is unlocked.`
+				? `${what} They still show because Hidden is unlocked.`
 				: `${what} Unlock Hidden to see what you hid.`;
 		};
 		const unsaid = (hid: boolean) =>
 			hid ? "Sift couldn't hide what you chose" : "Sift couldn't unhide what you chose";
 		const undo = async () => {
 			if (hide && !vault.unlocked && !(await vaultPrompt.opened(UNDO_HIDING))) {
-				toasts.show('The files stayed hidden, because Hidden is still locked', { icon: 'lock' });
+				toasts.show("Sift couldn't unhide the files, because Hidden is locked", { icon: 'lock' });
 				return;
 			}
 			await this.#press(whole, send(!hide), unsaid(!hide), { wording: wording(!hide) });
@@ -167,7 +167,7 @@ export class EverythingActions {
 	): VerbPick {
 		const press = async (choice: PickChoice, add: boolean): Promise<PickLanded> => {
 			this.#onAll = null;
-			const why = add ? unsaid : 'Nothing was removed. Try again.';
+			const why = add ? unsaid : "Sift couldn't remove that. Try again.";
 			return (await this.#press(whole, () => put(choice, add), why)) ? 'landed' : 'refused';
 		};
 		return {
@@ -189,7 +189,7 @@ export class EverythingActions {
 				lists.tag,
 				(on) => on.tags,
 				(one, add) => tags.assign(whole, [one.id], add),
-				"Sift couldn't add the tags"
+				"Sift couldn't add the Tags"
 			),
 			collect: this.#list(
 				whole,
@@ -211,7 +211,7 @@ export class EverythingActions {
 				lists.song,
 				(on) => on.songs,
 				(one, add) => (add ? songs.add(one.id, whole) : songs.remove(one.id, whole)),
-				"Sift couldn't add the files to the song"
+				"Sift couldn't add the files to the Song"
 			),
 			favorite: () => void this.favorite(whole, favorite),
 			rate: (_ids: string[], rating: number | null) => void this.rate(whole, rating)

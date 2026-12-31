@@ -44,13 +44,13 @@ describe("a folder's own rows on Browse", () => {
 		expect(verbs.filter((verb) => verb.destructive).map((verb) => verb.id)).toEqual(['delete']);
 	});
 
-	it('offers a folder in a swap, or takes it back out once it is in one', () => {
+	it('offers a folder to a Swap, or takes it back out once it is in one', () => {
 		const label = (inSwap: boolean) =>
 			browseFolderVerbs({ isAdmin: true, inside: true, inSwap, handlers }).find(
 				(verb) => verb.id === 'swap'
 			)?.label;
-		expect(label(false)).toBe('Offer in a swap');
-		expect(label(true)).toBe('Remove from the swap');
+		expect(label(false)).toBe('Offer in a Swap');
+		expect(label(true)).toBe('Remove from the Swap');
 	});
 });
 

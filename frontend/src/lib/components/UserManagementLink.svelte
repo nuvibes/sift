@@ -35,10 +35,10 @@
 <!-- Joined to the link: a space here would stand before the sentence's full stop. -->
 <SettingLink section="users" before={leaveFor}>User Management</SettingLink><ConfirmDialog
 	bind:open={asking}
-	title="Leave without applying your sharing changes?"
+	title="Leave without saving your sharing changes?"
 	consequence={losing === 1
-		? "You chose 1 change and haven't applied it. If you leave now, the change is lost."
-		: `You chose ${losing.toLocaleString()} changes and haven't applied them. If you leave now, the changes are lost.`}
+		? "You have 1 unsaved change. If you leave now, you'll lose it."
+		: `You have ${losing.toLocaleString()} unsaved changes. If you leave now, you'll lose them.`}
 	confirmLabel="Leave"
 	onconfirm={leave}
 />

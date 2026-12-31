@@ -317,7 +317,7 @@ describe('the Paste button', () => {
 		await capture.pasteFromClipboard();
 
 		expect(sent()).toBeNull();
-		expect(toasts.items.some((toast) => toast.message.includes('nothing on the clipboard'))).toBe(
+		expect(toasts.items.some((toast) => toast.message.includes("clipboard doesn't contain"))).toBe(
 			true
 		);
 	});

@@ -128,7 +128,7 @@ export class WallPicks extends Selection {
 		try {
 			this.#hold(await this.#wall.grid.everyRow(this.#wall.query()));
 		} catch (failure) {
-			toasts.show("Sift couldn't read every file that matches, so no files were selected", {
+			toasts.show("Sift couldn't load every matching file, so it didn't select any", {
 				tone: 'error',
 				failure
 			});
@@ -205,7 +205,7 @@ export class WallPicks extends Selection {
 		if (this.everything !== whole) return null;
 		if (rows.size !== whole.count) {
 			this.clear();
-			toasts.show('The files here changed after you selected them. Select them again.', {
+			toasts.show('These files changed after you selected them. Select them again.', {
 				tone: 'error'
 			});
 			return null;
@@ -293,9 +293,7 @@ export class WallPicks extends Selection {
 	toggle(id: string): void {
 		if (this.#kept === null) return super.toggle(id);
 		if (!this.#kept.mayHold(id)) {
-			toasts.show(
-				"This file was imported after you selected everything, so it isn't in the selection"
-			);
+			toasts.show("You imported this file after you selected everything, so it isn't selected");
 			return;
 		}
 		const next = new Set(this.#unticked);
@@ -369,7 +367,7 @@ export class WallPicks extends Selection {
 			return;
 		}
 		this.clear();
-		toasts.show(`Select ${filesSaid(MOST_SELECTED)} or fewer to offer them in a swap`, {
+		toasts.show(`Select up to ${filesSaid(MOST_SELECTED)} to add them to a Swap`, {
 			tone: 'error'
 		});
 	}

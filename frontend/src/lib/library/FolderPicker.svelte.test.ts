@@ -171,10 +171,10 @@ describe('inside a granted folder', () => {
 			return words;
 		};
 		expect(said(0, true)).toBe(
-			'This folder is empty. You can still choose this folder, and Sift imports anything you put in it later.'
+			'This folder is empty. You can still choose it, and Sift imports any files you add to it later.'
 		);
-		expect(said(0, false)).toBe('This folder is empty. You can still choose this folder.');
-		expect(said(3, true)).toContain('Choose this folder and Sift imports the files.');
+		expect(said(0, false)).toBe('This folder is empty. You can still choose it.');
+		expect(said(3, true)).toContain('Choose this folder to import its files.');
 		expect(said(3, false)).toBe('3 files in this folder.');
 	});
 
@@ -216,13 +216,11 @@ describe('when a request failed', () => {
 		void unmount(mounted!);
 
 		render(picker({ ...top, late: 'reading' }));
-		expect(said()).toBe('Reading the folders\u2026');
+		expect(said()).toBe('Loading folders\u2026');
 		void unmount(mounted!);
 
 		render(picker({ ...top, late: 'slow' }));
-		expect(said()).toBe(
-			'Still reading the folders. A drive that was asleep can take a while to answer.'
-		);
+		expect(said()).toBe('Still loading folders. This can take longer if a drive is asleep.');
 		void unmount(mounted!);
 
 		render(picker({ ...top, loading: false }));
@@ -304,7 +302,7 @@ describe('one chooser for every place', () => {
 		const drawn = render(
 			picker({ atTopLevel: false, canGoUp: true, names: ['stash-go.sqlite*'], files: [] })
 		);
-		expect(drawn.textContent).toContain("There's no file here you can choose");
+		expect(drawn.textContent).toContain("This folder doesn't contain a file you can choose");
 	});
 });
 

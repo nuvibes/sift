@@ -15,11 +15,15 @@ describe('what an empty library says of its scan', () => {
 	});
 
 	it('is where the scan stands', () => {
-		expect(says(record({ state: 'due', waiting: 1 }))).toContain('is queued. Your files');
-		expect(says(later('put_off'))).toContain('is queued. Your files');
+		expect(says(record({ state: 'due', waiting: 1 }))).toContain(
+			'Your files appear here when it starts'
+		);
+		expect(says(later('put_off'))).toContain('Your files appear here when it starts');
 		expect(says(record({ state: 'working', running: 1, waiting: 4 }))).toContain('is scanning');
 		expect(says({ ...held('quiet_hours'), waiting: 2 })).toContain('quiet hours');
 		expect(says({ ...held('paused'), waiting: 1 })).toContain('paused');
-		expect(says({ ...held('no_room'), waiting: 1 })).toContain('is queued. Your files');
+		expect(says({ ...held('no_room'), waiting: 1 })).toContain(
+			'Your files appear here when it starts'
+		);
 	});
 });

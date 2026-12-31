@@ -42,7 +42,7 @@ it('asks for the PIN from what a delete kept', () => {
 it('asks for the PIN from one refused write, which is a lock and not a failure', () => {
 	announceRefusal(new ApiError(423, 'Locked'));
 	expect(mocks.show).toHaveBeenCalledWith(
-		'This item is in Hidden. Unlock Hidden to include it.',
+		'This item is hidden. Unlock Hidden to include it.',
 		expect.objectContaining({ tone: 'info', icon: 'lock' })
 	);
 	pressUnlock();

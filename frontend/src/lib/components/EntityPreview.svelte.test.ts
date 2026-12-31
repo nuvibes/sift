@@ -416,7 +416,7 @@ describe('the same card about a photo set', () => {
 		const line = document.querySelector('.preview .made-by');
 		expect(line?.textContent).toContain('Created by Sift, while compressing files');
 		expect(line?.querySelector('.mark')?.getAttribute('aria-label')).toBe(
-			'Created by Sift: while compressing files'
+			'Created by Sift, while compressing files'
 		);
 	});
 

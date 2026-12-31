@@ -60,7 +60,7 @@ afterEach(() => {
 describe('the words', () => {
 	it('names one thing, and counts several', () => {
 		expect(subjectOf([target('item', 'clip.mp4')])).toBe('clip.mp4');
-		expect(subjectOf([target('person', 'a'), target('person', 'b')])).toBe('2 people');
+		expect(subjectOf([target('person', 'a'), target('person', 'b')])).toBe('2 People');
 		expect(subjectOf([])).toBe('0 files');
 	});
 
@@ -69,8 +69,8 @@ describe('the words', () => {
 			lead: 'on this Photo Set itself',
 			name: null
 		});
-		expect(sourceLabel(source({}))).toEqual({ lead: 'by the tag', name: 'beach' });
-		expect(hiddenLabel(hidden('person'))).toEqual({ lead: 'by the person', name: 'Ada Byron' });
+		expect(sourceLabel(source({}))).toEqual({ lead: 'by the Tag', name: 'beach' });
+		expect(hiddenLabel(hidden('person'))).toEqual({ lead: 'by the Person', name: 'Ada Byron' });
 		expect(hiddenLabel({ ...hidden('item'), here: true })).toEqual({
 			lead: 'on this file itself',
 			name: null
@@ -80,19 +80,19 @@ describe('the words', () => {
 	it('says which folder a file left where Sift kept its restrict or its hide', () => {
 		const from = { kind: 'folder', id: 'f1', name: 'tide' } as const;
 		expect(sourceLabel(source({ here: true, effect: 'restrict', carried: from }))).toEqual({
-			lead: 'on this file itself, kept by Sift when the file left the folder',
+			lead: 'on the file itself, from a folder it was in before the folder',
 			name: 'tide',
 			place: { type: 'folder', id: 'f1' }
 		});
 		const gone = { kind: 'root', id: null, name: 'Harbor' } as const;
 		expect(hiddenLabel({ ...hidden('item'), here: true, carried: gone })).toEqual({
-			lead: 'on this file itself, kept by Sift when the file left the library folder',
+			lead: 'on the file itself, from a folder it was in before the library folder',
 			name: 'Harbor',
 			place: { type: 'root', id: null }
 		});
 		const unnamed = { kind: null, id: null, name: null };
 		expect(hiddenLabel({ ...hidden('item'), here: true, carried: unnamed }).lead).toBe(
-			'on this file itself, kept by Sift when the file left a hidden folder'
+			'on the file itself, from a folder it was in before a hidden folder'
 		);
 		// A restrict somebody made on the file is theirs, and is told as before.
 		expect(sourceLabel(source({ here: true, carried: null })).lead).toBe('on this file itself');

@@ -676,16 +676,16 @@
 			     the closest files away, and an empty page would read as files gone. -->
 			{#if !grid.complete && !grid.loading}
 				<p class="stopped" role="status">
-					Sift only checks the 500 files closest to your search. To find other files, search for
-					something else or remove a filter.
+					Smart Search only checks the 500 closest matches. Change your search or remove a filter to
+					find other files.
 				</p>
 			{/if}
 			<!-- How much of the library a search by meaning could come from, while some is left to
 			     describe; scoped to this account, so it says nothing about anything hidden. -->
 			{#if order.describedMatters && !grid.loading && coverage.library > 0 && coverage.described < coverage.library}
 				<p class="described">
-					Smart Search can find {coverage.described.toLocaleString()} of the {coverage.library.toLocaleString()}
-					files Sift has read so far.
+					Smart Search has processed {coverage.described.toLocaleString()} of the {coverage.library.toLocaleString()}
+					files Sift has so far.
 				</p>
 			{/if}
 			<!-- A filter whose value could not be read matches nothing, and the page says which and why

@@ -29,11 +29,11 @@ it('says nothing where nothing comes into sight', () => {
 it.each([
 	[
 		{ yours: true, someones: true },
-		"Files in Hidden will show on Browse after they move, because the new folder isn't in Hidden."
+		"Your hidden files will be visible on Browse after they move, because the new folder isn't hidden."
 	],
 	[
 		{ someones: true },
-		"Files in a User's Hidden will show for that User after they move, because the new folder isn't in that User's Hidden."
+		"Files another User hid will be visible to them after they move, because they haven't hidden the new folder."
 	],
 	[
 		{ guests: ['maya'] },
@@ -45,11 +45,11 @@ it.each([
 	],
 	[
 		{ yours: true, guests: ['maya', 'tom'] },
-		"Files in Hidden or restricted from maya and tom will show after they move, because the new folder isn't hidden or restricted."
+		"Files that are hidden or restricted from maya and tom will be visible after they move, because the new folder isn't hidden or restricted."
 	],
 	[
 		{ someones: true, guests: ['maya'] },
-		"Files in a User's Hidden or restricted from maya will show after they move, because the new folder isn't hidden or restricted."
+		"Files that another User hid or that are restricted from maya will be visible after they move, because the new folder isn't hidden or restricted."
 	]
 ])('says it of %o', (who, sentence) => {
 	expect(said(who)).toBe(sentence);

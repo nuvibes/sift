@@ -64,7 +64,7 @@ export async function clipTheStretch(
 	options: { asLoop?: boolean } = {}
 ): Promise<ClipOutcome> {
 	if (!Number.isFinite(durationMs) || durationMs <= 0) {
-		return { made: false, because: "There's nothing between the start and the end to save." };
+		return { made: false, because: 'Move the start and end further apart.' };
 	}
 	const request: EditRequest = {
 		steps: [
@@ -83,7 +83,7 @@ export async function clipTheStretch(
 			// `reason` is the answer's field; a wrong name would show the fallback on every refusal.
 			return {
 				made: false,
-				because: verdict.reason || "Sift can't save this part of the video as a clip."
+				because: verdict.reason || "Sift can't clip this part of the video."
 			};
 		}
 		await start(assetId, request);

@@ -189,10 +189,7 @@
 			.catch((error: unknown) => {
 				if (mine !== turn) return;
 				answer = null;
-				failed = faultOr(
-					error,
-					"Sift couldn't work out the result. Change a setting to try again."
-				);
+				failed = faultOr(error, "Sift couldn't estimate the size. Change a setting to try again.");
 			})
 			.finally(() => {
 				if (mine === turn) asking = false;
@@ -278,7 +275,7 @@
 				});
 			toasts.show(
 				result.started === 0
-					? 'There was nothing to compress, so no task started'
+					? 'There was nothing to compress'
 					: result.started === 1 && going.length === 1 && first.filename
 						? ['Compressing ', thing('asset', first.asset_id, first.filename), ' in the background']
 						: `Compressing ${counted(result.started)} in the background`
@@ -296,8 +293,8 @@
 	bind:open
 	title="Compress {one ?? counted(assetIds.length)}?"
 	consequence={(copies?.length ?? 0) > 1
-		? "Get a smaller copy that's easier to share. Sift saves the smaller copy in the same folder as the copy you choose, and your originals don't change."
-		: "Get smaller copies that are easier to share. Sift saves each copy in the same folder as its original, and your originals don't change."}
+		? "Create a smaller copy that's easier to share. Sift saves it in the same folder as the original, which doesn't change."
+		: "Create smaller copies that are easier to share. Sift saves each one in the same folder as its original, which doesn't change."}
 	confirmLabel={starting
 		? 'Starting\u2026'
 		: working
@@ -320,7 +317,7 @@
 			</Field>
 
 			{#if preset === 'custom'}
-				<Field label="Megabytes" help="Choose the largest size each copy may be.">
+				<Field label="Megabytes" help="Choose the maximum size for each copy.">
 					{#snippet control({ id, describedBy })}
 						<!-- `NumberInput`, not a bare `type="number"`: that draws the operating system's
 						     own stepper arrows, in its look, at a size the page has no say over. -->
@@ -351,8 +348,8 @@
 				<span>
 					<strong>Play on any device</strong>
 					<small>
-						Save each copy in a format every device plays. A file already in that format is only
-						repackaged, which is quick and loses no quality.
+						Save each copy in a format that plays on any device. This is quick for files that
+						already use it, and doesn't reduce their quality.
 					</small>
 				</span>
 			</Pressable>
@@ -360,19 +357,19 @@
 			{#if assetIds.length === 1 && !asking && answer && willRun > 0}
 				<div class="sample">
 					<Button onclick={() => void showASample()} disabled={momentary(sampling)}>
-						{sampling ? 'Creating\u2026' : 'Show a few seconds'}
+						{sampling ? 'Creating\u2026' : 'Preview a few seconds'}
 					</Button>
 					{#if sampleAt}
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video src={sampleAt} controls autoplay muted {@attach letGo}></video>
 					{:else if sampleFailed}
-						<Problem failure={sampleFailure} message="Sift couldn't create the sample." />
+						<Problem failure={sampleFailure} message="Sift couldn't create the preview." />
 					{/if}
 				</div>
 			{/if}
 
 			{#if asking || working}
-				<Empty scope="block" busy>Working out the result</Empty>
+				<Empty scope="block" busy>Estimating the size</Empty>
 			{:else if failed}
 				<!-- A failure, so `Problem`: the one line a screen shows when something went wrong,
 				     announced once wherever it is drawn, and a different object from the caution
@@ -392,8 +389,8 @@
 				{#if resounded.length > 0}
 					<div class="quiet capped-list">
 						<p>
-							The sound in {said(resounded)} doesn't work in the new format, so Sift converts the sound.
-							{#if acted.length > resounded.length}Other files keep their sound as it is.{/if}
+							The audio in {said(resounded)} doesn't work in the new format, so Sift converts it.
+							{#if acted.length > resounded.length}The audio in your other files doesn't change.{/if}
 						</p>
 						{@render each(resounded)}
 					</div>
@@ -420,7 +417,7 @@
 							</Scroller>
 							{#if answer.suggested_target_bytes && refused.length > 1}
 								<p>
-									The smallest size every file can reach is about {size(
+									The smallest size Sift can compress every file to is about {size(
 										answer.suggested_target_bytes
 									)}.
 								</p>
@@ -434,7 +431,7 @@
 								onclick={() => (force = !force)}
 							>
 								<Checkbox state={force ? 'on' : 'off'} mark />
-								<span>Compress anyway, as small as Sift can make each file</span>
+								<span>Compress every file as much as possible instead</span>
 							</Pressable>
 						</div>
 					</Panel>
@@ -450,9 +447,7 @@
 				{#if willRun > 0}
 					<p class="quiet">
 						{#if measured !== null && one}
-							Measured on the few seconds shown, the copy of {one} is about {size(
-								measured
-							)}{overshoot}.
+							Based on this preview, the copy of {one} is about {size(measured)}{overshoot}.
 						{:else if answer.files.length === 1 && answer.files[0].predicted_bytes}
 							About {size(answer.files[0].predicted_bytes)}, estimated before compressing.
 						{:else}
@@ -465,12 +460,12 @@
 					<div class="quiet capped-list">
 						<p>
 							{#if unsure.length === 1}
-								{said(unsure)} uses more data for each frame than Sift's highest quality does, so the
-								copy can come out larger than {target}.
-								{#if assetIds.length === 1}To measure the copy first, press Show a few seconds.{/if}
+								{said(unsure)} already uses more compression than Sift's highest quality, so the copy
+								could be larger than {target}.
+								{#if assetIds.length === 1}To check the size first, click Preview a few seconds.{/if}
 							{:else}
-								{said(unsure)} use more data for each frame than Sift's highest quality does, so the copies
-								can come out larger than {target}.
+								{said(unsure)} already use more compression than Sift's highest quality, so the copies
+								could be larger than {target}.
 							{/if}
 						</p>
 						{@render each(unsure)}

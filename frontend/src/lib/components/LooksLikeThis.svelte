@@ -124,8 +124,8 @@
 	/* Which way answered, in the heading's tooltip; the hash line promises no copy. */
 	const answeredBy = $derived(
 		page?.tier === 'looks'
-			? 'Files Smart Search found that look like this one.'
-			: "Files whose frames nearly match this one's."
+			? 'Files Smart Search found that look similar.'
+			: 'Files that look almost identical.'
 	);
 </script>
 
@@ -166,13 +166,11 @@
 		>
 			<!-- A file the decoder refused will never gain a lookalike, so it says why. -->
 			{#if cannotCompare}
-				<Note tone="caution">
-					Sift couldn't read this file's frames, so Sift can't find files similar to this one.
-				</Note>
+				<Note tone="caution">Sift couldn't process this file, so it can't find similar ones.</Note>
 			{/if}
 			{#if saySwitchOff}
 				<Note>
-					Smart Search is off, so these are only files whose frames nearly match this one's.
+					Smart Search is off, so this only shows files that look almost identical.
 					<SettingLink section="semantic" setting={SEMANTIC_ENABLED_KEY}>
 						Turn on Smart Search
 					</SettingLink>

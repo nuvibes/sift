@@ -56,8 +56,10 @@ it('says where each rule sends its files, when, and why it is waiting', async ()
 	const said = await drawn();
 	expect(said).toContain('To \\\\nas\\Stash, only when you ask.');
 	expect(said).toContain(RULE.said);
-	expect(said).toContain("can't hold back");
-	expect(said).toContain('An archive moves as one file');
+	expect(said).toContain('Each file moves as soon as Sift is done importing and processing it');
+	expect(said).toContain(
+		'A .zip file moves as one file after Sift finishes every picture inside it'
+	);
 });
 
 it("opens the sheet on what the step asks, in the shared help's ink, the caveats folded", async () => {
@@ -69,10 +71,10 @@ it("opens the sheet on what the step asks, in the shared help's ink, the caveats
 	});
 	const sheet = document.querySelector('.move-rule-sheet')!;
 	expect(sheet.querySelector('.consequence')).toBeNull();
-	expect(sheet.querySelector('#move-rule-picker')!.textContent).toContain('Move files from');
+	expect(sheet.querySelector('#move-rule-picker')!.textContent).toContain('Origin folder');
 	expect(sheet.querySelector('#move-rule-help')!.classList.contains('quiet')).toBe(true);
 	const more = [...sheet.querySelectorAll('details.more')].find((one) =>
-		one.textContent?.includes("can't hold back")
+		one.textContent?.includes('Each file moves as soon as')
 	);
 	expect(more).toBeDefined();
 	expect(more!.textContent).toContain(MOVE_COPY.kept);

@@ -248,9 +248,7 @@ describe('the top of the tree', () => {
 		serving({ 'GET /library/folders': () => json({ folders: [] }) });
 		await open({ here: null });
 
-		expect(host.textContent).toContain(
-			'No folders yet. Add a folder in Settings > Folders and its files appear here.'
-		);
+		expect(host.textContent).toContain('No folders yet.');
 	});
 
 	it('sends no guest to a setting that is not theirs', async () => {

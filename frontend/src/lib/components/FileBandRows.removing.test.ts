@@ -62,7 +62,7 @@ it.each([
 	cross(host);
 
 	expect(question()).toContain(`Remove ${WHO} from this file?`);
-	expect(question()).toContain('Nothing is deleted and the file stays where it is.');
+	expect(question()).toContain("This doesn't delete or move the file.");
 	expect(question()).toContain(says);
 	expect(question().includes('clears the name')).toBe(faces > 0);
 	expect(band.detach).not.toHaveBeenCalled();
@@ -89,8 +89,8 @@ it('says what each kind of thing is, where its name alone would not', () => {
 		'Remove ada on Another Studio from pier.mp4?',
 		'Remove the Collection Marram from pier.mp4?',
 		'Remove the Photo Set Marram from pier.mp4?',
-		'Remove the tag Marram from pier.mp4?',
-		'Remove the song Marram from pier.mp4?'
+		'Remove the Tag Marram from pier.mp4?',
+		'Remove the Song Marram from pier.mp4?'
 	]);
 });
 

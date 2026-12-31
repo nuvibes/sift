@@ -10,7 +10,7 @@ function said(search: string): { sentence: string; press: string } {
 	const words = (question.q ?? '').trim();
 	const filters = filteredBy(question);
 	return {
-		sentence: emptyWallSays('files', words, filters, 'Nothing here matches.'),
+		sentence: emptyWallSays('files', words, filters, 'No matches.'),
 		press: clearWallSays(words, filters)
 	};
 }
@@ -46,9 +46,7 @@ describe('an empty Browse', () => {
 		const page = readFileSync('src/routes/browse/+page.svelte', 'utf8');
 		expect(page).toContain('const filters = $derived(filteredBy(query));');
 		expect(page).toContain("const filtered = $derived(typedWords !== '' || filters);");
-		expect(page).toContain(
-			"? emptyWallSays('files', typedWords, filters, 'Nothing here matches.')"
-		);
+		expect(page).toContain("? emptyWallSays('files', typedWords, filters, 'No matches.')");
 		expect(page).toContain('>{clearWallSays(typedWords, filters)}</Button>');
 	});
 });

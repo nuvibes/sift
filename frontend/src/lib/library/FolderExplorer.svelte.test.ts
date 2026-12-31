@@ -235,7 +235,7 @@ describe('the folder explorer', () => {
 		await settle();
 
 		const said = host.textContent ?? '';
-		expect(said).toContain("Sift couldn't read your folders");
+		expect(said).toContain("Sift couldn't load your folders");
 		expect(said).not.toContain('No folders');
 	});
 
@@ -292,7 +292,7 @@ describe('the folder explorer', () => {
 		await settle();
 
 		expect(shown()).toContain('Holidays');
-		expect(host.textContent ?? '').not.toContain("Sift couldn't read your folders");
+		expect(host.textContent ?? '').not.toContain("Sift couldn't load your folders");
 	});
 
 	it('shows a folder whose parent the viewer cannot see', async () => {
@@ -459,7 +459,7 @@ describe("a folder's own menu", () => {
 
 		/* Offered in a swap together: swap mode opens with both folders picked. */
 		const offer = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-			(row) => words(row) === 'Offer in a swap'
+			(row) => words(row) === 'Offer in a Swap'
 		)!;
 		offer.click();
 		flushSync();

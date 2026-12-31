@@ -4,11 +4,12 @@ import type { IconName } from '$lib/design/icons';
 import type { components } from '$lib/api/schema';
 
 /** What a mark's tooltip ends with, because a mark that can be pressed says so. */
-export const CLICK_THROUGH = 'Press to see why.';
+export const CLICK_THROUGH = 'Press for more details.';
 
 /* What each answer means, as the tooltip's sentence after the status word. */
-const SHARED_WORDS = 'guests you chose can see this item';
-const RESTRICTED_WORDS = 'guests you chose can never see this item';
+const thisOne = (what?: string) => (what ? `this ${what}` : 'this');
+const sharedWords = (what?: string) => `guests you chose can see ${thisOne(what)}`;
+const restrictedWords = (what?: string) => `guests you chose can never see ${thisOne(what)}`;
 const BOTH_WORDS = 'shared with some guests and restricted from others';
 
 /* The same answers as a name a screen reader says, which starts with the answer itself. */
@@ -17,31 +18,32 @@ const RESTRICTED_NAME = 'Restricted from guests you chose';
 const BOTH_NAME = 'Shared with some guests and restricted from others';
 
 /* Where the switch is, in the words a person uses for it. */
-const SET_HERE = 'set on the item itself';
-const SET_ABOVE = 'set on something that holds the item';
+const setHere = (what?: string) => (what ? `set on the ${what} itself` : 'set here directly');
+const setAbove = (what?: string) => `set on something that contains ${what ? `the ${what}` : 'it'}`;
 
 /* Added while nobody it is shared with can sign in, so nobody sees it for now. */
-const GUESTS_OFF = 'every guest this item is shared with has sign-in turned off';
-const GUESTS_OFF_SENTENCE =
-	'Every guest this item is shared with has sign-in turned off, so they see nothing until you turn on sign-in in User Management.';
+const guestsOff = (what?: string) =>
+	`everyone you shared ${thisOne(what)} with has sign-in turned off`;
+const guestsOffSentence = (what?: string) =>
+	`Everyone you shared ${thisOne(what)} with has sign-in turned off. They can't see it until you turn it on in User Management.`;
 
 /* Hidden, split the way the other three are. */
 export const HIDDEN_VERB = 'Hidden';
-export const HIDDEN_REST = 'shown to you only after you unlock Hidden with your PIN';
+export const HIDDEN_REST = 'only visible to you after you unlock Hidden with your PIN';
 export const HIDDEN_WORDS = `${HIDDEN_VERB}: ${HIDDEN_REST}`;
 /** What hiding reaches, said wherever Hidden is explained. */
 export const HIDDEN_REACH =
-	'Hiding something takes it off your own screens only. Other users still see what you share with them.';
+	'Hidden files are only hidden from you. Other users can still see what you share with them.';
 
 /** The same fact as a sentence that stands on its own. */
-export const HIDDEN_EXPLAINS = 'Shown to you only after you unlock Hidden with your PIN.';
+export const HIDDEN_EXPLAINS = 'Only visible to you after you unlock Hidden with your PIN.';
 
 /** Hidden as a Hint's sentence on a mark that can be pressed. */
 export const HIDDEN_HINT = `${HIDDEN_EXPLAINS} ${CLICK_THROUGH}`;
 
 /** Said where a guest is created and where one is shared with: one sign-in is one audience. */
 export const ONE_GUEST_EACH =
-	"Give each person their own guest, because people using the same guest see and control each other's players.";
+	"Create a separate guest for each person. People who share a guest account can see and control each other's players.";
 
 type MarkKind = 'shared' | 'restricted' | 'both';
 
@@ -71,7 +73,10 @@ type MarkFacts = Partial<
 
 /** The mark for one thing, or null when nothing has been said about it, which is most of a
  * library. */
-export function markFor(facts: MarkFacts, { file = false } = {}): Mark | null {
+export function markFor(
+	facts: MarkFacts,
+	{ file = false, what = file ? 'file' : undefined }: { file?: boolean; what?: string } = {}
+): Mark | null {
 	const shared = facts.shared === true;
 	const restricted = facts.restricted === true;
 	if (!shared && !restricted) return null;
@@ -87,9 +92,9 @@ export function markFor(facts: MarkFacts, { file = false } = {}): Mark | null {
 
 	// Where the switch is, said in words as well as drawn, because a filled-versus-hollow glyph is
 	// only legible to somebody who already knows the rule.
-	const switchedAt = here ? SET_HERE : SET_ABOVE;
+	const switchedAt = here ? setHere(what) : setAbove(what);
 	const off = shared && facts.guests_off === true;
-	const ending = off ? `${GUESTS_OFF_SENTENCE} ${CLICK_THROUGH}` : CLICK_THROUGH;
+	const ending = off ? `${guestsOffSentence(what)} ${CLICK_THROUGH}` : CLICK_THROUGH;
 
 	const built = (
 		kind: MarkKind,
@@ -105,13 +110,13 @@ export function markFor(facts: MarkFacts, { file = false } = {}): Mark | null {
 		verb,
 		// Drawn after the status word and a colon.
 		rest: `${said}, ${switchedAt}. ${ending}`,
-		words: off ? `${name}, ${switchedAt}, but ${GUESTS_OFF}` : `${name}, ${switchedAt}`,
+		words: off ? `${name}, ${switchedAt}, but ${guestsOff(what)}` : `${name}, ${switchedAt}`,
 		sentence: `${said.charAt(0).toUpperCase()}${said.slice(1)}, ${switchedAt}. ${ending}`
 	});
 
 	if (shared && restricted)
 		return built('both', 'group', 'Shared and restricted', BOTH_WORDS, BOTH_NAME);
 	if (restricted)
-		return built('restricted', 'group_off', 'Restricted', RESTRICTED_WORDS, RESTRICTED_NAME);
-	return built('shared', 'group', 'Shared', SHARED_WORDS, SHARED_NAME);
+		return built('restricted', 'group_off', 'Restricted', restrictedWords(what), RESTRICTED_NAME);
+	return built('shared', 'group', 'Shared', sharedWords(what), SHARED_NAME);
 }

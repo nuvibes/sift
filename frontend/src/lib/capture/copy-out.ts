@@ -210,7 +210,7 @@ export async function saveEach(
 	toasts.show(
 		went.length === 1
 			? 'Downloaded. The file is in your downloads folder, ready to drag anywhere.'
-			: `Downloading ${counted(went.length)} files. Find them in your downloads.`
+			: `Downloading ${counted(went.length)} files to your downloads folder`
 	);
 }
 
@@ -227,14 +227,11 @@ function announceLeftBehind(
 	const lead = went ? `${went} ` : '';
 	if (locked > 0) {
 		const many = locked === 1 ? 'One file is' : `${counted(locked)} files are`;
-		toasts.show(
-			`${lead}${many} in Hidden. Unlock Hidden to save ${locked === 1 ? 'it' : 'them'}.`,
-			{
-				tone: 'error',
-				icon: 'lock',
-				action: { label: 'Unlock', run: () => vaultPrompt.ask() }
-			}
-		);
+		toasts.show(`${lead}${many} hidden. Unlock Hidden to save ${locked === 1 ? 'it' : 'them'}.`, {
+			tone: 'error',
+			icon: 'lock',
+			action: { label: 'Unlock', run: () => vaultPrompt.ask() }
+		});
 		return;
 	}
 	if (missed.length === 0) {
@@ -257,8 +254,8 @@ function unplaceable(files: readonly Named[]): (string | ToastPiece)[] {
 function missing(files: readonly Named[]): (string | ToastPiece)[] {
 	const gone =
 		files.length === 1
-			? ". The file isn't in its folder any more."
-			: ". They aren't in their folders any more.";
+			? ". The file isn't in its folder anymore."
+			: ". The files aren't in their folders anymore.";
 	return ["Sift couldn't get ", ...filesNamed(files), gone];
 }
 
@@ -286,14 +283,11 @@ function announceUnreachable({ id, name }: Named, why: Reachable): void {
 	const named = thing('asset', id, name);
 	if (why === 'locked') {
 		/* This screen's words: a HEAD carries no body with the server's. */
-		toasts.show(
-			["Sift couldn't get ", named, '. The file is in Hidden. Unlock Hidden to save it.'],
-			{
-				tone: 'error',
-				icon: 'lock',
-				action: { label: 'Unlock', run: () => vaultPrompt.ask() }
-			}
-		);
+		toasts.show(["Sift couldn't get ", named, '. The file is hidden. Unlock Hidden to save it.'], {
+			tone: 'error',
+			icon: 'lock',
+			action: { label: 'Unlock', run: () => vaultPrompt.ask() }
+		});
 		return;
 	}
 	if (why === 'placed') {
@@ -355,9 +349,8 @@ async function dragRefusal(id: string): Promise<string | null | undefined> {
 	}
 }
 
-const NOT_COPIED =
-	"Sift couldn't copy the image, so Sift downloaded the image instead. Find it in your downloads folder.";
-const DOWNLOADED = 'Downloaded. The file is in your downloads folder, ready to drag anywhere.';
+const NOT_COPIED = "Sift couldn't copy the image, so it saved it to your downloads folder instead.";
+const DOWNLOADED = 'Downloaded. The file is in your downloads folder.';
 
 async function download({ id, src, filename }: Copyable, said = DOWNLOADED): Promise<void> {
 	// Asked before it is claimed. See `isThere`.

@@ -177,7 +177,9 @@ describe('everything, less what is unticked', () => {
 		expect(all.has('01KDQ00001000000000000000A')).toBe(false);
 		all.toggle('01KDQ00001000000000000000A');
 		expect(all.count).toBe(5000);
-		expect(said()).toContain('imported after you selected everything');
+		expect(said()).toContain(
+			"You imported this file after you selected everything, so it isn't selected"
+		);
 	});
 });
 
@@ -268,6 +270,6 @@ describe('by id, for an action that takes no more than a thousand', () => {
 		const all = await everything();
 		await all.forASwap();
 		expect(all.count).toBe(0);
-		expect(said()).toBe('Select 1,000 files or fewer to offer them in a swap');
+		expect(said()).toBe('Select up to 1,000 files to add them to a Swap');
 	});
 });

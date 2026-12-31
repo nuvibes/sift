@@ -11,20 +11,21 @@ type MoveRule = components['schemas']['MoveRuleView'];
 export type Timing = MoveRule['timing'];
 
 export const MOVE_COPY = {
-	heading: 'Move finished files',
-	help: "Move files to another folder once Sift finishes importing them, so one folder holds only what's new.",
-	held: "Sift can't hold back files another program writes into the folder, so each one moves as soon as Sift finishes with it. An archive moves as one file, after Sift finishes every picture in it.",
-	kept: 'Sift removes a folder inside the original folder once every file in it has moved, and the original folder stays.',
+	heading: 'Move finished files to another storage location',
+	help: 'Sift imports and processes files much quicker from fast storage devices like Solid State Drives (SSDs). You can download to a small, fast drive first. Sift then moves the files to a larger or slower drive after it finishes importing and processing them.',
+	held: 'Each file moves as soon as Sift is done importing and processing it. A .zip file moves as one file after Sift finishes every picture inside it.',
+	kept: 'Sift deletes an empty subfolder after all of its files move, but keeps the origin folder.',
 	shared:
-		'Anyone you shared the original folder with keeps seeing the files only if you share the new folder with them too.',
+		'Anyone you shared the origin folder with only keeps seeing the files if you share the new destination folder with them too.',
 	add: 'Add a rule',
-	addHelp: 'Pick a folder in your library, then the folder its finished files go to.',
-	from: 'Move files from',
-	fromHelp: 'A library folder or any folder inside one.',
-	to: 'Move files to',
-	toHelp: 'Any folder in your library, on any drive. The folders below stay as they are.',
+	addHelp:
+		'Choose an origin folder in your library, then a destination folder its files move to after Sift imports and processes them.',
+	from: 'Origin folder',
+	fromHelp: 'Any library folder, or a folder inside one.',
+	to: 'Destination folder',
+	toHelp: 'Any folder in your library, on any drive.',
 	next: 'Next',
-	back: 'Back to the original folder',
+	back: 'Back to the origin folder',
 	save: 'Save',
 	addWithout: 'Add without a rule',
 	addWith: 'Add with this rule',
@@ -36,23 +37,23 @@ export const MOVE_COPY = {
 	] as { value: Timing; label: string }[],
 	checked: 'Check each copy before removing the original',
 	checkedHelp:
-		'Read each copy back and compare it with the original, so a damaged copy never replaces a good file.',
+		"Files can potentially be damaged while they're being copied to another drive or NAS. Sift compares each copy with the original before deleting the original. Moving files takes longer with this on.",
 	checkedMore:
-		"When this check is off, Sift checks only each copy's size and its first and last 4 MB. Damage in the middle of a large file isn't caught.",
+		"If you turn this off, Sift only checks each copy's size and its first and last 4 MB, so it can miss damage in the middle of a large file.",
 	unchecked: 'copies not checked',
 	gone: 'A folder no longer in your library',
-	goneFrom: "Nothing moves, because the folder to move files from isn't in your library.",
-	goneTo: "Nothing moves, because the folder to move files to isn't in your library.",
-	goneBoth: 'Nothing moves, because neither folder is in your library.',
+	goneFrom: "Sift can't move files, because the origin folder isn't in your library.",
+	goneTo: "Sift can't move files, because the destination folder isn't in your library.",
+	goneBoth: "Sift can't move files, because these folders aren't in your library.",
 	toward: (target: string) => `To ${target}`,
 	asTheyFinish: 'as files finish',
 	onlyPressed: 'only when you ask',
 	moveNow: 'Move now',
 	moveAll: 'Move all now',
 	remove: 'Remove',
-	queued: 'Moving finished files. You can follow the move under Settings > Tasks and Activity.',
+	queued: 'Moving finished files. You can follow it in Settings > Tasks and Activity.',
 	none: 'No rules yet.',
-	failed: "Sift couldn't read your rules for moving files."
+	failed: "Sift couldn't load your rules."
 };
 
 /** Whether a folder of the rule has left the library. One added again is another folder to a rule,

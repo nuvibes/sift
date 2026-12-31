@@ -249,7 +249,7 @@ test('a photograph is offered the gestures you do to a photograph', async ({ pag
 	await expect(shapes.nth(0)).toContainText('Free');
 	await expect(shapes.nth(1)).toContainText('Square');
 
-	const ways = page.getByRole('group', { name: 'Turn or mirror' }).getByRole('button');
+	const ways = page.getByRole('group', { name: 'Rotate or flip' }).getByRole('button');
 	await expect(ways).toHaveCount(4);
 	await expect(page.getByRole('button', { name: 'Mirror across' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Mirror down' })).toBeVisible();
@@ -474,7 +474,7 @@ test('a photograph off a phone says it is coming back as a jpeg before it runs',
 	await openTheEditor(page);
 	await page.getByRole('button', { name: 'Mirror across' }).click();
 
-	await expect(page.getByText('saved as a JPEG')).toBeVisible();
+	await expect(page.getByText('files, so it saves the copy as a JPEG')).toBeVisible();
 });
 
 test('a cut says it may start a moment early, which is the price of it being instant', async ({
@@ -494,7 +494,9 @@ test('a cut says it may start a moment early, which is the price of it being ins
 	await openTheEditor(page, 'Trim');
 	await page.getByRole('button', { name: '15s' }).click();
 
-	await expect(page.getByText('up to a moment before the point you chose')).toBeVisible();
+	await expect(
+		page.getByText('The copy may start slightly before the point you chose')
+	).toBeVisible();
 });
 
 test('the two handles cannot be dragged past each other', async ({ page }) => {
@@ -580,7 +582,7 @@ test('the name the copy will have can be typed over, and the extension cannot', 
 	await page.getByRole('button', { name: 'Turn left' }).click();
 	await expect.poll(() => traffic.asked.length).toBeGreaterThan(0);
 
-	const field = page.getByLabel('Name for the copy');
+	const field = page.getByLabel('Filename of the copy');
 	await expect(field).toHaveValue('holiday-cropped-800x600');
 	await field.fill('the good one');
 

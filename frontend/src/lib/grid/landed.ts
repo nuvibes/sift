@@ -45,7 +45,7 @@ const LANDED: Record<
 		wall: '/sites',
 		lead: 'added to the Site',
 		many: 'added to the Sites',
-		already: 'Already filed under the Site'
+		already: 'Already in the Site'
 	},
 	photo_set: {
 		wall: '/photo-sets',
@@ -56,9 +56,9 @@ const LANDED: Record<
 	/* One song a file: the sentence says where it is now. */
 	song: {
 		wall: '/songs',
-		lead: 'added to the song',
-		many: 'added to the song',
-		already: 'Already on the song'
+		lead: 'added to the Song',
+		many: 'added to the Song',
+		already: 'Already has this Song'
 	}
 };
 

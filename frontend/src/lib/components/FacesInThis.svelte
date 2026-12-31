@@ -194,12 +194,12 @@
 		return face.turned === true;
 	}
 
-	const TURNED = 'Turned away from the camera';
+	const TURNED = 'Turned too far from the camera';
 	/* An unnamed face waits for the grouping an Identify run ends with, never in no group for good. */
-	const NOT_IN_A_GROUP = 'Not in a group yet. The next Identify run groups this face.';
+	const NOT_IN_A_GROUP = 'Not in a group yet. Sift groups this face the next time Identify runs.';
 	const NOT_NAMED = 'Not named yet';
-	const SHOW_PERSON = 'Show this person';
-	const NOT_LOOKED = "Sift hasn't looked for faces in this file yet";
+	const SHOW_PERSON = 'Show this Person';
+	const NOT_LOOKED = "Sift hasn't checked this file for faces yet";
 
 	/* The file's own Run task press for Faces, where this account may press it. */
 	$effect(() => {
@@ -274,7 +274,7 @@
 			}
 			await reload();
 		} catch {
-			toasts.show("That face couldn't be named", { tone: 'error' });
+			toasts.show("Sift couldn't name that face", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -300,7 +300,7 @@
 			decided("That face's name is cleared", answer.decision_id ?? null, { after: reload });
 			await reload();
 		} catch {
-			toasts.show("That face's name couldn't be cleared", { tone: 'error' });
+			toasts.show("Sift couldn't clear that face's name", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -327,7 +327,7 @@
 			else toasts.show('That face has been discarded', { tone: 'success' });
 			await reload();
 		} catch {
-			toasts.show("That face couldn't be discarded", { tone: 'error' });
+			toasts.show("Sift couldn't discard that face", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -343,7 +343,7 @@
 			else toasts.show('That face has been deleted', { tone: 'success' });
 			await reload();
 		} catch {
-			toasts.show("That face couldn't be deleted", { tone: 'error' });
+			toasts.show("Sift couldn't delete that face", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -403,7 +403,7 @@ One face across: crop left, name top, verbs bottom right. No context menu: every
 				</Tooltip>
 				{@render turnedMark(face)}
 			{:else}
-				<span class="who">{face.person_name ?? 'Not named yet'}</span>
+				<span class="who">{face.person_name ?? 'No name yet'}</span>
 				{@render turnedMark(face)}
 			{/if}
 		</span>
@@ -547,7 +547,7 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 			onclick={() => (stopAsking = !stopAsking)}
 		>
 			<Checkbox state={stopAsking ? 'on' : 'off'} mark />
-			<span>Don't ask me again before discarding or deleting a face</span>
+			<span>Don't ask me again before I discard or delete a face</span>
 		</Pressable>
 	</div>
 {/snippet}
@@ -622,7 +622,7 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	<PickDialog
 		bind:open={naming}
 		title="Who is this?"
-		subject="Name the face so Sift can recognize this person in other files. Sift adds this file to the person you choose."
+		subject="Enter a name so Sift can recognize this Person in other files. This also adds the file to them."
 		choices={personChoices}
 		onsearch={searchPeople}
 		placeholder="Who"

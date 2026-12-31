@@ -36,17 +36,17 @@ export const TAKES: Readonly<Record<string, Takes>> = {
 	compress: upTo('compress them'),
 	'auto-enrich': upTo('auto-enrich them'),
 	enrich: upTo('enrich them'),
-	'keep-local': upTo('keep them from being enriched'),
-	'keep-from-swaps': upTo('keep them out of swaps'),
+	'keep-local': upTo('turn off lookups for them'),
+	'keep-from-swaps': upTo('keep them out of Swaps'),
 	'run-now': upTo('run a task on them'),
 	share: upTo('share them'),
-	ask: upTo('ask for them in a swap')
+	ask: upTo('ask for them in a Swap')
 };
 
 /** A verb with no line above is held to the most a selection by id can be. */
 const ANY_OTHER = upTo('do this');
 
-const LISTING = 'Sift is still listing these files. Wait for it to finish.';
+const LISTING = 'Sift is still loading these files. Wait for it to finish.';
 
 function greyed(verb: Verb, why: string): Verb {
 	return {

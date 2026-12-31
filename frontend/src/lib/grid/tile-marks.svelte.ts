@@ -35,7 +35,7 @@ export const MARK_KEYS = [
 ] as const;
 
 /** What a tile says of a file with no copy Sift can reach; no setting hides that mark. */
-export const GONE_SAYS = "Can't reach this file";
+export const GONE_SAYS = "Sift can't reach this file";
 
 const DEFAULTS: Record<string, MarkAnswer> = {
 	[VIEWS_MARK]: ON_HOVER,

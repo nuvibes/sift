@@ -44,7 +44,7 @@ describe('hiding something', () => {
 		expect(lastToast().message).toBe('Unhid this file');
 
 		await setHidden(['a', 'b'], true, { noun: 'file', set, stays: true });
-		expect(lastToast().message).toBe('Hid 2 files. Still shown here because Hidden is unlocked.');
+		expect(lastToast().message).toBe('Hid 2 files. They still show because Hidden is unlocked.');
 	});
 
 	it('names the one thing with a link while it can be seen, and never once Hidden is locked', async () => {
@@ -59,7 +59,7 @@ describe('hiding something', () => {
 		expect(shown.mock.calls.at(-1)?.[0]).toEqual([
 			'Hid ',
 			file,
-			'. Still shown here because Hidden is unlocked.'
+			'. They still show because Hidden is unlocked.'
 		]);
 
 		await setHidden(['a'], true, { noun: 'file', set, named });
@@ -138,7 +138,7 @@ describe('a folder unhidden while files that left it stay hidden', () => {
 		expect(words()).toEqual(['Unhid ', harbor]);
 
 		await setHidden(['d1'], true, { noun: 'folder', set, named, stays: true });
-		expect(wordsOf(words())).toBe('Hid harbor. Still shown here because Hidden is unlocked.');
+		expect(wordsOf(words())).toBe('Hid harbor. They still show because Hidden is unlocked.');
 	});
 
 	it('counts them over several folders, sent one by one or together', async () => {
@@ -253,7 +253,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 	});
 
 	it.each([
-		[true, 'Hid 2 files. 1 file needed no change. Still shown here because Hidden is unlocked.'],
+		[true, 'Hid 2 files. 1 file needed no change. They still show because Hidden is unlocked.'],
 		[false, 'Unhid 2 files. 1 file needed no change.']
 	])('says and undoes only the files that changed (hide: %s)', async (hide, said) => {
 		const setMany = vi.fn().mockResolvedValue({ ...answered, changed_ids: ['a', 'c'] });
@@ -346,7 +346,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 		await vi.waitFor(() => expect(shown).toHaveBeenCalled());
 
 		expect(setMany, 'no second try without the PIN').toHaveBeenCalledTimes(1);
-		expect(lastToast().message).toBe('This file stayed hidden, because Hidden is still locked');
+		expect(lastToast().message).toBe('This file stayed hidden, because Hidden is locked');
 		expect(lastToast().action, 'they just said no to the prompt').toBeUndefined();
 	});
 
@@ -385,7 +385,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 		await vi.waitFor(() => expect(shown).toHaveBeenCalled());
 
 		expect(opened).toHaveBeenCalledTimes(1);
-		expect(lastToast().message).toBe("That change couldn't be undone");
+		expect(lastToast().message).toBe("Sift couldn't undo that change");
 	});
 
 	it('takes the rows off at the press, before the answer, with no timer between', async () => {

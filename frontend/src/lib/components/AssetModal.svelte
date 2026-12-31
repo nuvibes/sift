@@ -252,7 +252,7 @@
 				<Button tone="ghost" icon="arrow_back" aria-label={ACTS.close} onclick={dismiss} />
 			</Tooltip>
 			<div class="title">
-				{#if named}<Copyable text={named} what="The file name" class="filename" shrinks />{/if}
+				{#if named}<Copyable text={named} what="The filename" class="filename" shrinks />{/if}
 			</div>
 			{#if place}
 				<span class="place">{counted(place.at)} of {counted(place.of)}</span>

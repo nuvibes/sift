@@ -56,8 +56,8 @@
 	bind:open
 	title="Remove {person} from {from}?"
 	consequence={several
-		? 'Nothing is deleted and the files stay where they are.'
-		: 'Nothing is deleted and the file stays where it is.'}
+		? "This doesn't delete or move the files."
+		: "This doesn't delete or move the file."}
 	confirmLabel="Remove"
 	onconfirm={() => answered(true)}
 >

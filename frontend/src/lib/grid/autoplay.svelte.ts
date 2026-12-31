@@ -39,11 +39,12 @@ export function previewWords(
 	const label = 'Preview on hover';
 	const now =
 		playing === 0
-			? 'No previews are playing now.'
+			? 'No previews are playing.'
 			: playing === 1
-				? '1 preview is playing now.'
-				: `${playing} previews are playing now.`;
-	const ceiling = playing >= cap ? ` Up to ${cap} play at a time, to keep the app responsive.` : '';
+				? '1 preview is playing.'
+				: `${playing} previews are playing.`;
+	const ceiling =
+		playing >= cap ? ` Sift plays up to ${cap} at the same time, to keep the page responsive.` : '';
 	return { label, hint: `${label}. ${now}${ceiling}` };
 }
 

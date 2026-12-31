@@ -39,12 +39,12 @@ export const NOUNS: Record<ShareableType, readonly [string, string]> = {
 	root: ['folder', 'folders'],
 	folder: ['folder', 'folders'],
 	item: ['file', 'files'],
-	tag: ['tag', 'tags'],
-	person: ['person', 'people'],
+	tag: ['Tag', 'Tags'],
+	person: ['Person', 'People'],
 	collection: ['Collection', 'Collections'],
 	site: ['Site', 'Sites'],
 	photo_set: ['Photo Set', 'Photo Sets'],
-	song: ['song', 'songs']
+	song: ['Song', 'Songs']
 };
 
 /** What the panel says it is acting on. One thing is called by its name, because that is the only
@@ -132,12 +132,12 @@ const SOURCE_NOUNS: Record<ShareableType, string> = {
 	root: 'the library folder',
 	folder: 'the folder',
 	item: 'the file',
-	tag: 'the tag',
-	person: 'the person',
+	tag: 'the Tag',
+	person: 'the Person',
 	collection: 'the Collection',
 	site: 'the Site',
 	photo_set: 'the Photo Set',
-	song: 'the song'
+	song: 'the Song'
 };
 
 /** The rest of the line after the word Shared or Restricted, in two pieces. */
@@ -150,7 +150,7 @@ interface SourceWords {
 
 /** Nobody restricted or hid the file: Sift did, as the file left a place that was. */
 function keptWhen(carried: Carried, held: 'restricted' | 'hidden'): SourceWords {
-	const kept = 'on this file itself, kept by Sift when the file left';
+	const kept = 'on the file itself, from a folder it was in before';
 	if (carried.kind === null || carried.name === null)
 		return {
 			lead: `${kept} ${held === 'hidden' ? 'a hidden folder' : 'a restricted folder'}`,
@@ -224,7 +224,7 @@ export function includesSitesWithin(count: number): string | null {
 export function beatenBy(source: GrantSource): string {
 	return source.effect === 'share'
 		? 'Has no effect, because Restricted always overrides Shared'
-		: "Doesn't decide here, because the guest can still see files outside this restriction";
+		: "This doesn't apply, because the guest can still see files outside this restriction";
 }
 
 /** One thing YOU have hidden that is concealing this, and where you did it. */

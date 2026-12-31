@@ -322,7 +322,7 @@ describe('Copy image', () => {
 		expect(click).toHaveBeenCalledOnce();
 		expect(document.querySelector('.sift-shutter')).toBeNull();
 		expect(toasts.items.map((toast) => toast.message)).toEqual([
-			"Sift couldn't copy the image, so Sift downloaded the image instead. Find it in your downloads folder."
+			"Sift couldn't copy the image, so it saved it to your downloads folder instead"
 		]);
 	});
 });

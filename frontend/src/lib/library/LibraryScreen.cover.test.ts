@@ -194,7 +194,7 @@ describe('two library folders picked together', () => {
 		await choose('More for 2 folders', 'Auto-enrich');
 
 		await vi.waitFor(() =>
-			expect(said()).toEqual(['Asking the stash-boxes about the files in Videos and Clips'])
+			expect(said()).toEqual(['Looking up the files in Videos and Clips on your stash-boxes'])
 		);
 		expect(asked('POST', '/stash-boxes/scan').map((one) => one.body)).toEqual([
 			{ folder: 'top-1', auto: true },
@@ -230,7 +230,7 @@ describe('two library folders picked together', () => {
 		}
 	});
 
-	it('are kept out of swaps, and the marks are read again', async () => {
+	it('are kept out of Swaps, and the marks are read again', async () => {
 		await open();
 		pick('top-1', 'top-2');
 		const reads = asked('GET', '/library/folders').length;
@@ -238,7 +238,7 @@ describe('two library folders picked together', () => {
 		await choose('More for 2 folders', "Don't swap");
 
 		await vi.waitFor(() => expect(asked('GET', '/library/folders').length).toBeGreaterThan(reads));
-		expect(said()).toEqual(["Sift won't offer Videos and Clips in a swap, or any file inside"]);
+		expect(said()).toEqual(["You can't add Videos and Clips or any file inside to a Swap"]);
 	});
 
 	it('are hidden from the bar, and the pick is let go', async () => {

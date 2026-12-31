@@ -129,9 +129,7 @@ test('the panel stops at the most filters a search holds, and says so above its 
 	await page.goto(`/browse?tags=${held(32)}`);
 	await filterButton(page).click();
 	const line = page.locator('.limit');
-	await expect(line).toContainText(
-		"You've reached the 32 filters a search can hold, so remove a filter to add another."
-	);
+	await expect(line).toContainText('You can use up to 32 filters. Remove one to add another.');
 	await expect(line).toBeInViewport();
 
 	await page.goto(`/browse?tags=${held(33)}`);

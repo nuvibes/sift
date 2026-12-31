@@ -44,7 +44,7 @@
 		if (!vault.unlocked && !always) return;
 		const reached = await vault.lock();
 		if (!reached) {
-			toasts.show("Sift couldn't be reached, so hidden files may still show in other tabs", {
+			toasts.show("Sift isn't responding, so other tabs may still show hidden files", {
 				tone: 'error'
 			});
 			return;
@@ -60,7 +60,7 @@
 		// WATCHING A VIDEO IS USING SIFT: not armed while something plays (see the effect below).
 		if (watching.anything) return;
 		idleTimer = setTimeout(
-			() => void lockNow("Hidden is locked, because you haven't used Sift for a while."),
+			() => void lockNow("Hidden is locked because you haven't used Sift for a while."),
 			minutes * 60_000
 		);
 	}
@@ -121,13 +121,13 @@
 	}
 
 	function onLeft() {
-		if (prefs[LOCK_ON_BLUR_KEY]) void lockNow('Hidden is locked, because you left Sift.');
+		if (prefs[LOCK_ON_BLUR_KEY]) void lockNow('Hidden is locked because you left Sift.');
 	}
 
 	function onVisibilityChange() {
 		// `hidden`: another tab, another window, or the screen locking.
 		if (document.visibilityState === 'hidden' && prefs[LOCK_ON_BLUR_KEY]) {
-			void lockNow('Hidden is locked, because you left the tab.');
+			void lockNow('Hidden is locked because you left the tab.');
 		}
 	}
 

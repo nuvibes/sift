@@ -22,21 +22,19 @@ describe('what pressing the preview control will do', () => {
 		const words = previewWords('visible', 12, 48);
 
 		expect(words.label).toBe('Preview on hover');
-		expect(words.hint).toBe('Preview on hover. 12 previews are playing now.');
+		expect(words.hint).toBe('Preview on hover. 12 previews are playing.');
 		expect(words.hint, 'the ceiling was said as if it were the count').not.toContain('48');
 	});
 
 	test('says the ceiling only once it is what holds the rest still', () => {
 		expect(previewWords('visible', 48, 48).hint).toBe(
-			'Preview on hover. 48 previews are playing now. Up to 48 play at a time, to keep the app responsive.'
+			'Preview on hover. 48 previews are playing. Sift plays up to 48 at the same time, to keep the page responsive.'
 		);
 	});
 
 	test('reads as a sentence at one and at none', () => {
-		expect(previewWords('visible', 1, 48).hint).toBe('Preview on hover. 1 preview is playing now.');
-		expect(previewWords('visible', 0, 48).hint).toBe(
-			'Preview on hover. No previews are playing now.'
-		);
+		expect(previewWords('visible', 1, 48).hint).toBe('Preview on hover. 1 preview is playing.');
+		expect(previewWords('visible', 0, 48).hint).toBe('Preview on hover. No previews are playing.');
 	});
 });
 

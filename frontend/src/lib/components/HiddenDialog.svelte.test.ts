@@ -128,8 +128,8 @@ describe('what the panel is about', () => {
 	it('says what hiding IS, because a crossed-out eye reads as the opposite', async () => {
 		await open([source()]);
 
-		expect(text()).toContain('Hiding something takes it off your own screens only');
-		expect(text()).toContain('Other users still see what you share with them');
+		expect(text()).toContain('Hidden files are only hidden from you.');
+		expect(text()).toContain('Other users can still see what you share with them');
 	});
 
 	it('names the thing it was opened on', async () => {
@@ -177,15 +177,15 @@ describe('an empty answer', () => {
 		vaultState.unlocked = false;
 		await open([]);
 
-		expect(text()).toContain('Unlock Hidden to see what hides this file');
-		expect(text()).not.toContain("Nothing you've hidden");
+		expect(text()).toContain('Unlock Hidden to see why this file is hidden');
+		expect(text()).not.toContain('None of your hidden items');
 	});
 
 	it('reads as "nothing is" once Hidden is open', async () => {
 		vaultState.unlocked = true;
 		await open([]);
 
-		expect(text()).toContain("Nothing you've hidden is hiding this file");
+		expect(text()).toContain('None of your hidden items are hiding this file');
 		expect(text()).not.toContain('Unlock Hidden');
 	});
 });
@@ -194,7 +194,7 @@ describe('the list of what is doing it', () => {
 	it('says what each one is, with the name apart from the sentence', async () => {
 		await open([source()]);
 
-		expect(lines()).toEqual(['Hidden by the person Elina Sorrel']);
+		expect(lines()).toEqual(['Hidden by the Person Elina Sorrel']);
 	});
 
 	it('says so differently when the switch is on the thing itself', async () => {
@@ -232,7 +232,7 @@ describe('the list of what is doing it', () => {
 		await tick();
 		flushSync();
 
-		expect(text()).toContain("couldn't load what hides this file");
+		expect(text()).toContain("Sift couldn't load why this file is hidden");
 	});
 });
 

@@ -195,7 +195,9 @@ describe('a move that brings files into sight', () => {
 		expect(post).toHaveBeenCalledWith('/assets/move/into-sight', {
 			body: { asset_ids: ['a1', 'a2'], folder_id: 'f2' }
 		});
-		expect(said()).toContain("the new folder isn't in Hidden.");
+		expect(said()?.replace(/\s+/g, ' ')).toContain(
+			"Your hidden files will be visible on Browse after they move, because the new folder isn't hidden."
+		);
 
 		post.mockResolvedValue(NOBODY);
 		choose('f1');

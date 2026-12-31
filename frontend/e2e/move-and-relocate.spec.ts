@@ -114,22 +114,24 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	page
 }) => {
 	await page.goto('/settings/library');
-	await expect(page.getByRole('heading', { name: 'Move finished files' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Move finished files to another storage location' })
+	).toBeVisible();
 
 	await page.getByRole('button', { name: 'Add a rule' }).click();
 	const sheet = page.getByRole('dialog', { name: 'Add a rule' });
 	await expect(sheet).toBeVisible();
 
 	// First the folder whose files move, then where they go.
-	await expect(sheet.getByText('Move files from')).toBeVisible();
+	await expect(sheet.getByText('Origin folder')).toBeVisible();
 	const next = sheet.getByRole('button', { name: 'Next' });
 	// On the list of folders nothing is chosen yet, and the sheet says what Next waits for.
 	await expect(next).toBeDisabled();
-	await expect(sheet.getByText('Press a folder in the list to open it.')).toBeVisible();
+	await expect(sheet.getByText('Select a folder in the list to open it.')).toBeVisible();
 	await goInto(sheet, MEDIA_NAME);
 	await goInto(sheet, SOURCE);
 	await next.click();
-	await expect(sheet.getByText('Move files to')).toBeVisible();
+	await expect(sheet.getByText('Destination folder')).toBeVisible();
 	// The second step opens on the folder that holds the first one's.
 	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
 	await goInto(sheet, TARGET);
@@ -202,7 +204,7 @@ test('the presses of Change location stay inside the sheet on a narrow window', 
 	await sheet.getByRole('button', { name: 'Show library folders' }).click();
 	const check = sheet.getByRole('button', { name: 'Check the new location' });
 	await check.click();
-	const tick = sheet.getByRole('checkbox', { name: 'Go on without the missing files' });
+	const tick = sheet.getByRole('checkbox', { name: 'Continue without the missing files' });
 	await expect(tick).toBeVisible();
 	const [list, ticked, press] = [
 		await sheet.locator('.relocate-folders').boundingBox(),
@@ -238,7 +240,7 @@ test('a folder inside a library folder refuses a new place inside a library fold
 
 	const sheet = page.getByRole('dialog', { name: 'Move folder' });
 	await expect(sheet).toBeVisible();
-	await expect(sheet).toContainText('the folder becomes a library folder of its own');
+	await expect(sheet).toContainText('to another drive or NAS as its own library folder');
 
 	// A location inside a library folder is refused in words, and the sheet stays to choose again.
 	await sheet.getByRole('button', { name: 'Choose\u2026 New location' }).click();

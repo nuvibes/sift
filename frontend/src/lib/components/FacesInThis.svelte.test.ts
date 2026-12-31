@@ -305,7 +305,7 @@ describe('the name on a card', () => {
 
 		const name = host.querySelector('.who') as HTMLElement;
 		expect(name.tagName).toBe('SPAN');
-		expect(name.textContent).toBe('Not named yet');
+		expect(name.textContent).toBe('No name yet');
 		expect(host.querySelector('.beside a')).toBeNull();
 	});
 
@@ -321,7 +321,7 @@ describe('the name on a card', () => {
 		// A mark on the name's own line with the words for its name and tooltip, never a line of
 		// its own: a line under one name would push that card's presses below every other card's.
 		const mark = host.querySelector('.naming .turned [aria-label]');
-		expect(mark?.getAttribute('aria-label')).toBe('Turned away from the camera');
+		expect(mark?.getAttribute('aria-label')).toBe('Turned too far from the camera');
 		expect(host.querySelector('.beside > .turned')).toBeNull();
 	});
 
@@ -359,7 +359,7 @@ describe('a file never looked at for faces', () => {
 		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: false } as never);
 		await strip();
 		expect(host.querySelector('.unlooked')?.textContent).toContain(
-			"Sift hasn't looked for faces in this file yet"
+			"Sift hasn't checked this file for faces yet"
 		);
 		const button = [...host.querySelectorAll('.unlooked button')].find(
 			(one) => one.textContent?.trim() === 'Identify now'
@@ -373,7 +373,7 @@ describe('a file never looked at for faces', () => {
 		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: false } as never);
 		await strip();
 		expect(host.querySelector('.unlooked')?.textContent).toContain(
-			"Sift hasn't looked for faces in this file yet"
+			"Sift hasn't checked this file for faces yet"
 		);
 		expect(host.querySelector('.unlooked button')).toBeNull();
 	});
@@ -415,7 +415,7 @@ describe('the cards on the strip', () => {
 			)
 		);
 		// A named face is in no group by design: that place goes to the person instead.
-		const NAMED = ['Show this person', ...PRESSES.slice(1)];
+		const NAMED = ['Show this Person', ...PRESSES.slice(1)];
 		expect(shapes).toEqual([PRESSES, PRESSES, NAMED]);
 		expect(cards.map((card) => card.style.getPropertyValue('--verbs'))).toEqual(['5', '5', '5']);
 
@@ -436,7 +436,7 @@ describe('the cards on the strip', () => {
 			} as never);
 			await strip();
 			expect(verb('Show the face group')).toBeNull();
-			press(verb('Show this person'));
+			press(verb('Show this Person'));
 			await settle();
 			expect(vi.mocked(goto)).toHaveBeenLastCalledWith('/people/person-1');
 			unmount(mounted!);
@@ -463,7 +463,7 @@ describe('the cards on the strip', () => {
 			return shown;
 		});
 		expect(hint?.querySelector('.heading')?.textContent).toBe('Show the face group');
-		expect(hint?.textContent).toContain('Turned away from the camera.');
+		expect(hint?.textContent).toContain('Turned too far from the camera.');
 	});
 
 	it('says why a press cannot act, in its tooltip', async () => {
@@ -475,7 +475,7 @@ describe('the cards on the strip', () => {
 		await vi.waitFor(() => {
 			flushSync();
 			expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
-				'Not in a group yet. The next Identify run groups this face.'
+				'Not in a group yet. Sift groups this face the next time Identify runs.'
 			);
 		});
 	});
@@ -537,7 +537,7 @@ describe('the mark beside the name', () => {
 	});
 });
 
-describe('discarding or deleting a face', () => {
+describe("Don't ask me again before I discard or delete a face", () => {
 	it('asks before ignoring one', async () => {
 		await strip();
 
@@ -572,13 +572,10 @@ describe('discarding or deleting a face', () => {
 	 * off the bubble actually drawn.
 	 */
 	it.each([
-		[
-			'Discard',
-			'Discard this face so Sift stops asking who it is. The face moves to Discarded, where you can restore it.'
-		],
+		['Discard', 'Stop Sift from asking who this is. You can restore the face in Discarded groups.'],
 		[
 			'Delete',
-			"Permanently delete something that isn't a face, or one too blurred to recognize. The file itself isn't changed."
+			"Permanently delete this if it isn't a face, or if it's too blurry to recognize. This doesn't change the file."
 		]
 	])('says on %s what it will do, and asks in the same words', async (label, sentence) => {
 		await strip();

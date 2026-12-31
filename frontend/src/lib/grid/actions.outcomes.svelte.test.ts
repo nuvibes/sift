@@ -80,7 +80,7 @@ const VERBS: [
 	[
 		'tag',
 		() => vi.spyOn(tags, 'assign').mockRejectedValue(new Error('no')),
-		"Sift couldn't add the tags"
+		"Sift couldn't add the Tags"
 	],
 	[
 		'collect',
@@ -105,7 +105,7 @@ const VERBS: [
 	[
 		'song',
 		() => vi.spyOn(songs, 'add').mockRejectedValue(new Error('no')),
-		"Sift couldn't add the files to the song"
+		"Sift couldn't add the files to the Song"
 	]
 ];
 
@@ -125,13 +125,13 @@ describe.each(VERBS)('%s', (verb, breakIt, sentence) => {
 	});
 });
 
-describe('a song', () => {
+describe('a Song', () => {
 	it('takes the files, named in what is said, and the selection is let go', async () => {
 		vi.spyOn(songs, 'add').mockResolvedValue(WROTE);
 		const { actions, selection } = wall();
 		await actions.song(['a', 'b'], PIER);
 		expect(songs.add).toHaveBeenCalledWith('x1', ['a', 'b']);
-		expect(said()).toEqual(['2 files were added to the song Pier']);
+		expect(said()).toEqual(['2 files were added to the Song Pier']);
 		expect(selection.has('a')).toBe(false);
 	});
 
@@ -288,26 +288,27 @@ describe('a delete', () => {
 
 	it('says where to look when the task failed', async () => {
 		await handed('disk', { state: 'failed' });
-		expect(ended()).toEqual([7, "The delete didn't finish. Open Activity to see why.", 'error']);
+		expect(ended()).toEqual([
+			7,
+			"Sift couldn't delete all of the files. See why in Activity.",
+			'error'
+		]);
 	});
 
 	it('says how many files are back where they were', async () => {
 		await handed('sift', { state: 'done', gone: IDS.slice(1) });
-		expect(ended()).toEqual([7, "One file wasn't removed and is back where it was", 'error']);
+		expect(ended()).toEqual([7, "One file wasn't removed", 'error']);
 		await handed('disk', { state: 'done', gone: IDS.slice(3) });
-		expect(ended()).toEqual([7, "3 files weren't deleted and are back where they were", 'error']);
+		expect(ended()).toEqual([7, "3 files weren't deleted", 'error']);
 	});
 
 	it('names the files that are back, the rest of them a press away', async () => {
 		const left = IDS.slice(0, 3).map((id) => ({ asset_id: id, name: `${id}.mp4` }));
 		await handed('sift', { state: 'done', gone: IDS.slice(1), left: left.slice(0, 1) });
-		expect(ended()?.[1]).toEqual([
-			thing('asset', 'f0', 'f0.mp4'),
-			" wasn't removed and is back where it was"
-		]);
+		expect(ended()?.[1]).toEqual([thing('asset', 'f0', 'f0.mp4'), " wasn't removed"]);
 		const note = 'Deleted 7 files from disk. 3 files failed.';
 		await handed('disk', { state: 'failed', note, gone: IDS.slice(3), left });
-		expect(wordsOf(ended()![1])).toBe(`${note} f0.mp4 and 2 more are back where they were.`);
+		expect(wordsOf(ended()![1])).toBe(`${note} f0.mp4 and 2 more weren't changed.`);
 		const [, , more] = ended()![1] as ToastPiece[];
 		expect(more.rest?.filter((one) => one.id).map((one) => one.id)).toEqual(['f1', 'f2']);
 	});
@@ -334,7 +335,7 @@ describe('a delete', () => {
 		} as never);
 		await wall().actions.remove(['a', 'b'], 'disk');
 		expect(said()).toEqual([
-			'Removed a.mp4 from Sift. The file is still on disk.',
+			'Removed a.mp4 from Sift. The file is still on your disk.',
 			'Deleted the file from disk',
 			'Deleted b.mp4 from disk',
 			"a.mp4 couldn't be removed. It is read-only."
@@ -357,14 +358,14 @@ describe('a delete', () => {
 			'Deleted all 3 copies of a.mp4 from disk',
 			'Deleted both copies of the file from disk',
 			'Deleted 5 copies of 2 files from disk',
-			'Removed 2 files from Sift. The files are still on disk.',
+			'Removed 2 files from Sift. The files are still on your disk.',
 			'Deleted 2 files from disk'
 		]);
 	});
 
 	it('says how far it got when it was stopped', async () => {
 		await handed('sift', { state: 'canceled', progress: 0.4 });
-		expect(ended()?.[1]).toBe('Canceled after removing 4 of 10 files from Sift');
+		expect(ended()?.[1]).toBe('Canceled. 4 of 10 files removed from Sift.');
 	});
 
 	it('says it could not be followed when its progress cannot be read', async () => {
@@ -376,16 +377,16 @@ describe('a delete', () => {
 		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
 		expect(ended()).toEqual([
 			7,
-			"Sift lost track of the delete's progress. Open Activity to see whether the delete finished.",
+			'Sift lost track of this task. Check whether it finished in Activity.',
 			'error'
 		]);
 	});
 
 	it("says a refusal in the server's words, and lets the selection go", async () => {
-		post.mockRejectedValue(new ApiError(403, 'no', 'Only an admin can delete'));
+		post.mockRejectedValue(new ApiError(403, 'no', 'Only admins can delete files from disk'));
 		const { actions, selection, refresh } = wall();
 		await actions.remove(['a'], 'sift');
-		expect(said()).toEqual(['Only an admin can delete']);
+		expect(said()).toEqual(['Only admins can delete files from disk']);
 		expect(selection.has('a')).toBe(false);
 		expect(refresh).toHaveBeenCalled();
 	});
@@ -406,6 +407,6 @@ describe('saving and copying', () => {
 		expect(mocks.copyText).toHaveBeenCalledWith(`${location.origin}/asset/a`);
 		mocks.copyText.mockResolvedValue(false);
 		await actions.copyLink('a');
-		expect(said()).toEqual(['Link copied', "The link couldn't be copied"]);
+		expect(said()).toEqual(['Link copied', "Sift couldn't copy the link"]);
 	});
 });

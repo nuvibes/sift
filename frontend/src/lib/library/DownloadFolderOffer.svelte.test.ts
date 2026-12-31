@@ -106,7 +106,7 @@ const buttonSaying = (saying: string) =>
 it('asks about a Sift Downloads folder inside the first library folder, and writes nothing yet', async () => {
 	await firstFolderAdded();
 	expect(words(host)).toContain(
-		'Create a folder at C:\\Users\\someone\\Videos\\Sift Downloads for what you download? Sift saves your downloads there unless you choose another folder for a Site.'
+		'Create C:\\Users\\someone\\Videos\\Sift Downloads as your default download folder?'
 	);
 	expect(post).not.toHaveBeenCalled();
 	expect(put).not.toHaveBeenCalled();
@@ -174,5 +174,5 @@ it('draws a hidden profile folder as the blur, never as the marker word', async 
 	const hidden = host.querySelector('.path .hidden-name');
 	expect(hidden, 'the profile folder is drawn as the blur').not.toBeNull();
 	expect(hidden?.querySelector('.stand-in')?.getAttribute('aria-hidden')).toBe('true');
-	expect(words(host)).toContain('Videos\\Sift Downloads for what you download');
+	expect(words(host)).toContain('Videos\\Sift Downloads as your default download folder');
 });

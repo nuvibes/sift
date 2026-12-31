@@ -216,7 +216,7 @@ describe('where each library folder is', () => {
 		serving([root({ reachable: false })]);
 		await open();
 
-		expect(badge()).toBe("Sift can't see this folder. Check that its drive is connected.");
+		expect(badge()).toBe("Sift can't find this folder. Check that its drive is connected.");
 	});
 
 	it('says a network folder is on a network drive, and when its drive is not answering', async () => {
@@ -227,14 +227,14 @@ describe('where each library folder is', () => {
 
 		serving([root({ kind: 'nas', reachable: null })]);
 		await open();
-		expect(badge()).toBe('On a network drive. Sift is checking whether the drive answers.');
+		expect(badge()).toBe('On a network drive. Sift is checking the connection.');
 		// The colour of an answer waits for the answer.
 		expect(host!.querySelector('.badge[aria-label]')?.classList.contains('local')).toBe(true);
 		void unmount(mounted!);
 
 		serving([root({ kind: 'nas', reachable: false, presence: 'silent' })]);
 		await open();
-		expect(badge()).toContain("The drive isn't answering.");
+		expect(badge()).toContain("Sift can't connect to this drive.");
 	});
 
 	it('says when the folder is gone from a drive that answers', async () => {
@@ -242,7 +242,7 @@ describe('where each library folder is', () => {
 		await open();
 
 		expect(badge()).toBe(
-			"The drive is there, but this folder isn't on the drive any more. If you moved the folder, use Change location."
+			"The drive is connected, but the folder isn't on it anymore. If you moved the folder, use Change location."
 		);
 	});
 });
@@ -271,7 +271,7 @@ describe('opening a library folder out', () => {
 		host.querySelector<HTMLButtonElement>('button[aria-label*="what is inside Videos"]')?.click();
 		await settle();
 
-		expect(host.textContent).toContain('No folders inside this one.');
+		expect(host.textContent).toContain("This folder doesn't have any subfolders.");
 	});
 
 	it('says a folder still being scanned has its folders still to come', async () => {
@@ -394,11 +394,9 @@ describe('the screen as a whole', () => {
 
 		const empty = host.querySelector('.empty');
 		expect(empty?.textContent).toContain('No folders yet');
-		expect(empty?.textContent).toContain(
-			'Add a folder and Sift imports the photos and videos in it.'
-		);
+		expect(empty?.textContent).toContain('Add a folder to import its photos and videos.');
 		expect(empty?.querySelectorAll('button')).toHaveLength(1);
-		expect(host.textContent).not.toContain('Move finished files');
+		expect(host.textContent).not.toContain('Move finished files to another storage location');
 	});
 
 	it("says the server's reason when the folders cannot be read", async () => {

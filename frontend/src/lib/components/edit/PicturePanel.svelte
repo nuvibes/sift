@@ -69,7 +69,7 @@
 		{/each}
 	</div>
 	<!-- Four presses; a drawn rectangle turns with the picture. -->
-	<div class="modes" role="group" aria-label="Turn or mirror">
+	<div class="modes" role="group" aria-label="Rotate or flip">
 		{#each TURNS as turn (turn.id)}
 			<Tooltip label={turn.label}>
 				<!-- Mirroring down is the mirror glyph turned a quarter. -->
