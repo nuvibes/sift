@@ -36,6 +36,7 @@ from sift.main import create_app
 from sift.slices.auth import current_viewer
 from sift.slices.dedup import MAX_DURATION_GAP_KEY
 from sift.slices.dedup.service import DedupService, NotAllowed
+from sift.slices.dedup.tests.conftest import NoneHeld
 from sift.testing.auth import establish_session, hide_for_caller
 
 #: The router MODULE, reached through the import system rather than by attribute.
@@ -700,7 +701,7 @@ def test_a_group_too_long_a_chain_to_judge_is_refused_by_the_bulk_press_too(
     def too_long(*_args: object, **_kwargs: object) -> None:
         raise NotAllowed("That group is too long a chain to settle in one press.")
 
-    monkeypatch.setattr(DedupService, "settle_group", too_long)
+    monkeypatch.setattr(DedupService, "settle_groups", too_long)
 
     response = client.post(
         "/api/dedup/groups/confirm",
@@ -1447,7 +1448,7 @@ def scan(client: TestClient) -> None:
     asyncio.run(run())
 
 
-class _NeverRemoves:
+class _NeverRemoves(NoneHeld):
     """The removal seam, for a scan that has no business removing anything.
 
     A scan never calls it (finding duplicates and acting on them are separate operations, which is

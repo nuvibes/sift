@@ -20,7 +20,12 @@ from sift.kernel.jobs import (
     WorkerPool,
     register_handler,
 )
-from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY, being_deleted, ended_with_its_file
+from sift.kernel.jobs.file_gone import (
+    NOT_IN_THE_LIBRARY,
+    NOT_ON_ITS_DISK,
+    being_deleted,
+    ended_with_its_file,
+)
 from sift.kernel.jobs.queue_rows import Ended, Ending, JobBlocked, JobHeld, JobPaused
 from sift.kernel.media_sources import CopiesGone
 from sift.kernel.tests.jobs_helpers import drain
@@ -49,16 +54,16 @@ async def test_a_copy_a_task_found_gone_is_marked_missing_before_the_task_ends(
     """The run's next page is claimed once the task has ended, and would be owed the file again."""
     copy = await _a_file_gone_from_the_disk(content_store, library_root)
     as_it_ended: list[LocationStatus] = []
-    fail = job_queue.fail
+    complete = job_queue.complete
 
     async def seen(*args: Any, **kwargs: Any) -> Any:
         as_it_ended.extend(one.status for one in await content_store.locations(copy.asset_id))
-        return await fail(*args, **kwargs)
+        return await complete(*args, **kwargs)
 
     async def finds_it_gone(context: JobContext) -> None:
         raise CopiesGone("no copy is where it was", gone=[copy])
 
-    monkeypatch.setattr(job_queue, "fail", seen)
+    monkeypatch.setattr(job_queue, "complete", seen)
     register_handler("probe", finds_it_gone, name="Test job")
     job_id = await job_queue.enqueue("probe", {"asset_id": copy.asset_id})
 
@@ -73,7 +78,8 @@ async def test_a_copy_a_task_found_gone_is_marked_missing_before_the_task_ends(
     assert as_it_ended == [LocationStatus.MISSING]
     job = await job_queue.get(job_id)
     assert job is not None
-    assert (job.state, job.error) == (JobState.FAILED, "no copy is where it was")
+    assert (job.state, job.ending, job.error) == (JobState.DONE, "no_longer_applies", None)
+    assert job.note == NOT_ON_ITS_DISK
 
 
 @pytest.mark.integration

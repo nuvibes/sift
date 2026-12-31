@@ -274,7 +274,7 @@ async def until_free(
     return True
 
 
-async def _rename_once_free(source: Path, destination: Path) -> None:
+async def _rename_once_free(source: Path, destination: Path, let_go: Callable[[], None]) -> None:
     """Rename a folder, trying again for a moment while something in it is open."""
     refused: list[OSError] = []
     # Not `os.replace`: on Windows it replaces a file with a directory without complaint.
@@ -288,6 +288,7 @@ async def _rename_once_free(source: Path, destination: Path) -> None:
             if not held_open(failure) and getattr(failure, "winerror", None) != _ACCESS_DENIED:
                 raise
             refused.append(failure)
+            let_go()
             return False
         return True
 
@@ -295,8 +296,15 @@ async def _rename_once_free(source: Path, destination: Path) -> None:
         raise refused[-1]
 
 
-async def move_directory(source: Path, destination: Path) -> None:
-    """Rename or move a folder inside a library, refusing a move into itself."""
+def _nobody() -> None:
+    return None
+
+
+async def move_directory(
+    source: Path, destination: Path, let_go: Callable[[], None] = _nobody
+) -> None:
+    """Rename or move a folder inside a library, refusing a move into itself. `let_go` is asked each
+    time a file in it is open: Sift's own tasks on it stop there (`being_moved`)."""
     await check_may_change(source.parent)
     await check_may_change(destination.parent)
 
@@ -310,7 +318,7 @@ async def move_directory(source: Path, destination: Path) -> None:
             "one of the two or choose another folder."
         )
     try:
-        await _rename_once_free(source, destination)
+        await _rename_once_free(source, destination, let_go)
     except OSError as failure:
         raise LibraryWriteRefused(
             f"Sift couldn't move that folder{because(failure)}. Check that nothing in it is open "

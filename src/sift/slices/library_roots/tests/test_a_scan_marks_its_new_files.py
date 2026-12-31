@@ -80,6 +80,45 @@ async def test_each_new_picture_in_an_archive_goes_to_a_probe_marked_new(
     assert all(probe.payload.get(taking_in.NEW_FILE) is True for probe in page.jobs)
 
 
+async def test_a_picture_that_comes_back_in_its_archive_is_finished_as_a_new_one_is(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    tmp_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    job_queue: JobQueue,
+    reindexer: RecordingReindexer,
+    temp_db: Database,
+) -> None:
+    with zipfile.ZipFile(root_path / "shoot.zip", "w") as writing:
+        for index in range(2):
+            made = tmp_path / f"{index}.png"
+            draw(made, f"testsrc2=size={64 + index * 8}x48:rate=1")
+            writing.write(made, made.name)
+    asked: list[list[str]] = []
+
+    async def lacking(asset_ids: Sequence[str]) -> set[str]:
+        asked.append(sorted(asset_ids))
+        return {min(asset_ids)}
+
+    async def scanned() -> list[dict[str, Any]]:
+        await temp_db.execute("DELETE FROM jobs", ())
+        context = await context_for(jobs.SCAN, {"root_id": root.id})
+        await jobs.scan(
+            context, settings=settings, service=service, reindexer=reindexer, unfinished=lacking
+        )
+        page = await job_queue.list(job_type=taking_in.PROBE, limit=100)
+        return [job.payload for job in page.jobs]
+
+    pictures = sorted(str(probe["asset_id"]) for probe in await scanned())
+    await temp_db.execute("UPDATE assets SET probed_at = 1", ())
+    await temp_db.execute("DELETE FROM asset_locations", ())
+
+    assert await scanned() == [{"asset_id": pictures[0]}]
+    assert asked == [pictures]
+
+
 async def test_a_file_that_comes_back_is_finished_as_a_new_one_is(
     context_for: Context,
     root: Root,

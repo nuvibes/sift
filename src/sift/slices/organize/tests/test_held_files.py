@@ -153,7 +153,7 @@ def test_a_wait_is_one_acts_and_not_each_files(
             for _ in range(200):
                 try:
                     await held.once_free(
-                        refused, tmp_path / "a", tmp_path / "b", LibraryWriteRefused
+                        refused, tmp_path / "a", tmp_path / "b", LibraryWriteRefused, lambda: None
                     )
                 except LibraryWriteRefused:
                     stayed += 1

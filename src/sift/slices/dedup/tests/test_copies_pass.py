@@ -38,7 +38,7 @@ from sift.slices.dedup.service import (
     NotAllowed,
     RemovalRefused,
 )
-from sift.slices.dedup.tests.conftest import Library
+from sift.slices.dedup.tests.conftest import Library, NoneHeld
 from sift.testing.fixtures import create_user
 from sift.wiring.file_actions import _RemovalSeam
 
@@ -685,7 +685,7 @@ async def test_a_copy_the_remover_refuses_stays_with_the_reason(
     raised: DedupError,
     reason: str,
 ) -> None:
-    class Refusing:
+    class Refusing(NoneHeld):
         async def is_there(self, asset_id: str) -> bool:
             return True
 

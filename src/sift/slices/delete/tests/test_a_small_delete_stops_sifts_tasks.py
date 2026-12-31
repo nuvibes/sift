@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import errno
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -135,6 +136,65 @@ async def test_a_file_a_player_has_open_stays_and_its_task_runs_again(
         await press(deleter, admin, *filed)
 
     assert (managed.path / "harbor" / "clip.mp4").exists()
+    await until(lambda: reading.runs == 2 and "clip.mp4" in reading.by_a_task)
+
+
+async def _yes(_asset_id: str) -> bool:
+    return True
+
+
+async def test_several_open_files_share_one_wait(
+    deleter: Deleter,
+    admin: Viewer,
+    managed: Library,
+    add_file: Any,
+    filed: tuple[str, str],
+    reading: Reading,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sift's own task on one lets go; the four a player has open are given up on together."""
+    monkeypatch.setattr(unlinking, "PRESS_WAIT_SECONDS", 1.0)
+    held = []
+    for name in ("accepted.jpg", "accepted.png", "accepted.webp", "accepted.gif"):
+        held.append((await add_file(managed, name, name)).asset.id)
+        reading.by_a_player.add(name)
+
+    ours, _folder = filed
+    await until(lambda: "clip.mp4" in reading.by_a_task)
+    began = time.monotonic()
+    for one in (*held, ours):
+        with pytest.raises(OSError, match="in use"):
+            await deleter.remove(one, mode="disk", actor=admin, waits=False)
+    refused_after = time.monotonic() - began
+
+    stayed = await deleter.remove_held([*held, ours], actor=admin, may_go=_yes)
+
+    assert refused_after < 1, "none waited"
+    assert stayed == held
+    assert time.monotonic() - began < 3
+    assert not (managed.path / "harbor" / "clip.mp4").exists()
+
+
+@pytest.mark.parametrize("why", ["written to", "not to go"])
+async def test_an_open_file_that_may_not_go_any_more_stays(
+    deleter: Deleter,
+    admin: Viewer,
+    managed: Library,
+    filed: tuple[str, str],
+    reading: Reading,
+    why: str,
+) -> None:
+    await until(lambda: "clip.mp4" in reading.by_a_task)
+    clip = managed.path / "harbor" / "clip.mp4"
+    if why == "written to":
+        clip.write_bytes(b"another film altogether")
+
+    async def may_go(_asset_id: str) -> bool:
+        return why != "not to go"
+
+    assert await deleter.remove_held([filed[0]], actor=admin, may_go=may_go) == [filed[0]]
+
+    assert clip.exists()
     await until(lambda: reading.runs == 2 and "clip.mp4" in reading.by_a_task)
 
 

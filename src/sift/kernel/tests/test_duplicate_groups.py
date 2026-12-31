@@ -4,7 +4,7 @@ kept grouping equal to a fresh one after every kind of write that moves the pair
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -119,8 +119,12 @@ class _Deleter:
         mode: Literal["sift", "disk"],
         actor: Viewer,
         location_id: str | None = None,
+        waits: bool = True,
     ) -> None:
         await self._db.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
+
+    async def remove_held(self, asset_ids: Sequence[str], **_asked: object) -> list[str]:
+        raise AssertionError(f"nothing was open: {asset_ids}")
 
 
 async def _service(temp_db: Database) -> DedupService:

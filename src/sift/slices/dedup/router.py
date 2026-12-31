@@ -49,7 +49,6 @@ from sift.slices.dedup.service import (
     DedupError,
     DedupService,
     Dials,
-    KeptNotThere,
     NotAllowed,
     NotFound,
     read_dials,
@@ -315,19 +314,18 @@ async def confirm_groups(
     settled = removed = copies = refused = 0
     stayed: dict[str, None] = {}
     absent: dict[str, None] = {}
-    for group, keep in acting:
-        if keep is None or keep not in group.ids:
-            # No keeper in the group: acting would delete every file.
-            unknown += 1
-            continue
-        try:
-            done = await service.settle_group(group, keep=keep, actor=admin)
-        except KeptNotThere:
+    # A group with no keeper in it is left: acting would delete every file.
+    asked = [(group, keep) for group, keep in acting if keep is not None and keep in group.ids]
+    unknown += len(acting) - len(asked)
+    try:
+        answered = await service.settle_groups(asked, actor=admin)
+    except DedupError as error:
+        raise _refusal(error) from error
+    for (_group, keep), done in zip(asked, answered, strict=True):
+        if done is None:
             # Left alone and named, with the rest of the page still answered.
             absent[keep] = None
             continue
-        except DedupError as error:
-            raise _refusal(error) from error
         settled += 1
         removed += len(done.removed)
         copies += done.copies

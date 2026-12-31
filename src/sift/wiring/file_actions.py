@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import time
 from asyncio import sleep
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 
 from fastapi import FastAPI
@@ -272,9 +272,12 @@ class _RemovalSeam:
         mode: delete.Mode,
         actor: Viewer,
         location_id: str | None = None,
+        waits: bool = True,
     ) -> None:
         try:
-            await self._deleter.remove(asset_id, mode=mode, actor=actor, location_id=location_id)
+            await self._deleter.remove(
+                asset_id, mode=mode, actor=actor, location_id=location_id, waits=waits
+            )
         except delete.NotFound as refused:
             raise dedup.NotFound(str(refused)) from refused
         except delete.NotAllowed as refused:
@@ -286,3 +289,12 @@ class _RemovalSeam:
             if held_open(kept):
                 raise dedup.HeldOpen(IN_USE) from kept
             raise dedup.RemovalRefused(NOT_DELETED) from kept
+
+    async def remove_held(
+        self,
+        asset_ids: Sequence[str],
+        *,
+        actor: Viewer,
+        may_go: Callable[[str], Awaitable[bool]],
+    ) -> list[str]:
+        return await self._deleter.remove_held(asset_ids, actor=actor, may_go=may_go)

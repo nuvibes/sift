@@ -624,7 +624,8 @@ async def test_a_move_that_cannot_be_put_back_says_to_rescan(
     real = move_directory
     moves: list[Path] = []
 
-    async def once(source: Path, destination: Path) -> None:
+    async def once(source: Path, destination: Path, _let_go: object = None) -> None:
+
         moves.append(destination)
         if len(moves) > 1:
             raise LibraryWriteRefused("held open")

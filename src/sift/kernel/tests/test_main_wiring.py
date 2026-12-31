@@ -1044,7 +1044,8 @@ async def test_a_removal_asked_for_by_the_duplicate_finder_reaches_the_deleter()
 
     await seam.remove("a1", mode="sift", actor=None, location_id="loc-1")  # type: ignore[arg-type]
 
-    assert deleter.calls == [("a1", {"mode": "sift", "actor": None, "location_id": "loc-1"})]
+    asked = {"mode": "sift", "actor": None, "location_id": "loc-1", "waits": True}
+    assert deleter.calls == [("a1", asked)]
 
 
 @pytest.mark.parametrize(

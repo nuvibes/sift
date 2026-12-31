@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import contextlib
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Final
@@ -62,10 +62,15 @@ def waiting_for_held(seconds: float = HELD_WAIT_SECONDS) -> Iterator[None]:
 
 
 async def once_free[Refused: LibraryWriteRefused](
-    move: Rename, source: Path, destination: Path, refused: type[Refused]
+    move: Rename,
+    source: Path,
+    destination: Path,
+    refused: type[Refused],
+    let_go: Callable[[], None],
 ) -> None:
-    """Move a file within its disk, trying again while it is held and the act has patience left. `move` raises
-    `refused` where a program has the file open; it is raised again saying whose."""
+    """Move a file within its disk, trying again while it is held and the act has patience left.
+    `move` raises `refused` where a program has the file open, whereupon `let_go` stops Sift's own
+    tasks on it (`being_moved`); it is raised again saying whose."""
     patience = _PATIENCE.get()
     kept: list[Refused] = []
 
@@ -74,6 +79,7 @@ async def once_free[Refused: LibraryWriteRefused](
             await rename(move, source, destination)
         except refused as held:
             kept.append(held)
+            let_go()
             return False
         return True
 

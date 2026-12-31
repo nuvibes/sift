@@ -10,8 +10,8 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol
 
@@ -118,7 +118,9 @@ class Remover(Protocol):
     """The removal seam, as this slice needs it, refusing with this module's exceptions.
 
     `location_id` takes one copy and keeps the asset; without it every copy goes. `is_there` is
-    whether a file is on the disk now, as Sift knew it.
+    whether a file is on the disk now, as Sift knew it. Without `waits` a file a program has open is
+    `HeldOpen` as it is found; `remove_held` deletes such files from the disk with one wait over
+    all of them, `may_go` asked before each try, and names those that stayed.
     """
 
     async def is_there(self, asset_id: str) -> bool: ...
@@ -130,7 +132,16 @@ class Remover(Protocol):
         mode: Literal["sift", "disk"],
         actor: Viewer,
         location_id: str | None = None,
+        waits: bool = True,
     ) -> None: ...
+
+    async def remove_held(
+        self,
+        asset_ids: Sequence[str],
+        *,
+        actor: Viewer,
+        may_go: Callable[[str], Awaitable[bool]],
+    ) -> list[str]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,6 +179,20 @@ class Settled:
     refused: tuple[str, ...]
     #: How many copies the files that went had on the disk.
     copies: int = 0
+
+
+@dataclass(slots=True)
+class _Settling:
+    """One group's confirm on its way: what its receipt says, and what became of each file."""
+
+    group: Group
+    keep: str
+    names: Mapping[str, str]
+    copies: Mapping[str, int]
+    removed: list[str] = field(default_factory=list)
+    refused: list[str] = field(default_factory=list)
+    #: The files a program had open, tried again once every group has been gone through.
+    held: list[str] = field(default_factory=list)
 
 
 #: Pairs filed per write: about 40 to 70 ms of the writer on a library-sized table.
@@ -529,49 +554,98 @@ class DedupService(CarryingMixin):
         log.info("dedup.marked_unrelated", asset_a=asset_a, asset_b=asset_b)
 
     async def settle_group(self, group: Group, *, keep: str, actor: Viewer) -> Settled:
-        """Keep one file of a group and delete the rest from the disk.
+        """`settle_groups` for one group; `KeptNotThere` where its file to keep is not there."""
+        (settled,) = await self.settle_groups([(group, keep)], actor=actor)
+        if settled is None:
+            raise KeptNotThere("The file to keep isn't on your disk now, so nothing was deleted.")
+        return settled
 
-        It takes a `Group` from `groups`, so a request cannot name files to delete together. A
+    async def settle_groups(
+        self, asked: Sequence[tuple[Group, str]], *, actor: Viewer
+    ) -> list[Settled | None]:
+        """Keep one file of each group and delete the rest from the disk: what became of each, None
+        for one left alone because its file to keep is not on the disk.
+
+        It takes `Group`s from `groups`, so a request cannot name files to delete together. A
         deleted file takes its pairs with it; one the disk keeps stays a question. The route checks
         that this user may see every file. The file to keep is looked for on the disk before each
-        delete, and nothing goes while it is not there.
+        delete, and nothing goes while it is not there. Files a program has open share one wait,
+        after every group has been gone through; a group with none of them has its receipt by then.
         """
-        if keep not in group.ids:
-            raise NotFound("That file isn't part of this group.")
-        if group.too_big:
-            # A group past the cap is a chain whose ends look nothing alike: refused, not judged.
-            raise NotAllowed(
-                "That chain is too long to decide in one go. Open the chain and choose which files to delete."
-            )
+        for group, keep in asked:
+            if keep not in group.ids:
+                raise NotFound("That file isn't part of this group.")
+            if group.too_big:
+                # A chain whose ends look nothing alike: refused, not judged.
+                raise NotAllowed(
+                    "That chain is too long to decide in one go. Open the chain and choose which files to delete."
+                )
 
+        settled: list[Settled | None] = [None] * len(asked)
+        waiting: list[tuple[int, _Settling]] = []
+        for at, (group, keep) in enumerate(asked):
+            one = await self._first_pass(group, keep, actor)
+            if one is not None and one.held:
+                waiting.append((at, one))
+            elif one is not None:
+                settled[at] = await self._settle(one, actor)
+        if waiting:
+            await self._wait_for_held([one for _at, one in waiting], actor)
+        for at, one in waiting:
+            settled[at] = await self._settle(one, actor)
+        return settled
+
+    async def _first_pass(self, group: Group, keep: str, actor: Viewer) -> _Settling | None:
+        """Every file of a group but the one to keep tried once; None where that one is not there."""
         if not await self._remover.is_there(keep):
-            raise KeptNotThere("The file to keep isn't on your disk now, so nothing was deleted.")
-
-        names = await self._names_of(group.ids)
+            return None
         places = await self.places_of(group.ids)
-        removed: list[str] = []
-        refused: list[str] = []
+        copies = {asset_id: one.copies for asset_id, one in places.items()}
+        doing = _Settling(group, keep, await self._names_of(group.ids), copies)
+        tried = False
         for one in group.ids:
             if one == keep:
                 continue
             try:
-                if (removed or refused) and not await self._remover.is_there(keep):
+                if tried and not await self._remover.is_there(keep):
                     raise KeptNotThere("The file to keep left the disk.")
-                await self._remover.remove(one, mode="disk", actor=actor)
+                tried = True
+                await self._remover.remove(one, mode="disk", actor=actor, waits=False)
+            except HeldOpen:
+                doing.held.append(one)
             except DedupError:
                 # One file the disk keeps does not stop the rest or lose their receipt.
-                refused.append(one)
-                continue
-            removed.append(one)
+                doing.refused.append(one)
+            else:
+                doing.removed.append(one)
+        return doing
 
+    async def _wait_for_held(self, groups: Sequence[_Settling], actor: Viewer) -> None:
+        """The one wait of a press for the files a program had open, over all of its groups."""
+        keeps: dict[str, str] = {}
+        for one in groups:
+            for asset_id in one.held:
+                keeps.setdefault(asset_id, one.keep)
+
+        async def may_go(asset_id: str) -> bool:
+            return await self._remover.is_there(keeps[asset_id])
+
+        stayed = set(await self._remover.remove_held(list(keeps), actor=actor, may_go=may_go))
+        for one in groups:
+            one.removed.extend(each for each in one.held if each not in stayed)
+            one.refused.extend(each for each in one.held if each in stayed)
+
+    async def _settle(self, doing: _Settling, actor: Viewer) -> Settled:
+        """The receipt of a group gone through, and what it came to."""
+        group, names = doing.group, doing.names
         settled = Settled(
             ids=group.ids,
-            kept=keep,
-            removed=tuple(removed),
-            refused=tuple(refused),
-            copies=sum(places[one].copies for one in removed if one in places),
+            kept=doing.keep,
+            removed=tuple(doing.removed),
+            refused=tuple(doing.refused),
+            copies=sum(doing.copies.get(one, 0) for one in doing.removed),
         )
-        if removed:
+        if settled.removed:
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
                 await self._record_group(
                     connection,
@@ -587,9 +661,9 @@ class DedupService(CarryingMixin):
         log.info(
             "dedup.group.settled",
             files=len(group.ids),
-            kept=keep,
-            removed=len(removed),
-            refused=len(refused),
+            kept=doing.keep,
+            removed=len(settled.removed),
+            refused=len(settled.refused),
             actor=actor.id,
         )
         return settled

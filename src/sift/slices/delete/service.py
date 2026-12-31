@@ -12,7 +12,6 @@ import asyncio
 import contextlib
 import errno
 import os
-import stat
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
@@ -49,7 +48,7 @@ from sift.kernel.library_write import (
     until_free,
 )
 from sift.kernel.log import get_logger
-from sift.kernel.paths import PathEscape, confine
+from sift.kernel.paths import confine
 from sift.kernel.reach import (
     OUT_OF_REACH,
     OUT_OF_REACH_MANY,
@@ -62,6 +61,7 @@ from sift.kernel.wiring import Part
 from sift.slices.delete.clearing import Clearing, FolderProgress
 from sift.slices.delete.copies import (
     Taken,
+    a_copy_is_there,
     asked_for,
     copies_there,
     extra_copies,
@@ -98,6 +98,7 @@ from sift.slices.delete.refusals import (
     said_of_many,
     why_kept,
 )
+from sift.slices.delete.together import stayed_after_one_wait
 from sift.slices.delete.unlinking import (
     PAGE_FILES,
     PAGE_FIRST,
@@ -180,9 +181,13 @@ class Deleter:
         mode: Mode,
         actor: Viewer,
         location_id: str | None = None,
+        waits: bool = True,
+        again: bool = False,
     ) -> None:
         """Remove an asset from the index, or its files from the disk as well; `location_id` takes one
-        copy only. Raises `NotFound` for an asset the user cannot see.
+        copy only. Raises `NotFound` for an asset the user cannot see. Without `waits`, a file a
+        program has open is refused as it is found, for `remove_held` to wait for with others; `again`
+        is for one of those, which stays where it has changed since Sift recorded it.
         """
         if await self._access.open_asset(actor, asset_id) is None:
             raise await self._unreachable(actor, asset_id)
@@ -202,7 +207,7 @@ class Deleter:
             ended = await self._forget(asset_id, locations)
         else:
             with being_deleted([asset_id]):
-                ended = await self._delete_from_disk(asset_id, locations, actor=actor)
+                ended = await self._delete_from_disk(asset_id, locations, waits=waits, again=again)
         if ended:
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
                 await write_deletions(
@@ -215,21 +220,23 @@ class Deleter:
                     copies=copies_there({asset_id: locations}) if mode == "disk" else {},
                 )
 
+    async def remove_held(
+        self,
+        asset_ids: Sequence[str],
+        *,
+        actor: Viewer,
+        may_go: Callable[[str], Awaitable[bool]],
+    ) -> list[str]:
+        """Delete files `remove` found open from the disk, each tried again until it goes or the one
+        wait for all of them is over; those that stayed. `may_go` is asked before each try."""
+        remove = partial(self.remove, mode="disk", actor=actor, waits=False, again=True)
+        wait = replace(while_pressed(), tasks=self._tasks)
+        return await stayed_after_one_wait(asset_ids, remove, wait=wait, may_go=may_go)
+
     async def is_there(self, asset_id: str) -> bool:
         """Whether a copy of this file is on the disk now, of the size Sift knew: what a delete of
         others in its favour asks first. A storage that does not answer is a no."""
-        for one in await self._content.locations(asset_id):
-            if one.status != LocationStatus.PRESENT:
-                continue
-            try:
-                path = await self._content.container_path_of(one)
-                found = await lanes.read(path, partial(os.stat, path))
-            except (PathEscape, LookupError, OSError, lanes.StoppedAnswering):
-                continue
-            whole = one.inside_an_archive or one.size_bytes in (None, found.st_size)
-            if stat.S_ISREG(found.st_mode) and whole:
-                return True
-        return False
+        return await a_copy_is_there(self._content, asset_id)
 
     async def held_among(self, asset_ids: Sequence[str]) -> dict[str, int]:
         """How many of these files each person's Hidden holds."""
@@ -876,15 +883,19 @@ class Deleter:
         return extra_copies(await self._content.locations_of(list(asset_ids)))
 
     async def _delete_from_disk(
-        self, asset_id: str, locations: list[Location], *, actor: Viewer
+        self, asset_id: str, locations: list[Location], *, waits: bool, again: bool
     ) -> bool:
         # Every folder is checked before the first file goes: with no bin, half done is final.
         lost = lost_before(locations)
         resolved, absent = await self._paths_of(locations, lost)
+        if again and await changed_since({asset_id: resolved}):
+            raise DeleteRefused(CHANGED)
 
         moved = False
         went: list[Location] = []
         wait = replace(while_pressed(), tasks=self._tasks)
+        if not waits:
+            wait = replace(wait, tasks=None, seconds=0.0)
         until = time.monotonic() + wait.seconds
         for location, path in resolved:
             try:
@@ -898,7 +909,8 @@ class Deleter:
                     continue
             except OSError as error:
                 await self._let_go(asset_id, went)
-                await say_kept(asset_id, path, error)
+                if waits or not held_open(error):
+                    await say_kept(asset_id, path, error)
                 raise
             except ChangedMeanwhile:
                 await self._let_go(asset_id, went)

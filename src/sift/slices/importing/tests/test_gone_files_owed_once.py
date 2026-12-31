@@ -124,7 +124,7 @@ async def test_files_gone_from_disk_are_owed_work_for_one_run_only(
     owed = await _owed(products, content_store)
     second = await _run_now(job_queue, temp_db, capabilities)
 
-    assert (first, owed, second) == (Counter(failed=6), 0, Counter())
+    assert (first, owed, second) == (Counter(done=6), 0, Counter())
     for asset_id in gone:
         (place,) = await content_store.locations(asset_id)
         assert place.status is LocationStatus.MISSING

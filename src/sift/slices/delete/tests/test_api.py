@@ -176,18 +176,27 @@ def test_an_id_that_never_existed_answers_a_guest_identically(client: TestClient
     assert invisible.json() == imaginary.json()
 
 
-def test_deleting_from_disk_on_a_read_only_root_is_a_conflict_not_a_refusal(
-    client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("why", "said"),
+    [
+        ("mount_is_readonly", "This folder is read-only, so neither Sift nor any other program"),
+        ("is_writable", "Sift isn't allowed to delete the file. Check the file's permissions,"),
+    ],
+)
+def test_a_file_the_disk_would_not_let_go_is_a_conflict_saying_what_to_check(
+    client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch, why: str, said: str
 ) -> None:
-    """Deleting on a read-only root is a 409 saying what to check: the folder refuses."""
+    """A read-only disk is told apart from permissions, which the file or its folder can give."""
     sign_in(client, "admin")
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
+    answer = why == "mount_is_readonly"
+    monkeypatch.setattr(f"sift.kernel.content.library.{why}", lambda _path, **_options: answer)
     monkeypatch.setattr("sift.kernel.library_write.may_delete", lambda _path: False)
 
     response = client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
 
     assert response.status_code == 409
-    assert "isn't allowed to write" in response.json()["detail"]
+    assert response.json()["detail"].startswith(said)
+
     assert (library / "clip.mp4").exists()
 
 

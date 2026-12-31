@@ -3,12 +3,18 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
-from sift.kernel.content import Location, LocationStatus
+from sift.kernel import lanes
+from sift.kernel.content import ContentStore, Location, LocationStatus
+from sift.kernel.long_paths import system_path
+from sift.kernel.paths import PathEscape
 from sift.slices.delete.unlinking import Unlinked
 
 #: The copies of one file, each with where it is on the disk.
@@ -74,3 +80,19 @@ def asked_for(
             continue
         copies.setdefault(location.asset_id, []).append((location, path))
     return copies, added
+
+
+async def a_copy_is_there(content: ContentStore, asset_id: str) -> bool:
+    """Whether a copy of this file is on the disk now, of the size Sift knew."""
+    for one in await content.locations(asset_id):
+        if one.status != LocationStatus.PRESENT:
+            continue
+        try:
+            path = await content.container_path_of(one)
+            found = await lanes.read(path, partial(os.stat, system_path(path)))
+        except (PathEscape, LookupError, OSError, lanes.StoppedAnswering):
+            continue
+        whole = one.inside_an_archive or one.size_bytes in (None, found.st_size)
+        if stat.S_ISREG(found.st_mode) and whole:
+            return True
+    return False

@@ -387,10 +387,9 @@ class Organizer:
         await self._check_writable(source.parent)
         await self._check_writable(destination.parent)
         if await self._same_disk(source, destination):
-            with being_moved(from_root_id, archive_rel_path):
-                await once_free(
-                    partial(claim_and_move, taken=name_taken), source, destination, HeldOpen
-                )
+            with being_moved(from_root_id, archive_rel_path) as let_go:
+                move = partial(claim_and_move, taken=name_taken)
+                await once_free(move, source, destination, HeldOpen, let_go)
                 await self._content.relocate_archive(
                     from_root_id,
                     archive_rel_path,
@@ -797,8 +796,9 @@ class Organizer:
         if await self._same_disk(source, destination):
             # A move keeps the name the file has, so there is no other name to choose.
             taken = _choose_another if kind == "rename" else name_taken
-            with being_moved(location.root_id, location.rel_path):
-                await once_free(partial(claim_and_move, taken=taken), source, destination, HeldOpen)
+            move = partial(claim_and_move, taken=taken)
+            with being_moved(location.root_id, location.rel_path) as let_go:
+                await once_free(move, source, destination, HeldOpen, let_go)
                 moved = await self._content.relocate(
                     location.id, root_id=root.id, rel_path=to_rel_path, folder_id=to_folder_id
                 )

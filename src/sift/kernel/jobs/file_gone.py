@@ -8,9 +8,11 @@ import json
 import os
 import time
 from collections import Counter, deque
-from collections.abc import AsyncIterator, Iterable, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Sequence
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING
 
 from sift.kernel.audience import EVERY_ADMIN
@@ -41,6 +43,11 @@ log = get_logger("sift.kernel.jobs.queue")
 
 #: What a task about a file that has left the library says.
 NOT_IN_THE_LIBRARY = "The file is no longer in your library, so this task had nothing to work on."
+
+#: What one says whose file is not on its disk any more, though Sift still lists it.
+NOT_ON_ITS_DISK = (
+    "The file is no longer where Sift last saw it, so this task had nothing to work on."
+)
 
 #: How many tasks one write lets go of.
 LET_GO_TOGETHER = 500
@@ -118,48 +125,103 @@ _BEING_MOVED: Counter[tuple[str, str]] = Counter()
 
 
 @contextmanager
-def being_moved(root_id: str, rel_path: str) -> Iterator[None]:
-    """While a file or folder leaves this path and the library is told where it went."""
+def being_moved(root_id: str, rel_path: str) -> Iterator[Callable[[], None]]:
+    """While a file or folder leaves this path and the library is told where it went: no task opens
+    a file under it, and calling what this yields stops the tasks that have one open. Each starts
+    again once the move is over (`held_if_moved`)."""
     _BEING_MOVED[root_id, rel_path] += 1
     try:
-        yield
+        yield partial(_let_go_of_path, root_id, rel_path)
     finally:
         _BEING_MOVED[root_id, rel_path] -= 1
         if _BEING_MOVED[root_id, rel_path] <= 0:
             del _BEING_MOVED[root_id, rel_path]
 
 
+def on_its_way(root_id: str, rel_path: str) -> bool:
+    """Whether this path, or a folder above it, is being moved on its disk now."""
+    return any(root_id == root and _under(rel_path, moving) for root, moving in _BEING_MOVED)
+
+
+def _under(rel_path: str, path: str) -> bool:
+    return f"{rel_path}/".startswith(f"{path}/")
+
+
 #: What a task says that starts again because its file moved, and when it does.
 MOVED_MEANWHILE = "The file moved while the task was running, so the task starts again."
 _MOVED_WAIT = 1.0
 
-#: Where the running task was told its latest files are.
-_FOUND_AT: ContextVar[deque[Location] | None] = ContextVar("found_at", default=None)
+
+@dataclass(eq=False, slots=True)
+class _Reading:
+    """One task's run: the file it is about, and where it was told its latest files are."""
+
+    asset_id: object
+    runner: asyncio.Task[object] | None
+    places: deque[Location] = field(default_factory=lambda: deque(maxlen=64))
+    #: A move stopped it.
+    stopped: bool = False
+
+
+_FOUND_AT: ContextVar[_Reading | None] = ContextVar("found_at", default=None)
+
+#: The runs going on in this process now.
+_READINGS: set[_Reading] = set()
 
 
 def found_at(location: Location) -> None:
-    """The running task is about to read the file here."""
-    places = _FOUND_AT.get()
-    if places is not None:
-        places.append(location)
+    """The running task is about to read the file here. One about a file that is on its way to
+    another path is held instead."""
+    reading = _FOUND_AT.get()
+    if reading is None:
+        return
+    if location.asset_id == reading.asset_id and _moving(location):
+        raise JobHeld(MOVED_MEANWHILE, retry_in=_MOVED_WAIT)
+    reading.places.append(location)
+
+
+def _let_go_of_path(root_id: str, rel_path: str) -> None:
+    """Stop the tasks that read their file under this path, but for the one asking."""
+    asking = asyncio.current_task()
+    for one in _READINGS:
+        if one.stopped or one.runner is None or one.runner is asking:
+            continue
+        if any(
+            place.asset_id == one.asset_id
+            and place.root_id == root_id
+            and _under(_on_disk(place), rel_path)
+            for place in one.places
+        ):
+            one.stopped = True
+            one.runner.cancel()
 
 
 @asynccontextmanager
 async def held_if_moved(content: ContentStore | None, job: Job) -> AsyncIterator[None]:
     """A task's run. One about a file that is at another path by now than where the task read it, or
-    on its way to one, does not fail: it is held a moment and runs again from there."""
-    places: deque[Location] = deque(maxlen=64)
-    token = _FOUND_AT.set(places)
+    on its way to one, or that a move stopped, does not fail: it is held a moment and runs again
+    from there."""
+    asset_id = job.payload.get("asset_id")
+    reading = _Reading(asset_id, asyncio.current_task())
+    token = _FOUND_AT.set(reading)
+    _READINGS.add(reading)
     try:
         yield
+    except asyncio.CancelledError as stopped:
+        # Stopped by a move alone, not by a person or the pool as well.
+        if not reading.stopped or reading.runner is None or reading.runner.uncancel() > 0:
+            raise
+        log.info("job.stopped_for_a_move", job_id=job.id)
+        raise JobHeld(MOVED_MEANWHILE, retry_in=_MOVED_WAIT) from stopped
     except Exception as error:
         if content is not None and not _ends_otherwise(error):
-            asset_id = job.payload.get("asset_id")
-            if await _moved_from(content, [one for one in places if one.asset_id == asset_id]):
+            here = [one for one in reading.places if one.asset_id == asset_id]
+            if await _moved_from(content, here):
                 log.info("job.file_moved_meanwhile", job_id=job.id, error=str(error))
                 raise JobHeld(MOVED_MEANWHILE, retry_in=_MOVED_WAIT) from error
         raise
     finally:
+        _READINGS.discard(reading)
         _FOUND_AT.reset(token)
 
 
@@ -169,7 +231,7 @@ async def _moved_from(content: ContentStore, places: Sequence[Location]) -> bool
         for before in places:
             now = await content.location(before.id)
             there = (before.root_id, before.rel_path)
-            if now is not None and ((now.root_id, now.rel_path) != there or _on_its_way(now)):
+            if now is not None and ((now.root_id, now.rel_path) != there or _moving(now)):
                 return True
     except Exception:
         # The failure stands where the library cannot be asked.
@@ -177,12 +239,13 @@ async def _moved_from(content: ContentStore, places: Sequence[Location]) -> bool
     return False
 
 
-def _on_its_way(location: Location) -> bool:
-    path = location.archive_rel_path or location.rel_path
-    return any(
-        root_id == location.root_id and f"{path}/".startswith(f"{moving}/")
-        for root_id, moving in _BEING_MOVED
-    )
+def _moving(location: Location) -> bool:
+    return on_its_way(location.root_id, _on_disk(location))
+
+
+def _on_disk(location: Location) -> str:
+    """The file that holds this copy: the archive, for a picture in one."""
+    return location.archive_rel_path or location.rel_path
 
 
 def _ends_otherwise(error: BaseException) -> bool:
@@ -196,32 +259,40 @@ def _ends_otherwise(error: BaseException) -> bool:
     )
 
 
-async def _still_there(content: ContentStore, asset_id: str) -> bool:
-    """Whether the file is in the library, and on the disk where a delete is taking it off."""
+async def _went(content: ContentStore, asset_id: str) -> str | None:
+    """What a task says of a file that has left the library, that a delete is taking off the disk,
+    or whose every copy is marked missing; None for one that is there."""
+    # Here, not at the top: the content store loads this package.
+    from sift.kernel.content import LocationStatus
+
     if await content.get(asset_id) is None:
-        return False
+        return NOT_IN_THE_LIBRARY
     copies = await content.locations(asset_id)
-    if not copies or asset_id not in _BEING_DELETED:
-        return bool(copies)
+    if not copies:
+        return NOT_IN_THE_LIBRARY
+    if all(one.status is LocationStatus.MISSING for one in copies):
+        return NOT_ON_ITS_DISK
+    if asset_id not in _BEING_DELETED:
+        return None
     paths = [await content.container_path_of(one) for one in copies]
-    return any(
-        await asyncio.to_thread(lambda: [os.path.exists(system_path(path)) for path in paths])
-    )
+    there = await asyncio.to_thread(lambda: [os.path.exists(system_path(path)) for path in paths])
+    return None if any(there) else NOT_IN_THE_LIBRARY
 
 
 async def ended_with_its_file(
     content: ContentStore, job: Job, error: BaseException
 ) -> Ended | None:
     """How a task about one file ends where it was about to fail and that file has left the library
-    meanwhile, whatever the failure said (a decode cut short, a row that is not there): there is
+    or its disk, whatever the failure said (a decode cut short, a row that is not there): there is
     nothing left to fail about, or to try again. None for any other."""
     asset_id = job.payload.get("asset_id")
     if not isinstance(asset_id, str) or job.type in outliving_job_types() or _ends_otherwise(error):
         return None
-    if await _still_there(content, asset_id):
+    said = await _went(content, asset_id)
+    if said is None:
         return None
     log.info("job.ended_with_its_file", job_id=job.id, job_type=job.type, error=str(error))
-    return Ended(Ending.NO_LONGER_APPLIES, NOT_IN_THE_LIBRARY)
+    return Ended(Ending.NO_LONGER_APPLIES, said)
 
 
 class ForgetWaitingTasks:

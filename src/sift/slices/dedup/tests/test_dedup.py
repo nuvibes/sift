@@ -5,6 +5,7 @@ with exact and near duplicates leaves every real file on disk."""
 from __future__ import annotations
 
 import errno
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -25,13 +26,14 @@ from sift.slices.dedup.service import (
     DedupError,
     DedupService,
     Dials,
+    HeldOpen,
     KeptNotThere,
     NotAllowed,
     NotFound,
     duration_gap_from,
     level_from,
 )
-from sift.slices.dedup.tests.conftest import Library, Recorder
+from sift.slices.dedup.tests.conftest import Library, NoneHeld, Recorder
 from sift.slices.delete import service as delete_service
 from sift.wiring import file_actions
 
@@ -420,7 +422,7 @@ async def test_a_file_with_one_copy_cannot_be_released(
 # --- what happens when the removal seam says no ------------------------------------------------
 
 
-class _Refuses:
+class _Refuses(NoneHeld):
     """A removal seam that refuses, the way the real one does on a read-only folder."""
 
     def __init__(self, error: Exception) -> None:
@@ -459,6 +461,75 @@ async def test_a_refused_removal_leaves_the_group_in_the_queue(
     assert done.refused == (group.ids[1],), "and the press says which file the disk kept"
     assert (await service.get(candidate_id)).status == "pending", "the pair is still a question"
     assert await service.groups(dials()) != [], "and it is still in the queue"
+
+
+class _HeldOpen(_Refuses):
+    """A remover whose files are open in a program until `free` lets them go."""
+
+    def __init__(self, *held: str, free: Collection[str] = ()) -> None:
+        super().__init__(HeldOpen("open"))
+        self._held = held
+        self._free = free
+        self.waits: list[list[str]] = []
+        self.there: Callable[[str], bool] = lambda _one: True
+
+    async def is_there(self, asset_id: str) -> bool:
+        return self.there(asset_id)
+
+    async def remove(self, asset_id: str, **asked: object) -> None:
+        assert asked["waits"] is False
+        if asset_id in self._held:
+            await super().remove(asset_id)
+
+    async def remove_held(self, asset_ids: Sequence[str], **asked: Any) -> list[str]:
+        may_go: Callable[[str], Awaitable[bool]] = asked["may_go"]
+        self.waits.append(list(asset_ids))
+        return [one for one in asset_ids if one not in self._free or not await may_go(one)]
+
+
+def _group(*ids: str) -> Group:
+    return Group(ids=ids, method="phash", distance=1)
+
+
+async def test_a_press_waits_once_for_the_open_files_of_all_its_groups(
+    temp_db: Database, reads: DuplicateReads, managed: Library, add_file: Any
+) -> None:
+    """Each open file held the press for 5 s: ten of them, most of a minute. The groups with none
+    are settled first."""
+    corpus = ("accepted.jpg", "accepted.png", "accepted.mp4", "accepted.webp")
+    ids = [(await add_file(managed, one, one)).asset.id for one in corpus]
+    admin = await _an_admin(temp_db)
+    groups = [_group(*ids[:3]), _group(ids[0], ids[3])]
+    free = _group(ids[0], ids[2])
+    remover = _HeldOpen(ids[1], ids[3], free=[ids[1]])
+    service = DedupService(temp_db, reads, remover)
+
+    first, second, third = await service.settle_groups(
+        [(groups[0], ids[0]), (groups[1], ids[0]), (free, ids[0])], actor=admin
+    )
+
+    assert remover.waits == [[ids[1], ids[3]]]
+    assert first is not None and second is not None and third is not None
+    assert (set(first.removed), first.refused) == ({ids[1], ids[2]}, ())
+    assert (second.removed, second.refused) == ((), (ids[3],))
+    assert (third.removed, third.refused) == ((ids[2],), ())
+
+
+async def test_an_open_file_stays_where_the_file_to_keep_left_while_it_waited(
+    temp_db: Database, reads: DuplicateReads, managed: Library, add_file: Any
+) -> None:
+    keep = (await add_file(managed, "one.jpg", "accepted.jpg")).asset.id
+    extra = (await add_file(managed, "two.png", "accepted.png")).asset.id
+    remover = _HeldOpen(extra, free=[extra])
+    service = DedupService(temp_db, reads, remover)
+    looks = iter([True, False])
+    remover.there = lambda _one: next(looks)
+
+    done = await service.settle_group(
+        _group(keep, extra), keep=keep, actor=await _an_admin(temp_db)
+    )
+
+    assert (done.removed, done.refused) == ((), (extra,))
 
 
 class _KeepsOne(_Refuses):

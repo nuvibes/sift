@@ -70,6 +70,7 @@ from sift.slices.library_roots.asking_for_probes import (
 from sift.slices.library_roots.moved_files import MovedFiles
 from sift.slices.library_roots.service import LibraryService, TakenWhole
 from sift.slices.library_roots.sweeping import _folder_for
+from sift.slices.library_roots.turn_apart import turn_apart
 from sift.slices.library_roots.walking import _STILL_EXTENSIONS, NO_MOVES, Walked, _root_answer
 
 if TYPE_CHECKING:
@@ -236,6 +237,7 @@ async def _take_in(
                 settings=settings,
                 service=service,
                 taken_in=taken_in,
+                known=known,
                 archive_settled=archive_settled,
                 beat=beat,
             )
@@ -345,7 +347,7 @@ async def _ingest_checked(
             folder_id=folder_id,
             # The walk's for a copy: its own stamp would read "changed" on every later pass.
             mtime=item.mtime_ns // NANOSECONDS_PER_SECOND if copied else None,
-            turn_apart=await _turn_apart(checked),
+            turn_apart=await turn_apart(checked),
         )
     except FileStillChanging:
         # Somebody is writing to it right now: not a refusal, so the next pass or the watcher
@@ -498,23 +500,6 @@ def _unless_the_cache_is_full(error: Exception, what: str = "a file on a network
 IN_AN_ARCHIVE = "a picture inside an archive"
 
 
-async def _turn_apart(checked: IngressResult) -> bool | None:
-    """Whether a browser and ffmpeg turn this JPEG photograph apart, read here from the head of
-    the copy the take-in holds so no pass reads it again; None for any other file."""
-    # Here, not at the top: nothing at start needs it.
-    from sift.kernel import jpeg_turn
-
-    if not jpeg_turn.looked_at(checked.media.mime, str(checked.media.kind)):
-        return None
-    head = await lanes.read(checked.path, partial(_head_of, checked.path, jpeg_turn.HEAD_BYTES))
-    return jpeg_turn.drawn_apart_in(head)
-
-
-def _head_of(path: Path, size: int) -> bytes:
-    with path.open("rb") as source:
-        return source.read(size)
-
-
 def _passes_will_read(ingested: Ingested) -> bool:
     """Whether anything after the take-in will read this file: a new one, or one never probed."""
     return ingested.asset_is_new or ingested.asset.probed_at is None
@@ -659,6 +644,7 @@ async def _take_in_archive(
     settings: Settings,
     service: LibraryService,
     taken_in: list[str],
+    known: list[str],
     archive_settled: ArchiveSettled | None,
     beat: Heartbeat,
 ) -> set[str]:
@@ -714,6 +700,7 @@ async def _take_in_archive(
                 settings=settings,
                 scratch=scratch / Path(member.path).name,
                 taken_in=taken_in,
+                known=known,
                 opened=opened,
                 refused=refused,
             )
@@ -888,6 +875,7 @@ async def _take_in_member(
     settings: Settings,
     scratch: Path,
     taken_in: list[str],
+    known: list[str],
     opened: OpenArchive | None = None,
     refused: Counter[str] | None = None,
 ) -> str | None:
@@ -939,7 +927,7 @@ async def _take_in_member(
                 # The ARCHIVE's: a scratch copy's own timestamp would answer "changed" against the
                 # archive on every later pass.
                 mtime=mtime_ns // NANOSECONDS_PER_SECOND,
-                turn_apart=await _turn_apart(checked),
+                turn_apart=await turn_apart(checked),
             )
         except FileStillChanging:  # pragma: no cover (the scratch file is written and closed here)
             return None
@@ -949,7 +937,7 @@ async def _take_in_member(
         # The whole point of indexing in place: the bytes do not stay. Removed whichever way this
         # went, including the cancelled path, or the cache fills with a second copy of the library.
         await asyncio.to_thread(scratch.unlink, True)
-    return await _member_taken_in(context, ingested, taken_in)
+    return await _member_taken_in(context, ingested, taken_in, known)
 
 
 async def _member_through_the_gate(
@@ -972,8 +960,11 @@ async def _member_through_the_gate(
         return None
 
 
-async def _member_taken_in(context: JobContext, ingested: Ingested, taken_in: list[str]) -> str:
-    """A member's probe asked for where it is new or was never probed; its asset id."""
+async def _member_taken_in(
+    context: JobContext, ingested: Ingested, taken_in: list[str], known: list[str]
+) -> str:
+    """A member's probe asked for where it is new or was never probed; its asset id. One read
+    before is collected into `known`, as a plain file is (`_collect_probe`)."""
     if ingested.asset_is_new:
         await context.enqueue_child(
             PROBE,
@@ -983,6 +974,8 @@ async def _member_taken_in(context: JobContext, ingested: Ingested, taken_in: li
         taken_in.append(ingested.asset.id)
     elif ingested.asset.probed_at is None:
         await _probe_unless_already_coming(context, ingested.asset.id)
+    else:
+        known.append(ingested.asset.id)
     return ingested.asset.id
 
 

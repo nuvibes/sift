@@ -421,8 +421,8 @@ class LibraryService:
         base = Path(root.abs_path)
         source = await ask_or_refuse(base, partial(_inside, base, folder.rel_path))
         destination = await ask_or_refuse(base, partial(_inside, base, rel_path))
-        with being_moved(root.id, folder.rel_path):
-            await move_directory(source, destination)
+        with being_moved(root.id, folder.rel_path) as let_go:
+            await move_directory(source, destination, let_go)
             try:
                 moved = await self._library.move_folder(folder, rel_path, actor=actor)
             except IntegrityError:

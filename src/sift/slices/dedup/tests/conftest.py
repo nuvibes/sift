@@ -16,7 +16,7 @@ or not the code tried to.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -57,8 +57,15 @@ class Asked:
     location_id: str | None
 
 
+class NoneHeld:
+    """The half of the removal seam that waits for open files, where none is open."""
+
+    async def remove_held(self, asset_ids: Sequence[str], **_asked: object) -> list[str]:
+        raise AssertionError(f"nothing was open: {asset_ids}")
+
+
 @dataclass
-class Recorder:
+class Recorder(NoneHeld):
     """The removal seam, recording rather than removing.
 
     Satisfies the `Remover` protocol structurally: there is no inheritance here on purpose, so
@@ -78,6 +85,7 @@ class Recorder:
         mode: Literal["sift", "disk"],
         actor: Viewer,
         location_id: str | None = None,
+        waits: bool = True,
     ) -> None:
         self.asked.append(
             Asked(asset_id=asset_id, mode=mode, actor=actor.id, location_id=location_id)

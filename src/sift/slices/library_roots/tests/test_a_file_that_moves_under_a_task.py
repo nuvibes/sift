@@ -4,8 +4,13 @@ and its work is still to do."""
 
 from __future__ import annotations
 
+import asyncio
+import os
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
@@ -23,7 +28,13 @@ from sift.kernel.jobs import (
     WorkerPool,
     register_handler,
 )
-from sift.kernel.jobs.file_gone import MOVED_MEANWHILE, being_moved, found_at, held_if_moved
+from sift.kernel.jobs.file_gone import (
+    MOVED_MEANWHILE,
+    NOT_ON_ITS_DISK,
+    being_moved,
+    found_at,
+    held_if_moved,
+)
 from sift.kernel.jobs.queue_rows import JobBlocked, JobHeld
 from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.ledger import Actor
@@ -199,8 +210,6 @@ async def test_a_folder_is_on_its_way_until_the_library_is_told(
     async def telling(*args: Any, **kwargs: Any) -> Any:
         meanwhile.append(await _held(content_store, job, failed, [located]))
         meanwhile.append(await _held(content_store, another, failed, [located]))
-        for other in (JobBlocked("sealed"), StoppedAnswering(Path("x"), "share")):
-            meanwhile.append(await _held(content_store, job, other, [located]))
         return await told(*args, **kwargs)
 
     monkeypatch.setattr(library_store, "move_folder", telling)
@@ -210,21 +219,152 @@ async def test_a_folder_is_on_its_way_until_the_library_is_told(
     )
 
     assert isinstance(meanwhile[0], JobHeld)
-    assert meanwhile[1:] == [None] * 3
+    assert meanwhile[1:] == [None]
+    assert isinstance(await _held(content_store, job, failed, [located]), JobHeld)
+    for other in (JobBlocked("sealed"), StoppedAnswering(Path("x"), "share")):
+        assert await _held(content_store, job, other, [located]) is None
     moved = await content_store.location(located.id)
     assert moved is not None
     assert await _held(content_store, job, failed, [moved]) is None, "the move is over"
 
 
-async def test_a_file_that_did_not_move_fails_as_it_did(
+class Held:
+    """A folder no rename moves while a task has a file in it open."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.open: set[str] = set()
+        self.tries = 0
+        real = os.rename
+
+        def rename(source: str, destination: str) -> None:
+            self.tries += 1
+            if self.open:
+                refused = PermissionError(13, "Access is denied")
+                refused.winerror = 5
+                raise refused
+            real(source, destination)
+
+        monkeypatch.setattr(os, "rename", rename)
+
+
+async def test_a_folder_sifts_tasks_hold_open_moves_and_they_start_again(
+    job_queue: JobQueue,
+    content_store: ContentStore,
+    service: LibraryService,
+    filed: tuple[FolderRow, Location],
+    running: Running,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The move waited 5 s for a task that would have read on, and was refused. A task that begins
+    meanwhile opens nothing."""
+    folder, located = filed
+    held, read = Held(monkeypatch), list[Path]()
+    over = asyncio.Event()
+
+    async def reads(context: JobContext) -> None:
+        source = await resolve(content_store, str(context.payload["asset_id"]))
+        read.append(source.path)
+        if source.path.parent.name == "quay":
+            return
+        held.open.add(context.job.id)
+        try:
+            await over.wait()
+        finally:
+            held.open.discard(context.job.id)
+
+    async with running(reads):
+        payload = {"asset_id": located.asset_id}
+        jobs = [await job_queue.enqueue("thumbnail", payload) for _ in range(2)]
+        await until(lambda: held.open)
+        began = time.monotonic()
+        await service.move_folder(
+            folder_id=folder.id, parent_id=None, name="quay", actor=Actor.sift(VIA_FOLDER)
+        )
+        took = time.monotonic() - began
+        ended = [await until(partial(_ended, job_queue, one)) for one in jobs]
+
+    assert [(one.state, one.attempts) for one in ended] == [(JobState.DONE, 1)] * 2
+    assert [one.parent.name for one in read] == ["harbor", "quay", "quay"]
+    assert held.tries >= 2 and took < 3
+
+
+@pytest.mark.parametrize("told", ["by a person", "by both"])
+async def test_a_task_stopped_by_a_person_is_not_started_again_by_a_move(
+    job_queue: JobQueue, content_store: ContentStore, filed: tuple[FolderRow, Location], told: str
+) -> None:
+    _folder, located = filed
+    job = await _reader_of(job_queue, located)
+    opened = asyncio.Event()
+
+    async def runs() -> None:
+        async with held_if_moved(content_store, job):
+            found_at(located)
+            opened.set()
+            await asyncio.sleep(60)
+
+    run = asyncio.create_task(runs())
+    await opened.wait()
+    if told == "by both":
+        with being_moved(located.root_id, "harbor") as let_go:
+            let_go()
+    run.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await run
+
+
+async def test_a_move_stops_only_the_tasks_reading_their_own_file_there(
+    job_queue: JobQueue, content_store: ContentStore, filed: tuple[FolderRow, Location]
+) -> None:
+    """Not one that reads another folder, one that reads the file for a task about more, nor the
+    task that moves the file."""
+    _folder, located = filed
+    job = await _reader_of(job_queue, located)
+    over, opened = asyncio.Event(), list[int]()
+
+    async def runs(place: Location) -> None:
+        async with held_if_moved(content_store, job):
+            found_at(place)
+            opened.append(1)
+            await over.wait()
+
+    about_more = replace(located, asset_id="another")
+    beside = replace(located, rel_path="harborside/clip.mp4")
+    others = [asyncio.create_task(runs(one)) for one in (about_more, beside)]
+    reader = asyncio.create_task(runs(located))
+    await until(lambda: len(opened) == 3)
+
+    async with held_if_moved(content_store, job):
+        found_at(located)
+        with being_moved(located.root_id, "harbor") as let_go:
+            let_go()
+            let_go()
+            with pytest.raises(JobHeld, match="starts again"):
+                await reader
+    over.set()
+    await asyncio.gather(*others)
+
+
+async def _reader_of(queue: JobQueue, located: Location) -> Job:
+    async def nothing(_context: JobContext) -> None:
+        return None
+
+    register_handler("thumbnail", nothing, name="Test job")
+    return await _job(queue, await queue.enqueue("thumbnail", {"asset_id": located.asset_id}))
+
+
+async def test_a_task_whose_file_left_its_disk_ends_with_nothing_to_work_on(
     job_queue: JobQueue,
     content_store: ContentStore,
     top: LibraryRoot,
     filed: tuple[FolderRow, Location],
     running: Running,
+    tmp_path: Path,
 ) -> None:
+    """Its folder was moved out of the library: every task on every file of it failed."""
     _folder, located = filed
-    (top.path / "harbor/clip.mp4").unlink()
+    (top.path / "other.mp4").write_bytes(b"x")
+    (top.path / "harbor").rename(tmp_path / "harbor")
 
     async def reads(context: JobContext) -> None:
         await resolve(content_store, str(context.payload["asset_id"]))
@@ -233,8 +373,8 @@ async def test_a_file_that_did_not_move_fails_as_it_did(
         job_id = await job_queue.enqueue("thumbnail", {"asset_id": located.asset_id})
         ended = await until(lambda: _ended(job_queue, job_id))
 
-    assert ended.state is JobState.FAILED
-    assert "is where it was" in str(ended.error)
+    assert (ended.state, ended.ending) == (JobState.DONE, "no_longer_applies")
+    assert ended.note == NOT_ON_ITS_DISK
 
 
 async def test_a_move_the_library_could_not_be_told_of_is_taken_back(
