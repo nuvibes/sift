@@ -785,3 +785,33 @@ async def test_a_files_record_says_where_it_is_only_to_a_viewer_who_may_have_its
     assert (locked.locations, locked.name_on_disk) == ((), None)
     assert opened is not None and opened.locations and opened.name_on_disk is not None
     assert await access.file_record(actors.admin, world.solo) is None
+
+
+async def test_a_things_position_is_its_place_on_the_page_as_this_reader_counts_it(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """The later name holds two files, one hidden by the admin: it leads for a reader who sees
+    both, and ties at one, on the names, for one who does not."""
+    few, many = new_id(), new_id()
+    held = [(world.solo, few), (world.solo, many), (world.twin, many)]
+    for thing, name in ((few, "Aspen Vale"), (many, "Zinnia Holt")):
+        await temp_db.execute(
+            "INSERT INTO tags (id, name, created_at) VALUES (?, ?, 0)", (thing, name)
+        )
+        await temp_db.execute(
+            "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)", (thing, name)
+        )
+    for one in held:
+        await temp_db.execute("INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", one)
+        await temp_db.execute("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", one)
+    await hide(temp_db, "asset", world.twin, actors.admin.id)
+
+    leads = []
+    for reader in (actors.admin, replace(actors.admin, show_hidden=True)):
+        tags = [row.id for row in (await access.list_tags(reader, limit=100)).items]
+        people = [row.id for row in (await access.suggest_people(reader, limit=100)).items]
+        for thing in (few, many):
+            assert await access.position_of_tag(reader, thing) == tags.index(thing)
+            assert await access.position_of_person(reader, thing) == people.index(thing)
+        leads.append((tags.index(many) < tags.index(few), people.index(many) < people.index(few)))
+    assert leads == [(False, False), (True, True)], "the hidden file has to change the order"

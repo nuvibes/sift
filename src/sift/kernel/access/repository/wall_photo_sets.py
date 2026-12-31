@@ -11,6 +11,7 @@ from sift.kernel.access.repository.walls import (
     _filtered,
     _narrowed,
     _position,
+    _position_in,
     _row_narrowed,
     _wall,
     _with_stored_counts,
@@ -262,6 +263,7 @@ _PHOTO_SETS = _wall(_VISIBLE_PHOTO_SETS, "_VISIBLE_PHOTO_SETS")
 PHOTO_SETS_POSITION = _position(_PHOTO_SETS)
 _PHOTO_SETS_HEAD, _PHOTO_SETS_ACCESS = _cut(_VISIBLE_PHOTO_SETS, "_VISIBLE_PHOTO_SETS")
 _PHOTO_SETS_STORED = _with_stored_counts(_VISIBLE_PHOTO_SETS, "_VISIBLE_PHOTO_SETS")
+_PHOTO_SETS_POSITION_STORED = _position(_wall(_PHOTO_SETS_STORED, "_PHOTO_SETS_STORED"))
 #: The sets being deleted that the stored total still counts, taken off it: none, nearly always.
 _LESS_DELETING = splice(
     """
@@ -311,22 +313,5 @@ def photo_sets_query(where: str, rows: str = _NOTHING, *, plain: str | None = No
 
 
 def photo_sets_position(where: str = _NOTHING, rows: str = _NOTHING) -> str:
-    """Where one photo set sits in that same wall, filtered the same two ways.
-
-    The splices are made into the POSITION statement rather than the position being cut out of an
-    already-spliced listing, and the order matters. `_wall` cuts on four markers and requires
-    exactly one of each; a filter is arbitrary generated SQL and may carry a `SELECT` of its own at
-    the start of a line, so re-cutting a filtered statement would be a build that works until the
-    day somebody filters by something with a subquery in it. Both seams this splices at are inside
-    the pieces `_position` keeps (the file filter in the count CTE, the row narrowing in the final
-    WHERE), so splicing afterwards reaches exactly what the listing reaches.
-
-    The live count form, never the stored one: the filtered listing uses the live form and this has
-    to rank in the same order the page is taken in. Unfiltered the two count the same number, so
-    the only cost is the count itself, paid once for a single lookup rather than per page.
-    """
-    statement = PHOTO_SETS_POSITION
-    if _narrowed(where):
-        head, rest = _cut(statement, "PHOTO_SETS_POSITION")
-        statement = _filtered(head, rest, where)
-    return _row_narrowed(statement, rows)
+    """Where one photo set sits in that same wall, filtered the same way (`_position_in`)."""
+    return _position_in(PHOTO_SETS_POSITION, _PHOTO_SETS_POSITION_STORED, where, rows)

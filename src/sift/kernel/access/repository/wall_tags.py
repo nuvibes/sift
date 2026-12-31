@@ -11,6 +11,7 @@ from sift.kernel.access.repository.walls import (
     _narrowed,
     _one_seam,
     _position,
+    _position_in,
     _row_narrowed,
     _wall,
     _with_stored_counts,
@@ -296,6 +297,7 @@ TAGS_POSITION = _position(_TAGS)
 # statements rather than halves, because the filter seam sits inside the live count block and an
 # unfiltered wall has nothing to splice there.
 _TAGS_STORED = _with_stored_counts(_VISIBLE_TAGS, "_VISIBLE_TAGS")
+_TAGS_POSITION_STORED = _position(_wall(_TAGS_STORED, "_TAGS_STORED"))
 #: The plain wall: its total off the stored totals (`plain_total`).
 _TAGS_PLAIN = ordered(
     plain_total(
@@ -344,15 +346,5 @@ def tags_query(where: str, rows: str = _NOTHING, *, plain: str | None = None) ->
 
 
 def tags_position(where: str = _NOTHING, rows: str = _NOTHING) -> str:
-    """Where one tag sits in that same wall, filtered the same two ways.
-
-    The live count form, never the stored one, and the splices are made into the POSITION statement
-    rather than the position being cut out of an already-spliced listing. `photo_sets_position`
-    below carries the whole of the reasoning for both halves; this is the same shape on the tags
-    wall, and it is the same shape because they are the same question.
-    """
-    statement = TAGS_POSITION
-    if _narrowed(where):
-        head, rest = _cut(statement, "TAGS_POSITION")
-        statement = _filtered(head, rest, where)
-    return _row_narrowed(statement, rows)
+    """Where one tag sits in that same wall, filtered the same way (`_position_in`)."""
+    return _position_in(TAGS_POSITION, _TAGS_POSITION_STORED, where, rows)

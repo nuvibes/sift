@@ -316,6 +316,15 @@ def _filtered(head: str, rest: str, where: str) -> str:
     return head + "\n     AND (" + where + ")\n" + rest
 
 
+def _position_in(live: str, stored: str, where: str, rows: str = _NOTHING) -> str:
+    """A position in the wall a page is taken from: off the stored counts until files narrow it,
+    as the page is. Spliced after `_position`, since a filter may hold a seam's text of its own."""
+    if not _narrowed(where):
+        return _row_narrowed(stored, rows)
+    head, rest = _cut(live, "a wall's position")
+    return _row_narrowed(_filtered(head, rest, where), rows)
+
+
 #: A filter of named files and nothing else (`related_filter(asset=...)`), its parameter caught.
 _PICKED = re.compile(r"\(" + re.escape(PREDICATES["assets"]).replace(r"\{\}", r"(:p\d+)") + r"\)")
 

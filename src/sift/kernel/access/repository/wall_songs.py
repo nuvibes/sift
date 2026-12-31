@@ -12,6 +12,7 @@ from sift.kernel.access.repository.walls import (
     _narrowed,
     _picked,
     _position,
+    _position_in,
     _row_narrowed,
     _wall,
     _with_stored_counts,
@@ -242,6 +243,7 @@ _SONGS = _wall(_VISIBLE_SONGS, "_VISIBLE_SONGS")
 SONGS_POSITION = _position(_SONGS)
 _SONGS_HEAD, _SONGS_ACCESS = _cut(_VISIBLE_SONGS, "_VISIBLE_SONGS")
 _SONGS_STORED = _with_stored_counts(_VISIBLE_SONGS, "_VISIBLE_SONGS")
+_SONGS_POSITION_STORED = _position(_wall(_SONGS_STORED, "_SONGS_STORED"))
 #: The plain wall: its total off the stored totals (`plain_total`).
 _SONGS_PLAIN = ordered(
     plain_total(
@@ -273,10 +275,5 @@ def songs_query(where: str, rows: str = _NOTHING, *, plain: str | None = None) -
 
 
 def songs_position(where: str = _NOTHING, rows: str = _NOTHING) -> str:
-    """Where one song sits in that same wall, filtered the same two ways. See
-    `photo_sets_position`, which carries the reasoning for both halves."""
-    statement = SONGS_POSITION
-    if _narrowed(where):
-        head, rest = _cut(statement, "SONGS_POSITION")
-        statement = _filtered(head, rest, where)
-    return _row_narrowed(statement, rows)
+    """Where one song sits in that same wall, filtered the same way (`_position_in`)."""
+    return _position_in(SONGS_POSITION, _SONGS_POSITION_STORED, where, rows)

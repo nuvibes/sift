@@ -12,6 +12,7 @@ from sift.kernel.access.repository.walls import (
     _filtered,
     _narrowed,
     _position,
+    _position_in,
     _row_narrowed,
     _wall,
     _with_stored_counts,
@@ -402,6 +403,7 @@ _PEOPLE = _wall(_VISIBLE_PEOPLE, "_VISIBLE_PEOPLE")
 PEOPLE_POSITION = _position(_PEOPLE)
 _PEOPLE_HEAD, _PEOPLE_ACCESS = _cut(_VISIBLE_PEOPLE, "_VISIBLE_PEOPLE")
 _PEOPLE_STORED = _with_stored_counts(_VISIBLE_PEOPLE, "_VISIBLE_PEOPLE")
+_PEOPLE_POSITION_STORED = _position(_wall(_PEOPLE_STORED, "_PEOPLE_STORED"))
 #: The plain wall: its total off the stored totals (`plain_total`).
 _PEOPLE_PLAIN = ordered(
     plain_total(
@@ -435,16 +437,5 @@ def people_query(where: str, rows: str = _NOTHING, *, plain: str | None = None) 
 
 
 def people_position(where: str = _NOTHING, rows: str = _NOTHING) -> str:
-    """Where one person sits in that same wall, filtered the same two ways.
-
-    `photo_sets_position` carries the whole of the reasoning: the splices are made into the POSITION
-    statement rather than the position being cut out of an already-spliced listing, and it is the
-    live count form because the filtered listing is. Resolved against the unfiltered wall
-    whatever the page was filtered by, the People wall's `from=` link into a Site's People tab
-    or a filtered wall would open at the wrong row.
-    """
-    statement = PEOPLE_POSITION
-    if _narrowed(where):
-        head, rest = _cut(statement, "PEOPLE_POSITION")
-        statement = _filtered(head, rest, where)
-    return _row_narrowed(statement, rows)
+    """Where one person sits in that same wall, filtered the same way (`_position_in`)."""
+    return _position_in(PEOPLE_POSITION, _PEOPLE_POSITION_STORED, where, rows)

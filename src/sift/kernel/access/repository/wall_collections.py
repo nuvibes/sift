@@ -12,6 +12,7 @@ from sift.kernel.access.repository.walls import (
     _narrowed,
     _picked,
     _position,
+    _position_in,
     _row_narrowed,
     _wall,
     _with_stored_counts,
@@ -221,6 +222,7 @@ _COLLECTIONS_HEAD, _COLLECTIONS_ACCESS = _cut(_VISIBLE_COLLECTIONS, "_VISIBLE_CO
 _COLLECTIONS = _wall(_VISIBLE_COLLECTIONS, "_VISIBLE_COLLECTIONS")
 COLLECTIONS_POSITION = _position(_COLLECTIONS)
 _COLLECTIONS_STORED = _with_stored_counts(_VISIBLE_COLLECTIONS, "_VISIBLE_COLLECTIONS")
+_COLLECTIONS_POSITION_STORED = _position(_wall(_COLLECTIONS_STORED, "_COLLECTIONS_STORED"))
 #: What the plain wall's stored total is put right by. The stored totals count every collection
 #: with a file this viewer may see, so another guest's own comes off unless an admin asked for
 #: those, and the viewer's own with nothing they may see goes on. Each is a seek by whose it is,
@@ -278,10 +280,5 @@ def collections_query(where: str, rows: str = _NOTHING, *, plain: str | None = N
 
 
 def collections_position(where: str = _NOTHING, rows: str = _NOTHING) -> str:
-    """Where one collection sits in that same wall, filtered the same two ways. See
-    `tags_position`, which is the same three lines on the wall next door."""
-    statement = COLLECTIONS_POSITION
-    if _narrowed(where):
-        head, rest = _cut(statement, "COLLECTIONS_POSITION")
-        statement = _filtered(head, rest, where)
-    return _row_narrowed(statement, rows)
+    """Where one collection sits in that same wall, filtered the same way (`_position_in`)."""
+    return _position_in(COLLECTIONS_POSITION, _COLLECTIONS_POSITION_STORED, where, rows)

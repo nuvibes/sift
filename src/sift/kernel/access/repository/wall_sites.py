@@ -14,6 +14,7 @@ from sift.kernel.access.repository.walls import (
     _narrowed,
     _one_seam,
     _position,
+    _position_in,
     _row_narrowed,
     _wall,
     _with_stored_counts,
@@ -313,6 +314,7 @@ _SITES_HEAD, _SITES_ACCESS = _cut(_VISIBLE_SITES, "_VISIBLE_SITES")
 _SITES = _wall(_VISIBLE_SITES, "_VISIBLE_SITES")
 SITES_POSITION = _position(_SITES)
 _SITES_STORED = _with_stored_counts(_VISIBLE_SITES, "_VISIBLE_SITES")
+_SITES_POSITION_STORED = _position(_wall(_SITES_STORED, "_SITES_STORED"))
 #: The plain wall: its total off the stored totals (`plain_total`).
 _SITES_PLAIN = ordered(
     plain_total(
@@ -358,12 +360,5 @@ def sites_query(where: str, rows: str = _NOTHING, *, plain: str | None = None) -
 
 
 def sites_position(where: str = _NOTHING, rows: str = _NOTHING) -> str:
-    """Where one site sits in that same wall, filtered the same two ways.
-
-    Spliced unconditionally, and still the live form unfiltered although `sites_query` reads the
-    stored counts then: the two forms answer the same number when nothing filters the wall, so the
-    ordering (which is all a position reads) is the same, and `tags_position` makes the same
-    choice for the same reason. See it for the rest.
-    """
-    head, rest = _cut(SITES_POSITION, "SITES_POSITION")
-    return _row_narrowed(_filtered(head, rest, where), rows)
+    """Where one Site sits in that same wall, filtered the same way (`_position_in`)."""
+    return _position_in(SITES_POSITION, _SITES_POSITION_STORED, where, rows)

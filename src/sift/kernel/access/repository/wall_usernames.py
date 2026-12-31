@@ -13,6 +13,7 @@ from sift.kernel.access.repository.walls import (
     _filtered,
     _narrowed,
     _position,
+    _position_in,
     _wall,
     _with_stored_counts,
     ordered,
@@ -247,6 +248,7 @@ _USERNAMES_HEAD, _USERNAMES_ACCESS = _cut(_VISIBLE_USERNAMES, "_VISIBLE_USERNAME
 _USERNAMES = _wall(_VISIBLE_USERNAMES, "_VISIBLE_USERNAMES")
 USERNAMES_POSITION = _position(_USERNAMES)
 _USERNAMES_STORED = _with_stored_counts(_VISIBLE_USERNAMES, "_VISIBLE_USERNAMES")
+_USERNAMES_POSITION_STORED = _position(_wall(_USERNAMES_STORED, "_USERNAMES_STORED"))
 #: The plain wall: its total off the stored totals (`plain_total`).
 _USERNAMES_PLAIN = ordered(
     plain_total(
@@ -269,16 +271,5 @@ def usernames_query(where: str, *, plain: str | None = None) -> str:
 
 
 def usernames_position(where: str = _NOTHING) -> str:
-    """Where one username sits in that same wall, filtered the same way.
-
-    Cut out of the listing by `_position`, never written again: a position taken in one order and a
-    page taken in another opens somebody on a page that does not hold the row they left at. The live
-    count form, as `sites_position` explains: unfiltered it orders exactly as the stored form
-    does. The queue of waiting usernames needs it: its address names the first row
-    of the page it was left on (`from`), and a join takes exactly that row off it.
-    """
-    statement = USERNAMES_POSITION
-    if _narrowed(where):
-        head, rest = _cut(statement, "USERNAMES_POSITION")
-        statement = _filtered(head, rest, where)
-    return statement
+    """Where one username sits in that same wall, filtered the same way (`_position_in`)."""
+    return _position_in(USERNAMES_POSITION, _USERNAMES_POSITION_STORED, where)
