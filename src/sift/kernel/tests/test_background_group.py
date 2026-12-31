@@ -399,22 +399,28 @@ async def test_a_tool_slowed_past_its_limit_finishes_and_one_that_sleeps_does_no
 async def test_two_tools_that_spin_share_one_processor(group: BackgroundGroup) -> None:
     script = textwrap.dedent("""
         import subprocess, sys
-        spin = "import time\\nend = time.monotonic() + 1.5\\nwhile time.monotonic() < end: pass\\n"
-        spin += "print(time.process_time())"
+        spin = "import time\\nused, began = time.process_time(), time.monotonic()\\n"
+        spin += "while time.monotonic() < began + 1.5: pass\\n"
+        spin += "print(began, time.monotonic(), time.process_time() - used)"
         told = [
             subprocess.Popen([sys.executable, "-c", spin], stdout=subprocess.PIPE)
             for _ in range(3)
         ]
-        print(sum(float(one.communicate()[0]) for one in told))
+        for one in told:
+            print(one.communicate()[0].decode().strip())
     """)
     group.hold(10_000 // CORES, among=6)
     argv = [REAL_PYTHON, "-c", script]
     both = await asyncio.gather(
         *(sp.run(argv, time_limit=60, priority=sp.Priority.BACKGROUND) for _ in range(2))
     )
-    spent = sum(float(one.stdout) for one in both)
-    # Each alone at one processor would spend three between them, and six unheld nine.
-    assert spent < 2.7, f"two tools spent {spent:.1f} s of processor together in 1.5 s"
+    spins = [[float(n) for n in line.split()] for one in both for line in one.stdout.splitlines()]
+    assert len(spins) == 6
+    # On a busy computer they do not all spin at the same time: held to the time they span.
+    span = max(ended for _, ended, _ in spins) - min(began for began, _, _ in spins)
+    spent = sum(used for _, _, used in spins)
+    # One processor between them, and a part of a second for the limit to take hold.
+    assert spent < 1.3 * span + 0.5, f"{spent:.1f} s of processor in {span:.1f} s"
 
 
 def _in_group(group: BackgroundGroup, process: subprocess.Popen[bytes]) -> bool:
