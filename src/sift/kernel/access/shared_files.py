@@ -4,8 +4,15 @@ halves of a tile's sharing mark (`GrantMark.shared`, `GrantMark.restricted`) as 
 
 from __future__ import annotations
 
+import json
+from typing import TYPE_CHECKING, Final
+
 from sift.kernel.access import visibility_tables as vt
+from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.sql_splice import splice
+
+if TYPE_CHECKING:
+    from sift.kernel.db import Database, Row
 
 #: The files any guest can see, off the verdicts kept for each. A guest whose sign-in is off is
 #: counted, as the mark counts them.
@@ -64,3 +71,81 @@ SHARING_WORD = (
     + BOTH_WAYS
     + "' ELSE 'none' END"
 )
+
+#: The guests whose files are stepped through beside the viewer's own; any more are asked about
+#: each file still left.
+_ABREAST: Final = 16
+#: The viewer's files a guest's must be one in, together, before the lists are stepped through:
+#: fewer are cheaper listed.
+_ONE_IN: Final = 2
+
+_GUESTS = splice(
+    """
+SELECT u.id, COALESCE(k.permitted, 0) AS files,
+       (SELECT COALESCE(SUM(m.permitted), 0) FROM {{KEPT}} m WHERE m.user_id = :viewer) AS mine
+  FROM users u LEFT JOIN {{KEPT}} k ON k.user_id = u.id
+ WHERE u.role <> 'admin' AND EXISTS (SELECT 1 FROM viewer_assets g WHERE g.user_id = u.id)
+ ORDER BY files DESC, u.id
+""",
+    KEPT=kept_counts(CountsOf.LIBRARY, "permitted", reader=None),
+)
+
+# Each list is read in the order of its files, so EXCEPT steps through them side by side: no file
+# is looked up and none is sorted.
+_NOT_THEIRS = " ".join(
+    "EXCEPT SELECT asset_id FROM viewer_assets"  # noqa: S608 (a number of this module's own)
+    f" WHERE user_id = json_extract(:guests, '$[{at}]')"
+    for at in range(_ABREAST)
+)
+
+_SHARING_COUNTS = splice(
+    """
+WITH mine(files) AS MATERIALIZED (
+  SELECT COUNT(*) FROM viewer_assets v
+   WHERE v.user_id = :viewer AND (:reveal = 1 OR v.concealed = 0)
+), unshared(files) AS MATERIALIZED (
+  SELECT COUNT(*) FROM (
+    SELECT asset_id FROM viewer_assets
+     WHERE user_id = :viewer AND (:reveal = 1 OR concealed = 0)
+    {{NOT_THEIRS}}
+    ORDER BY asset_id) l
+   WHERE :others IS NULL OR NOT EXISTS (
+     SELECT 1 FROM json_each(:others) o CROSS JOIN viewer_assets g
+        ON g.user_id = o.value AND g.asset_id = l.asset_id)
+), restricted(files, shared) AS MATERIALIZED (
+  SELECT COUNT(*), COALESCE(SUM({{SHARED}}), 0)
+    FROM (SELECT DISTINCT asset_id AS id FROM ({{RESTRICTED}})) a
+    CROSS JOIN viewer_assets v ON v.user_id = :viewer AND v.asset_id = a.id
+   WHERE :reveal = 1 OR v.concealed = 0
+)
+SELECT 'shared' AS facet_value,
+       (SELECT files FROM mine) - (SELECT files FROM unshared) - r.shared AS files
+  FROM restricted r
+UNION ALL SELECT 'restricted', files - shared FROM restricted
+UNION ALL SELECT '{{BOTH}}', shared FROM restricted
+""",
+    NOT_THEIRS=_NOT_THEIRS,
+    SHARED=SHARED_FILE,
+    RESTRICTED=RESTRICTED_FILES,
+    BOTH=BOTH_WAYS,
+)
+
+
+async def sharing_counts(database: Database, viewer_id: str, reveal: int) -> list[Row] | None:
+    """How many of an admin's files are shared, restricted and both, as the Sharing status column
+    counts them; None where guests see too few files for this to be the cheaper read."""
+    guests = await database.fetch_all(_GUESTS, {"viewer": viewer_id})
+    theirs = sum(int(row["files"]) for row in guests)
+    if not guests or theirs * _ONE_IN < int(guests[0]["mine"]):
+        return None
+    ids = [str(row["id"]) for row in guests]
+    others = ids[_ABREAST:]
+    asked = {
+        "viewer": viewer_id,
+        "reveal": reveal,
+        "guests": json.dumps(ids[:_ABREAST]),
+        "others": json.dumps(others) if others else None,
+    }
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    rows = await database.fetch_all(_SHARING_COUNTS, asked)
+    return [row for row in rows if row["files"]]

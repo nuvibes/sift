@@ -95,6 +95,7 @@ from sift.kernel.access.repository.their_facets import (
     walked_facet,
 )
 from sift.kernel.access.repository.views import FacetCount, Folder
+from sift.kernel.access.shared_files import sharing_counts
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
 
@@ -571,13 +572,24 @@ class FileFacets(LackingColumns):
             if facet in walked:
                 read: Sequence[Any] = walked[facet][: int(cast(int, params["limit"]))]
             else:
-                query = column.query
-                if facet == "photo_sets" and not column.walks:
-                    query = await self._stored_text(viewer, facet, column.locked, column.theirs)
-                read = await self._db.fetch_all(query, params)
+                read = await self._own_rows(viewer, column)
             return await self._walked_rows(viewer, column, read), None
         every = await self._db.fetch_all(column.query, params | {"limit": MAX_PAGE_SIZE})
         return [row for row in every if str(row["facet_value"]) in cut][:size], None
+
+    async def _own_rows(self, viewer: Viewer, column: _Column) -> Sequence[Any]:
+        """A column read by its statement; Sharing status, on a wall that narrows nothing, from
+        the guests' lists where they are long (`sharing_counts`)."""
+        facet, query, asked = column.facet, column.query, column.asset_filter
+        narrowed = asked.leaving or _constrains(asked.where) or column.asked.hidden_only
+        if facet == "sharing" and column.rest is not None and not narrowed:
+            reveal = self._reveal_existence(viewer)
+            counted = await sharing_counts(self._db, viewer.id, reveal)
+            if counted is not None:
+                return counted
+        if facet == "photo_sets" and not column.walks:
+            query = await self._stored_text(viewer, facet, column.locked, column.theirs)
+        return await self._db.fetch_all(query, column.params)
 
     async def _walked_rows(
         self, viewer: Viewer, column: _Column, read: Sequence[Any]

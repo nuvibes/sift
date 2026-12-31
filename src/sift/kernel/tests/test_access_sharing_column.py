@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import pytest
 
-from sift.kernel.access import Effect, GrantMark, ObjectType, Repository, Role, Viewer
+from sift.kernel.access import Effect, GrantMark, ObjectType, Repository, Role, Viewer, shared_files
 from sift.kernel.access.constraints import NO_FILTER, AllOf, AssetFilter, Not, Where
 from sift.kernel.access.repository.facet_column import sharing_apart
 from sift.kernel.access.viewer import Concealment
@@ -115,6 +115,53 @@ async def test_the_column_and_the_filter_say_what_the_mark_says_by_every_route(
     marks = await _agrees(access, actors.admin, "a restrict within a share")
     assert marks[world.solo].restricted
     assert not marks[world.solo].shared
+
+
+@pytest.mark.parametrize("abreast", [16, 1], ids=["stepped", "asked"])
+async def test_the_guests_lists_stepped_through_count_what_listing_them_counts(
+    access: Repository,
+    actors: Actors,
+    temp_db: Database,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    abreast: int,
+) -> None:
+    """Three guests, some files withheld and some in Hidden, with Hidden shut, locked and open."""
+    await _reached(temp_db, world)
+    guests = [actors.guest, *[await create_user(temp_db, Role.GUEST) for _ in range(2)]]
+    for guest, folder in zip(guests, (world.mid, world.other, world.mid), strict=True):
+        await access.grant(ObjectType.FOLDER, folder, guest.id, Effect.SHARE)
+    await access.grant(ObjectType.ITEM, world.twin, guests[1].id, Effect.RESTRICT)
+    await access.grant(ObjectType.TAG, world.tag, guests[2].id, Effect.SHARE)
+    await hide(temp_db, "asset", world.solo, actors.admin.id)
+    monkeypatch.setattr(shared_files, "_ABREAST", abreast)
+    said: dict[int, list[object]] = {}
+    for one_in in (1_000, 0):
+        monkeypatch.setattr(shared_files, "_ONE_IN", one_in)
+        said[one_in] = []
+        for viewer in (
+            actors.admin,
+            replace(actors.admin, concealment=Concealment.PLACEHOLDER),
+            replace(actors.admin, show_hidden=True),
+        ):
+            kept = await shared_files.sharing_counts(temp_db, viewer.id, 0)
+            assert (kept is None) == (one_in == 0)
+            said[one_in].append(await access.facet_counts(viewer, "sharing"))
+    assert said[0] == said[1_000]
+    assert {one.value for one in await access.facet_counts(actors.admin, "sharing")} == set(_VALUES)
+
+
+async def test_the_guests_lists_are_stepped_through_and_none_is_sorted(
+    access: Repository,
+    temp_db: Database,
+) -> None:
+    del access
+    asked = {"viewer": "", "reveal": 0, "guests": "[]", "others": None}
+    # nosemgrep: sift-no-string-built-sql (a module constant)
+    plan = await temp_db.fetch_all(f"EXPLAIN QUERY PLAN {shared_files._SHARING_COUNTS}", asked)
+    said = [str(row["detail"]) for row in plan]
+    assert said.count("MERGE (EXCEPT)") == shared_files._ABREAST
+    assert "USE TEMP B-TREE FOR ORDER BY" not in said
 
 
 async def test_a_guest_whose_sign_in_is_off_still_counts(
