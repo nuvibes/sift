@@ -19,6 +19,7 @@
 		MoreAbout
 	} from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import Unread from './Unread.svelte';
 	import PathText from '$lib/components/PathText.svelte';
 	import { size } from '$lib/library/facts';
 	import { DownloadWatch, sayWaiting } from '$lib/jobs/watch-download.svelte';
@@ -723,6 +724,18 @@
 	<Problem message={problem} />
 	{#if server}
 		<FromStash />
+	{:else if !problem}
+		<!-- Its name and what it does are known before the libraries are read: they stand for
+		     real, with what it has chosen and its presses on their way. -->
+		<LabelledRow
+			label={COPY.stash.name}
+			help={COPY.stash.help}
+			disclosure={COPY.stash.helpMore}
+			wide
+		>
+			{#snippet foot()}<Unread of="line" />{/snippet}
+			<Unread />
+		</LabelledRow>
 	{/if}
 
 	{#if offered}
@@ -787,6 +800,10 @@
 				</Hint>
 			</LabelledRow>
 		{/if}
+	{:else if !problem}
+		<LabelledRow label={COPY.importFile} help={COPY.importSays} disclosure={COPY.importMore}>
+			<Unread />
+		</LabelledRow>
 	{/if}
 {/if}
 

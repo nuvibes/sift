@@ -754,3 +754,14 @@ it('takes back that the list could not be read once a later read answers', async
 	expect(reads).toBe(2);
 	expect(said()).not.toContain(COPY.cannotList);
 });
+
+it('says what importing does before the libraries are read, with only the presses on their way', async () => {
+	get.mockReturnValue(new Promise(() => {}));
+	await draw('import');
+
+	expect(host.textContent ?? '').toContain('Import a library');
+	expect(host.textContent ?? '').toContain('Migrate from Stash');
+	expect(host.textContent ?? '').toContain('Import a database file');
+	// The application's own file dialog needs no read, so its row is whole; the rest stand in.
+	expect(host.querySelectorAll('.unread').length).toBeGreaterThanOrEqual(1);
+});

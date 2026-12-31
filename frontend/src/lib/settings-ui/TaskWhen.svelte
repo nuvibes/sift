@@ -10,6 +10,7 @@
 		Tooltip,
 		type SelectOption
 	} from '$lib/components/common';
+	import Unread from './Unread.svelte';
 	import { refusalOf } from '$lib/settings-ui/settings';
 	import { taskList, type TaskView } from '$lib/jobs/tasks.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -170,6 +171,9 @@
 		</p>
 	{:else if taskList.failed}
 		<p class="facts">{faultOr(taskList.failure, COPY.when.cannotLoad)}</p>
+	{:else}
+		<!-- The task is being read: the line it says under itself keeps its room. -->
+		<p class="facts"><Unread of="line" /></p>
 	{/if}
 {/snippet}
 
@@ -194,6 +198,9 @@
 					onValueChange={(value) => void choose(value)}
 				/>
 			</div>
+		{:else if !taskList.failed}
+			<!-- And so does its choice, so the rows under it stay where they are. -->
+			<Unread />
 		{/if}
 	</div>
 </LabelledRow>

@@ -395,3 +395,22 @@ it('says how long the last run took on its Last finished line, as Activity does'
 	await draw(list(task({ last })));
 	expect(host.querySelector('.facts')?.textContent).toContain('Last finished 4 hours ago, 7 min');
 });
+
+it('holds the room of its choice and of its line while the task is being read', async () => {
+	mocks.get.mockReturnValue(new Promise(() => {}));
+	const { default: TaskWhen } = await import('./TaskWhen.svelte');
+	drawn = svelte.mount(TaskWhen, {
+		target: host,
+		props: { task: 'faces', label: 'When to run', help: '' }
+	}) as Record<string, unknown>;
+	svelte.flushSync();
+
+	expect(host.textContent).toContain('When to run');
+	expect(host.querySelectorAll('.when .unread')).toHaveLength(1);
+	expect(host.querySelectorAll('.facts .line')).toHaveLength(1);
+});
+
+it('holds nothing once the task is read', async () => {
+	await draw(list(task({})));
+	expect(host.querySelector('.unread, .facts .line')).toBeNull();
+});
