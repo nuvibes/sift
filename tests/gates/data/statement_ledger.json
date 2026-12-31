@@ -248,6 +248,13 @@
    },
    "why": "queueing files for a face scan and scanning a folder: a page or a row at a time"
   },
+  "create:-#0d467e10": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
   "create:-#18c90863": {
    "stage": "db.write",
    "steps": {
@@ -319,6 +326,13 @@
     "80000": 0
    }
   },
+  "create:-#4c78367f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
   "create:-#4d66683e": {
    "stage": "db.write",
    "steps": {
@@ -382,6 +396,13 @@
     "80000": 0
    }
   },
+  "create:-#8623f1fb": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
   "create:-#8fe8627b": {
    "stage": "db.write",
    "steps": {
@@ -397,6 +418,27 @@
    }
   },
   "create:-#a3f7fe9e": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
+  "create:-#baa709aa": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
+  "create:-#bb4e7a9b": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   }
+  },
+  "create:-#c7e65136": {
    "stage": "db.write",
    "steps": {
     "20000": 0,
@@ -1223,6 +1265,61 @@
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, paid"
   },
+  "delete:workbench_seen_acts#1ea01f29": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "delete:workbench_seen_acts#1ea01f29@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "delete:workbench_seen_owed#244a7381": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 20032,
+    "80000": 20032
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "delete:workbench_seen_owed#244a7381@pass": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 48
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "delete:workbench_seen_presses#2d75da60": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 160,
+    "80000": 128
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "delete:workbench_seen_presses#2d75da60@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "delete:workbench_seen_presses#7570e4d8": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
   "delete:workbench_totals_owed#59c5a5f4": {
    "stage": "db.write",
    "steps": {
@@ -1724,7 +1821,7 @@
   "insert:collection_user_state#6a182b2e": {
    "stage": "db.write",
    "steps": {
-    "20000": 4992,
+    "20000": 5824,
     "80000": 17152
    },
    "why": "hiding a collection and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
@@ -2028,10 +2125,10 @@
   "insert:song_user_state#ec21fe33": {
    "stage": "db.write",
    "steps": {
-    "20000": 9696,
-    "80000": 13456
+    "20000": 11136,
+    "80000": 15072
    },
-   "why": "hiding a song and showing it again: shown again, every file it reaches is decided in this one write"
+   "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again"
   },
   "insert:tag_user_state#3748f240": {
    "stage": "db.write",
@@ -2392,6 +2489,22 @@
     "80000": 45056
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, their acts added to or taken from each press"
+  },
+  "insert:workbench_seen_presses#75480052": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 20432,
+    "80000": 21328
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "insert:workbench_seen_presses#75480052@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 6144,
+    "80000": 6112
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
   },
   "pragma:-#0110e23b": {
    "stage": "db.write",
@@ -4571,14 +4684,6 @@
    },
    "why": "first asked by GET /api/faces/work-left: before, the walk did not"
   },
-  "select:jobs#949e5694": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1232,
-    "80000": 1232
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
-  },
   "select:jobs#993a252c": {
    "stage": "db.read",
    "steps": {
@@ -4623,6 +4728,14 @@
     "80000": 16
    },
    "why": "first asked by GET /api/faces/work-left: before, the walk did not"
+  },
+  "select:jobs#b450200f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1312,
+    "80000": 1312
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
   },
   "select:jobs#b89e8578": {
    "stage": "db.read",
@@ -4900,6 +5013,21 @@
     "80000": 144
    },
    "why": "new to the record, or written again since: asked by admin GET /api/jobs"
+  },
+  "select:json_each#d1c01a7f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 19296,
+    "80000": 19712
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/assets/delete"
+  },
+  "select:json_each#d1c01a7f@pass": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 48
+   },
+   "why": "new to the record, or written again since: asked by pass scan"
   },
   "select:json_each#db24ae6d": {
    "stage": "db.read",
@@ -6091,6 +6219,13 @@
    },
    "why": "the schema read at the start names two more tables, nine more triggers and 105 more views: the files a reader is owed after a share or a hide over many files, and the kept count by who enriched a file"
   },
+  "select:sqlite_master#8135ed4f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 5808,
+    "80000": 5808
+   }
+  },
   "select:sqlite_master#8ed94938": {
    "stage": "db.write",
    "steps": {
@@ -6777,6 +6912,22 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:users#310e4bbd": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/assets/delete"
+  },
+  "select:users#310e4bbd@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "new to the record, or written again since: asked by pass act_on_selection"
   },
   "select:users#41bf25c6": {
    "stage": "db.write",
@@ -7503,7 +7654,7 @@
    "stage": "db.write",
    "steps": {
     "20000": 0,
-    "80000": 2496
+    "80000": 0
    },
    "why": "a write that lands while a page of the kept counts is read says which files it touched, so the page is dropped if it holds one: by the files that write touched",
    "per": "library"
@@ -8110,6 +8261,84 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:workbench_seen_acts#6e469fae": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 32
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "select:workbench_seen_acts#6e469fae@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "select:workbench_seen_acts#a401f78f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 416,
+    "80000": 416
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "select:workbench_seen_acts#a401f78f@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "select:workbench_seen_acts#bee82ec0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "select:workbench_seen_build#ee48469a": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0
+   }
+  },
+  "select:workbench_seen_owed#05635358": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 5008,
+    "80000": 5008
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "select:workbench_seen_owed#05635358@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "select:workbench_seen_presses#5208eaab": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "select:workbench_seen_presses#5208eaab@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
   },
   "select:workbench_totals_owed#70bf53c8": {
    "stage": "db.write",
@@ -8814,10 +9043,10 @@
   "update:viewer_assets#c32ecebb": {
    "stage": "db.write",
    "steps": {
-    "20000": 140832,
-    "80000": 440032
+    "20000": 176016,
+    "80000": 550032
    },
-   "why": "the files of a hidden thing marked as hidden for one User, a page at a time; each file whose answer turns is also noted as owed to App History, one row a file: a debt, not a decision",
+   "why": "the files of a hidden thing marked as hidden for one User, a page at a time; each file whose answer turns is noted as owed to App History, one row a file, and for anybody but an admin a second row, for the presses in their sight: a debt, not a decision",
    "per": "library"
   },
   "update:viewer_entity_counts#05f9e91b": {
@@ -8968,6 +9197,29 @@
     "80000": 5024
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, the acts on many files done with one of them"
+  },
+  "update:workbench_seen_presses#c4bf4505": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 672
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "update:workbench_seen_presses#cfed70c8": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 19520,
+    "80000": 20368
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
+  },
+  "update:workbench_seen_presses#cfed70c8@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 6096,
+    "80000": 6096
+   },
+   "why": "the presses with something in a guest's sight, kept as their acts are written or taken away: by the acts of the press, the same at both sizes"
   },
   "update:workbench_totals_owed#b229bb2d": {
    "stage": "db.write",
@@ -10818,6 +11070,14 @@
     "80000": 2464
    },
    "why": "one page of App History's lines read from the kept answers: an act done with each kind of thing is now in the made library"
+  },
+  "with:workbench_decisions#ade59d88": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 1200,
+    "80000": 480
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/assets/tags"
   }
  }
 }
