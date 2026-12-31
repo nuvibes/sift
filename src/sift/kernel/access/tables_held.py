@@ -12,6 +12,7 @@ from sift.kernel.db import Connection
 #: that adds one, lacks it; another kind of database never has any.
 SETTLED_BY = (
     "workbench_totals_owed",
+    "workbench_held_owed",
     "default_cover_owed",
     "visibility_owed",
     "visibility_owing",

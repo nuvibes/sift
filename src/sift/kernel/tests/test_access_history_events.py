@@ -15,17 +15,20 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_events import first_presses
 from sift.kernel.access.history_feed import (
+    _FOLDED_MEMBERS,
+    _FOLDED_THINGS,
+    press_of,
+    presses_recent,
+)
+from sift.kernel.access.history_feed_pages import (
     _ADMIN_PAGE,
     _ADMIN_TOTAL,
     _FOLDED_KIND_PAGE,
-    _FOLDED_MEMBERS,
     _FOLDED_PAGE,
-    _FOLDED_THINGS,
     _FOLDED_TOTAL,
+    _KEPT_PAGE,
     _LARGE_PAGE,
     _LARGE_TOTAL,
-    press_of,
-    presses_recent,
 )
 from sift.kernel.access.history_press_totals import TOTALS_DROPS
 from sift.kernel.access.history_presses import keep_presses
@@ -74,7 +77,7 @@ class ForgetsBetweenReads:
 
     async def fetch_all(self, statement: str, params: Params = ()) -> list[Row]:
         rows = await self._database.fetch_all(statement, params)
-        if statement in (_FOLDED_PAGE, _ADMIN_PAGE) and self._forget is not None:
+        if statement in (_FOLDED_PAGE, _KEPT_PAGE) and self._forget is not None:
             forgotten, self._forget = self._forget, None
             await self._database.execute(
                 "DELETE FROM workbench_decisions WHERE id = ?", (forgotten,)

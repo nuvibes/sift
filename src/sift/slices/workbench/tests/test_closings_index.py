@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from sift.kernel.access.history_feed import _ADMIN_PAGE
+from sift.kernel.access.history_feed_pages import _ADMIN_PAGE
 from sift.kernel.db import Database
 from sift.slices.workbench.schema import initialize_workbench
 

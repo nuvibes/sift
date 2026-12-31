@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access import history_held_presses
 from sift.kernel.access.history_presses import DROP_CLOSINGS, PRESS_COLUMNS_MADE, keep_presses
 from sift.kernel.db import (
     Connection,
@@ -148,3 +149,25 @@ register_schema_initializer(
 register_last_id(COMPONENT, "SELECT MAX(id) AS last FROM workbench_decisions")
 # Every boot as well: a rebuild of the table takes its triggers.
 register_schema_invariant("workbench_presses", keep_presses)
+
+
+async def initialize_held(connection: Connection, on_disk: int) -> None:
+    """What each User's Hidden holds back from each press: owed whole, and counted behind the
+    start a page per write (`history_held_presses.fill_owed`)."""
+    if on_disk < 1:
+        await history_held_presses.keep_true(connection)
+
+
+# A part of its own: it is kept from other parts' tables, which come up after the record.
+register_schema_initializer(
+    "workbench_held",
+    1,
+    initialize_held,
+    depends_on=[COMPONENT, "visibility", "gone_from_hidden"],
+    baseline=1,
+)
+register_schema_invariant(
+    "workbench_held",
+    history_held_presses.keep_true,
+    after=["workbench_presses", "visibility", "gone_from_hidden"],
+)

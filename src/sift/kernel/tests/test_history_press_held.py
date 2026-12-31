@@ -11,9 +11,10 @@ from typing import cast
 import pytest
 
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import history_feed, history_held, visibility_refill
+from sift.kernel.access import history_feed, history_feed_pages, history_held, visibility_refill
 from sift.kernel.access.history_events import _FILTERED, DEFAULT_LIMIT, NOTHING_HIDDEN
 from sift.kernel.access.history_feed import Press, presses_recent
+from sift.kernel.access.history_held_presses import held_differences
 from sift.kernel.access.history_press_totals import totals_differences
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database, statement_budget
@@ -154,22 +155,42 @@ async def _shown(db: Database, viewer: Viewer, kind: str | None) -> int:
     return int(row["n"])
 
 
+def _nothing_kept(patch: pytest.MonkeyPatch) -> None:
+    """The page read from what Hidden holds itself, as while a file is still to be counted."""
+    for narrowed in ("", "_KIND"):
+        patch.setattr(history_feed_pages, f"_KEPT{narrowed}_PAGE", "SELECT 0 AS total WHERE 0")
+        patch.setattr(history_feed_pages, f"_KEPT{narrowed}_TOTAL", "SELECT NULL AS total")
+
+
 async def _same_as_walked(db: Database) -> None:
-    """The page read both ways, whichever its size would choose, and narrowed to each kind."""
+    """The page read each way, whichever its size would choose, and narrowed to each kind, verb and
+    to receipts alone."""
     assert await totals_differences(db) == []
+    assert await held_differences(db) == []
     for viewer in (ADMIN, replace(ADMIN, show_hidden=True)):
+        kept = {kind: await presses_recent(db, viewer, kind=kind) for kind in KINDS}
+        for narrowed in (
+            {"verb": "filed"}, {"verb": "linked"}, {"decisions": True}, {"offset": 1, "limit": 1},
+            {"kind": "asset", "verb": "filed"}, {"kind": "person", "decisions": True}
+        ):  # fmt: skip
+            read = await presses_recent(db, viewer, **narrowed)
+            with pytest.MonkeyPatch.context() as patch:
+                _nothing_kept(patch)
+                assert await presses_recent(db, viewer, **narrowed) == read
         for closings in (False, True):
             with pytest.MonkeyPatch.context() as patch:
+                _nothing_kept(patch)
 
                 async def asked(*_args: object, answer: bool = closings) -> bool:
                     return answer
 
-                patch.setattr(history_feed, "_asked_of_closings", asked)
+                patch.setattr(history_feed_pages, "_asked_of_closings", asked)
                 patch.setattr(history_held, "ACTS_A_FILE", 10_000 if closings else -1)
                 patch.setattr(history_held, "ACTS_A_THING", 10_000 if closings else -1)
                 for kind in KINDS:
                     lines, total = await presses_recent(db, viewer, kind=kind)
                     way = (viewer.show_hidden, closings, kind)
+                    assert (lines, total) == kept[kind], way
                     assert total == len(lines) == await _shown(db, viewer, kind), way
                     assert [_line(one) for one in lines] == await _walked(db, viewer, kind), way
 
@@ -329,6 +350,8 @@ async def test_the_way_a_page_is_read_is_the_one_that_costs_less(
     """The closings where Hidden holds more files than there are presses, or while a filing of the
     admin's may leave one of its files without a row; what Hidden holds everywhere else."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    if not filing:
+        _nothing_kept(monkeypatch)
     for n in range(4):
         await _press(record, 1, first=n, at=AT + n * 9_000)
     if filing:
@@ -345,7 +368,7 @@ async def test_the_way_a_page_is_read_is_the_one_that_costs_less(
         _steps_taken, statements = await _steps(record, ADMIN)
         asked = any("maybe_held" in sql for sql in statements)
         assert asked is (closings or filing), files
-        assert any("held_back" in sql for sql in statements) is not asked
+        assert any("pressed AS" in sql for sql in statements) is not asked
 
 
 async def _cost(db: Database, holding: str, kind: str | None = None) -> int:
@@ -363,8 +386,11 @@ async def _cost(db: Database, holding: str, kind: str | None = None) -> int:
         counted.connection.close()
 
 
-async def test_what_hidden_holds_is_sought_and_not_walked_for_each_press(record: Database) -> None:
+async def test_what_hidden_holds_is_sought_and_not_walked_for_each_press(
+    record: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Every press is asked whether a thing it names is in Hidden: each by a seek."""
+    _nothing_kept(monkeypatch)
     for n in range(60):
         await _press(record, 1, first=n, at=AT + n * 9_000)
     await record.execute("UPDATE viewer_assets SET concealed = (asset_id > 'a0200')")
@@ -386,7 +412,8 @@ async def test_a_kind_costs_its_presses_and_never_their_acts(
     async def asked(*_args: object) -> bool:
         return closings
 
-    monkeypatch.setattr(history_feed, "_asked_of_closings", asked)
+    monkeypatch.setattr(history_feed_pages, "_asked_of_closings", asked)
+    _nothing_kept(monkeypatch)
 
     async def steps(acts: int) -> int:
         await record.execute("DELETE FROM workbench_decisions")

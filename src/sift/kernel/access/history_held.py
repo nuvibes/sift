@@ -26,22 +26,26 @@ from sift.kernel.sql_splice import splice
 
 # A file with no row of an admin's has no place, and those are kept: held as one that went would be.
 # While a filing of theirs may have one still to reach, Hidden is not walked at all (`files_to_walk`).
+_IN_NO_PLACE = splice(
+    """SELECT p.asset_id AS id FROM placeless_assets p
+   WHERE NOT EXISTS (SELECT 1 FROM viewer_assets r
+                      WHERE r.user_id = :viewer AND r.asset_id = p.asset_id)
+     AND NOT {{GONE_SAID}}""",
+    GONE_SAID=placeless_file_said("p.asset_id"),
+)
 _HIDDEN_ASSETS = splice(
     """
 hidden_assets AS MATERIALIZED (
   SELECT v.asset_id AS id FROM viewer_assets v
    WHERE :reveal = 0 AND v.user_id = :viewer AND v.concealed = 1
   UNION
-  SELECT p.asset_id FROM placeless_assets p
-   WHERE NOT EXISTS (SELECT 1 FROM viewer_assets r
-                      WHERE r.user_id = :viewer AND r.asset_id = p.asset_id)
-     AND NOT {{GONE_SAID}}
+  {{IN_NO_PLACE}}
   UNION
   SELECT went.thing_id FROM gone_from_hidden went
    WHERE :reveal = 0 AND went.user_id = :viewer AND went.kind = 'asset' AND went.held = 1
      AND NOT EXISTS (SELECT 1 FROM assets there WHERE there.id = went.thing_id)
 )""",
-    GONE_SAID=placeless_file_said("p.asset_id"),
+    IN_NO_PLACE=_IN_NO_PLACE,
 )
 
 # The things but files an admin's Hidden holds, and whether a folder is in it.
@@ -85,11 +89,8 @@ folders_held AS MATERIALIZED (SELECT 1 AS held WHERE :reveal = 0 AND {{ANY_HELD}
 # fails, so whoever reads it asks the vault again of what it holds and of nothing else. The objects
 # are sought by name: where most acts were done with nothing, the statistics say a scan is as good.
 # `actors` steps the index by its first column, so a queue's acts are sought and never scanned.
-HELD_BACK = splice(
-    """
-{{HIDDEN_ASSETS}},
-{{HIDDEN_THINGS}},
-actors AS (
+_UNPLACED = splice(
+    """actors AS (
   SELECT (SELECT MIN(actor_id) FROM workbench_decisions) AS id FROM folders_held
   UNION ALL
   SELECT (SELECT MIN(d.actor_id) FROM workbench_decisions d WHERE d.actor_id > actors.id)
@@ -107,35 +108,98 @@ unplaced AS (
   SELECT d.id FROM folders_held
    CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object ON d.object_kind = 'folder'
    WHERE NOT EXISTS (SELECT 1 FROM folders gone WHERE gone.id = d.object_id)
-),
-held_back AS MATERIALIZED (
-  SELECT id, MAX(file) AS file FROM (
-    SELECT s.decision_id AS id, 1 AS file FROM hidden_assets h
+)""",
+    PATH_QUEUES=PATH_QUEUES,
+)
+# The acts named by path alone, and those of a file with no row, whichever read asks.
+_BY_NO_ROW = splice(
+    """SELECT s.decision_id AS id, 1 AS file FROM hidden_assets h
      CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = h.id
-    UNION ALL
-    SELECT s.decision_id, h.held FROM hidden_named h
-     CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
-    UNION ALL
-    SELECT was.decision_id, h.held FROM hidden_named h
-     CROSS JOIN merged_lines was ON was.kind = h.kind AND was.thing_id = h.id
-     WHERE h.held = 2
     UNION ALL
     SELECT d.id, 2 FROM hidden_assets h
      CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
         ON d.object_kind = 'asset' AND d.object_id = h.id
     UNION ALL
+    SELECT was.decision_id, h.held FROM hidden_named h
+     CROSS JOIN merged_lines was ON was.kind = h.kind AND was.thing_id = h.id
+     WHERE h.held = 2
+    UNION ALL
+    SELECT d.id, 0 FROM unplaced u CROSS JOIN workbench_decisions d ON d.id = u.id
+     WHERE {{UNPLACED_HELD}}""",
+    UNPLACED_HELD=UNPLACED_HELD,
+)
+HELD_BACK = splice(
+    """
+{{HIDDEN_ASSETS}},
+{{HIDDEN_THINGS}},
+{{UNPLACED}},
+held_back AS MATERIALIZED (
+  SELECT id, MAX(file) AS file FROM (
+    {{BY_NO_ROW}}
+    UNION ALL
+    SELECT s.decision_id, h.held FROM hidden_named h
+     CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
+    UNION ALL
     SELECT d.id, h.held FROM hidden_named h
      CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
         ON d.object_kind = h.kind AND d.object_id = h.id
-    UNION ALL
-    SELECT d.id, 0 FROM unplaced u CROSS JOIN workbench_decisions d ON d.id = u.id
-     WHERE {{UNPLACED_HELD}}
   ) GROUP BY id
 )""",
     HIDDEN_ASSETS=_HIDDEN_ASSETS,
     HIDDEN_THINGS=_HIDDEN_THINGS,
-    PATH_QUEUES=PATH_QUEUES,
-    UNPLACED_HELD=UNPLACED_HELD,
+    UNPLACED=_UNPLACED,
+    BY_NO_ROW=_BY_NO_ROW,
+)
+
+# The same but for the files counted in by press (`history_held_presses`), the hidden things found
+# in the presses' own totals: `off` are the presses every act of which was done with or is about
+# one, told from two sums, and an act is sought only of a press partly theirs.
+HELD_BACK_UNCOUNTED = splice(
+    """
+hidden_assets AS MATERIALIZED (
+  {{IN_NO_PLACE}}
+),
+{{HIDDEN_THINGS}},
+{{UNPLACED}},
+named_in AS MATERIALIZED (
+  SELECT 0 AS about, h.kind AS kind, h.id AS id, o.press_id AS press_id, o.acts AS acts
+    FROM hidden_named h
+   CROSS JOIN workbench_press_objects o INDEXED BY ix_workbench_press_objects_thing
+      ON o.object_kind = h.kind AND o.object_id = h.id AND o.object_kind <> 'asset'
+  UNION ALL
+  SELECT 1, h.kind, h.id, s.press_id, s.acts FROM hidden_named h
+   CROSS JOIN workbench_press_subjects s INDEXED BY ix_workbench_press_subjects_thing
+      ON s.kind = h.kind AND s.subject_id = h.id AND s.kind <> 'asset'
+),
+off AS MATERIALIZED (
+  SELECT n.press_id AS press_id
+    FROM (SELECT press_id, SUM(CASE WHEN about = 0 THEN acts ELSE 0 END) AS done_with,
+                 MAX(CASE WHEN about = 1 THEN acts ELSE 0 END) AS named
+            FROM named_in GROUP BY press_id) n
+   CROSS JOIN workbench_press_totals w ON w.press_id = n.press_id
+   WHERE n.done_with >= w.acts OR n.named >= w.acts
+),
+partly AS MATERIALIZED (
+  SELECT DISTINCT about, kind, id FROM named_in WHERE press_id NOT IN (SELECT press_id FROM off)
+),
+held_back AS MATERIALIZED (
+  SELECT id, MAX(file) AS file FROM (
+    {{BY_NO_ROW}}
+    UNION ALL
+    SELECT s.decision_id, 0 FROM partly h
+     CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
+     WHERE h.about = 1
+    UNION ALL
+    SELECT d.id, 0 FROM partly h
+     CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
+        ON d.object_kind = h.kind AND d.object_id = h.id
+     WHERE h.about = 0
+  ) GROUP BY id
+)""",
+    IN_NO_PLACE=_IN_NO_PLACE,
+    HIDDEN_THINGS=_HIDDEN_THINGS,
+    UNPLACED=_UNPLACED,
+    BY_NO_ROW=_BY_NO_ROW,
 )
 
 # Whether the vault fails the act `d` for certain, from its row `h` of `held_back` alone: it names a
