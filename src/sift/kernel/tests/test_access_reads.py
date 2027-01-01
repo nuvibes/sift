@@ -123,6 +123,8 @@ VIEWERLESS_ENTRY_POINTS = {
     "keep_what_folders_held": "writes down whose Hidden held the files of folders about to go, for"
     " every user at once; it answers nothing",
     "grants_on": "what was written on one object, read by the controls that change it",
+    "granted_among": "which of these objects anybody gave to a guest or a group, as ids, for the pass"
+    " that must leave such a Photo Set alone; it answers nobody",
     "guest_groups": "every group with its counts, read by the admin's Users pane",
     "group_members": "who is in one group, read by the same pane",
     "groups_on": "which groups one object was given to, read by the controls that change it",

@@ -217,6 +217,7 @@ SILENT: dict[str, str] = {
         "what one scan found in one file; the queue reports the scan, a pressed one rings the"
         " library bell, and the grouping that follows a batch announces the groups"
     ),
+    "faces.store_found.let_go_of_found": "a named face whose name moved to the face a scan found in its place, told as `replace_pass` is",
     "faces.store_found.extend_pass": "a resumed scan's findings for one file, told as `replace_pass` is",
     "faces.store_found.set_status": (
         "one file's scan status, written per file by a scan or a settle; drawn as counts on"
@@ -292,6 +293,8 @@ SILENT: dict[str, str] = {
     ),
     "faces.store_models.remeasure_file": "one file's faces described again by a new model, a job the queue reports",
     "faces.store_models.let_go_of_set_aside": "names a model switch took off, forgotten once their History lines, which announce, are written",
+    "faces.store_models.keep_reference_without_picture": "a given reference whose picture has gone from the disk, kept as numbers by the remeasure job",
+    "faces.store_references.refill_reference": "such a reference given the picture a scan cut, told as `replace_pass` is",
     "faces.store_models.forget_reference": "a reference whose picture has gone from the disk, dropped by the remeasure job",
     "faces.store_models.remeasure_reference": "one reference described again by a new model, by the remeasure job",
     "faces.store_models.remove_references": "references dropped by a pack import that replaces them; no screen lists them",
