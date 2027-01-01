@@ -8,18 +8,21 @@ nothing the first guest can ask; and a Collection closed to a guest closes its f
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.testing.authz import booted
 from sift.testing.library import write_rows
 from tests.gates.test_a_guest_is_told_no_name_off_what_was_not_shared import (
     COLLECTION,
     LONELY,
     SHARED,
     Library,
-    library,  # noqa: F401 (fixture)
+    _seed,
 )
 
 pytestmark = pytest.mark.integration
@@ -32,6 +35,12 @@ _WALLS = {
     "songs": "/api/songs",
     "sites": "/api/sites",
 }
+
+
+@pytest.fixture
+def library(tmp_path: Path) -> Iterator[Library]:
+    with booted(tmp_path, _seed) as client:
+        yield Library(client)
 
 
 def _files(client: TestClient, asked: str) -> list[str]:
@@ -58,7 +67,7 @@ def _everything_asked(client: TestClient) -> dict[str, Any]:
 
 
 def test_another_guests_own_collection_moves_nothing_a_guest_can_ask(
-    library: Library,  # noqa: F811
+    library: Library,
 ) -> None:
     """The attack: a guest asks `collections:none` to learn whether a file they see is in a
     Collection they are not shown. The other guest files that file in one of their own."""
@@ -80,7 +89,7 @@ def test_another_guests_own_collection_moves_nothing_a_guest_can_ask(
 
 
 def test_a_collection_closed_to_a_guest_closes_its_files_so_none_is_left_to_count(
-    library: Library,  # noqa: F811
+    library: Library,
 ) -> None:
     with sqlite3.connect(
         library.db_path
