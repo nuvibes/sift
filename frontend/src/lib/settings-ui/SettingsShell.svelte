@@ -333,7 +333,9 @@
 
 	.title {
 		grid-area: title;
+		margin: 0;
 		padding-inline: var(--space-3);
+		font: var(--text-display);
 	}
 
 	.sections-slot {
@@ -359,10 +361,6 @@
 			padding-inline-start: calc(var(--space-2) + var(--space-3));
 		}
 
-		.pane {
-			padding-inline-end: 0;
-		}
-
 		.search-slot {
 			padding-inline: var(--space-2) var(--space-3);
 			padding-block-start: var(--space-2);
@@ -381,7 +379,7 @@
 		}
 
 		.pane {
-			padding-inline-start: calc(var(--space-2) + var(--space-6) + var(--space-1));
+			padding-inline: calc(var(--space-2) + var(--space-6) + var(--space-1)) 0;
 		}
 
 		.sections,
@@ -397,11 +395,6 @@
 			padding: 0;
 			overflow: hidden;
 		}
-	}
-
-	.title {
-		margin: 0;
-		font: var(--text-display);
 	}
 
 	.group + .group {
@@ -514,11 +507,6 @@
 			min-block-size: var(--touch-target);
 		}
 
-		.settings {
-			block-size: 100%;
-			min-block-size: 0;
-		}
-
 		.pane-slot {
 			display: flex;
 			flex-direction: column;
@@ -534,13 +522,12 @@
 		.pane {
 			padding-inline: calc(var(--space-4) + var(--safe-left))
 				calc(var(--space-4) + var(--safe-right));
-		}
-
-		.pane {
 			padding-block-end: calc(var(--space-4) + var(--safe-bottom));
 		}
 
 		.settings {
+			block-size: 100%;
+			min-block-size: 0;
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-areas:
 				'title'

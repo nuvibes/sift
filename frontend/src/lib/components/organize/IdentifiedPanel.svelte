@@ -452,7 +452,7 @@
 	}
 
 	.who {
-		margin: 0;
+		margin: auto 0 0;
 		overflow-wrap: anywhere;
 		color: var(--sift-ink);
 	}
@@ -471,10 +471,6 @@
 		outline: none;
 		box-shadow: var(--focus-ring);
 		border-radius: var(--radius-sm);
-	}
-
-	.who {
-		margin-block-start: auto;
 	}
 
 	.counts {

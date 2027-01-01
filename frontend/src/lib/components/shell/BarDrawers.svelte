@@ -198,29 +198,20 @@
 	.held {
 		overflow: hidden;
 		min-block-size: 0;
+		translate: 0 calc(var(--space-6) * -1);
 	}
 
 	.drawer[aria-hidden='true'] .held {
 		visibility: hidden;
+		transition:
+			visibility var(--dur-base) linear,
+			translate var(--dur-base) var(--ease);
 	}
 
 	.drawer.down .held {
 		visibility: visible;
 		transition: translate var(--dur-slow) var(--ease-spring);
-	}
-
-	.held {
-		translate: 0 calc(var(--space-6) * -1);
-	}
-
-	.drawer.down .held {
 		translate: 0 0;
-	}
-
-	.drawer[aria-hidden='true'] .held {
-		transition:
-			visibility var(--dur-base) linear,
-			translate var(--dur-base) var(--ease);
 	}
 
 	:global(:root[data-motion='reduce']) .held {

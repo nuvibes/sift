@@ -98,7 +98,6 @@
 		align-items: center;
 		justify-content: center;
 		gap: var(--space-1);
-		line-height: 1;
 		block-size: var(--chip-height-sm);
 		padding-inline: var(--space-2);
 		border-radius: var(--radius-full);
@@ -106,6 +105,8 @@
 		white-space: nowrap;
 		flex: none;
 		max-inline-size: 100%;
+		background: var(--state-bg);
+		color: var(--state-ink);
 	}
 
 	.word {
@@ -124,11 +125,6 @@
 		min-block-size: var(--chip-height-sm);
 		padding-block: var(--space-half);
 		white-space: normal;
-	}
-
-	.badge {
-		background: var(--state-bg);
-		color: var(--state-ink);
 	}
 
 	.badge.plain {

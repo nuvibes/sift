@@ -191,10 +191,6 @@
 		position: relative;
 	}
 
-	.frame-header {
-		padding-block-start: var(--page-pad);
-	}
-
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.frame-header {
 			padding-block-start: calc(var(--page-pad) + var(--space-3) + var(--space-1));

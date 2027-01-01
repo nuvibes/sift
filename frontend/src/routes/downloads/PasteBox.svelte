@@ -233,17 +233,14 @@
 
 	.row :global(.link) {
 		flex: 1;
+		block-size: var(--control-height);
+		max-block-size: calc(var(--control-height) * 4);
+		resize: none;
 	}
 
 	.row :global(.link),
 	.row :global(.send) {
 		min-block-size: var(--control-height);
-	}
-
-	.row :global(.link) {
-		block-size: var(--control-height);
-		max-block-size: calc(var(--control-height) * 4);
-		resize: none;
 	}
 
 	@supports (field-sizing: content) {

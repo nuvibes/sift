@@ -44,9 +44,6 @@
 <style>
 	.landed :global(.narrow) {
 		animation: sift-found var(--dur-ambient) var(--ease);
-	}
-
-	.landed :global(.narrow) {
 		text-overflow: ellipsis;
 	}
 </style>

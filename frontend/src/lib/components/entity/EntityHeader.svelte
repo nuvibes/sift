@@ -533,9 +533,6 @@
 
 	.cover-column {
 		align-self: start;
-	}
-
-	.cover-column {
 		grid-area: cover;
 		display: flex;
 		flex-direction: column;

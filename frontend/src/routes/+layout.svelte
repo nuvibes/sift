@@ -614,18 +614,15 @@
 		padding-inline-end: var(--drawer-beside, 0px);
 	}
 
-	main {
-		grid-area: main;
-		display: grid;
-		grid-template-rows: minmax(0, 1fr);
-		min-block-size: 0;
-	}
-
 	.main-inner {
 		padding: var(--space-6);
 	}
 
 	main {
+		grid-area: main;
+		display: grid;
+		grid-template-rows: minmax(0, 1fr);
+		min-block-size: 0;
 		padding-inline-end: var(--drawer-beside, 0px);
 	}
 

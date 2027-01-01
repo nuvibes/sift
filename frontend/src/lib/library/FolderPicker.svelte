@@ -336,10 +336,6 @@
 		text-align: left;
 	}
 
-	.entries :global(.up) {
-		width: 100%;
-	}
-
 	.entries :global(.entry .name) {
 		flex: 1;
 		overflow: hidden;
@@ -352,6 +348,7 @@
 	}
 
 	.entries :global(.up) {
+		width: 100%;
 		color: var(--sift-ink-3);
 	}
 

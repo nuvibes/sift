@@ -57,6 +57,7 @@
 		border-radius: var(--edge-radius);
 		pointer-events: none;
 		--edge-radius: 0;
+		will-change: transform;
 	}
 
 	.r-sm {
@@ -85,10 +86,6 @@
 
 	.wash {
 		background-color: var(--sift-accent-wash);
-	}
-
-	.target-edge {
-		will-change: transform;
 	}
 
 	.line {

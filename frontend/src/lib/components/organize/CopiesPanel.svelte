@@ -379,15 +379,12 @@
 		outline: 2px solid transparent;
 		outline-offset: 2px;
 		transition: outline-color var(--dur-instant) var(--ease);
+		max-block-size: var(--card);
 	}
 
 	.file :global(.preview:hover:not(:disabled) img) {
 		outline: 2px solid var(--sift-line-strong);
 		outline-offset: 2px;
-	}
-
-	.file :global(.preview img) {
-		max-block-size: var(--card);
 	}
 
 	.name,

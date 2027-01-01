@@ -328,6 +328,7 @@
 
 	.row.columned {
 		column-gap: normal;
+		position: relative;
 	}
 
 	.row.across {
@@ -351,10 +352,6 @@
 		justify-self: end;
 		text-align: end;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.row.columned {
-		position: relative;
 	}
 
 	.cell.do {

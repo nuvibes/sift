@@ -181,12 +181,10 @@
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-2);
-	}
-
-	.count {
 		display: flex;
 		align-items: center;
 		gap: var(--space-1);
+		--band-orange: color-mix(in oklch, var(--sift-bad-text), var(--sift-warn));
 	}
 
 	.words {
@@ -197,10 +195,6 @@
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
-	}
-
-	.count {
-		--band-orange: color-mix(in oklch, var(--sift-bad-text), var(--sift-warn));
 	}
 
 	.count > :global(.icon) {

@@ -209,9 +209,9 @@
 	.reading {
 		min-width: 4ch;
 		text-align: right;
-		font-variant-numeric: tabular-nums;
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.unknown {

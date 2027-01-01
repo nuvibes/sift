@@ -469,9 +469,6 @@
 			color var(--dur-instant) var(--ease),
 			opacity var(--dur-fast) var(--ease),
 			translate var(--dur-fast) var(--ease);
-	}
-
-	.remove {
 		opacity: 0;
 		translate: 0 100%;
 		pointer-events: none;

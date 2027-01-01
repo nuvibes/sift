@@ -212,9 +212,6 @@
 
 		.row.folded {
 			grid-template-rows: none;
-		}
-
-		.row.folded {
 			grid-template-columns: minmax(0, 1fr) auto;
 		}
 

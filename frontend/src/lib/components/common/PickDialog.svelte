@@ -423,9 +423,6 @@
 		font: var(--text-body);
 		text-align: start;
 		cursor: pointer;
-	}
-
-	.rows button {
 		transition: background var(--dur-instant) var(--ease);
 	}
 
@@ -554,9 +551,6 @@
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);
 		cursor: pointer;
-	}
-
-	.make {
 		transition:
 			color var(--dur-instant) var(--ease),
 			border-color var(--dur-instant) var(--ease);

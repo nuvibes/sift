@@ -185,10 +185,6 @@
 		background: none;
 		color: var(--sift-ink-2);
 		cursor: pointer;
-	}
-
-	.open,
-	.step {
 		transition:
 			background var(--dur-instant) var(--ease),
 			color var(--dur-instant) var(--ease);
@@ -252,9 +248,6 @@
 		color: var(--sift-ink);
 		font: var(--text-body-sm);
 		cursor: pointer;
-	}
-
-	:global(.date-content .day) {
 		transition: background var(--dur-instant) var(--ease);
 	}
 

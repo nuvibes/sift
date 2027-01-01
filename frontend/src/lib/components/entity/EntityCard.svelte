@@ -657,9 +657,6 @@
 		display: inline-flex;
 		align-items: center;
 		color: var(--foreground);
-	}
-
-	.judge {
 		opacity: 0;
 		transition: opacity var(--dur-fast) var(--ease);
 	}

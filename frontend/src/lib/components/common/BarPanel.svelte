@@ -41,9 +41,6 @@
 		background: var(--sift-scrim);
 		backdrop-filter: blur(var(--blur-glass));
 		box-shadow: var(--elev-3);
-	}
-
-	:global(.screen-box:fullscreen) .bar-panel :global(.panel) {
 		--sift-surface-3: var(--sift-scrim);
 	}
 </style>

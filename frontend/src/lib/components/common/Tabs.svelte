@@ -510,15 +510,6 @@
 
 	.under {
 		--crossed-tabs: var(--crossed);
-	}
-
-	.rule,
-	.pill,
-	.rail {
-		--crossed-tabs: var(--panes, 1);
-	}
-
-	.under {
 		position: absolute;
 		inset-block-start: 0;
 		inset-inline-start: 0;
@@ -529,6 +520,12 @@
 			translate var(--pace) var(--ease),
 			inline-size var(--pace) var(--ease);
 		pointer-events: none;
+	}
+
+	.rule,
+	.pill,
+	.rail {
+		--crossed-tabs: var(--panes, 1);
 	}
 
 	.travels .here {

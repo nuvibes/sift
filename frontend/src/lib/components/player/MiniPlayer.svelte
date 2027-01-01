@@ -635,18 +635,15 @@
 	.grip :global(button) {
 		position: relative;
 		z-index: 6;
+		transition:
+			color var(--dur-instant) var(--ease),
+			scale var(--dur-instant) var(--ease);
 	}
 
 	.grip :global(button:hover:not(:disabled)) {
 		background: none;
 		color: var(--sift-ink);
 		scale: 1.12;
-	}
-
-	.grip :global(button) {
-		transition:
-			color var(--dur-instant) var(--ease),
-			scale var(--dur-instant) var(--ease);
 	}
 
 	:global(:root[data-motion='reduce']) .grip :global(button) {

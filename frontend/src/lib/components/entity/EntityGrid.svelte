@@ -184,14 +184,11 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(var(--card-floor), 100%), 1fr));
 		gap: var(--space-4);
+		transition: opacity var(--dur-fast) var(--ease);
 	}
 
 	.wall.sized {
 		grid-template-columns: repeat(auto-fill, minmax(min(var(--card-width), 100%), 1fr));
-	}
-
-	.wall {
-		transition: opacity var(--dur-fast) var(--ease);
 	}
 
 	.wall.held {

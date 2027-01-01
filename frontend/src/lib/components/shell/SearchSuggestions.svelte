@@ -255,10 +255,6 @@
 		margin-block-end: 0;
 	}
 
-	.hits li:not(.head) > button {
-		background: transparent;
-	}
-
 	.head {
 		display: flex;
 		align-items: center;
@@ -308,6 +304,7 @@
 	}
 
 	.hits li:not(.head) > button {
+		background: transparent;
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -318,17 +315,14 @@
 		font: var(--text-body);
 		text-align: start;
 		cursor: pointer;
+		border-radius: var(--menu-row-radius);
+		transition: background-color var(--dur-instant) var(--ease);
 	}
 
 	.hits li:not(.head) > button:hover,
 	.hits li:not(.head) > button.on {
 		background: var(--sift-surface-4);
 		color: var(--sift-ink);
-	}
-
-	.hits li:not(.head) > button {
-		border-radius: var(--menu-row-radius);
-		transition: background-color var(--dur-instant) var(--ease);
 	}
 
 	:global(:root[data-motion='reduce']) .hits li:not(.head) > button {

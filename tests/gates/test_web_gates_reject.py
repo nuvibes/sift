@@ -493,6 +493,21 @@ def test_a_module_that_hands_components_on_is_caught(client: ClientCopy) -> None
     assert "gate-fixture-index.ts: hands on 2 component(s)" in answer.stderr
 
 
+def test_a_style_a_later_line_undoes_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "lib" / "components" / "common" / "GateFixtureStyle.svelte"
+    body = (
+        '<p class="a">one</p>\n\n<style>\n\t.a {\n\t\tline-height: 1;\n\t\tfont: var(--text-label);\n\t}\n\n'
+        "\t.a {\n\t\tcolor: var(--sift-ink);\n\t}\n</style>\n"
+    )
+
+    with client.planted(plant, body):
+        answer = client.run("check_style_rules.js")
+
+    assert answer.returncode == 1, "the gate passed a line height that the font beside it undoes"
+    assert 'Overridden property "line-height" by shorthand "font"' in answer.stderr
+    assert 'Duplicate selector ".a"' in answer.stderr
+
+
 def test_a_second_mechanism_beside_a_primitive_is_caught(client: ClientCopy) -> None:
     plant = SOURCE / "routes" / "GateFixtureDialog.svelte"
     body = "<dialog open><p>a dialog that is not Modal</p></dialog>\n"

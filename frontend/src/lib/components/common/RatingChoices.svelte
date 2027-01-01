@@ -121,9 +121,6 @@
 		font: var(--text-body-sm);
 		text-align: start;
 		cursor: pointer;
-	}
-
-	.choice {
 		transition:
 			background var(--dur-instant) var(--ease),
 			color var(--dur-instant) var(--ease);

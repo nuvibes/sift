@@ -506,9 +506,6 @@
 		font: var(--text-body);
 		text-align: start;
 		cursor: pointer;
-	}
-
-	:global(.ui-select) {
 		transition:
 			border-color var(--dur-instant) var(--ease),
 			background-color var(--dur-instant) var(--ease);

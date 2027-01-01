@@ -184,15 +184,12 @@
 	.lead :global(.btn) {
 		min-inline-size: 0;
 		white-space: normal;
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
 	}
 
 	.trail {
 		flex: 0 0 auto;
-	}
-
-	.lead :global(.btn) {
-		border-start-end-radius: 0;
-		border-end-end-radius: 0;
 	}
 
 	.trail :global(.btn) {
