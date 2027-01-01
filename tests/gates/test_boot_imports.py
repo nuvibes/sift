@@ -27,7 +27,12 @@ _COUNT = (
 @pytest.fixture(scope="module")
 def imported() -> dict[str, object]:
     done = subprocess.run(
-        [sys.executable, "-c", _COUNT], capture_output=True, text=True, check=True, timeout=120
+        [sys.executable, "-c", _COUNT],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+        timeout=120,
     )
     answer: dict[str, object] = json.loads(done.stdout.strip().splitlines()[-1])
     return answer

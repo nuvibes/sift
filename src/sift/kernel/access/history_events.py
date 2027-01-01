@@ -20,7 +20,7 @@ from sift.kernel.access.kept_counts import SAID_LISTED, said_in_hidden
 from sift.kernel.access.merged import MERGED_HELD
 from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.db import Database, Row, in_clause
+from sift.kernel.db import Database, Row, in_clause, sole_row
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE, SubjectKind
 
@@ -486,7 +486,7 @@ async def press_files(
 ) -> tuple[list[Thing], int]:
     values = {**verdict_of(viewer), "event": event_id}
     counted = await database.fetch_one(_PRESS_FILES_COUNTED, values)
-    total = int(counted["n"]) if counted is not None else 0
+    total = int(sole_row(counted)["n"])
     rows = [
         dict(row)
         for row in await database.fetch_all(
@@ -523,7 +523,7 @@ async def fold_files(
 ) -> tuple[list[Thing], int]:
     values = {**verdict_of(viewer), "events": json.dumps(list(event_ids))}
     counted = await database.fetch_one(_FOLD_FILES_COUNTED, values)
-    total = int(counted["n"]) if counted is not None else 0
+    total = int(sole_row(counted)["n"])
     rows = await database.fetch_all(
         _FOLD_FILES, {**values, "limit": PRESS_FILES_PAGE, "offset": max(0, offset)}
     )

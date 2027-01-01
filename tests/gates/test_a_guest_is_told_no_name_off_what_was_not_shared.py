@@ -17,7 +17,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.slices.search.filter_facets import SUGGESTED_FIELDS
-from sift.testing.auth import establish_session
+from sift.testing.auth import establish_session, second_browser
 from sift.testing.authz import booted
 from sift.testing.library import (
     attach_person,
@@ -212,8 +212,8 @@ class Library:
         self.app = client
         self.db_path = client.app.state.database.path  # type: ignore[attr-defined]
         self.admin = self._signed_in(client, "admin", "admin")
-        self.guest = self._signed_in(TestClient(client.app), "guest", "zz-first")
-        self.other = self._signed_in(TestClient(client.app), "guest", "zz-second")
+        self.guest = self._signed_in(second_browser(client), "guest", "zz-first")
+        self.other = self._signed_in(second_browser(client), "guest", "zz-second")
 
     def _signed_in(self, client: TestClient, role: str, name: str) -> TestClient:
         user_id, token, csrf = establish_session(

@@ -18,7 +18,7 @@ from sift.slices.auth import AuthService, Hasher
 from sift.slices.auth.crypto import resolve_argon2_params
 from sift.slices.auth.service import LockOutcome
 from sift.slices.auth.tuning import MAX_UNLOCK_FAILURES
-from sift.testing.auth import TEST_PIN, establish_session, give_pin
+from sift.testing.auth import TEST_PIN, establish_session, give_pin, second_browser
 from sift.testing.library import hide_for, seed_asset, seed_root, share_folder
 from sift.testing.outside import PUBLIC_HOST, open_to_outside
 
@@ -414,7 +414,7 @@ def test_the_pin_is_refused_through_a_tunnel_with_the_sentence(
 def test_the_pin_is_refused_from_an_address_outside_the_network(client: TestClient) -> None:
     sign_in(client)
     lock_now(client)
-    outside = TestClient(client.app, client=(OUTSIDE_ADDRESS, 50000))
+    outside = second_browser(client, address=(OUTSIDE_ADDRESS, 50000))
     outside.cookies.set(SESSION_COOKIE_NAME, client.cookies[SESSION_COOKIE_NAME])
     outside.headers[CSRF_HEADER_NAME] = client.headers[CSRF_HEADER_NAME]
 

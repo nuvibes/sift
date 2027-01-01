@@ -59,7 +59,8 @@ def test_a_module_scoped_claim_is_handed_back_before_the_next_module(tmp_path: P
         ],
         cwd=tmp_path,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=_PATIENCE_SECONDS,
         check=False,
     )

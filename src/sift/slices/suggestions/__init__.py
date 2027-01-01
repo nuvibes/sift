@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
-from sift.slices.suggestions import schema, settings
+from sift.slices.suggestions import router, schema, settings
 from sift.slices.suggestions.jobs import SUGGESTION_SCAN, register_handlers
 from sift.slices.suggestions.ladder import (
     DOMINANT_FLOOR,
@@ -25,7 +25,6 @@ from sift.slices.suggestions.queue import (
     FolderQueue,
     ShowingOthersQueue,
 )
-from sift.slices.suggestions.router import router
 from sift.slices.suggestions.service import (
     PAGE,
     SERVICE,

@@ -35,6 +35,7 @@ from sift.kernel.db import (
     register_connection_extension,
     register_schema_initializer,
     registered_point_reads,
+    sole_row,
 )
 from sift.kernel.db_memory_counter import LEFT_ALONE
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
@@ -1540,3 +1541,12 @@ async def test_a_database_with_no_extensions_registered_opens_with_none(
         assert database.extensions == frozenset()
     finally:
         await database.close()
+
+
+async def test_the_row_of_a_count_is_read_with_no_guard(temp_db: Database) -> None:
+    counted = await temp_db.fetch_one("SELECT COUNT(*) AS n FROM sqlite_master")
+    assert int(sole_row(counted)["n"]) >= 0
+
+    none = await temp_db.fetch_one("SELECT name FROM sqlite_master WHERE 0")
+    with pytest.raises(LookupError, match="always answers one row"):
+        sole_row(none)

@@ -15,7 +15,7 @@ from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, telling, whoever_sees, whoever_sees_once_named
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
-from sift.kernel.db import Connection, IntegrityError
+from sift.kernel.db import Connection, IntegrityError, sole_row
 from sift.kernel.db_writer import (
     PRESS_FIRST_PAGE,
     PRESS_HOLD_TARGET_MS,
@@ -427,7 +427,7 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         now: int,
     ) -> int:
         row = await (await connection.execute(_NEXT_POSITION, (photo_set_id,))).fetchone()
-        end = int(row["next"]) if row else 0
+        end = int(sole_row(row)["next"])
         back = 0
         for asset_id in page:
             at = places.get(asset_id)
@@ -652,7 +652,7 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
     ) -> list[str]:
         landed: list[str] = []
         row = await (await connection.execute(_NEXT_POSITION, (photo_set_id,))).fetchone()
-        position = int(row["next"]) if row else 0
+        position = int(sole_row(row)["next"])
         for asset_id in asset_ids:
             cursor = await connection.execute(_ADD_ITEM, (photo_set_id, asset_id, position, now))
             if cursor.rowcount:

@@ -12,7 +12,7 @@ import numpy as np
 import numpy.typing as npt
 
 from sift.kernel.content import perceptual
-from sift.kernel.db import Database, Row
+from sift.kernel.db import Database, Row, sole_row
 from sift.kernel.log import JobCost, costing, get_logger
 from sift.kernel.sizes import megabytes
 from sift.kernel.threads import in_turn
@@ -228,9 +228,9 @@ class KeptPrints:
         if held is None:
             self._load(database)
             return None
-        top = await database.fetch_one(prints.TOP)
+        top = sole_row(await database.fetch_one(prints.TOP))
         changes: Sequence[Row] = ()
-        if top is not None and top["top"] is not None and int(top["top"]) > held.mark:
+        if top["top"] is not None and int(top["top"]) > held.mark:
             changes = await database.fetch_all(prints.SINCE, (held.mark, prints.CHANGES_LIMIT + 1))
             if len(changes) > prints.CHANGES_LIMIT:
                 log.info("similar.kept.behind", changes=len(changes))
@@ -298,8 +298,8 @@ class KeptPrints:
             self._refused = True
 
     async def _gather(self, database: Database) -> Held | None:
-        top = await database.fetch_one(prints.TOP)
-        mark = 0 if top is None or top["top"] is None else int(top["top"])
+        top = sole_row(await database.fetch_one(prints.TOP))
+        mark = int(top["top"] or 0)
         room = self.allowance.room(self.kind, {}, 1)
         names: list[bytes] = []
         values: list[tuple[str | None, str | None]] = []

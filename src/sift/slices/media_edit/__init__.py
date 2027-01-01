@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from sift.slices.media_edit import schema, settings, tidy
+from sift.slices.media_edit import router, schema, settings, tidy
 from sift.slices.media_edit.editor import EDIT, EDITED_TAG, EDITOR, EditService
 from sift.slices.media_edit.jobs import register_handlers
 from sift.slices.media_edit.refusals import Refused
-from sift.slices.media_edit.router import router
 from sift.slices.media_edit.service import (
     COMPRESS,
     COMPRESS_SAMPLE,

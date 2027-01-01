@@ -40,7 +40,7 @@ def resolve(py: str, extras: list[str]) -> list[tuple[str, str]]:
     ]
     for e in extras:
         cmd += ["--extra", e]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8")
     if proc.returncode != 0:
         raise SystemExit(f"\n  resolution failed for {py} / {PLATFORM}:\n{proc.stderr}\n")
     pins = []

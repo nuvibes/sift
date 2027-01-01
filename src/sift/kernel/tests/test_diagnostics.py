@@ -1054,7 +1054,8 @@ def test_a_process_that_dies_in_native_code_leaves_every_threads_stack() -> None
     died = subprocess.run(
         [sys.executable, "-I", "-c", crash],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
         check=False,
     )

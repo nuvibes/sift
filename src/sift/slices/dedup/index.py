@@ -9,7 +9,7 @@ from functools import cache
 from typing import TYPE_CHECKING
 
 from sift.kernel.content.duplicates import FINGERPRINTS_WITHIN, DuplicateReads, Fingerprint
-from sift.kernel.db import Database, Row
+from sift.kernel.db import Database, Row, sole_row
 from sift.kernel.log import get_logger
 from sift.kernel.threads import in_turn
 from sift.slices.dedup import schema
@@ -437,8 +437,9 @@ class KeptIndex:
         self.measured = 0
 
     async def indexed(self) -> int | None:
-        row = await self._db.fetch_one(_KEPT, {"triggers": json.dumps(schema.MARK_TRIGGERS)})
-        if row is None or row["version"] != INDEX_VERSION:
+        binds = {"triggers": json.dumps(schema.MARK_TRIGGERS)}
+        row = sole_row(await self._db.fetch_one(_KEPT, binds))
+        if row["version"] != INDEX_VERSION:
             return None
         if row["triggers"] != len(schema.MARK_TRIGGERS):
             return None

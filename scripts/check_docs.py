@@ -238,7 +238,7 @@ def vale_alerts() -> tuple[dict[str, list[str]], list[str]]:
     if binary is None:
         return {}, [f"Vale {VALE_VERSION} is not installed: put it on PATH or name it in DOCS_VALE"]
     version = subprocess.run(
-        [binary, "--version"], capture_output=True, text=True, check=False
+        [binary, "--version"], capture_output=True, encoding="utf-8", check=False
     ).stdout
     if VALE_VERSION not in version:
         return {}, [f"Vale is {version.strip()!r}; the docs are checked with {VALE_VERSION}"]
@@ -253,7 +253,9 @@ def vale_alerts() -> tuple[dict[str, list[str]], list[str]]:
         "src/content/docs",
         OPENINGS.relative_to(SITE).as_posix(),
     ]
-    run = subprocess.run(command, capture_output=True, text=True, cwd=SITE, check=False)
+    run = subprocess.run(
+        command, capture_output=True, encoding="utf-8", errors="replace", cwd=SITE, check=False
+    )
     try:
         alerts = json.loads(run.stdout or "{}")
     except json.JSONDecodeError:
@@ -310,7 +312,12 @@ def page_findings(site: dict[str, str]) -> list[str]:
 def _checked_while_reading(generator: list[str]) -> subprocess.CompletedProcess[str]:
     with ThreadPoolExecutor() as pool:
         stale = pool.submit(
-            subprocess.run, [*generator, "--check"], capture_output=True, text=True, check=False
+            subprocess.run,
+            [*generator, "--check"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
         )
         pool.submit(copy_extract.client_pieces)
         pool.submit(copy_extract.server_pieces)

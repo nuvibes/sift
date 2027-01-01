@@ -89,7 +89,7 @@ def test_the_fixture_really_carries_what_we_are_looking_for(tmp_path: Path) -> N
             str(tagged),
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=False,
     )
     assert probed.returncode == 0, probed.stderr

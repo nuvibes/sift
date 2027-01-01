@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from sift.kernel.access.merging import staying
 from sift.kernel.content import FolderNode, TreeReads
-from sift.kernel.db import Connection, Database, IntegrityError, Row, in_clause
+from sift.kernel.db import Connection, Database, IntegrityError, Row, in_clause, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.sql_splice import splice
 
@@ -552,7 +552,7 @@ class Store:
 
     async def count_waiting_numbers(self) -> int:
         row = await self._db.fetch_one(_COUNT_WAITING_NUMBERS)
-        return 0 if row is None else int(row["total"])
+        return int(sole_row(row)["total"])
 
     async def folder_people(self) -> dict[str, set[str]]:
         rows = await self._db.fetch_all(_PEOPLE_OF_FOLDERS)

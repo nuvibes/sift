@@ -20,3 +20,64 @@ rules:
       owasp: "A03:2021 Injection"
       confidence: HIGH
     pattern: "{@html ...}"
+
+  - id: sift-no-afternavigate-in-a-layout
+    languages: [regex]
+    severity: ERROR
+    paths:
+      include:
+        - "frontend/src/routes/**/+layout.svelte"
+        - "semgrep/*"
+    message: >-
+      afterNavigate in a layout stops links from being routed on the first page. Put it in a component the
+      layout draws, as SearchBox does, or read `page` from $app/state in an $effect.
+    metadata:
+      category: correctness
+      confidence: HIGH
+    pattern-regex: '\bafterNavigate\b'
+
+  - id: sift-no-fetch-outside-the-client
+    languages: [regex]
+    severity: ERROR
+    paths:
+      include:
+        - "frontend/src/**/*.ts"
+        - "frontend/src/**/*.svelte"
+        - "semgrep/*"
+      exclude:
+        - "*.test.ts"
+        - frontend/src/lib/api/client.ts
+        - frontend/src/lib/shell/health.ts
+    message: >-
+      fetch() is called outside $lib/api/client. The page's connect-src refuses every address but Sift's own,
+      a data: address included, so this fails in the built application. Ask the server with `api` from
+      $lib/api/client; turn a data: address into bytes with atob().
+    metadata:
+      category: correctness
+      confidence: HIGH
+    pattern-regex: '(?:\b(?:await|return|void|window\.|globalThis\.|self\.)\s*|[=(,:?\[>&|]\s*)fetch\((?!\s*\w+\??\s*:)|(?m:^)[ \t]*fetch\([^)]*\)[;.]'
+
+  - id: sift-a-delegated-event-bubbles
+    languages: [typescript]
+    severity: ERROR
+    paths:
+      include:
+        - "frontend/src/**/*.ts"
+        - "semgrep/*"
+    message: >-
+      Svelte hears $NAME at the root of the page, so an event that does not bubble reaches no handler and the
+      test proves nothing. Pass { bubbles: true }.
+    metadata:
+      category: correctness
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: $TARGET.dispatchEvent(new $EVENT($NAME))
+          - pattern: '$TARGET.dispatchEvent(new $EVENT($NAME, {...}))'
+      - pattern-not: '$TARGET.dispatchEvent(new $EVENT($NAME, {..., bubbles: $B, ...}))'
+      - pattern-not: '$TARGET.dispatchEvent(new $EVENT($NAME, {..., ...$REST, ...}))'
+      - pattern-not: window.dispatchEvent(...)
+      - pattern-not: document.dispatchEvent(...)
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: '^.?(beforeinput|click|change|dblclick|contextmenu|focusin|focusout|input|keydown|keyup|mousedown|mousemove|mouseout|mouseover|mouseup|pointerdown|pointermove|pointerout|pointerover|pointerup|touchend|touchmove|touchstart).?$'

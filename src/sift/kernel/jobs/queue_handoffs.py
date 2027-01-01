@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from sift.kernel.db import Connection, Row
+from sift.kernel.db import Connection, Row, sole_row
 from sift.kernel.jobs.queue_core import QueueCore, _tell
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
@@ -127,7 +127,7 @@ class HandOffs(QueueCore):
 
     async def _tell_ended(self, job_id: str) -> None:
         row = await self._db.fetch_one(_RUN_GOES_ON, (job_id,))
-        if row is not None and not row["going"]:
+        if not sole_row(row)["going"]:
             self._say_a_run_ended()
 
     async def _tell_settled(self, rows: Sequence[Row]) -> None:

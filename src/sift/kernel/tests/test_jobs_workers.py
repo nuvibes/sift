@@ -759,7 +759,8 @@ def test_a_job_whose_process_is_killed_runs_again_exactly_once(tmp_path: Path) -
         [sys.executable, "-c", _CLAIM_THEN_HANG, str(path)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         env={**os.environ, "PYTHONPATH": str(Path(__file__).parents[3])},
     )
     try:

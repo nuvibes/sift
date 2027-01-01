@@ -6,7 +6,7 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sift.kernel.db import in_clause
+from sift.kernel.db import in_clause, sole_row
 from sift.kernel.jobs.queue_claim import _WALK_NEXT, reading_types, walk_giving_types
 from sift.kernel.jobs.queue_core import QueueCore
 from sift.kernel.jobs.queue_rows import (
@@ -304,7 +304,7 @@ class Pages(QueueCore):
         front = await self._db.fetch_one(
             _MORE_URGENT, (min(int(walk["priority"]), JUST_CHANGED_PRIORITY), now)
         )
-        first, was = 1 + (0 if front is None else int(front["n"])), places[walk["id"]]
+        first, was = 1 + int(sole_row(front)["n"]), places[walk["id"]]
         moved = {one: at + (first <= at < was) for one, at in places.items()} | {walk["id"]: first}
         return {one: moved[one] for one in wanted if one in moved}
 

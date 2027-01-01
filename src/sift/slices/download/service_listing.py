@@ -16,6 +16,7 @@ from sift.kernel.access.merging import staying
 from sift.kernel.access.sites import site_names_for_keys_on
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
+from sift.kernel.db import sole_row
 from sift.kernel.db_functions import fold_case
 from sift.kernel.jobs import Workspaces
 from sift.kernel.sorting import sort_key
@@ -465,7 +466,7 @@ class DownloadListing(DownloadBase):
             matched = total
         elif matched is None:
             counted = await self._db.fetch_one(_COUNT_MATCHING, narrowed)
-            matched = int(counted["total"]) if counted is not None else 0
+            matched = int(sole_row(counted)["total"])
         return DownloadPage(
             downloads=downloads,
             total=total,
@@ -579,17 +580,9 @@ class DownloadListing(DownloadBase):
         ]
 
     async def rail(self, *, paused: bool) -> RailFacts:
-        row = await self._db.fetch_one(_RAIL_COUNTS, ())
+        row = sole_row(await self._db.fetch_one(_RAIL_COUNTS, ()))
         running, queued, blocked, landed, failed = (
-            (0, 0, 0, 0, 0)
-            if row is None
-            else (
-                int(row["running"]),
-                int(row["queued"]),
-                int(row["blocked"]),
-                int(row["landed"]),
-                int(row["failed"]),
-            )
+            int(row[count]) for count in ("running", "queued", "blocked", "landed", "failed")
         )
         waiting: list[SiteWaiting] = []
         if blocked:

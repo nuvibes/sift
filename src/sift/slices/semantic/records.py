@@ -11,7 +11,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.content import Lack
 from sift.kernel.content.dashboard_names import names_for_assets
-from sift.kernel.db import Database, in_clause
+from sift.kernel.db import Database, in_clause, sole_row
 from sift.kernel.db_judged import Run
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.sql_splice import splice
@@ -183,7 +183,7 @@ class Records:
 
     async def described_hidden(self, user_id: str, revision: str) -> int:
         row = await self._database.fetch_one(_COUNT_DESCRIBED_HIDDEN, (user_id, revision))
-        return int(row["total"]) if row is not None else 0
+        return int(sole_row(row)["total"])
 
     async def library_set(self) -> LibrarySet:
         row = await self._database.fetch_one(_SET)
@@ -211,7 +211,7 @@ class Records:
 
     async def held_back(self, reading: str, target: str) -> int:
         row = await self._database.fetch_one(_HELD_BACK, (reading, target))
-        return int(row["total"]) if row is not None else 0
+        return int(sole_row(row)["total"])
 
     async def held_back_ids(self, reading: str, target: str) -> list[str]:
         rows = await self._database.fetch_all(_HELD_BACK_IDS, (reading, target))
@@ -222,11 +222,11 @@ class Records:
 
     async def described_by_others(self, kept: Sequence[str]) -> int:
         row = await self._database.fetch_one(_COUNT_BY_OTHERS, _two(kept))
-        return int(row["total"]) if row is not None else 0
+        return int(sole_row(row)["total"])
 
     async def any_described_by_others(self, kept: Sequence[str]) -> bool:
         row = await self._database.fetch_one(_ANY_BY_OTHERS, _two(kept))
-        return row is not None and bool(row["found"])
+        return bool(sole_row(row)["found"])
 
     async def revisions_held(self) -> list[str]:
         return [str(row["revision"]) for row in await self._database.fetch_all(_REVISIONS)]

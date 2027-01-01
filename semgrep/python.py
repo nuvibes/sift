@@ -404,3 +404,42 @@ def a_text_written(path, said):
     path.write_text(said, encoding="utf-8")
     # ok: sift-text-write-names-its-line-end
     path.write_text(said, encoding="utf-8", newline="\n")
+
+
+# --- sift-a-child-says-its-encoding --------------------------------------------------
+
+
+def a_child_read(pool, command):
+    # ruleid: sift-a-child-says-its-encoding
+    subprocess.run(command, capture_output=True, text=True, check=False)
+    # ruleid: sift-a-child-says-its-encoding
+    pool.submit(subprocess.run, command, text=True)
+    # ruleid: sift-a-child-says-its-encoding
+    subprocess.check_output(command, universal_newlines=True)
+    # ok: sift-a-child-says-its-encoding
+    subprocess.run(command, capture_output=True, encoding="utf-8", check=False)
+    # ok: sift-a-child-says-its-encoding
+    subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+    # ok: sift-a-child-says-its-encoding
+    subprocess.run(command, capture_output=True)
+
+
+# --- sift-one-event-loop-for-one-app -------------------------------------------------
+
+
+def a_second_client(first, start):
+    # ruleid: sift-one-event-loop-for-one-app
+    other = TestClient(first.app)
+    # ruleid: sift-one-event-loop-for-one-app
+    return other, TestClient(first.app, client=("203.0.113.9", 50000))
+
+
+def a_second_client_on_the_same_loop(first, start):
+    # ok: sift-one-event-loop-for-one-app
+    other = TestClient(first.app)
+    other.portal = first.portal
+    # ok: sift-one-event-loop-for-one-app
+    with TestClient(start.app):
+        pass
+    # ok: sift-one-event-loop-for-one-app
+    return other, TestClient(create_app())

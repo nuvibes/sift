@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sift.slices.sharing.router import router
+from sift.slices.sharing import router
 from sift.slices.sharing.service import (
     SERVICE,
     GrantView,

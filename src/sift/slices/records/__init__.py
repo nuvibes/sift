@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from sift.kernel.settings_registry import ReadBy, register_setting
+from sift.slices.records import router
 from sift.slices.records.models import FieldDescription, FieldRegistry
-from sift.slices.records.router import router
 
 UNITS_KEY = "appearance.units"
 

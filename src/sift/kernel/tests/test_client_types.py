@@ -36,7 +36,8 @@ def test_starting_reads_no_table_of_kinds_from_the_machine() -> None:
     said = subprocess.run(
         [sys.executable, "-c", "import sift.main, mimetypes; print(mimetypes.inited)"],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=True,
         timeout=120,
     )

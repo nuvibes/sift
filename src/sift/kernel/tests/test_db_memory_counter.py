@@ -16,7 +16,9 @@ _LOAD = "from sift.kernel import db_memory_counter as c; print(repr(c.LEFT_ALONE
 
 def _in_a_fresh_interpreter(*lines: str) -> subprocess.CompletedProcess[str]:
     command = [sys.executable, "-c", "\n".join(lines)]
-    return subprocess.run(command, capture_output=True, text=True, check=True)
+    return subprocess.run(
+        command, capture_output=True, encoding="utf-8", errors="replace", check=True
+    )
 
 
 def test_every_test_run_loads_the_switch(pytestconfig: pytest.Config) -> None:

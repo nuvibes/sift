@@ -8,7 +8,7 @@ from sift.kernel.access.default_covers import ART_MARKS
 from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
-from sift.kernel.db import Database, in_clause, point_read
+from sift.kernel.db import Database, in_clause, point_read, sole_row
 from sift.kernel.serving import art_version
 from sift.kernel.sql_splice import splice
 
@@ -21,7 +21,7 @@ _FILED_FROM = splice(
 
 async def count_files_filed_from(db: Database, viewer: Viewer, sources: tuple[str, str]) -> int:
     row = await db.fetch_one(_FILED_FROM, _filed_by(viewer, sources))
-    return 0 if row is None else int(row["total"])
+    return int(sole_row(row)["total"])
 
 
 _FILING_USERNAMES = splice(
@@ -134,7 +134,7 @@ def _filed_by(viewer: Viewer, sources: tuple[str, str]) -> dict[str, object]:
 
 async def count_usernames_filed_from(db: Database, viewer: Viewer, sources: tuple[str, str]) -> int:
     row = await db.fetch_one(_FILING_USERNAMES, _filed_by(viewer, sources))
-    return 0 if row is None else int(row["total"])
+    return int(sole_row(row)["total"])
 
 
 async def usernames_filed_from(

@@ -74,7 +74,9 @@ def vale_binary() -> str:
         raise SystemExit(
             f"Vale {VALE_VERSION} is not installed: put it on PATH or name it in DOCS_VALE"
         )
-    version = subprocess.run([found, "--version"], capture_output=True, text=True, check=False)
+    version = subprocess.run(
+        [found, "--version"], capture_output=True, encoding="utf-8", check=False
+    )
     if VALE_VERSION not in version.stdout:
         raise SystemExit(f"Vale is {version.stdout.strip()!r}; copy is checked with {VALE_VERSION}")
     return found
@@ -83,7 +85,9 @@ def vale_binary() -> str:
 def run_vale(config: Path, targets: list[str], cwd: Path) -> dict[str, list[dict[str, object]]]:
     command = [vale_binary(), "--config", str(config), "--output", "JSON"]
     command += ["--minAlertLevel", "suggestion", *targets]
-    run = subprocess.run(command, capture_output=True, text=True, cwd=cwd, check=False)
+    run = subprocess.run(
+        command, capture_output=True, encoding="utf-8", errors="replace", cwd=cwd, check=False
+    )
     try:
         alerts: dict[str, list[dict[str, object]]] = json.loads(run.stdout or "{}")
     except json.JSONDecodeError as error:

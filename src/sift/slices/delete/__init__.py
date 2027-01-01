@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from sift.slices.delete import router
 from sift.slices.delete.folder_task import register as register_folder_task
 from sift.slices.delete.gone import register_handlers
 from sift.slices.delete.refusals import DeleteRefused, NotAllowed, NotFound
-from sift.slices.delete.router import router
 from sift.slices.delete.service import DELETER, Deleter, Mode
 
 __all__ = [

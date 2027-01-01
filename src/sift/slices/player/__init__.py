@@ -5,7 +5,7 @@ from __future__ import annotations
 from sift.kernel.attention import PLAYED
 from sift.kernel.content.user_state import RESUME_ENABLED_KEY, RESUME_MINIMUM_KEY
 from sift.kernel.settings_registry import ReadBy, register_setting
-from sift.slices.player import schema
+from sift.slices.player import router, schema, where_router
 from sift.slices.player.cache import SEGMENT_CACHE, SegmentCache
 from sift.slices.player.jobs import job_limits, register_handlers
 from sift.slices.player.policy import ClientCapabilities, Plan, Route, decide
@@ -16,10 +16,8 @@ from sift.slices.player.router import (
     MAX_TRANSCODE_HEIGHT_KEY,
     MUTED_KEY,
     VOLUME_KEY,
-    router,
 )
 from sift.slices.player.service import SERVICE, PlayerService
-from sift.slices.player.where_router import router as where_router
 
 LOOP_ONE = "loop_one"
 LOOP_ALL = "loop_all"

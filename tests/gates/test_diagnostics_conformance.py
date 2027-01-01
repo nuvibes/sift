@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import io
 import json
@@ -422,3 +423,48 @@ def test_the_contract_catches_a_field_it_does_not_allow() -> None:
     assert leaks_in({"detail": "/home/kate/Videos/holiday.mp4"})
     assert not leaks_in({"stage": "job", "job_type": "probe", "duration_ms": 12})
     assert not leaks_in({"event": "http.request", "route": "/api/assets/{asset_id}/hls/index.m3u8"})
+
+
+_LEVELS = frozenset({"debug", "info", "warning", "error", "exception", "critical", "bind"})
+_CARRIES_FIELDS = frozenset({"bound_contextvars", "bind_contextvars", "timing_hook", "measured"})
+
+
+def blanked_fields(source: str) -> list[tuple[int, str]]:
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        said = ast.unparse(node.func).rsplit(".", 1)
+        logs = len(said) == 2 and said[1] in _LEVELS and "log" in said[0].lower()
+        if logs or said[-1] in _CARRIES_FIELDS:
+            found += [
+                (node.lineno, one.arg)
+                for one in node.keywords
+                if one.arg is not None and redaction._key_is_secret(one.arg)
+            ]
+    return found
+
+
+def test_no_log_field_is_named_like_a_secret() -> None:
+    source = Path(sift.slices.__file__ or "").parents[1]
+    guilty = [
+        f"{path.relative_to(source).as_posix()}:{line} {field}"
+        for path in sorted(source.rglob("*.py"))
+        if "tests" not in path.parts
+        for line, field in blanked_fields(path.read_text(encoding="utf-8"))
+    ]
+    assert not guilty, (
+        "the log blanks the whole value of a field with this name, so the record says nothing. "
+        "Name the field for what it holds, with none of the parts in "
+        f"sift.kernel.redaction._SECRET_KEY_PARTS: {guilty}"
+    )
+
+
+def test_a_field_the_log_would_blank_is_found() -> None:
+    planted = (
+        "log.info('theater.opened', session=one, files=3)\n"
+        "self._log.warning('theater.closed', session_count=3)\n"
+        "with timing_hook('sign_in', token_kind='short'):\n"
+        "    catalog.add('a', cookie='b')\n"
+    )
+    assert blanked_fields(planted) == [(1, "session"), (3, "token_kind")]

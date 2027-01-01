@@ -50,14 +50,14 @@ export class FirstFew implements Stepping {
 		this.#open = wanted;
 	}
 
-	async #readTo(wanted: number, { held, fetch }: Fetched): Promise<void> {
+	async #readTo(wanted: number, from: Fetched): Promise<void> {
 		const press = this.#press;
 		let before: number;
 		do {
-			before = held();
-			await fetch(Math.min(wanted, this.total));
+			before = from.held();
+			await from.fetch(Math.min(wanted, this.total));
 			if (press !== this.#press) return;
-		} while (held() > before && held() < Math.min(wanted, this.total));
+		} while (from.held() > before && from.held() < Math.min(wanted, this.total));
 		this.#open = wanted;
 	}
 

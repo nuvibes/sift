@@ -47,7 +47,7 @@ def test_the_command_runs_and_what_it_writes_is_a_gif(
             settings=settings,
         ),
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=300,
     )
 
@@ -83,7 +83,7 @@ def test_the_short_edge_is_the_one_that_gets_capped(settings: Settings, tmp_path
             "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", str(made),
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=60,
     )  # fmt: skip
     width, height = (int(one) for one in probed.stdout.strip().split("x"))

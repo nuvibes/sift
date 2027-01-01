@@ -13,7 +13,7 @@ from operator import attrgetter
 
 from sift.kernel.access import arrivals
 from sift.kernel.access.merging import staying
-from sift.kernel.db import Database, in_clause
+from sift.kernel.db import Database, in_clause, sole_row
 from sift.kernel.sql_splice import splice
 from sift.slices.insights import statements, store, together
 from sift.slices.insights.metrics import split_file_key
@@ -360,8 +360,8 @@ def _figure_recipes(totals: Totals) -> dict[str, Recipe]:
 
 
 async def _first_viewed(database: Database, user_id: str) -> str | None:
-    row = await database.fetch_one(_FIRST_VIEWED, (user_id,))
-    return None if row is None or row["first"] is None else str(row["first"])
+    row = sole_row(await database.fetch_one(_FIRST_VIEWED, (user_id,)))
+    return None if row["first"] is None else str(row["first"])
 
 
 def _compared_recipe(first: str | None, rows: _Totals, period: Period, totals: Totals) -> Recipe:

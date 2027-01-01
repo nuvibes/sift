@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sift.kernel.jobs.quiet_hours import WHEN_WORK
 from sift.kernel.jobs.schedules import PER_FILE, ScheduledTask, register_schedule
-from sift.slices.importing import schema, tuning
+from sift.slices.importing import router, schema, tuning
 from sift.slices.importing.jobs import (
     GENERATE,
     GENERATE_FILE,
@@ -27,7 +27,7 @@ from sift.slices.importing.products import (
     lacking_by_kind,
     unfinished_among,
 )
-from sift.slices.importing.router import JOBS_AT_ONCE, files_router, router, start_runs
+from sift.slices.importing.router import JOBS_AT_ONCE, files_router, start_runs
 from sift.slices.importing.service import SERVICE, ImportPolicy
 from sift.slices.importing.store import ROOT_PREFS, CalledOff, RootPreferences, copy_answers
 

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from sift.slices.loops import router
 from sift.slices.loops.jobs import LOOP_STILLS, LOOP_WHOLE, register_handlers
-from sift.slices.loops.router import router
 from sift.slices.loops.service import SERVICE, LoopService, StillWanted
 
 __all__ = [

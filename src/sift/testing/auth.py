@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -103,6 +104,14 @@ def establish_session(
 
     user_id = asyncio.run(run())
     return user_id, token, derive_csrf_token(token)
+
+
+def second_browser(
+    first: TestClient, *, address: tuple[str, int] = ("testclient", 50000)
+) -> TestClient:
+    other = TestClient(first.app, client=address)
+    other.portal = first.portal
+    return other
 
 
 def signed_in_id(client: object) -> str:

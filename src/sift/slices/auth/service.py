@@ -17,7 +17,7 @@ from typing import TypeVar
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.client import Client
-from sift.kernel.db import Database, Row, point_read
+from sift.kernel.db import Database, Row, point_read, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import WAITS_FOR_A_SIGN_IN, JobQueue
 from sift.kernel.log import get_logger, security_event
@@ -280,7 +280,7 @@ class AuthService(ManagedUsers):
 
     async def _user_count(self) -> int:
         row = await self._db.fetch_one(_USER_COUNT)
-        return 0 if row is None else int(row["n"])
+        return int(sole_row(row)["n"])
 
     async def create_first_admin(
         self, username: str, password: str, *, ttl_seconds: int | None = None
@@ -816,7 +816,7 @@ class AuthService(ManagedUsers):
 
     async def _live_session_count(self, user_id: str) -> int:
         row = await self._db.fetch_one(_COUNT_LIVE_SESSIONS, (user_id, self._now()))
-        return 0 if row is None else int(row["n"])
+        return int(sole_row(row)["n"])
 
 
 SERVICE: Part[AuthService] = Part("auth")

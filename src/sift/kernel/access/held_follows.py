@@ -17,6 +17,7 @@ from sift.kernel.db import (
     Database,
     register_schema_initializer,
     register_schema_invariant,
+    sole_row,
 )
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.log import get_logger
@@ -218,7 +219,7 @@ async def still_hidden_through(database: Database, viewer: Viewer, place_id: str
     if not viewer.show_hidden:
         return 0
     row = await database.fetch_one(_STILL_HIDDEN, (viewer.id, place_id))
-    return 0 if row is None else int(row["files"])
+    return int(sole_row(row)["files"])
 
 
 _BACK_UNDER = """

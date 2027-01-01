@@ -39,7 +39,9 @@ def runtime_names(exported: str) -> set[str]:
 
 
 def _export() -> str:
-    return subprocess.run(EXPORT, cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return subprocess.run(
+        EXPORT, cwd=ROOT, capture_output=True, encoding="utf-8", check=True
+    ).stdout
 
 
 def runtime_files(

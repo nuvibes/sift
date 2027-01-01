@@ -54,7 +54,8 @@ def junction(link: Path, target: Path) -> None:
     made = subprocess.run(
         ["cmd", "/c", "mklink", "/J", str(link), str(target)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert made.returncode == 0, made.stderr

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from sift.kernel.settings_registry import ReadBy, register_setting, remove_setting
-from sift.slices.theater import schema  # noqa: F401
-from sift.slices.theater.router import router
+from sift.slices.theater import (
+    router,
+    schema,  # noqa: F401
+)
 from sift.slices.theater.service import (
     END_BEHAVIOURS,
     LAYOUT_CELLS,

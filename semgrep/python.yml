@@ -533,3 +533,38 @@ rules:
     patterns:
       - pattern: $PATH.write_text(...)
       - pattern-not: $PATH.write_text(..., newline=$END, ...)
+
+  - id: sift-a-child-says-its-encoding
+    languages: [python]
+    severity: ERROR
+    message: >-
+      text=True reads what the program wrote in this computer's own code page, so one name in another alphabet
+      fails on Windows and passes on Linux. Write encoding="utf-8" in its place, with errors="replace" where
+      the program writes in the code page itself, as cmd, icacls and a Python child do.
+    metadata:
+      category: correctness
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: $RUN(..., text=True, ...)
+          - pattern: $RUN(..., universal_newlines=True, ...)
+      - pattern-not: $RUN(..., encoding=$ENCODING, ...)
+
+  - id: sift-one-event-loop-for-one-app
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A second TestClient over a running app answers from an event loop of its own, and the app's locks and
+      database belong to the first one's. Use sift.testing.auth.second_browser($FIRST).
+    metadata:
+      category: correctness
+      confidence: HIGH
+    patterns:
+      - pattern: TestClient($FIRST.app, ...)
+      - pattern-not-inside: |
+          with TestClient($FIRST.app, ...):
+            ...
+      - pattern-not-inside: |
+          $OTHER = TestClient($FIRST.app, ...)
+          ...
+          $OTHER.portal = $FIRST.portal

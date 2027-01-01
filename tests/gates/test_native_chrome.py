@@ -19,7 +19,7 @@ def run_gate(project: Path) -> subprocess.CompletedProcess[str]:
         ["node", str(project / "scripts" / "check_no_native_chrome.js")],
         cwd=project,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=False,
     )
 

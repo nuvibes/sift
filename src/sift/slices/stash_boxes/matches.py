@@ -10,7 +10,7 @@ from sift.kernel.access.catalog import (
 )
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.db import Row
+from sift.kernel.db import Row, sole_row
 from sift.kernel.ledger import Actor
 from sift.kernel.records import FoundRecord, Subject
 from sift.slices.stash_boxes.adapter import (
@@ -205,7 +205,7 @@ class MatchPile(LinkingBoxes):
             return [], 0
         rows = await self._db.fetch_all(_MATCHES_WAITING_FOR, (asset_id, limit, offset))
         counted = await self._db.fetch_one(_COUNT_WAITING_FOR, (asset_id,))
-        return [await self._match(row) for row in rows], int(counted["n"]) if counted else 0
+        return [await self._match(row) for row in rows], int(sole_row(counted)["n"])
 
     async def match_position(self, asset_id: str, box_id: str, *, answered: bool) -> int | None:
         statement = _MATCH_ANSWERED_POSITION if answered else _MATCH_WAITING_POSITION
@@ -221,7 +221,7 @@ class MatchPile(LinkingBoxes):
         else:
             rows = await self._db.fetch_all(_MATCHES_ANSWERED_FOR, (asset_id, limit, offset))
             counted = await self._db.fetch_one(_COUNT_ANSWERED_FOR, (asset_id,))
-        return [await self._match(row) for row in rows], int(counted["n"]) if counted else 0
+        return [await self._match(row) for row in rows], int(sole_row(counted)["n"])
 
     async def art_of(self, asset_ids: Sequence[str], *, stamp: int) -> dict[str, str | None]:
         return await art_of_files(self._db, asset_ids, stamp=stamp)

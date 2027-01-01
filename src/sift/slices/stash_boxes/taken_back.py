@@ -22,7 +22,7 @@ from sift.kernel.access.catalog import (
 )
 from sift.kernel.access.search_index import index_on
 from sift.kernel.access.sentences import BY_HAND, PICTURE_ALONE, TOOK_BACK
-from sift.kernel.db import Connection, Database
+from sift.kernel.db import Connection, Database, sole_row
 from sift.kernel.ledger import Actor, Object, Reversal, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import table_exists
@@ -445,7 +445,7 @@ SELECT COUNT(*) AS n FROM (
 
 async def left_by_a_refusal(database: Database) -> int:
     row = await database.fetch_one(LEFT_BY_A_REFUSAL)
-    return 0 if row is None else int(row["n"])
+    return int(sole_row(row)["n"])
 
 
 async def repair(connection: Connection, *, asked_again: bool = False) -> dict[str, int]:

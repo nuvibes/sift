@@ -348,7 +348,8 @@ async def test_a_junction_out_of_the_library_does_not_become_a_destination(
     made = subprocess.run(
         ["cmd", "/c", "mklink", "/J", str(managed.path / "escape"), str(outside)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert made.returncode == 0, made.stderr

@@ -21,7 +21,7 @@ def _bash(script: str, **env: str) -> str:
         [posix_bash(), "-c", script],
         cwd=REPO,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
         env={"PATH": "/usr/bin:/bin", **env},
     )

@@ -33,7 +33,7 @@ from sift.main import create_app
 from sift.slices.backup import recycle
 from sift.slices.media_edit.jobs import SAMPLES_DIRECTORY
 from sift.slices.media_edit.service import COMPRESS_SAMPLE
-from sift.testing.auth import establish_session
+from sift.testing.auth import establish_session, second_browser
 from sift.testing.authz import (
     booted,
     shared_client,
@@ -605,7 +605,7 @@ def test_a_pin_is_never_a_way_in_for_a_client_with_no_session(own_app: TestClien
         ).status_code
         == 204
     )
-    signed_out = TestClient(own_app.app)
+    signed_out = second_browser(own_app)
 
     assert signed_out.post("/api/auth/unlock", json={"pin": "246810"}).status_code in DENIED
     assert signed_out.get("/api/auth/me").status_code == 401

@@ -24,7 +24,7 @@ def top_level(paths: list[str]) -> set[str]:
 
 def _tracked() -> list[str]:
     listed = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=REPO, capture_output=True, text=True, check=True
+        ["git", "ls-files", "-z"], cwd=REPO, capture_output=True, encoding="utf-8", check=True
     )
     return listed.stdout.split("\0")
 

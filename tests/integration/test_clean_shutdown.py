@@ -125,7 +125,8 @@ def test_the_watch_does_not_make_the_interpreter_ABORT_ON_ITS_WAY_OUT() -> None:
         [sys.executable, "-c", program],
         stdin=subprocess.PIPE,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
         check=False,
     )
@@ -156,7 +157,12 @@ def test_a_thread_still_at_work_after_the_server_stopped_does_not_hold_the_exit(
         """
     )
     finished = subprocess.run(
-        [sys.executable, "-c", program], capture_output=True, text=True, timeout=60, check=False
+        [sys.executable, "-c", program],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=False,
     )
 
     assert finished.returncode == 86, finished.stderr
@@ -174,7 +180,12 @@ def test_an_exit_with_nothing_left_running_is_the_ordinary_one() -> None:
         """
     )
     finished = subprocess.run(
-        [sys.executable, "-c", program], capture_output=True, text=True, timeout=60, check=False
+        [sys.executable, "-c", program],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=False,
     )
 
     assert finished.returncode == 0, finished.stderr

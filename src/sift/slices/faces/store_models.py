@@ -7,7 +7,7 @@ import json
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING
 
-from sift.kernel.db import Connection, Row, in_clause
+from sift.kernel.db import Connection, Row, in_clause, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -111,7 +111,7 @@ class ModelsStore(PicturesStore):
         row = await self._db.fetch_one(
             "SELECT COUNT(*) AS n FROM face_scans WHERE recognizer != ?", (recognizer,)
         )
-        return 0 if row is None else int(row["n"])
+        return int(sole_row(row)["n"])
 
     async def references_measured_by_others(
         self, recognizer: str, *, limit: int
@@ -128,7 +128,7 @@ class ModelsStore(PicturesStore):
             "SELECT COUNT(*) AS n FROM face_references WHERE recognizer != ? AND crop_path IS NULL",
             (recognizer,),
         )
-        return 0 if row is None else int(row["n"])
+        return int(sole_row(row)["n"])
 
     async def detections_of_file(self, asset_id: str) -> list[tuple[str, str, bytes]]:
         rows = await self._db.fetch_all(

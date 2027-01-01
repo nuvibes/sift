@@ -41,7 +41,7 @@ from sift.kernel.content import (
     DerivativeKind,
     UserStateStore,
 )
-from sift.kernel.db import Database
+from sift.kernel.db import Database, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
@@ -546,7 +546,7 @@ class BrowseService:
             total = int(rows[0]["total_count"])
         else:
             counted = await self._db.fetch_one(_COUNT_SAVES)
-            total = int(counted["total"]) if counted is not None else 0
+            total = int(sole_row(counted)["total"])
         return [
             {
                 "id": row["id"],

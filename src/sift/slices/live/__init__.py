@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from sift.slices.live.router import LiveState, router
+from sift.slices.live import router
+from sift.slices.live.router import LiveState
 from sift.slices.live.tuning import MAX_CONNECTIONS_PER_USER
 
 __all__ = [

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from sift.kernel.ingress import NoDestination
+from sift.slices.capture import router
 from sift.slices.capture.jobs import IMPORT, register_handlers, sweep_staging
 from sift.slices.capture.pipeline import (
     ImportOutcome,
@@ -11,7 +12,6 @@ from sift.slices.capture.pipeline import (
     route_capture,
     usable_source_url,
 )
-from sift.slices.capture.router import router
 from sift.slices.capture.service import SERVICE, CaptureService
 
 __all__ = [

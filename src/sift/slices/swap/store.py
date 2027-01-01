@@ -13,7 +13,7 @@ from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN, Audience
 from sift.kernel.changes import About, announce, announce_now, telling
-from sift.kernel.db import Connection, Database, Row, in_clause
+from sift.kernel.db import Connection, Database, Row, in_clause, sole_row
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import VIA_SWAP, Subject
@@ -527,7 +527,7 @@ class SessionStore:
 
     async def swapped_before(self, peer_device: str, session_id: str) -> int:
         row = await self._db.fetch_one(_SWAPPED_BEFORE, (peer_device, session_id))
-        return int(row["n"]) if row is not None else 0
+        return int(sole_row(row)["n"])
 
     async def last_rate(self, tunnel_id: str) -> int | None:
         row = await self._db.fetch_one(_LAST_RATE, (tunnel_id,))
@@ -622,12 +622,12 @@ class SessionStore:
     async def running(self, *, limit: int, offset: int) -> tuple[list[Row], int]:
         rows = await self._db.fetch_all(_RUNNING, (limit, offset))
         total = await self._db.fetch_one(_RUNNING_COUNT)
-        return list(rows), 0 if total is None else int(total["n"])
+        return list(rows), int(sole_row(total)["n"])
 
     async def past(self, *, limit: int, offset: int) -> tuple[list[Row], int]:
         rows = await self._db.fetch_all(_PAST, (limit, offset))
         total = await self._db.fetch_one(_PAST_COUNT)
-        return list(rows), 0 if total is None else int(total["n"])
+        return list(rows), int(sole_row(total)["n"])
 
     async def live_jobs_on(self, asset_ids: Iterable[str]) -> list[LiveJob]:
         ids = sorted(set(asset_ids))

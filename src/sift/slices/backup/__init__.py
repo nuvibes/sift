@@ -9,6 +9,7 @@ from sift.kernel.config import LIBRARIES_FOLDER, libraries_folder
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS, WHEN_QUIET, WHEN_WORK, time_of_day
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule, when_key
 from sift.kernel.settings_registry import SettingError, register_setting, retire_setting
+from sift.slices.backup import libraries_router, router
 from sift.slices.backup.jobs import BACKUP_RUN, register_handlers
 from sift.slices.backup.libraries import (
     COPIED_NOTE,
@@ -24,9 +25,7 @@ from sift.slices.backup.libraries import (
     register_library_handlers,
     sign_everyone_out,
 )
-from sift.slices.backup.libraries_router import router as libraries_router
 from sift.slices.backup.naming import filename_for, is_backup_filename
-from sift.slices.backup.router import router
 from sift.slices.backup.service import (
     AT_KEY,
     DAILY_KEY,

@@ -232,7 +232,8 @@ def test_a_package_reaching_out_through_a_link_already_in_the_folder_is_refused(
         made = subprocess.run(
             ["cmd", "/c", "mklink", "/J", str(link), str(outside)],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         assert made.returncode == 0, made.stderr

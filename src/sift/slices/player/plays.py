@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from typing import Literal
 
-from sift.kernel.db import Connection, Database, Row
+from sift.kernel.db import Connection, Database, Row, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.use_history import register_clearing
 
@@ -354,10 +354,7 @@ async def _extend(
 
 
 async def plays_of_asset(database: Database, user_id: str, asset_id: str) -> Watched:
-    row = await database.fetch_one(_OF_ASSET, (asset_id, user_id))
-    if row is None:  # pragma: no cover
-        return Watched(sittings=0, watched_ms=0, last_at=None)
-    mapping = dict(row)
+    mapping = dict(sole_row(await database.fetch_one(_OF_ASSET, (asset_id, user_id))))
     return Watched(
         sittings=int(mapping["sittings"]),
         watched_ms=int(mapping["watched_ms"]),

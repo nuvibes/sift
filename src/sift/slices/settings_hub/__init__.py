@@ -7,8 +7,7 @@ from typing import Any
 from sift.kernel.front_door import PUBLIC_ADDRESS_KEY, host_from
 from sift.kernel.settings_registry import SettingError, register_setting
 from sift.kernel.where import HIDE_ACCOUNT_NAME_KEY
-from sift.slices.settings_hub import schema
-from sift.slices.settings_hub.router import router
+from sift.slices.settings_hub import router, schema
 from sift.slices.settings_hub.service import (
     SERVICE,
     ScopeForbidden,

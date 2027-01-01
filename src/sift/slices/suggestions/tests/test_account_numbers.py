@@ -275,7 +275,7 @@ class TestOnlyTwoFieldsAreEverRead:
                 str(picture),
             ],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             check=False,
         )
         assert "GPSLatitudeRef" in whole.stdout, "the fixture carries no location to refuse"

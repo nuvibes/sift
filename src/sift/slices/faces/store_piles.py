@@ -10,7 +10,7 @@ import numpy as np
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling
-from sift.kernel.db import Connection, Row, in_clause
+from sift.kernel.db import Connection, Row, in_clause, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.threads import in_turn
 from sift.slices.faces import recognize, tracking
@@ -476,7 +476,7 @@ class PilesStore(PicturesStore):
             "SELECT COUNT(*) AS n FROM face_tracks WHERE pile_id = ? AND person_id IS NULL",
             (pile_id,),
         )
-        return 0 if row is None else int(row["n"])
+        return int(sole_row(row)["n"])
 
     async def pile_of(self, pile_id: str) -> Row | None:
         return await self._db.fetch_one("SELECT * FROM face_piles WHERE id = ?", (pile_id,))

@@ -24,7 +24,7 @@ from sift.kernel.content.duplicates import (
     Redundancy,
     RedundantTotals,
 )
-from sift.kernel.db import Connection, Database, Row, in_clause
+from sift.kernel.db import Connection, Database, Row, in_clause, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
 from sift.kernel.memo import MarkedMemo
@@ -316,12 +316,12 @@ class DedupService(CarryingMixin):
 
     async def fingerprint_changes(self) -> int:
         triggers = json.dumps(MARK_TRIGGERS)
-        row = await self._db.fetch_one(_FINGERPRINT_CHANGES, (triggers,))
-        missing = missing_triggers(None if row is None else row["present"])
+        row = sole_row(await self._db.fetch_one(_FINGERPRINT_CHANGES, (triggers,)))
+        missing = missing_triggers(row["present"])
         if missing:
             await self.index.restore(missing)
-            row = await self._db.fetch_one(_FINGERPRINT_CHANGES, (triggers,))
-        return 0 if row is None or row["changes"] is None else int(row["changes"])
+            row = sole_row(await self._db.fetch_one(_FINGERPRINT_CHANGES, (triggers,)))
+        return int(row["changes"] or 0)
 
     async def plan(self) -> DuplicatePlan:
         return await self._planned(await self._reads.fingerprints())

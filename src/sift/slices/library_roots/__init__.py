@@ -5,7 +5,7 @@ from __future__ import annotations
 from sift.kernel.jobs.quiet_hours import WHEN_QUIET
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 from sift.kernel.settings_registry import register_setting
-from sift.slices.library_roots import quarantine, schema
+from sift.slices.library_roots import quarantine, router, schema
 from sift.slices.library_roots.jobs import (
     LIBRARY_SCAN,
     PRUNE_EVERY_SECONDS,
@@ -19,7 +19,6 @@ from sift.slices.library_roots.jobs import (
 )
 from sift.slices.library_roots.queue import QuarantineQueue, SkippedQueue
 from sift.slices.library_roots.relocation_routes import location_router
-from sift.slices.library_roots.router import router
 from sift.slices.library_roots.service import SERVICE, LibraryService
 from sift.slices.library_roots.watcher import WATCHER, LibraryWatcher
 
@@ -77,7 +76,7 @@ register_schedule(
 )
 
 
-router.include_router(location_router)
+router.router.include_router(location_router)
 
 __all__ = [
     "LIBRARY_SCAN",

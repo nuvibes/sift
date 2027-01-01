@@ -39,7 +39,8 @@ async def test_a_file_held_by_a_child_names_the_child(tmp_path: Path) -> None:
         [sys.executable, "-c", _HOLD, str(held)],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     try:
         assert child.stdout is not None

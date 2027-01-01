@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
+from sift.slices.tidy import router
 from sift.slices.tidy.jobs import TIDY_SURVEY, register_handlers
-from sift.slices.tidy.router import router
 
 __all__ = ["TIDY_SURVEY", "register_handlers", "router"]

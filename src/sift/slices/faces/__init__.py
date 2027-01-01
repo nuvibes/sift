@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sift.kernel.jobs.quiet_hours import WHEN_WORK
 from sift.kernel.jobs.schedules import PER_FILE, ScheduledTask, register_schedule
-from sift.slices.faces import forgetting, schema, settings, tidy
+from sift.slices.faces import forgetting, router, schema, settings, tidy
 from sift.slices.faces.evidence import FaceEvidence
 from sift.slices.faces.jobs import (
     FACE_BOX_QUESTIONS,
@@ -57,7 +57,6 @@ from sift.slices.faces.queue import (
     ToNameQueue,
 )
 from sift.slices.faces.references import PersonReport
-from sift.slices.faces.router import router
 from sift.slices.faces.runner import DeviceUnavailable
 from sift.slices.faces.service import (
     FACE_STARTERS,

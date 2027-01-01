@@ -6,7 +6,7 @@ import asyncio
 import json
 from collections.abc import Sequence
 
-from sift.kernel.db import Connection, Row, in_clause
+from sift.kernel.db import Connection, Row, in_clause, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
@@ -153,15 +153,15 @@ class PackEntriesStore(PicturesStore):
         return found
 
     async def fingerprints_stamp(self) -> tuple[int, int, int]:
-        row = await self._db.fetch_one(
-            "SELECT (SELECT COUNT(*) FROM pack_entries"
-            "        WHERE claimed_person_id IS NULL AND declined_at IS NULL) AS waiting,"
-            " (SELECT COUNT(*) FROM pack_entry_faces) AS faces,"
-            " (SELECT COALESCE(MAX(created_at), 0) FROM pack_entries) AS newest",
-            (),
+        row = sole_row(
+            await self._db.fetch_one(
+                "SELECT (SELECT COUNT(*) FROM pack_entries"
+                "        WHERE claimed_person_id IS NULL AND declined_at IS NULL) AS waiting,"
+                " (SELECT COUNT(*) FROM pack_entry_faces) AS faces,"
+                " (SELECT COALESCE(MAX(created_at), 0) FROM pack_entries) AS newest",
+                (),
+            )
         )
-        if row is None:  # pragma: no cover
-            return (0, 0, 0)
         return (int(row["waiting"]), int(row["faces"]), int(row["newest"]))
 
     async def open_groups(self, recognizer: str) -> list[tuple[str, bytes]]:

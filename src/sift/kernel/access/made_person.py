@@ -13,7 +13,7 @@ from sift.kernel.access.catalog.people import person_is_bare_on, remove_person_o
 from sift.kernel.access.catalog.take_back import remove_shell_on
 from sift.kernel.access.sentences import many
 from sift.kernel.changes import About, announce, who_may_see_this_thing
-from sift.kernel.db import Connection, Database
+from sift.kernel.db import Connection, Database, sole_row
 from sift.kernel.ledger import (
     FILES_OF_A_RECEIPT,
     STANDING_RECEIPT,
@@ -88,7 +88,7 @@ async def let_go_of_made_on(connection: Connection, person_id: str, name: str) -
     if not await person_is_bare_on(connection, person_id):
         await gone_from_hidden.forget(connection, "person", person_id)
         row = await (await connection.execute(_FILED, (person_id,))).fetchone()
-        return False, _stays(name, int(row["total"]) if row is not None else 0)
+        return False, _stays(name, int(sole_row(row)["total"]))
     held = await first_holding(connection, "person", person_id, first=_ORDER, not_acts=_THE_PRESS)
     if held is not None:
         await gone_from_hidden.forget(connection, "person", person_id)

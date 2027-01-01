@@ -28,7 +28,8 @@ def test_run_as_a_child_it_makes_the_archive_with_the_accounts_folder_taken_out(
         [sys.executable, "-I", "-m", "sift.logbundle", "--out", str(out), "--app-logs", app],
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
         check=False,
     )
@@ -47,7 +48,12 @@ def test_it_imports_nothing_but_the_standard_library_and_the_redaction_rules() -
     )
 
     done = subprocess.run(
-        [sys.executable, "-I", "-c", probe], capture_output=True, text=True, timeout=60, check=True
+        [sys.executable, "-I", "-c", probe],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=True,
     )
 
     assert done.stdout.split() == [

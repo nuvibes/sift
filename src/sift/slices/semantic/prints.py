@@ -9,7 +9,7 @@ from functools import cache
 from string import hexdigits
 
 from sift.kernel.content import perceptual
-from sift.kernel.db import Database
+from sift.kernel.db import Database, sole_row
 from sift.slices.semantic import schema
 
 PHASH_HEX = 16
@@ -150,7 +150,7 @@ class PrintsTable:
         while (owed := await self._db.fetch_one(_OWED)) is not None:
             after = str(owed["after"])
             found = await self._db.fetch_one(_FILL_UPTO, (after, FILL_BATCH))
-            upto = None if found is None else found["upto"]
+            upto = sole_row(found)["upto"]
             async with self._db.write() as connection:
                 if upto is None:
                     await connection.execute(_FILLED)
@@ -161,7 +161,7 @@ class PrintsTable:
     async def triggers_present(self) -> bool:
         names = json.dumps(schema.PRINT_TRIGGERS)
         row = await self._db.fetch_one(schema.PRESENT_PRINT_TRIGGERS, (names,))
-        return row is not None and int(row["present"]) == len(schema.PRINT_TRIGGERS)
+        return int(sole_row(row)["present"]) == len(schema.PRINT_TRIGGERS)
 
     async def near(self, asset_id: str) -> dict[str, float] | None:
         if not await self.filled():

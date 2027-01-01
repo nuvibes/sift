@@ -16,6 +16,7 @@ from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.repository.views import _is_object_id
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility import WAITING_FACES_KIND
+from sift.kernel.db import sole_row
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
 
@@ -131,7 +132,8 @@ class WaitingReads(RepositoryCore):
                 "at_least": max(1, at_least),
             },
         )
-        return (0, 0) if row is None else (int(row["at_least"]), int(row["under"]))
+        tally = sole_row(row)
+        return int(tally["at_least"]), int(tally["under"])
 
     async def waiting_pile_page(
         self,
@@ -150,7 +152,7 @@ class WaitingReads(RepositoryCore):
         )
         total = await self._db.fetch_one(_PILES_COUNTED, bound)
         page = [(str(row["pile_id"]), int(row["visible"])) for row in rows]
-        return page, 0 if total is None else int(total["total_count"])
+        return page, int(sole_row(total)["total_count"])
 
     async def waiting_pile_place(
         self,

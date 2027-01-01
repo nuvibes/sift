@@ -8,7 +8,7 @@ from sift.slices.auth import (
     SESSION_DAYS_KEY,
     VAULT_CONCEALMENT_KEY,
 )
-from sift.slices.vault.router import router
+from sift.slices.vault import router
 from sift.slices.vault.tuning import (
     APP_LOCK_AFTER_IDLE_KEY,
     APP_LOCK_ENABLED_KEY,

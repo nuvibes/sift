@@ -9,7 +9,7 @@ from contextlib import suppress
 from datetime import date, timedelta
 from typing import Final
 
-from sift.kernel.db import Database
+from sift.kernel.db import Database, sole_row
 from sift.kernel.log import get_logger
 from sift.kernel.when import day_of
 from sift.slices.insights import store
@@ -106,7 +106,7 @@ async def add_up_one_day(
     if behind["added_up_to"] is None:
         made = int(behind["created_at"] or moment)
         first = await database.fetch_one(_FIRST_FACT, {"user": user_id, "made": made})
-        start = day_of(int(first["first"]) if first else made)
+        start = day_of(int(sole_row(first)["first"]))
         async with database.write() as connection:
             await store.start_progress(connection, user_id, min(start - timedelta(days=1), last))
         return True
@@ -144,7 +144,7 @@ async def still_going(database: Database, user_id: str, since: int, now: float) 
         _STILL_GOING,
         {"user": user_id, "since": since, "recent": int(now) - PICKUP_GAP_SECONDS},
     )
-    return bool(row is not None and row["going"])
+    return bool(sole_row(row)["going"])
 
 
 async def add_up_again(database: Database) -> bool:

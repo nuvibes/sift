@@ -114,7 +114,7 @@ def _run_step(where: Path, script: str, **env: str) -> subprocess.CompletedProce
         cwd=where,
         env={**os.environ, "GITHUB_OUTPUT": (where / "output").as_posix(), **env},
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=False,
     )
 

@@ -30,7 +30,7 @@ def _bash(script: str) -> list[str]:
         [posix_bash(), "-c", ". scripts/coverage_gates.sh; " + script],
         cwd=REPO,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
         env={"PATH": "/usr/bin:/bin"},
     )
@@ -110,7 +110,7 @@ def test_a_shard_that_does_not_exist_is_refused() -> None:
             [posix_bash(), "-c", f". scripts/coverage_gates.sh; cov_take_shard {spec}"],
             cwd=REPO,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             env={"PATH": "/usr/bin:/bin"},
         )
         assert refused.returncode == 2, spec

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sift.kernel.access.history_faces import SCAN_FACTS
 from sift.kernel.content import Lack, VerdictProduct
-from sift.kernel.db import Connection, in_clause
+from sift.kernel.db import Connection, in_clause, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import LAST_RUN_FOR_PRODUCTS
@@ -263,7 +263,7 @@ class FoundStore(PicturesStore):
             ).fetchone()
             await connection.execute(
                 _EXTEND_SCAN,
-                _scan_row(asset_id, record, int(counted[0]) if counted else len(fresh), stamp),
+                _scan_row(asset_id, record, int(sole_row(counted)[0]), stamp),
             )
             await _record_look(connection, asset_id)
             await asyncio.to_thread(_write_pictures, written)
@@ -440,7 +440,7 @@ class FoundStore(PicturesStore):
                 "sampling": FACE_SAMPLING_VERSION,
             },
         )
-        return int(row["total"]) if row is not None else 0
+        return int(sole_row(row)["total"])
 
     async def waiting_asset_ids(self, limit: int) -> tuple[list[str], int]:
         rows = await self._db.fetch_all(
@@ -457,7 +457,7 @@ class FoundStore(PicturesStore):
             asset_id = json.loads(str(row["payload"])).get("asset_id")
             if asset_id:
                 ids.append(str(asset_id))
-        return ids, int(counted["waiting"]) if counted else len(ids)
+        return ids, int(sole_row(counted)["waiting"])
 
     async def remember_run(self, run_id: str, tuning: str) -> None:
         now = now_ms()

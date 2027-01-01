@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from sift.kernel.settings_registry import ReadBy, register_setting, remove_setting
-from sift.slices.download import art, schema
+from sift.slices.download import art, router, schema
 from sift.slices.download.art import SITE_ART, ArtStore
 from sift.slices.download.jobs import register_handlers
-from sift.slices.download.router import router
 from sift.slices.download.secrets import AdminMasterKey, SecretStore
 from sift.slices.download.service import (
     DOWNLOAD,

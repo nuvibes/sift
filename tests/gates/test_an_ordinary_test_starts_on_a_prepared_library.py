@@ -217,7 +217,8 @@ def _started_alone(folder: Path, how: str) -> Path:
         [sys.executable, "-c", _ONE_START, how],
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert ran.returncode == 0, ran.stderr[-2000:]

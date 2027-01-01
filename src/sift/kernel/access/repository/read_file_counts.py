@@ -30,7 +30,7 @@ from sift.kernel.access.shared_files import unshared_total
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_by_media import COLUMN_WHOLE_NOW
 from sift.kernel.changes import mark_for, mark_of_every_view
-from sift.kernel.db import Row, point_read
+from sift.kernel.db import Row, point_read, sole_row
 from sift.kernel.sql_splice import splice
 
 _VIEWER_STATS = point_read(
@@ -593,4 +593,4 @@ class FileCounts(RepositoryCore):
         ):
             return False
         library = await self._db.fetch_one(LIBRARY_FILES)
-        return library is not None and int(library["files"]) == int(stats["permitted"])
+        return int(sole_row(library)["files"]) == int(stats["permitted"])

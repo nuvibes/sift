@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from sift.slices.messages import router
 from sift.slices.messages.jobs import MESSAGES_ADDED, MESSAGES_PRUNE, register_handlers
-from sift.slices.messages.router import ANSWERS, router
+from sift.slices.messages.router import ANSWERS
 from sift.slices.messages.sentences import ACTIONS, SENTENCES, Action
 
 __all__ = [

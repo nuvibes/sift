@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 
 from sift.kernel.settings_registry import SettingError, register_setting, retire_setting
+from sift.slices.swap import router
 from sift.slices.swap import schema as schema
-from sift.slices.swap.router import router
 from sift.slices.swap.session import (
     SESSIONS,
     SWAP_SESSION,

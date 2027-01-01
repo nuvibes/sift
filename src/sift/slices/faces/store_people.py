@@ -14,7 +14,7 @@ from sift.kernel.access import (
 from sift.kernel.access.merging import staying
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
-from sift.kernel.db import Connection, in_clause
+from sift.kernel.db import Connection, in_clause, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
@@ -103,7 +103,7 @@ class PeopleStore(PicturesStore):
             "SELECT COUNT(*) AS n FROM face_tracks WHERE person_id = ? AND attribution = ?",
             (person_id, Attribution.CONFIRMED.value),
         )
-        return 0 if row is None else int(row["n"])
+        return int(sole_row(row)["n"])
 
     async def roster(self, prefix: str = "") -> list[tuple[str, str, int, int]]:
         rows = await self._db.fetch_all(
@@ -132,7 +132,7 @@ class PeopleStore(PicturesStore):
 
     async def reference_stamp(self) -> int:
         row = await self._db.fetch_one(_NEWEST_MOVE, ())
-        return 0 if row is None else int(row["moved"])
+        return int(sole_row(row)["moved"])
 
     async def references_moved_since(self, stamp: int) -> list[str]:
         rows = await self._db.fetch_all(_MOVED_SINCE, (stamp,))

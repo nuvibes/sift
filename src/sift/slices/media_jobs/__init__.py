@@ -5,6 +5,7 @@ from __future__ import annotations
 from sift.kernel.jobs.quiet_hours import WHEN_QUIET
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 from sift.kernel.sampling import sample_frames, sprite_frames
+from sift.slices.media_jobs import router
 from sift.slices.media_jobs.glance import glances_of
 from sift.slices.media_jobs.jobs import (
     BECAUSE_CONTAINER,
@@ -44,10 +45,9 @@ from sift.slices.media_jobs.one_pass import (
     sprite_tile_frames,
 )
 from sift.slices.media_jobs.repairs import UNPLAYED_COPY_DAYS
-from sift.slices.media_jobs.router import router
 from sift.slices.media_jobs.router_piles import piles
 
-router.include_router(piles)
+router.router.include_router(piles)
 
 register_schedule(
     ScheduledTask(

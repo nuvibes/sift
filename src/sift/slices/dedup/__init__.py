@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 from sift.kernel.settings_registry import register_setting
-from sift.slices.dedup import schema
+from sift.slices.dedup import router, schema
 from sift.slices.dedup.copies_pass import REMOVED_QUEUE, ExtraCopies
 from sift.slices.dedup.copies_router import COPIES
 from sift.slices.dedup.copies_task import EXTRA_COPIES, MODE_LABELS, MODES
@@ -26,7 +26,6 @@ from sift.slices.dedup.matcher import (
     Pair,
 )
 from sift.slices.dedup.queue import CarriedAttributions, DedupQueue, ReclaimQueue
-from sift.slices.dedup.router import router
 from sift.slices.dedup.service import (
     CARRY_QUEUE,
     DEFAULT_RULE,

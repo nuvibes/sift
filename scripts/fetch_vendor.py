@@ -316,7 +316,11 @@ def check_ytdlp_finds_its_partners(ffmpeg_version: str | None) -> None:
     if sys.platform != "win32" or not exe.exists():
         return
     said = subprocess.run(
-        [str(exe), "-v", "--js-runtimes", JS_RUNTIME], capture_output=True, text=True, timeout=120
+        [str(exe), "-v", "--js-runtimes", JS_RUNTIME],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
     )
     header = said.stdout + said.stderr
     engine = next(
@@ -348,7 +352,11 @@ def check_ffmpeg_configuration(required: list[str]) -> None:
     if not exe.exists():
         raise SystemExit(f"\n  {exe} is missing.\n")
     out = subprocess.run(
-        [str(exe), "-hide_banner", "-version"], capture_output=True, text=True, timeout=60
+        [str(exe), "-hide_banner", "-version"],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
     ).stdout
     missing = [flag for flag in required if flag not in out]
     if missing:

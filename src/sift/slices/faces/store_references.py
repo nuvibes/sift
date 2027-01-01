@@ -11,7 +11,7 @@ from pathlib import Path
 from sift.kernel.access import Viewer
 from sift.kernel.access.merging import staying
 from sift.kernel.access.ranked import VIEWER_FILES, ranked_among
-from sift.kernel.db import Connection, in_clause
+from sift.kernel.db import Connection, in_clause, sole_row
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -497,7 +497,7 @@ class ReferencesStore(StrengthStore):
             "WHERE person_id = ? AND (origin != 'seed' OR retired_at IS NULL)",
             (person_id,),
         )
-        return 0 if row is None else int(row["n"])
+        return int(sole_row(row)["n"])
 
     async def questions_sift_asked(self, person_id: str) -> list[tuple[str, str, float | None]]:
         rows = await self._db.fetch_all(

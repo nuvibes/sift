@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sift.slices.tasks import settings
+from sift.slices.tasks import router, settings
 from sift.slices.tasks.jobs import TASK_DRY_RUN, register_handlers
 from sift.slices.tasks.parts import (
     EVERYTHING,
@@ -15,7 +15,6 @@ from sift.slices.tasks.parts import (
     TaskParts,
 )
 from sift.slices.tasks.power import KeepAwake
-from sift.slices.tasks.router import router
 from sift.slices.tasks.service import (
     SERVICE,
     LastRun,

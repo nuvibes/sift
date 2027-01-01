@@ -363,7 +363,7 @@ def test_an_hdr_file_is_mapped_to_an_ordinary_picture_on_the_shipped_ffmpeg(
                 "-show_entries", "stream=pix_fmt,color_transfer",
                 "-of", "default=noprint_wrappers=1", str(joined),
             ],
-            capture_output=True, text=True, check=True,
+            capture_output=True, encoding="utf-8", check=True,
         )  # fmt: skip
     assert "pix_fmt=yuv420p" in probed.stdout
     assert "color_transfer=bt709" in probed.stdout
@@ -449,7 +449,7 @@ def test_segments_declare_the_duration_they_actually_contain(
                     str(probe_path),
                 ],
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
                 check=False,
             )
             duration = float(result.stdout.strip() or 0)

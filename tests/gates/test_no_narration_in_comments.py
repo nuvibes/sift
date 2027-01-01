@@ -109,7 +109,7 @@ def _tracked(*patterns: str) -> list[str]:
         ["git", "ls-files", "-z", "--", *patterns],
         cwd=REPO,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
     return [name for name in listed.stdout.split("\0") if name]

@@ -30,7 +30,7 @@ Ask = Callable[[str], dict[str, object] | None]
 
 
 def ask_github(path: str) -> dict[str, object] | None:
-    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=False)
+    done = subprocess.run(["gh", "api", path], capture_output=True, encoding="utf-8", check=False)
     if done.returncode != 0:
         return None
     try:

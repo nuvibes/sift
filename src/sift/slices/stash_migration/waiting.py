@@ -11,7 +11,7 @@ from typing import Any
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, announce_now
-from sift.kernel.db import Database
+from sift.kernel.db import Database, sole_row
 from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
 from sift.kernel.sorting import sort_key
 
@@ -263,11 +263,11 @@ class WaitingStore:
 
     async def count(self) -> int:
         row = await self._db.fetch_one(_COUNT)
-        return int(row["n"]) if row is not None else 0
+        return int(sole_row(row)["n"])
 
     async def anything(self) -> bool:
         row = await self._db.fetch_one(_ANY)
-        return bool(row is not None and row["any_waiting"])
+        return bool(sole_row(row)["any_waiting"])
 
     async def keys(self) -> list[tuple[str, WaitingFile]]:
         rows = await self._db.sweep_all(_KEYS, what="stash_waiting_keys")

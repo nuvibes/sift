@@ -73,7 +73,14 @@ def test_the_clients_reader_refuses_a_screen_link_with_an_anchor_and_a_check_wri
 
     def checked() -> subprocess.CompletedProcess[str]:
         command = ["node", "frontend/scripts/docs_pages.js", "--check"]
-        return subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, check=False)
+        return subprocess.run(
+            command,
+            cwd=tmp_path,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
 
     clean = checked()
     assert clean.returncode == 0, clean.stderr

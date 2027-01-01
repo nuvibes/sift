@@ -18,7 +18,7 @@ from sift.kernel.access.arrivals import STILL_HERE, Fetch
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.content.view_rule import counts_as_a_view
-from sift.kernel.db import Connection, Database, Row
+from sift.kernel.db import Connection, Database, Row, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.memo import MarkedMemo
 from sift.kernel.sql_splice import splice
@@ -344,8 +344,8 @@ _EVER_SAT = (
 
 
 async def first_day(database: Database, user_id: str) -> date | None:
-    row = await database.fetch_one(_FIRST_DAY, (user_id,))
-    return None if row is None or row["first"] is None else date.fromisoformat(str(row["first"]))
+    row = sole_row(await database.fetch_one(_FIRST_DAY, (user_id,)))
+    return None if row["first"] is None else date.fromisoformat(str(row["first"]))
 
 
 async def ever_sat(database: Database, user_id: str) -> bool:

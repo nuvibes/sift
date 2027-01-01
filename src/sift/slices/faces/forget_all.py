@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sift.kernel.cache_stamp import bump_every_cache_stamp
 from sift.kernel.changes import About, announce
-from sift.kernel.db import Database
+from sift.kernel.db import Database, sole_row
 from sift.kernel.db_writer import PagePacer, timed_writes
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
@@ -63,7 +63,7 @@ async def forget_all(
     progress: Progress | None = None,
 ) -> int:
     row = await database.fetch_one(_UNNAMED, ())
-    unnamed = int(row["n"]) if row is not None else 0
+    unnamed = int(sole_row(row)["n"])
     steps = len(TABLES) + 2
     pacer = PagePacer(FIRST_BATCH, most=MOST_BATCH)
     while True:

@@ -143,7 +143,8 @@ def test_a_run_fails_the_tests_that_reached_out_and_no_other(tmp_path: Path, ask
         cwd=tmp_path,
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=120,
         check=False,
     )

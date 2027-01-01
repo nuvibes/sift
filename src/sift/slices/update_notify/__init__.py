@@ -5,8 +5,8 @@ from __future__ import annotations
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS, WHEN_WORK
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 from sift.kernel.settings_registry import register_setting
+from sift.slices.update_notify import router
 from sift.slices.update_notify.jobs import UPDATE_CHECK, register_handlers
-from sift.slices.update_notify.router import router
 from sift.slices.update_notify.service import (
     CHECK_INTERVAL_SECONDS,
     DISMISSED_KEY,

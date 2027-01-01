@@ -212,7 +212,8 @@ async def test_a_root_behind_a_junction_is_stored_as_the_directory_it_really_is(
     made = subprocess.run(
         ["cmd", "/c", "mklink", "/J", str(link), str(library)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert made.returncode == 0, made.stderr

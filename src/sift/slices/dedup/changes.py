@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from sift.kernel.db import Database
+from sift.kernel.db import Database, sole_row
 from sift.kernel.sql_splice import splice
 from sift.slices.dedup.dials import _DIALS_SHOW, Dials, _filter_params
 
@@ -45,12 +45,12 @@ class PairChanges:
 
     async def mark(self) -> int:
         row = await self._db.fetch_one(_MARK)
-        return 0 if row is None else int(row["mark"])
+        return int(sole_row(row)["mark"])
 
     async def changed(self, dials: Dials, mark: int) -> Mapping[str, bool] | None:
         binds = {"mark": mark, "limit": CHANGES_LIMIT + 1}
-        reach = await self._db.fetch_one(_REACH, binds)
-        if reach is None or mark < int(reach["floor"]) or int(reach["n"]) > CHANGES_LIMIT:
+        reach = sole_row(await self._db.fetch_one(_REACH, binds))
+        if mark < int(reach["floor"]) or int(reach["n"]) > CHANGES_LIMIT:
             return None
         if not int(reach["n"]):
             return {}

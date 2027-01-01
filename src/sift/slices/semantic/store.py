@@ -19,7 +19,7 @@ from sift.kernel.access.ranked import VIEWER_FILES, files_of_viewer, ranked_amon
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce_now, who_may_see_these_files
-from sift.kernel.db import Connection, Database, in_clause
+from sift.kernel.db import Connection, Database, in_clause, sole_row
 from sift.kernel.db_judged import Run, in_one_trip
 from sift.kernel.forgetting import register_forgetting
 from sift.kernel.log import get_logger
@@ -527,7 +527,7 @@ class VectorStore:
         if not self.available:
             return 0
         row = await self._database.fetch_one(_COUNT)
-        return int(row["total"]) if row is not None else 0
+        return int(sole_row(row)["total"])
 
     async def counted(self, revision: str) -> tuple[int, int]:
         row = await self._database.fetch_one(_COUNTED_BOTH, (revision,))

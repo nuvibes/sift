@@ -22,6 +22,7 @@ from sift.kernel.db_base import (
     IntegrityError,
     Params,
     Row,
+    sole_row,
 )
 from sift.kernel.db_boot import ANALYSED_TOGETHER, SchemaAtStart, after_boot
 from sift.kernel.db_capabilities import (
@@ -341,6 +342,7 @@ __all__ = [
     "registered_components",
     "registered_invariants",
     "registered_point_reads",
+    "sole_row",
     "statement_budget",
     "statement_name",
     "time_a_point_read",

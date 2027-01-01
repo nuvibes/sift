@@ -14,7 +14,7 @@ from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.access.viewer import ObjectType
 from sift.kernel.changes import About, announce
 from sift.kernel.content import Lack
-from sift.kernel.db import Connection, Database, in_clause, point_read
+from sift.kernel.db import Connection, Database, in_clause, point_read, sole_row
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
 from sift.slices.watermarks import signatures, weights
@@ -164,20 +164,20 @@ class Store:
 
     async def read_count(self, revision: str, *, less_hidden_of: str | None = None) -> int:
         row = await self._db.fetch_one(_COUNT_READ, (revision,))
-        read = int(row["total"]) if row else 0
+        read = int(sole_row(row)["total"])
         if less_hidden_of is None:
             return read
         held = await self._db.fetch_one(_COUNT_READ_HIDDEN, (less_hidden_of, revision))
-        return read - (int(held["total"]) if held else 0)
+        return read - int(sole_row(held)["total"])
 
     async def found_count(self, *, less_hidden_of: str | None = None) -> int:
         stands = (weights.REVISION, signatures.MATCHER_VERSION)
         row = await self._db.fetch_one(_COUNT_FOUND, stands)
-        found = int(row["total"]) if row else 0
+        found = int(sole_row(row)["total"])
         if less_hidden_of is None:
             return found
         held = await self._db.fetch_one(_COUNT_FOUND_HIDDEN, (less_hidden_of, *stands))
-        return found - (int(held["total"]) if held else 0)
+        return found - int(sole_row(held)["total"])
 
     async def unattributed_on(self, connection: Connection, site: str) -> str | None:
         found = await (await connection.execute(_UNATTRIBUTED_ON.sql, (site,))).fetchone()

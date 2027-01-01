@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from sift.kernel.db import Connection, Database
+from sift.kernel.db import Connection, Database, sole_row
 from sift.kernel.log import security_event
 from sift.slices.auth import codes
 from sift.slices.auth.crypto import WrappedKey, open_for_codes, seal_for_codes
@@ -88,7 +88,7 @@ class SecondStep:
         if row is None or row["confirmed_at"] is None:
             return CodesState(on=False, backup_codes_left=0)
         left = await self._db.fetch_one(_COUNT_BACKUP, (user_id,))
-        return CodesState(on=True, backup_codes_left=0 if left is None else int(left["n"]))
+        return CodesState(on=True, backup_codes_left=int(sole_row(left)["n"]))
 
     async def offer(self, user_id: str, username: str, password: str) -> Offered:
         if (await self.state(user_id)).on:

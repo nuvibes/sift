@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from sift.kernel.access import Viewer
 from sift.kernel.access.sentences import said
 from sift.kernel.content import ContentStore, LibraryStore, VerdictProduct, lacks_fingerprint
-from sift.kernel.db import Database
+from sift.kernel.db import Database, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import get_logger
@@ -507,8 +507,8 @@ async def faces_milestones(
 
 
 async def year_of_sift(database: Database, user_id: str, today: date) -> Reached | None:
-    row = await database.fetch_one(_FIRST_PLAY, (user_id,))
-    if row is None or row["at"] is None:
+    row = sole_row(await database.fetch_one(_FIRST_PLAY, (user_id,)))
+    if row["at"] is None:
         return None
     first = day_of(int(row["at"]))
     try:
@@ -530,8 +530,8 @@ async def queue_emptied(database: Database, user_id: str, cards: Sequence[Card])
     for card in cards:
         if card.count > 0 or card.lead.band not in WORK_BANDS:
             continue
-        row = await database.fetch_one(_DECIDED_ON, (user_id, json.dumps(card.names)))
-        if row is None or not row["n"]:
+        row = sole_row(await database.fetch_one(_DECIDED_ON, (user_id, json.dumps(card.names))))
+        if not row["n"]:
             continue
         return Reached(
             "queue_emptied",
@@ -552,8 +552,8 @@ async def library_fingerprinted(
     lacking = await content.count_lacking([lacks_fingerprint()])
     if lacking.files or await content.coming_count(VerdictProduct.FINGERPRINTS.value):
         return None
-    run = await database.fetch_one(_LAST_FINGERPRINT_RUN, (Family.FINGERPRINT.value,))
-    day = today if run is None or run["at"] is None else day_of(int(run["at"]))
+    run = sole_row(await database.fetch_one(_LAST_FINGERPRINT_RUN, (Family.FINGERPRINT.value,)))
+    day = today if run["at"] is None else day_of(int(run["at"]))
     return Reached(
         "library_fingerprinted",
         day,

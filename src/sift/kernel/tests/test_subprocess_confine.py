@@ -859,7 +859,11 @@ def test_said_once_is_said_once(fresh: confine._State) -> None:
 
 def _rights(path: Path) -> list[str]:
     listed = std.run(
-        [r"C:\Windows\System32\icacls.exe", str(path)], capture_output=True, text=True, timeout=60
+        [r"C:\Windows\System32\icacls.exe", str(path)],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
     )
     assert listed.returncode == 0, listed.stdout
     lines = [line.strip() for line in listed.stdout.splitlines()[:-1] if line.strip()]
@@ -1018,7 +1022,8 @@ def test_a_file_is_closed_to_every_account_but_the_one_sift_runs_as(tmp_path: Pa
     listed = std.run(
         [r"C:\Windows\System32\icacls.exe", str(kept)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=True,
         timeout=30,
     ).stdout.replace(str(kept), "", 1)

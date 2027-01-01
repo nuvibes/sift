@@ -6,7 +6,7 @@ import json
 from collections.abc import Collection, Mapping, Sequence
 from typing import TypedDict
 
-from sift.kernel.db import Connection, Row, in_clause
+from sift.kernel.db import Connection, Row, in_clause, sole_row
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_by_product import NOTHING_BY_PRODUCT, ByProduct, HeldByProduct
@@ -417,7 +417,7 @@ def _capped(limits: Mapping[str, int] | None) -> dict[str, int]:
 class Claiming(ByProduct):
     async def somebody_waiting(self) -> bool:
         row = await self._db.fetch_one(_SOMEBODY_WAITING, (WAITED_ON_PRIORITY, int(self._now())))
-        return bool(row is not None and row["waiting"])
+        return bool(sole_row(row)["waiting"])
 
     async def claim(
         self,

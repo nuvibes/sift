@@ -42,7 +42,7 @@ def test_the_lockfile_records_the_version_this_repository_declares() -> None:
         ["git", "show", "HEAD:uv.lock"],
         cwd=REPO,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     ).stdout
     project = re.search(r'\[\[package\]\]\nname = "sift"\nversion = "([^"]+)"', committed)

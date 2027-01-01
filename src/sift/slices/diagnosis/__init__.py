@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
+from sift.slices.diagnosis import router
 from sift.slices.diagnosis.recorder import RECORDER
-from sift.slices.diagnosis.router import router
 
 __all__ = ["RECORDER", "router"]

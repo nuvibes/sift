@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import viewer_leftover, visibility_owing
 from sift.kernel.access import visibility_tables as vt
-from sift.kernel.db import Connection, Row
+from sift.kernel.db import Connection, Row, sole_row
 
 if TYPE_CHECKING:
     from sift.kernel.db import Database
@@ -224,8 +224,8 @@ def updating(database: Database) -> Updating | None:
 
 async def measure(database: Database) -> bool:
     # nosemgrep: sift-no-string-built-sql
-    row = await database.fetch_one(_FILES_LEFT)
-    left, filing = (0, False) if row is None else (int(row["files"]), bool(row["filing"]))
+    row = sole_row(await database.fetch_one(_FILES_LEFT))
+    left, filing = int(row["files"]), bool(row["filing"])
     known = _UPDATING.get(database)
     if known is None:
         if left < DEFER_FROM and not filing:

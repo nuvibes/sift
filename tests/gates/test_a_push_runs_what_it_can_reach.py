@@ -45,7 +45,7 @@ def _bash(script: str) -> str:
         [posix_bash(), "-c", script],
         cwd=REPO,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
         env={"PATH": "/usr/bin:/bin"},
     ).stdout
@@ -296,7 +296,7 @@ def planted(chosen: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     def git(*args: str) -> str:
         who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
         done = subprocess.run(
-            ["git", *who, *args], cwd=tmp_path, capture_output=True, text=True, check=True
+            ["git", *who, *args], cwd=tmp_path, capture_output=True, encoding="utf-8", check=True
         )
         return done.stdout.strip()
 

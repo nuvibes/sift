@@ -200,7 +200,7 @@ describe('renaming', () => {
 		flushSync();
 		const input = document.querySelector('input') as HTMLInputElement;
 		input.value = 'beach.mp4';
-		input.dispatchEvent(new Event('input'));
+		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		document.querySelector('form')?.requestSubmit();
 		await Promise.resolve();
@@ -300,7 +300,7 @@ describe('a file stored in more than one place', () => {
 		flushSync();
 		expect(input().value, "the chosen copy's own name was not offered").toBe('beach.mp4');
 		input().value = 'sea.mp4';
-		input().dispatchEvent(new Event('input'));
+		input().dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		document.querySelector('form')?.requestSubmit();
 		await Promise.resolve();

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS
 from sift.kernel.jobs.schedules import PER_FILE, ScheduledTask, register_schedule
+from sift.slices.stash_boxes import router
 from sift.slices.stash_boxes.adapter import (
     DEFAULT_REQUESTS_PER_MINUTE,
     REFUSAL_BACKOFF_SECONDS,
@@ -30,7 +31,6 @@ from sift.slices.stash_boxes.jobs import (
 from sift.slices.stash_boxes.known import KnownScene, link_known_scene
 from sift.slices.stash_boxes.queue import LinkedQueue, StudioQueue, TaggerQueue, UndecidedQueue
 from sift.slices.stash_boxes.reconcile import RECONCILER, Reconciler, ReconcileReceipts
-from sift.slices.stash_boxes.router import router
 from sift.slices.stash_boxes.schema import STASH_BOX_COMPONENT, STASH_BOX_VERSION
 from sift.slices.stash_boxes.service import CACHE_DAYS, SERVICE, Answer, BoxView, StashBoxService
 from sift.slices.stash_boxes.settings import (

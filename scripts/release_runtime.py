@@ -50,7 +50,8 @@ def prove_the_runtime_ships_the_tested_sqlite(
     said = subprocess.run(
         [str(python), "-I", "-c", "import sqlite3; print(sqlite3.sqlite_version)"],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
         check=False,
     )
@@ -73,7 +74,11 @@ def prove_runtime_is_self_contained() -> None:
         " 'stdlib': os.__file__, 'sift': sift.__file__}))"
     )
     result = subprocess.run(
-        [str(python), "-c", script], capture_output=True, text=True, cwd=str(ROOT)
+        [str(python), "-c", script],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(ROOT),
     )
     if result.returncode != 0:
         raise ReleaseFailed(
@@ -135,7 +140,8 @@ def prove_the_runtime_ignores_other_pythons() -> None:
     result = subprocess.run(
         [str(python), *shell_interpreter_args(), "-c", script],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         cwd=str(ROOT),
         env=hostile,
     )

@@ -5,8 +5,8 @@ from __future__ import annotations
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS
 from sift.kernel.jobs.schedules import PER_FILE, ScheduledTask, register_schedule
 from sift.slices.music import landing as landing
+from sift.slices.music import router, settings
 from sift.slices.music import schema as schema
-from sift.slices.music import settings
 from sift.slices.music.acoustid import AcoustIDClient
 from sift.slices.music.jobs import AUDIO_FINGERPRINT, fingerprint_one, register_handlers
 from sift.slices.music.landing import install_gate
@@ -26,7 +26,6 @@ from sift.slices.music.lookup import (
 from sift.slices.music.lookup import register_handlers as register_lookup_handlers
 from sift.slices.music.names import SharedNameReceipts, SongNames
 from sift.slices.music.queue import PRODUCT, MusicQueue
-from sift.slices.music.router import router
 from sift.slices.music.service import CLAIM_ONLY, SERVICE, MusicService
 from sift.slices.music.settings import FINGERPRINT_KEY, LOOKUP_KEY
 from sift.slices.music.store import MusicStore, NameStore

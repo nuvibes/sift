@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from sift.kernel.access.merging import staying
-from sift.kernel.db import Database, in_clause
+from sift.kernel.db import Database, in_clause, sole_row
 from sift.kernel.sql_splice import splice
 
 _NAMELESS_USERNAME_FILENAMES = splice(
@@ -118,4 +118,4 @@ async def count_unread_by_picture(db: Database, revision: str, *, matcher: int, 
     if not await _picture_reader_installed(db):
         return 0
     row = await db.fetch_one(_COUNT_UNREAD_BY_PICTURE, (revision, matcher, limit))
-    return 0 if row is None else int(row["total"])
+    return int(sole_row(row)["total"])

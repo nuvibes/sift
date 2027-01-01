@@ -22,7 +22,8 @@ def _run(sbom: dict[str, object], tmp_path: Path) -> subprocess.CompletedProcess
     return subprocess.run(
         [sys.executable, str(CHECKER), str(path)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
 
@@ -121,7 +122,8 @@ def test_the_real_dependency_tree_is_license_clean(tmp_path: Path) -> None:
             "--output-reproducible",
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert generate.returncode == 0, generate.stderr
@@ -129,7 +131,8 @@ def test_the_real_dependency_tree_is_license_clean(tmp_path: Path) -> None:
     result = subprocess.run(
         [sys.executable, str(CHECKER), str(sbom_path)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     assert result.returncode == 0, result.stdout

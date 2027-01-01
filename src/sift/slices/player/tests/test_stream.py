@@ -47,7 +47,9 @@ _LISTING = (
 
 def _own_ffmpeg_processes() -> int:
     try:
-        listing = subprocess.run(_LISTING, capture_output=True, text=True, check=False)
+        listing = subprocess.run(
+            _LISTING, capture_output=True, encoding="utf-8", errors="replace", check=False
+        )
     except OSError as error:  # pragma: no cover
         pytest.skip(f"no process listing on this platform: {error}")
 

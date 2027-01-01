@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sift.slices.organize import schema
+from sift.slices.organize import router, schema
 from sift.slices.organize.batch import (
     RENAME_BATCH,
     BatchRenamer,
@@ -20,7 +20,6 @@ from sift.slices.organize.moving import (
     register_mover,
 )
 from sift.slices.organize.receipts import MoveKind
-from sift.slices.organize.router import router
 from sift.slices.organize.rules import RuleStore
 from sift.slices.organize.service import (
     MAX_FILENAME_LENGTH,

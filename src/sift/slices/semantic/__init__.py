@@ -5,8 +5,8 @@ from __future__ import annotations
 from sift.kernel.db import Connection, register_connection_extension
 from sift.kernel.jobs.quiet_hours import WHEN_WORK
 from sift.kernel.jobs.schedules import PER_FILE, ScheduledTask, register_schedule
+from sift.slices.semantic import router, settings, tidy
 from sift.slices.semantic import schema as schema
-from sift.slices.semantic import settings, tidy
 from sift.slices.semantic.embed import Embedder
 from sift.slices.semantic.frames import frame_requests
 from sift.slices.semantic.jobs import (
@@ -25,7 +25,6 @@ from sift.slices.semantic.jobs import (
     describe as describe_file,
 )
 from sift.slices.semantic.records import Records
-from sift.slices.semantic.router import router
 from sift.slices.semantic.search import SemanticSearch
 from sift.slices.semantic.service import SERVICE, Readiness, SemanticService, SmartSearchWhy
 from sift.slices.semantic.settings import describes_together

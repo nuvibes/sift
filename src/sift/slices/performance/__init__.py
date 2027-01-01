@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sift.slices.performance import selftest
+from sift.slices.performance import router, selftest
 from sift.slices.performance.automatic import settle_stored_numbers
 from sift.slices.performance.benchmark import (
     BENCHMARK,
@@ -18,7 +18,6 @@ from sift.slices.performance.benchmark import (
 )
 from sift.slices.performance.jobs import ACCEL_INSTALL, register_handlers
 from sift.slices.performance.rates import MACHINE_RATES, MachineRates, RatesStore, StorageRate
-from sift.slices.performance.router import router
 from sift.slices.performance.runner import (
     SELF_TEST_RUNNER,
     SelfTestRunner,

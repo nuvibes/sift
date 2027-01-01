@@ -33,5 +33,11 @@ OperationalError = sqlite3.OperationalError
 Initializer = Callable[[Connection, int], Awaitable[None]]
 
 
+def sole_row(row: Row | None) -> Row:
+    if row is None:
+        raise LookupError("a statement that always answers one row answered none")
+    return row
+
+
 class DatabaseError(RuntimeError):
     pass

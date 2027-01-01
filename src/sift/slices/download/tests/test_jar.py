@@ -23,7 +23,8 @@ def _may_open(path: Path) -> list[str]:
     listed = subprocess.run(
         [r"C:\Windows\System32\icacls.exe", str(path)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=True,
         timeout=30,
     ).stdout

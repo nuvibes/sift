@@ -21,7 +21,7 @@ from sift.kernel.content.opened import OpenedFile, open_in_root, open_path, open
 from sift.kernel.content.placeless import STRANDED
 from sift.kernel.content.still_there import still_there
 from sift.kernel.content.transfers import folder_moving, moving_at
-from sift.kernel.db import Connection, Row, in_clause
+from sift.kernel.db import Connection, Row, in_clause, sole_row
 from sift.kernel.db_judged import Run, in_one_trip
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.forgetting import forget_everywhere
@@ -471,7 +471,7 @@ class Places(LocalCopies):
 
     async def remove_asset_if_unplaced(self, asset_id: str) -> bool:
         row = await self._db.fetch_one(_COUNT_LOCATIONS, (asset_id,))
-        if row is None or row["remaining"] != 0:
+        if sole_row(row)["remaining"] != 0:
             return False
         async with self._db.write() as connection:
             ended = await self._end_unplaced(connection, [asset_id])

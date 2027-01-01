@@ -17,6 +17,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
 from sift.main import create_app
 from sift.slices.auth.crypto import hash_token
+from sift.testing import auth
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 
 _EPOCH = 1_700_000_000
@@ -85,7 +86,7 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 @pytest.fixture
 def second_browser(client: TestClient) -> TestClient:
-    return TestClient(client.app)
+    return auth.second_browser(client)
 
 
 def db_path(client: TestClient) -> Path:

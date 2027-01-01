@@ -12,7 +12,7 @@ from sift.kernel.access.history_boxes import agreeing_with_box, filled_named
 from sift.kernel.access.merging import staying
 from sift.kernel.access.sentences import Line
 from sift.kernel.changes import About
-from sift.kernel.db import Connection, point_read
+from sift.kernel.db import Connection, point_read, sole_row
 from sift.kernel.records import FoundRecord, Subject
 from sift.kernel.sql_splice import splice
 from sift.slices.stash_boxes.adapter import (
@@ -284,7 +284,7 @@ class BoxLedger(ScanningBoxes):
 
     async def applied_files(self) -> int:
         row = await self._db.fetch_one(_APPLIED_FILES)
-        return int(row["n"]) if row else 0
+        return int(sole_row(row)["n"])
 
     async def any_invented_unlinked(self) -> bool:
         return await self._db.fetch_one(_ANY_INVENTED_UNLINKED) is not None

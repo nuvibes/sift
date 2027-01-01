@@ -46,7 +46,7 @@ from sift.kernel.access.repository.read_file_counts import (
     words_of,
 )
 from sift.kernel.access.visibility_settled import ANY_OWED
-from sift.kernel.db import HeldRead
+from sift.kernel.db import HeldRead, sole_row
 from sift.kernel.sql_splice import splice
 
 if TYPE_CHECKING:
@@ -273,8 +273,8 @@ class ClosestPages(FileCounts):
             rows = await self._kept_closest(page, [], room, among)
         else:
             params = self._closest_params(page, room, bound)
-            held = await self._db.fetch_one(_MATCHED, params)
-            if held is None or 2 * int(held["matched"]) <= int(held["indexed"]):
+            held = sole_row(await self._db.fetch_one(_MATCHED, params))
+            if 2 * int(held["matched"]) <= int(held["indexed"]):
                 return None
             unshown = max(0, int(held["indexed"]) - shown)
             reach = page.offset + room + unshown

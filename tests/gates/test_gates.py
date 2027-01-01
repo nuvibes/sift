@@ -655,7 +655,7 @@ def test_hygiene_catches_a_missing_wrong_or_late_licence_header(throwaway_repo: 
         [posix_bash(), "scripts/check_repo_hygiene.sh"],
         cwd=throwaway_repo,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=False,
     )
     assert result.returncode != 0

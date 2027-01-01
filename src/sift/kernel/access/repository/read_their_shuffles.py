@@ -34,6 +34,7 @@ from sift.kernel.access.repository.read_file_counts import (
 from sift.kernel.access.repository.views import AssetPage, _asset_view
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.viewer_orders import LETTERS, SHUFFLED_INDEX, SPREAD, SPREAD_LETTERS
+from sift.kernel.db import sole_row
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -161,8 +162,8 @@ class TheirShuffles(FileCounts):
             )
         else:
             row = await self._db.fetch_one(THEIR_IDS, {"viewer": viewer.id, "reveal": reveal})
-        ids = _ids_in(None if row is None else row["ids"])
-        return ids, int(row["total_bytes"]) if narrowed and row is not None else None
+        their = sole_row(row)
+        return _ids_in(their["ids"]), int(their["total_bytes"]) if narrowed else None
 
     async def _their_shuffle(
         self,

@@ -20,7 +20,7 @@ _TYPES = ("feat", "fix", "chore", "docs", "test", "refactor", "perf", "build", "
 
 
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=False)
+    subprocess.run(["git", *args], cwd=repo, capture_output=True, encoding="utf-8", check=False)
 
 
 def _run(

@@ -23,6 +23,7 @@ from sift.kernel.access.repository.views import (
 )
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.content import ROOT_REL_PATH
+from sift.kernel.db import sole_row
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
 
@@ -211,7 +212,7 @@ class FolderReads(RepositoryCore):
         return FolderContents(
             files=0 if under is None else int(under["files"]),
             bytes=0 if under is None else int(under["bytes"]),
-            folders=0 if folders is None else int(folders["folders"]),
+            folders=int(sole_row(folders)["folders"]),
             copies_on_disk=None if present is None else int(present["copies"]),
         )
 

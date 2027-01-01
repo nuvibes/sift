@@ -40,7 +40,8 @@ def test_a_larger_value_already_set_is_replaced_and_reported() -> None:
             "print(sift.NUMERIC_THREADS_REPLACED.get('OPENBLAS_NUM_THREADS'))",
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         env={
             "PATH": "/usr/bin:/bin",
             "OPENBLAS_NUM_THREADS": "8",
@@ -112,7 +113,8 @@ def test_the_pool_really_is_one_thread_in_a_fresh_process(library: str) -> None:
             "print(os.environ['OPENBLAS_NUM_THREADS'], os.environ['OMP_NUM_THREADS'])",
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(_INIT.parents[1])},
         check=True,
     )
@@ -128,7 +130,8 @@ def test_the_setting_is_actually_applied_and_not_merely_declared() -> None:
     proof = subprocess.run(
         [sys.executable, "-c", "import sift, sys; print(sys.getswitchinterval())"],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(_INIT.parents[1])},
         check=True,
     )
