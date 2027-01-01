@@ -163,12 +163,37 @@ afterEach(() => {
  * `afterEach` before removing the host.
  */
 
-/* The component library restores scrolling a few dozen milliseconds after a dialog closes; a timer
- * landing after the document is gone fails the run on a random file. */
+/* Every timer a file starts is stopped once its last test has ended: one that lands after the
+ * document is gone fails the run on a random file. */
+const started = new Set<ReturnType<typeof setTimeout>>();
+
+function kept<Start extends typeof setTimeout | typeof setInterval>(start: Start): Start {
+	return new Proxy(start, {
+		apply(target, self, given) {
+			const timer = Reflect.apply(target, self, given) as ReturnType<typeof setTimeout>;
+			started.add(timer);
+			return timer;
+		}
+	});
+}
+
+const stopTimer = globalThis.clearTimeout;
+globalThis.setTimeout = kept(globalThis.setTimeout);
+globalThis.setInterval = kept(globalThis.setInterval);
+
+/** Stop every timer started since the last call. */
+export function stopTimers(): void {
+	for (const timer of started) stopTimer(timer);
+	started.clear();
+}
+
+/* The component library restores scrolling a few dozen milliseconds after a dialog closes, so it is
+ * given the time to. */
 const SCROLL_LOCK_CLEANUP_MS = 40;
 
 afterAll(async () => {
 	await new Promise((done) => setTimeout(done, SCROLL_LOCK_CLEANUP_MS));
+	stopTimers();
 	// A request made after the file's last test (a timer, a late effect) is reported here.
 	refuseStrays();
 	absent.clear();

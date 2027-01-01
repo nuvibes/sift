@@ -4,7 +4,7 @@
  * reports nothing, and the run still passes. So the predicate is asked about a warning it must drop
  * and about three it must not, and the file it lives in is the file the whole suite loads.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
 	NETWORK_REFUSED,
@@ -12,7 +12,8 @@ import {
 	noServerAt,
 	refuseStrays,
 	refuseTheNetwork,
-	requestWords
+	requestWords,
+	stopTimers
 } from './test-setup';
 
 /** What the framework actually passes to `console.warn` in a development build. */
@@ -109,5 +110,18 @@ describe('the network guard', () => {
 		expect(requestWords(new Request('http://localhost/api/sites', { method: 'POST' }))).toBe(
 			'POST http://localhost/api/sites'
 		);
+	});
+});
+
+describe('the timers a file leaves running', () => {
+	it('are stopped, so none lands after the page is gone', async () => {
+		const landed = vi.fn();
+		setInterval(landed, 1);
+		window.setTimeout(landed, 1);
+
+		stopTimers();
+		await new Promise((done) => setTimeout(done, 30));
+
+		expect(landed).not.toHaveBeenCalled();
 	});
 });
