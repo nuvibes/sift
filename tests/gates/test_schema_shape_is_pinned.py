@@ -20,6 +20,7 @@ from sift.kernel.version import app_version
 pytestmark = pytest.mark.gate
 
 PIN = Path(__file__).parent / "schema_shape.json"
+SETS_OFF = Path(__file__).parent / "what_a_table_sets_off.json"
 
 _FTS5_SHADOWS = ("data", "idx", "content", "docsize", "config")
 
@@ -145,6 +146,32 @@ def _is_virtual(sql: str) -> bool:
     return tokens(sql)[:3] == ["create", "virtual", "table"]
 
 
+def _written_by(body: list[str]) -> list[str]:
+    found = set()
+    for at, word in enumerate(body):
+        before = body[at - 1] if at else ";"
+        if word == "into" or (word == "from" and before == "delete"):
+            found.add(body[at + 1])
+        elif word == "update" and before in ("begin", ";"):
+            found.add(body[at + 3] if body[at + 1] == "or" else body[at + 1])
+    return sorted(found)
+
+
+def set_off_by(connection: sqlite3.Connection) -> dict[str, dict[str, dict[str, list[str]]]]:
+    found: dict[str, dict[str, dict[str, list[str]]]] = {}
+    for name, table, sql in connection.execute(
+        "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger'"
+    ):
+        words = tokens(sql)
+        begins = words.index("begin")
+        head = words[words.index(str(name).lower()) + 1 : begins]
+        when = " ".join(head[: head.index("on")]).replace(" , ", ", ")
+        found.setdefault(str(table), {}).setdefault(when, {})[str(name)] = _written_by(
+            words[begins:]
+        )
+    return found
+
+
 def differences(pinned: Any, actual: Any, path: str = "") -> list[str]:
     if isinstance(pinned, dict) and isinstance(actual, dict):
         found: list[str] = []
@@ -166,7 +193,7 @@ def _versions(connection: sqlite3.Connection) -> dict[str, int]:
     return {str(name): int(version) for name, version in rows}
 
 
-async def _new_library(tmp_path: Path) -> dict[str, Any]:
+async def _new_library(tmp_path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     target = tmp_path / "new.sqlite3"
     database = Database(target)
     await database.connect()
@@ -177,13 +204,14 @@ async def _new_library(tmp_path: Path) -> dict[str, Any]:
     connection = sqlite3.connect(f"{target.absolute().as_uri()}?mode=ro", uri=True)
     try:
         shape = {"versions": _versions(connection), **describe(connection)}
+        set_off = set_off_by(connection)
     finally:
         connection.close()
     for table, column in RUNNING_RELEASE_HELD_IN:
         for row in shape["rows"].get(table, []):
             if row.get(column) == app_version():
                 row[column] = RUNNING_RELEASE
-    return shape
+    return shape, set_off
 
 
 def _pinned() -> dict[str, Any]:
@@ -201,7 +229,8 @@ def unversioned(pinned: dict[str, Any], actual: dict[str, Any]) -> list[str]:
 
 @pytest.mark.regression
 async def test_a_new_library_has_the_pinned_schema(tmp_path: Path) -> None:
-    found = differences(_pinned(), await _new_library(tmp_path))
+    shape, set_off = await _new_library(tmp_path)
+    found = differences(_pinned(), shape)
     registered = {name: one.version for name, one in registered_components().items()}
     assert not found, (
         "the schema a new library gets is not the pinned one. An existing library will NOT get a "
@@ -212,6 +241,12 @@ async def test_a_new_library_has_the_pinned_schema(tmp_path: Path) -> None:
         "`if 0 < on_disk < N:` step that brings an existing library across, and write the pin with "
         "`python -m tests.gates.test_schema_shape_is_pinned` (the versions registered now are "
         f"{json.dumps(registered, sort_keys=True)})."
+    )
+    moved = differences(json.loads(SETS_OFF.read_text(encoding="utf-8")), set_off)
+    assert not moved, (
+        f"{SETS_OFF.name} says what each change of a table sets off, and no longer does:\n  "
+        + "\n  ".join(moved)
+        + "\n\nWrite it with `python -m tests.gates.test_schema_shape_is_pinned`."
     )
 
 
@@ -308,6 +343,28 @@ def test_a_trigger_is_pinned_by_its_table_and_not_its_body() -> None:
     assert differences(one, extra) == ["/triggers/t_out is new: t"]
 
 
+def test_what_a_trigger_writes_is_read_from_its_body() -> None:
+    connection = sqlite3.connect(":memory:")
+    for statement in (
+        "CREATE TABLE t (id, n, m)",
+        "CREATE TABLE u (id)",
+        "CREATE TABLE v (id)",
+        "CREATE TRIGGER follows AFTER UPDATE OF n, m ON t WHEN NEW.n > 1 BEGIN"
+        " DELETE FROM u WHERE id = OLD.id; INSERT OR IGNORE INTO v SELECT id FROM u;"
+        " UPDATE OR REPLACE u SET id = 1; END",
+        "CREATE TRIGGER refuses BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT, 'no'); END",
+    ):
+        connection.execute(statement)
+    found = set_off_by(connection)
+    connection.close()
+    assert found == {
+        "t": {
+            "after update of n, m": {"follows": ["u", "v"]},
+            "before delete": {"refuses": []},
+        }
+    }
+
+
 def test_the_pin_is_written_in_one_order_and_only_with_a_version() -> None:
     assert PIN.read_text(encoding="utf-8") == written(_pinned())
     before = {"versions": {"faces": 1}, "tables": {"t": "one"}}
@@ -317,7 +374,8 @@ def test_the_pin_is_written_in_one_order_and_only_with_a_version() -> None:
 
 def main() -> str | None:
     with tempfile.TemporaryDirectory() as folder:
-        actual = asyncio.run(_new_library(Path(folder)))
+        actual, set_off = asyncio.run(_new_library(Path(folder)))
+    SETS_OFF.write_text(written(set_off), encoding="utf-8", newline="\n")
     if found := unversioned(_pinned(), actual):
         return "The schema changed and no component's version moved:\n  " + "\n  ".join(found)
     PIN.write_text(written(actual), encoding="utf-8", newline="\n")

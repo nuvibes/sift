@@ -1,0 +1,3526 @@
+{
+  "acl_grants": {
+    "after delete": {
+      "held_restrict_lifted": [
+        "held_carried"
+      ],
+      "vis_acl_grants_delete_collection": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_delete_folder": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_delete_global": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_delete_item": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_delete_person": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_delete_photo_set": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_delete_root": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_delete_site": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_delete_song": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_delete_tag": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ]
+    },
+    "after insert": {
+      "vis_acl_grants_insert_collection": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_insert_folder": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_insert_global": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_insert_item": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_insert_person": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_insert_photo_set": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_insert_root": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_insert_site": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_insert_song": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ],
+      "vis_acl_grants_insert_tag": [
+        "visibility_filing",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_step_withdraw"
+      ]
+    },
+    "after update": {
+      "vis_acl_grants_update_collection": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_collection_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_folder": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_folder_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_global": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_global_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_item": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_item_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_person": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_person_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_photo_set": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_photo_set_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_root": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_root_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_site": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_site_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_song": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_song_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_tag": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ],
+      "vis_acl_grants_update_tag_was": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "before delete": {
+      "vis_granting_delete": [
+        "visibility_granting"
+      ]
+    },
+    "before insert": {
+      "vis_granting_insert": [
+        "visibility_granting"
+      ]
+    },
+    "before update": {
+      "vis_granting_update": [
+        "visibility_granting"
+      ],
+      "vis_granting_update_was": [
+        "visibility_granting"
+      ]
+    }
+  },
+  "asset_edits": {
+    "after delete": {
+      "viewer_orders_unedited": [
+        "viewer_order_keys"
+      ]
+    },
+    "after insert": {
+      "viewer_orders_edited": [
+        "viewer_order_keys"
+      ]
+    },
+    "after update": {
+      "viewer_orders_edited_again": [
+        "viewer_order_keys"
+      ]
+    }
+  },
+  "asset_links": {
+    "after delete": {
+      "edited_asset_links_out": [
+        "asset_edits"
+      ]
+    },
+    "after insert": {
+      "edited_asset_links_in": [
+        "asset_edits"
+      ]
+    },
+    "after update of url, label": {
+      "edited_asset_links_changed": [
+        "asset_edits"
+      ]
+    }
+  },
+  "asset_locations": {
+    "after delete": {
+      "backlog_asset_locations_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "default_cover_copy_gone": [
+        "collections",
+        "people",
+        "photo_sets"
+      ],
+      "music_waiting_copy_gone": [
+        "music_waiting"
+      ],
+      "placeless_place_removed": [
+        "placeless_assets"
+      ],
+      "stored_twice_copy_removed": [
+        "stored_twice"
+      ],
+      "vis_asset_locations_delete": [
+        "visibility_step_rows"
+      ]
+    },
+    "after insert": {
+      "backlog_asset_locations_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "default_cover_copy_arrived": [
+        "collections",
+        "people",
+        "photo_sets"
+      ],
+      "location_folder_added": [
+        "asset_locations"
+      ],
+      "music_waiting_copy_arrived": [
+        "music_waiting"
+      ],
+      "placeless_place_added": [
+        "placeless_assets"
+      ],
+      "stored_twice_copy_added": [
+        "stored_twice"
+      ],
+      "vis_asset_locations_insert": [
+        "visibility_step_rows"
+      ]
+    },
+    "after update of asset_id": {
+      "placeless_place_moved": [
+        "placeless_assets"
+      ]
+    },
+    "after update of asset_id, root_id, folder_id": {
+      "vis_asset_locations_update": [
+        "visibility_step_rows"
+      ]
+    },
+    "after update of asset_id, status, size_bytes": {
+      "stored_twice_copy_moved": [
+        "stored_twice"
+      ]
+    },
+    "after update of folder_id, root_id, rel_path, archive_rel_path, status": {
+      "location_folder_changed": [
+        "asset_locations"
+      ]
+    },
+    "after update of status, asset_id": {
+      "default_cover_copy_back": [
+        "collections",
+        "people",
+        "photo_sets"
+      ],
+      "default_cover_copy_lost": [
+        "collections",
+        "people",
+        "photo_sets"
+      ],
+      "music_waiting_copy_changed": [
+        "music_waiting"
+      ]
+    },
+    "after update of status, asset_id, root_id": {
+      "backlog_asset_locations_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "before delete": {
+      "gone_location_departs": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ],
+      "held_copy_departs": [
+        "acl_grants",
+        "asset_user_state",
+        "held_carried"
+      ],
+      "vis_asset_locations_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ],
+      "vis_asset_locations_root_gone": [
+        "visibility_undecided"
+      ]
+    },
+    "before insert": {
+      "vis_asset_locations_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before update of asset_id, root_id, folder_id": {
+      "vis_asset_locations_update_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "asset_people": {
+    "after delete": {
+      "default_cover_person_unfiled": [
+        "people"
+      ],
+      "edited_asset_people_out": [
+        "asset_edits"
+      ],
+      "face_disagree_filed_removed": [
+        "face_disagreements"
+      ],
+      "insights_redo_asset_people_out": [
+        "insight_progress"
+      ]
+    },
+    "after insert": {
+      "default_cover_person_filed": [
+        "people"
+      ],
+      "default_cover_person_filed_seen": [
+        "people"
+      ],
+      "edited_asset_people_in": [
+        "asset_edits"
+      ],
+      "face_disagree_filed_added": [
+        "face_disagreements"
+      ],
+      "insights_redo_asset_people_in": [
+        "insight_progress"
+      ]
+    },
+    "after update of asset_id, person_id, source": {
+      "face_disagree_filed_moved": [
+        "face_disagreements"
+      ]
+    },
+    "before delete": {
+      "vis_asset_people_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_people",
+        "visibility_undecided"
+      ]
+    },
+    "before insert": {
+      "vis_asset_people_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_people",
+        "visibility_undecided"
+      ]
+    },
+    "before update": {
+      "vis_asset_people_update_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_people",
+        "visibility_undecided"
+      ]
+    }
+  },
+  "asset_stash_box_matches": {
+    "after delete": {
+      "vis_asset_stash_box_matches_delete": [
+        "visibility_pending"
+      ]
+    },
+    "after insert": {
+      "vis_asset_stash_box_matches_insert": [
+        "visibility_pending"
+      ]
+    },
+    "after update of asset_id, box_id, state": {
+      "vis_asset_stash_box_matches_update": [
+        "visibility_pending"
+      ]
+    },
+    "before delete": {
+      "vis_asset_stash_box_matches_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_stash_box_matches"
+      ]
+    },
+    "before insert": {
+      "vis_asset_stash_box_matches_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_stash_box_matches"
+      ]
+    },
+    "before update of asset_id, box_id, state": {
+      "vis_asset_stash_box_matches_update_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_stash_box_matches"
+      ]
+    }
+  },
+  "asset_tags": {
+    "after delete": {
+      "edited_asset_tags_out": [
+        "asset_edits"
+      ],
+      "insights_redo_asset_tags_out": [
+        "insight_progress"
+      ]
+    },
+    "after insert": {
+      "edited_asset_tags_in": [
+        "asset_edits"
+      ],
+      "insights_redo_asset_tags_in": [
+        "insight_progress"
+      ]
+    },
+    "before delete": {
+      "vis_asset_tags_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_tags",
+        "visibility_undecided"
+      ]
+    },
+    "before insert": {
+      "vis_asset_tags_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_tags",
+        "visibility_undecided"
+      ]
+    },
+    "before update": {
+      "vis_asset_tags_update_before": [
+        "visibility_pending",
+        "visibility_step_touch_asset_tags",
+        "visibility_undecided"
+      ]
+    }
+  },
+  "asset_user_state": {
+    "after delete": {
+      "vis_asset_user_state_delete": [
+        "visibility_step_rows"
+      ],
+      "vis_asset_user_state_delete_hidden": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "vis_asset_user_state_insert": [
+        "visibility_step_rows"
+      ],
+      "vis_asset_user_state_insert_hidden": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "held_hide_shown": [
+        "held_carried"
+      ]
+    },
+    "after update of hidden, user_id, asset_id, last_viewed_at": {
+      "vis_asset_user_state_update": [
+        "visibility_step_rows"
+      ],
+      "vis_asset_user_state_update_hidden": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "before delete": {
+      "vis_asset_user_state_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before insert": {
+      "vis_asset_user_state_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before update of hidden, user_id, asset_id, last_viewed_at": {
+      "vis_asset_user_state_update_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "asset_usernames": {
+    "after delete": {
+      "insights_redo_asset_usernames_out": [
+        "insight_progress"
+      ],
+      "vis_asset_usernames_delete": [
+        "visibility_step_rows"
+      ]
+    },
+    "after insert": {
+      "insights_redo_asset_usernames_in": [
+        "insight_progress"
+      ],
+      "vis_asset_usernames_insert": [
+        "visibility_step_rows"
+      ]
+    },
+    "after update": {
+      "vis_asset_usernames_update": [
+        "visibility_step_rows"
+      ]
+    },
+    "before delete": {
+      "vis_asset_usernames_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before insert": {
+      "vis_asset_usernames_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before update": {
+      "vis_asset_usernames_update_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "assets": {
+    "after delete": {
+      "asset_titles_removed": [
+        "asset_title_rows",
+        "asset_titles_fts"
+      ],
+      "backlog_assets_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "dedup_fingerprint_removed": [
+        "dedup_changed",
+        "dedup_fingerprint_marks"
+      ],
+      "placeless_file_removed": [
+        "placeless_assets"
+      ],
+      "search_unindexed_asset_out": [
+        "search_unindexed"
+      ],
+      "similar_print_removed": [
+        "similar_prints"
+      ],
+      "workbench_held_file_goes": [
+        "workbench_held_owed"
+      ]
+    },
+    "after insert": {
+      "asset_titles_added": [
+        "asset_title_rows",
+        "asset_titles_fts"
+      ],
+      "backlog_assets_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "dedup_fingerprint_added": [
+        "dedup_changed",
+        "dedup_fingerprint_marks"
+      ],
+      "music_waiting_file_arrived": [
+        "music_waiting"
+      ],
+      "placeless_file_added": [
+        "placeless_assets"
+      ],
+      "search_unindexed_asset_in": [
+        "search_unindexed"
+      ],
+      "similar_print_added": [
+        "similar_prints"
+      ],
+      "workbench_held_file_comes": [
+        "workbench_held_owed"
+      ]
+    },
+    "after update of acodec, probed_at": {
+      "music_waiting_file_changed": [
+        "music_waiting"
+      ]
+    },
+    "after update of added_at": {
+      "vis_assets_added": [
+        "viewer_entity_counts"
+      ]
+    },
+    "after update of added_at, filename_sort, original_filename, duration_ms, size_bytes": {
+      "viewer_orders_file": [
+        "viewer_order_keys"
+      ]
+    },
+    "after update of id, identity, media_type, mime, width, height, duration_ms, fps, size_bytes, container, vcodec, acodec, bit_depth, phash, videohash, added_at, probed_at, interleave_gap, oshash, video_phash, identity_version, whole_digest, color_transfer, stranded_at, fingerprint_version, audio_channels, audio_sample_rate, video_duration_ms, classified_version, music, still_at_ms": {
+      "backlog_assets_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after update of id, title": {
+      "asset_titles_moved": [
+        "asset_title_rows",
+        "asset_titles_fts"
+      ]
+    },
+    "after update of identity, media_type, phash, videohash, video_phash, duration_ms, fingerprint_version, oshash, size_bytes": {
+      "dedup_fingerprint_moved": [
+        "dedup_changed",
+        "dedup_fingerprint_marks"
+      ]
+    },
+    "after update of media_type": {
+      "default_cover_kind_moved": [
+        "collections",
+        "people",
+        "photo_sets"
+      ]
+    },
+    "after update of phash, videohash, video_phash": {
+      "similar_print_moved": [
+        "similar_prints"
+      ]
+    },
+    "after update of size_bytes, duration_ms, media_type, container, vcodec, width, height, size_bytes, acodec, release_date, duration_ms": {
+      "vis_assets_size": [
+        "visibility_step_rows"
+      ]
+    },
+    "after update of title, download_url, release_date, details, production_date, site_code": {
+      "edited_asset_record": [
+        "asset_edits"
+      ]
+    },
+    "before delete": {
+      "gone_asset_departs": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ],
+      "insights_file_departs": [
+        "file_departure_viewers",
+        "file_departures"
+      ],
+      "vis_assets_delete_before": [
+        "visibility_pending",
+        "visibility_step_going",
+        "visibility_step_touch"
+      ]
+    },
+    "before update of size_bytes, duration_ms, media_type, container, vcodec, width, height, size_bytes, acodec, release_date, duration_ms": {
+      "vis_assets_size_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "assets_fts_rows": {
+    "after delete": {
+      "search_unindexed_row_out": [
+        "search_unindexed"
+      ],
+      "viewer_words_unwritten": [
+        "viewer_words_1",
+        "viewer_words_10",
+        "viewer_words_11",
+        "viewer_words_12",
+        "viewer_words_13",
+        "viewer_words_14",
+        "viewer_words_15",
+        "viewer_words_16",
+        "viewer_words_2",
+        "viewer_words_3",
+        "viewer_words_4",
+        "viewer_words_5",
+        "viewer_words_6",
+        "viewer_words_7",
+        "viewer_words_8",
+        "viewer_words_9"
+      ]
+    },
+    "after insert": {
+      "search_unindexed_row_in": [
+        "search_unindexed"
+      ],
+      "viewer_words_written": [
+        "viewer_words_1",
+        "viewer_words_10",
+        "viewer_words_11",
+        "viewer_words_12",
+        "viewer_words_13",
+        "viewer_words_14",
+        "viewer_words_15",
+        "viewer_words_16",
+        "viewer_words_2",
+        "viewer_words_3",
+        "viewer_words_4",
+        "viewer_words_5",
+        "viewer_words_6",
+        "viewer_words_7",
+        "viewer_words_8",
+        "viewer_words_9"
+      ]
+    }
+  },
+  "audio_fingerprints": {
+    "after delete": {
+      "backlog_audio_fingerprints_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "music_waiting_undone": [
+        "music_waiting"
+      ]
+    },
+    "after insert": {
+      "backlog_audio_fingerprints_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "music_waiting_done": [
+        "music_waiting"
+      ]
+    },
+    "after update of asset_id": {
+      "music_waiting_done_moved": [
+        "music_waiting"
+      ]
+    },
+    "after update of asset_id, algorithm, indexed_scheme": {
+      "backlog_audio_fingerprints_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    }
+  },
+  "collection_items": {
+    "after delete": {
+      "default_cover_collection_unfiled": [
+        "collections"
+      ],
+      "insights_redo_collection_items_out": [
+        "insight_progress"
+      ]
+    },
+    "after insert": {
+      "default_cover_collection_filed": [
+        "collections"
+      ],
+      "default_cover_collection_filed_seen": [
+        "collections"
+      ],
+      "insights_redo_collection_items_in": [
+        "insight_progress"
+      ]
+    },
+    "before delete": {
+      "vis_collection_items_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch_collection_items",
+        "visibility_undecided"
+      ]
+    },
+    "before insert": {
+      "vis_collection_items_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch_collection_items",
+        "visibility_undecided"
+      ]
+    },
+    "before update": {
+      "vis_collection_items_update_before": [
+        "visibility_pending",
+        "visibility_step_touch_collection_items",
+        "visibility_undecided"
+      ]
+    }
+  },
+  "collection_tags": {
+    "after delete": {
+      "edited_collection_tags_out": [
+        "collections"
+      ]
+    },
+    "after insert": {
+      "edited_collection_tags_in": [
+        "collections"
+      ]
+    }
+  },
+  "collection_user_state": {
+    "after delete": {
+      "vis_collection_user_state_delete": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "vis_collection_user_state_insert": [
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_collection",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "gone_collection_shown": [
+        "gone_from_hidden"
+      ],
+      "gone_through_collection_turned": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ]
+    },
+    "after update of hidden, user_id, collection_id": {
+      "vis_collection_user_state_update": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_collection",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    }
+  },
+  "collections": {
+    "after update of cover_asset_id, cover_upload_id": {
+      "default_cover_collection_lost": [
+        "collections"
+      ]
+    },
+    "after update of name, cover_asset_id, cover_at_ms, cover_upload_id, cover_frame, cover_cleared_at": {
+      "edited_collections": [
+        "collections"
+      ]
+    },
+    "before delete": {
+      "gone_collection_departs": [
+        "gone_from_hidden"
+      ],
+      "vis_collections_emptied_first": [
+        "collection_items"
+      ]
+    }
+  },
+  "dedup_candidates": {
+    "after delete": {
+      "dedup_pair_removed": [
+        "dedup_pair_changes"
+      ],
+      "dedup_pending_removed": [
+        "dedup_pending"
+      ]
+    },
+    "after insert": {
+      "dedup_pair_added": [
+        "dedup_pair_changes"
+      ],
+      "dedup_pending_added": [
+        "dedup_pending"
+      ]
+    },
+    "after update": {
+      "dedup_pair_changed": [
+        "dedup_pair_changes"
+      ]
+    },
+    "after update of status": {
+      "dedup_pending_moved": [
+        "dedup_pending"
+      ]
+    }
+  },
+  "derivatives": {
+    "after delete": {
+      "backlog_derivatives_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after insert": {
+      "backlog_derivatives_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after update of asset_id, kind, recipe_version": {
+      "backlog_derivatives_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    }
+  },
+  "face_pile_proposals": {
+    "after delete": {
+      "face_near_proposal_removed": [
+        "face_near_state"
+      ]
+    },
+    "after insert": {
+      "face_near_proposal_added": [
+        "face_near_state"
+      ]
+    },
+    "after update of state, pile_id, person_id": {
+      "face_near_proposal_moved": [
+        "face_near_state"
+      ]
+    }
+  },
+  "face_pile_seen": {
+    "after delete": {
+      "face_pile_seen_removed": [
+        "face_pile_sizes"
+      ]
+    },
+    "after insert": {
+      "face_pile_seen_added": [
+        "face_pile_sizes"
+      ]
+    },
+    "after update": {
+      "face_pile_seen_moved": [
+        "face_pile_sizes"
+      ]
+    }
+  },
+  "face_pile_unnamed": {
+    "after delete": {
+      "face_near_unnamed_removed": [
+        "face_near_state"
+      ]
+    },
+    "after insert": {
+      "face_near_unnamed_added": [
+        "face_near_state"
+      ]
+    },
+    "after update of unnamed": {
+      "face_near_unnamed_moved": [
+        "face_near_state"
+      ]
+    }
+  },
+  "face_piles": {
+    "after delete": {
+      "face_near_pile_removed": [
+        "face_near_state"
+      ],
+      "face_pile_seen_gone": [
+        "face_pile_seen"
+      ]
+    },
+    "after insert": {
+      "face_near_pile_added": [
+        "face_near_state"
+      ]
+    },
+    "after update of centroid, status, recognizer": {
+      "face_near_pile_moved": [
+        "face_near_state"
+      ]
+    },
+    "after update of mostly_weak": {
+      "face_pile_seen_weak": [
+        "face_pile_seen"
+      ]
+    },
+    "after update of status": {
+      "face_pile_seen_status": [
+        "face_pile_seen"
+      ]
+    }
+  },
+  "face_references": {
+    "after delete": {
+      "face_near_reference_removed": [
+        "face_near_state"
+      ],
+      "face_reference_moved_out": [
+        "face_reference_moves"
+      ],
+      "face_reference_uncounted": [
+        "face_reference_counts"
+      ]
+    },
+    "after insert": {
+      "face_near_reference_added": [
+        "face_near_state"
+      ],
+      "face_reference_counted": [
+        "face_reference_counts"
+      ],
+      "face_reference_moved_in": [
+        "face_reference_moves"
+      ]
+    },
+    "after update": {
+      "face_near_reference_moved": [
+        "face_near_state"
+      ],
+      "face_reference_moved": [
+        "face_reference_moves"
+      ]
+    },
+    "after update of person_id, origin, retired_at": {
+      "face_reference_recounted": [
+        "face_reference_counts"
+      ]
+    }
+  },
+  "face_rejections": {
+    "after delete": {
+      "face_disagree_unrefused": [
+        "face_disagreements"
+      ]
+    },
+    "after insert": {
+      "face_disagree_refused": [
+        "face_disagreements"
+      ]
+    }
+  },
+  "face_scans": {
+    "after delete": {
+      "backlog_face_scans_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after insert": {
+      "backlog_face_scans_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after update of asset_id, coverage, quality_version, sampling_version, settings_digest, settings_shape, settings_density": {
+      "backlog_face_scans_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    }
+  },
+  "face_tracks": {
+    "after delete": {
+      "face_disagree_face_removed": [
+        "face_disagreements"
+      ],
+      "face_pile_unnamed_removed": [
+        "face_pile_unnamed"
+      ],
+      "vis_face_tracks_delete": [
+        "visibility_pending"
+      ]
+    },
+    "after insert": {
+      "face_disagree_face_added": [
+        "face_disagreements"
+      ],
+      "face_pile_unnamed_added": [
+        "face_pile_unnamed"
+      ],
+      "vis_face_tracks_insert": [
+        "visibility_pending"
+      ]
+    },
+    "after update of asset_id, person_id, attribution": {
+      "face_disagree_face_moved": [
+        "face_disagreements"
+      ]
+    },
+    "after update of asset_id, person_id, attribution, pile_id": {
+      "vis_face_tracks_update": [
+        "visibility_pending"
+      ]
+    },
+    "after update of pile_id, person_id": {
+      "face_pile_unnamed_moved": [
+        "face_pile_unnamed"
+      ]
+    },
+    "before delete": {
+      "vis_face_tracks_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch_face_tracks"
+      ]
+    },
+    "before insert": {
+      "vis_face_tracks_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch_face_tracks"
+      ]
+    },
+    "before update of asset_id, person_id, attribution, pile_id": {
+      "vis_face_tracks_update_before": [
+        "visibility_pending",
+        "visibility_step_touch_face_tracks"
+      ]
+    }
+  },
+  "file_verdicts": {
+    "after delete": {
+      "backlog_file_verdicts_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after insert": {
+      "backlog_file_verdicts_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after update of asset_id, product, transient": {
+      "backlog_file_verdicts_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    }
+  },
+  "folder_user_state": {
+    "after delete": {
+      "vis_folder_user_state_delete": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "gone_through_folder_hidden": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ],
+      "vis_folder_user_state_insert": [
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_folder",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "gone_through_folder_turned": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ]
+    },
+    "after update of hidden, user_id, folder_id": {
+      "vis_folder_user_state_update": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_folder",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    }
+  },
+  "folders": {
+    "after insert": {
+      "held_path_folder_back": [
+        "acl_grants",
+        "folder_user_state",
+        "held_carried",
+        "held_paths"
+      ],
+      "vis_folders_insert": [
+        "folder_ancestry"
+      ]
+    },
+    "after update of name": {
+      "vis_folders_name": [
+        "visibility_by_column",
+        "visibility_by_link_place"
+      ]
+    },
+    "after update of parent_id, root_id": {
+      "vis_folders_move": [
+        "folder_ancestry",
+        "visibility_pending",
+        "visibility_step_moved_folder",
+        "visibility_step_rows",
+        "visibility_step_touch"
+      ]
+    },
+    "before delete": {
+      "gone_folder_departs": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ],
+      "held_folder_departs": [
+        "acl_grants",
+        "asset_user_state",
+        "held_carried"
+      ],
+      "held_path_folder_departs": [
+        "held_paths"
+      ],
+      "vis_folders_delete_before": [
+        "visibility_move",
+        "visibility_move_ancestry",
+        "visibility_pending",
+        "visibility_step_touch",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "gone_from_hidden": {
+    "after delete": {
+      "workbench_held_gone_out": [
+        "workbench_held_owed"
+      ]
+    },
+    "after insert": {
+      "workbench_held_gone_in": [
+        "workbench_held_owed"
+      ]
+    },
+    "after update of held": {
+      "workbench_held_gone_turns": [
+        "workbench_held_owed"
+      ]
+    }
+  },
+  "jobs": {
+    "after delete": {
+      "jobs_family_removed": [
+        "job_family_tallies"
+      ],
+      "jobs_tally_removed": [
+        "job_tallies"
+      ]
+    },
+    "after insert": {
+      "jobs_family_added": [
+        "job_family_tallies"
+      ],
+      "jobs_tally_added": [
+        "job_tallies"
+      ]
+    },
+    "after update of type, state": {
+      "jobs_tally_moved": [
+        "job_tallies"
+      ]
+    },
+    "after update of type, state, timing, root_id": {
+      "jobs_family_moved": [
+        "job_family_tallies"
+      ]
+    }
+  },
+  "library_roots": {
+    "after insert": {
+      "held_path_root_back": [
+        "acl_grants",
+        "held_carried",
+        "held_paths",
+        "root_user_state"
+      ]
+    },
+    "before delete": {
+      "gone_root_departs": [
+        "gone_from_hidden"
+      ],
+      "held_path_root_departs": [
+        "held_paths"
+      ],
+      "held_root_departs": [
+        "acl_grants",
+        "asset_user_state",
+        "held_carried"
+      ]
+    }
+  },
+  "loop_tags": {
+    "after delete": {
+      "edited_loop_tags_out": [
+        "loops"
+      ]
+    },
+    "after insert": {
+      "edited_loop_tags_in": [
+        "loops"
+      ]
+    }
+  },
+  "loops": {
+    "after delete": {
+      "vis_loops_delete": [
+        "visibility_pending"
+      ]
+    },
+    "after insert": {
+      "vis_loops_insert": [
+        "visibility_pending"
+      ]
+    },
+    "after update of id, asset_id": {
+      "vis_loops_update": [
+        "visibility_pending"
+      ]
+    },
+    "after update of name, start_ms, end_ms": {
+      "edited_loops": [
+        "loops"
+      ]
+    },
+    "before delete": {
+      "vis_loops_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch_loops"
+      ]
+    },
+    "before insert": {
+      "vis_loops_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch_loops"
+      ]
+    },
+    "before update of id, asset_id": {
+      "vis_loops_update_before": [
+        "visibility_pending",
+        "visibility_step_touch_loops"
+      ]
+    }
+  },
+  "music_waiting": {
+    "after delete": {
+      "backlog_music_waiting_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "vis_music_waiting_delete": [
+        "visibility_pending"
+      ]
+    },
+    "after insert": {
+      "backlog_music_waiting_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "vis_music_waiting_insert": [
+        "visibility_pending"
+      ]
+    },
+    "after update": {
+      "backlog_music_waiting_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "vis_music_waiting_update": [
+        "visibility_pending"
+      ]
+    },
+    "before delete": {
+      "vis_music_waiting_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch_music_waiting"
+      ]
+    },
+    "before insert": {
+      "vis_music_waiting_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch_music_waiting"
+      ]
+    },
+    "before update": {
+      "vis_music_waiting_update_before": [
+        "visibility_pending",
+        "visibility_step_touch_music_waiting"
+      ]
+    }
+  },
+  "people": {
+    "after update of country": {
+      "vis_people_country": [
+        "visibility_step_rows"
+      ]
+    },
+    "after update of cover_asset_id, cover_upload_id": {
+      "default_cover_person_lost": [
+        "people"
+      ]
+    },
+    "after update of name, notes, disambiguation, gender, birth_date, country, ethnicity, eye_color, hair_color, height_cm, measurements, breast_type, career_start_year, career_end_year, tattoos, piercings, pmv_creator, cover_asset_id, cover_at_ms, cover_upload_id, cover_frame, cover_cleared_at, cover_track_id": {
+      "edited_people": [
+        "people"
+      ]
+    },
+    "before delete": {
+      "gone_person_departs": [
+        "gone_from_hidden"
+      ],
+      "vis_people_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before update of country": {
+      "vis_people_country_before": [
+        "visibility_pending",
+        "visibility_step_moved_person",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "people_aliases": {
+    "after delete": {
+      "edited_people_aliases_out": [
+        "people"
+      ]
+    },
+    "after insert": {
+      "edited_people_aliases_in": [
+        "people"
+      ]
+    },
+    "after update of alias": {
+      "edited_people_aliases_changed": [
+        "people"
+      ]
+    }
+  },
+  "people_links": {
+    "after delete": {
+      "edited_people_links_out": [
+        "people"
+      ]
+    },
+    "after insert": {
+      "edited_people_links_in": [
+        "people"
+      ]
+    },
+    "after update of url, label": {
+      "edited_people_links_changed": [
+        "people"
+      ]
+    }
+  },
+  "person_tags": {
+    "after delete": {
+      "edited_person_tags_out": [
+        "people"
+      ]
+    },
+    "after insert": {
+      "edited_person_tags_in": [
+        "people"
+      ]
+    }
+  },
+  "person_user_state": {
+    "after delete": {
+      "vis_person_user_state_delete": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "vis_person_user_state_insert": [
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_person",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "gone_person_shown": [
+        "gone_from_hidden"
+      ],
+      "gone_through_person_turned": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ]
+    },
+    "after update of hidden, user_id, person_id": {
+      "vis_person_user_state_update": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_person",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    }
+  },
+  "photo_set_items": {
+    "after delete": {
+      "default_cover_photo_set_unfiled": [
+        "photo_sets"
+      ],
+      "insights_redo_photo_set_items_out": [
+        "insight_progress"
+      ],
+      "vis_photo_set_items_delete": [
+        "visibility_step_rows"
+      ]
+    },
+    "after insert": {
+      "default_cover_photo_set_filed": [
+        "photo_sets"
+      ],
+      "default_cover_photo_set_filed_seen": [
+        "photo_sets"
+      ],
+      "insights_redo_photo_set_items_in": [
+        "insight_progress"
+      ],
+      "vis_photo_set_items_insert": [
+        "visibility_step_rows"
+      ]
+    },
+    "after update": {
+      "vis_photo_set_items_update": [
+        "visibility_step_rows"
+      ]
+    },
+    "before delete": {
+      "vis_photo_set_items_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before insert": {
+      "vis_photo_set_items_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before update": {
+      "vis_photo_set_items_update_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "photo_set_tags": {
+    "after delete": {
+      "edited_photo_set_tags_out": [
+        "photo_sets"
+      ]
+    },
+    "after insert": {
+      "edited_photo_set_tags_in": [
+        "photo_sets"
+      ]
+    }
+  },
+  "photo_set_user_state": {
+    "after delete": {
+      "vis_photo_set_user_state_delete": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "vis_photo_set_user_state_insert": [
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_photo_set",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "gone_photo_set_shown": [
+        "gone_from_hidden"
+      ],
+      "gone_through_photo_set_turned": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ]
+    },
+    "after update of hidden, user_id, photo_set_id": {
+      "vis_photo_set_user_state_update": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_photo_set",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    }
+  },
+  "photo_sets": {
+    "after update of cover_asset_id, cover_upload_id": {
+      "default_cover_photo_set_lost": [
+        "photo_sets"
+      ]
+    },
+    "after update of name": {
+      "vis_photo_sets_name": [
+        "visibility_by_set_name"
+      ]
+    },
+    "after update of name, notes, cover_asset_id, cover_at_ms, cover_upload_id, cover_frame, cover_cleared_at": {
+      "edited_photo_sets": [
+        "photo_sets"
+      ]
+    },
+    "before delete": {
+      "gone_photo_set_departs": [
+        "gone_from_hidden"
+      ],
+      "vis_photo_sets_delete_before": [
+        "visibility_by_set_name"
+      ]
+    }
+  },
+  "plays": {
+    "after insert": {
+      "insights_redo_plays_in": [
+        "insight_progress"
+      ]
+    },
+    "after update": {
+      "insights_redo_plays_moved": [
+        "insight_progress"
+      ]
+    }
+  },
+  "root_user_state": {
+    "after delete": {
+      "vis_root_user_state_delete": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "gone_through_root_hidden": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ],
+      "vis_root_user_state_insert": [
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_root",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "gone_through_root_turned": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ]
+    },
+    "after update of hidden, user_id, root_id": {
+      "vis_root_user_state_update": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_root",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    }
+  },
+  "scan_rejections": {
+    "after delete": {
+      "scan_archives_removed_gone": [
+        "scan_archives"
+      ]
+    },
+    "after insert": {
+      "scan_archives_removed_added": [
+        "scan_archives"
+      ]
+    },
+    "after update": {
+      "scan_archives_removed_moved": [
+        "scan_archives"
+      ]
+    }
+  },
+  "semantic_file_keys": {
+    "after delete": {
+      "semantic_unrecorded_unkeyed": [
+        "semantic_unrecorded"
+      ]
+    },
+    "after insert": {
+      "semantic_unrecorded_keyed": [
+        "semantic_unrecorded"
+      ]
+    }
+  },
+  "semantic_frame_keys": {
+    "after delete": {
+      "semantic_counts_frame_removed": [
+        "semantic_counts"
+      ]
+    },
+    "after insert": {
+      "semantic_counts_frame_added": [
+        "semantic_counts"
+      ]
+    }
+  },
+  "semantic_indexed": {
+    "after delete": {
+      "backlog_semantic_indexed_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "semantic_counts_file_removed": [
+        "semantic_counts",
+        "semantic_unrecorded"
+      ]
+    },
+    "after insert": {
+      "backlog_semantic_indexed_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ],
+      "semantic_counts_file_added": [
+        "semantic_counts",
+        "semantic_unrecorded"
+      ]
+    },
+    "after update": {
+      "backlog_semantic_indexed_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after update of revision": {
+      "semantic_counts_file_moved": [
+        "semantic_counts"
+      ]
+    }
+  },
+  "site_aliases": {
+    "after delete": {
+      "edited_site_aliases_out": [
+        "sites"
+      ]
+    },
+    "after insert": {
+      "edited_site_aliases_in": [
+        "sites"
+      ]
+    },
+    "after update of alias": {
+      "edited_site_aliases_changed": [
+        "sites"
+      ]
+    }
+  },
+  "site_links": {
+    "after delete": {
+      "edited_site_links_out": [
+        "sites"
+      ]
+    },
+    "after insert": {
+      "edited_site_links_in": [
+        "sites"
+      ]
+    },
+    "after update of url, label": {
+      "edited_site_links_changed": [
+        "sites"
+      ]
+    }
+  },
+  "site_tags": {
+    "after delete": {
+      "edited_site_tags_out": [
+        "sites"
+      ]
+    },
+    "after insert": {
+      "edited_site_tags_in": [
+        "sites"
+      ]
+    }
+  },
+  "site_user_state": {
+    "after delete": {
+      "vis_site_user_state_delete": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "vis_site_user_state_insert": [
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_site",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "gone_site_shown": [
+        "gone_from_hidden"
+      ],
+      "gone_through_site_turned": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ]
+    },
+    "after update of hidden, user_id, site_id": {
+      "vis_site_user_state_update": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_site",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    }
+  },
+  "sites": {
+    "after update of name, notes, parent_id, cover_asset_id, cover_at_ms, cover_upload_id, cover_frame, cover_cleared_at": {
+      "edited_sites": [
+        "sites"
+      ]
+    },
+    "after update of parent_id": {
+      "vis_sites_parent": [
+        "visibility_step_rows"
+      ]
+    },
+    "before delete": {
+      "gone_site_departs": [
+        "gone_from_hidden"
+      ],
+      "vis_sites_delete_before": [
+        "visibility_move",
+        "visibility_move_ancestry",
+        "visibility_pending",
+        "visibility_step_touch",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    },
+    "before update of parent_id": {
+      "vis_sites_parent_before": [
+        "visibility_pending",
+        "visibility_step_moved_site",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "song_files": {
+    "after delete": {
+      "edited_song_files_out": [
+        "asset_edits"
+      ],
+      "insights_redo_song_files_out": [
+        "insight_progress"
+      ],
+      "song_music_unfiled": [
+        "assets"
+      ],
+      "vis_song_files_delete": [
+        "visibility_step_rows"
+      ]
+    },
+    "after insert": {
+      "edited_song_files_in": [
+        "asset_edits"
+      ],
+      "insights_redo_song_files_in": [
+        "insight_progress"
+      ],
+      "song_music_filed": [
+        "assets"
+      ],
+      "vis_song_files_insert": [
+        "visibility_step_rows"
+      ]
+    },
+    "after update": {
+      "vis_song_files_update": [
+        "visibility_step_rows"
+      ]
+    },
+    "after update of added_at": {
+      "edited_song_files_changed": [
+        "asset_edits"
+      ]
+    },
+    "after update of song_id": {
+      "song_music_moved": [
+        "assets"
+      ]
+    },
+    "before delete": {
+      "vis_song_files_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before insert": {
+      "vis_song_files_insert_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before update": {
+      "vis_song_files_update_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "song_user_state": {
+    "after delete": {
+      "vis_song_user_state_delete": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "vis_song_user_state_insert": [
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_song",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "gone_song_shown": [
+        "gone_from_hidden"
+      ],
+      "gone_through_song_turned": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ]
+    },
+    "after update of hidden, user_id, song_id": {
+      "vis_song_user_state_update": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_song",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    }
+  },
+  "songs": {
+    "after update of name": {
+      "song_music_renamed": [
+        "assets"
+      ]
+    },
+    "after update of name, notes, cover_asset_id, cover_at_ms, cover_upload_id, cover_frame, cover_cleared_at": {
+      "edited_songs": [
+        "songs"
+      ]
+    },
+    "before delete": {
+      "gone_song_departs": [
+        "gone_from_hidden"
+      ]
+    }
+  },
+  "stash_boxes": {
+    "after update of slug": {
+      "vis_stash_boxes_slug": [
+        "visibility_by_enriched"
+      ]
+    },
+    "before delete": {
+      "vis_stash_boxes_delete_before": [
+        "visibility_by_enriched"
+      ]
+    }
+  },
+  "stored_twice": {
+    "after delete": {
+      "stored_twice_unlisted": [
+        "stored_twice_totals"
+      ]
+    },
+    "after insert": {
+      "stored_twice_listed": [
+        "stored_twice_totals"
+      ]
+    }
+  },
+  "tag_aliases": {
+    "after delete": {
+      "edited_tag_aliases_out": [
+        "tags"
+      ]
+    },
+    "after insert": {
+      "edited_tag_aliases_in": [
+        "tags"
+      ]
+    },
+    "after update of alias": {
+      "edited_tag_aliases_changed": [
+        "tags"
+      ]
+    }
+  },
+  "tag_user_state": {
+    "after delete": {
+      "vis_tag_user_state_delete": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after insert": {
+      "vis_tag_user_state_insert": [
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_tag",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    },
+    "after update of hidden": {
+      "gone_tag_shown": [
+        "gone_from_hidden"
+      ],
+      "gone_through_tag_turned": [
+        "gone_from_hidden",
+        "gone_held_through"
+      ]
+    },
+    "after update of hidden, user_id, tag_id": {
+      "vis_tag_user_state_update": [
+        "visibility_filing",
+        "visibility_hiding",
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_hide_tag",
+        "visibility_step_settle",
+        "visibility_step_settled"
+      ]
+    }
+  },
+  "tags": {
+    "after update of name, description, category, parent_id, cover_asset_id, cover_at_ms, cover_upload_id, cover_frame, cover_cleared_at": {
+      "edited_tags": [
+        "tags"
+      ]
+    },
+    "before delete": {
+      "gone_tag_departs": [
+        "gone_from_hidden"
+      ]
+    }
+  },
+  "theater_sessions": {
+    "after insert": {
+      "insights_redo_walls_in": [
+        "insight_progress"
+      ]
+    },
+    "after update": {
+      "insights_redo_walls_moved": [
+        "insight_progress"
+      ]
+    }
+  },
+  "usernames": {
+    "after update of name, display_name, url, number, person_id, site_id": {
+      "edited_usernames": [
+        "usernames"
+      ]
+    },
+    "after update of person_id": {
+      "edited_usernames_person": [
+        "people"
+      ]
+    },
+    "after update of site_id": {
+      "vis_usernames_site": [
+        "visibility_step_rows"
+      ]
+    },
+    "before delete": {
+      "vis_usernames_delete_before": [
+        "visibility_pending",
+        "visibility_step_touch"
+      ]
+    },
+    "before update of site_id": {
+      "vis_usernames_site_before": [
+        "visibility_pending",
+        "visibility_step_moved_username",
+        "visibility_step_touch"
+      ]
+    }
+  },
+  "users": {
+    "after delete": {
+      "workbench_seen_user_goes": [
+        "workbench_seen_owed",
+        "workbench_seen_presses"
+      ]
+    },
+    "after insert": {
+      "viewer_words_user_added": [
+        "viewer_word_slots"
+      ],
+      "vis_users_insert": [
+        "visibility_filing",
+        "visibility_step_user"
+      ]
+    },
+    "after update of pin_hash": {
+      "gone_pin_set": [
+        "gone_from_hidden"
+      ]
+    },
+    "after update of role": {
+      "viewer_orders_user_narrowed": [
+        "viewer_order_keys"
+      ],
+      "viewer_orders_user_widened": [
+        "viewer_order_keys"
+      ],
+      "viewer_words_user_narrowed": [
+        "viewer_word_slots",
+        "viewer_words_1",
+        "viewer_words_10",
+        "viewer_words_11",
+        "viewer_words_12",
+        "viewer_words_13",
+        "viewer_words_14",
+        "viewer_words_15",
+        "viewer_words_16",
+        "viewer_words_2",
+        "viewer_words_3",
+        "viewer_words_4",
+        "viewer_words_5",
+        "viewer_words_6",
+        "viewer_words_7",
+        "viewer_words_8",
+        "viewer_words_9"
+      ],
+      "viewer_words_user_widened": [
+        "viewer_word_slots",
+        "viewer_words_1",
+        "viewer_words_10",
+        "viewer_words_11",
+        "viewer_words_12",
+        "viewer_words_13",
+        "viewer_words_14",
+        "viewer_words_15",
+        "viewer_words_16",
+        "viewer_words_2",
+        "viewer_words_3",
+        "viewer_words_4",
+        "viewer_words_5",
+        "viewer_words_6",
+        "viewer_words_7",
+        "viewer_words_8",
+        "viewer_words_9"
+      ],
+      "vis_users_role": [
+        "viewer_assets",
+        "visibility_filing",
+        "visibility_granting",
+        "visibility_step_refill",
+        "visibility_step_user"
+      ]
+    },
+    "before delete": {
+      "viewer_words_user_removed": [
+        "viewer_word_slots",
+        "viewer_words_1",
+        "viewer_words_10",
+        "viewer_words_11",
+        "viewer_words_12",
+        "viewer_words_13",
+        "viewer_words_14",
+        "viewer_words_15",
+        "viewer_words_16",
+        "viewer_words_2",
+        "viewer_words_3",
+        "viewer_words_4",
+        "viewer_words_5",
+        "viewer_words_6",
+        "viewer_words_7",
+        "viewer_words_8",
+        "viewer_words_9"
+      ],
+      "vis_users_shelves_emptied_first": [
+        "collection_items"
+      ]
+    }
+  },
+  "viewer_assets": {
+    "after delete": {
+      "default_cover_hidden_gone": [
+        "default_cover_owed"
+      ],
+      "viewer_orders_unshown": [
+        "viewer_order_keys"
+      ],
+      "viewer_words_unshown": [
+        "viewer_words_step_unshown"
+      ],
+      "workbench_held_row_out": [
+        "workbench_held_owed"
+      ],
+      "workbench_seen_row_out": [
+        "workbench_seen_owed"
+      ]
+    },
+    "after insert": {
+      "default_cover_hidden_new": [
+        "default_cover_owed"
+      ],
+      "viewer_orders_shown": [
+        "viewer_order_keys"
+      ],
+      "viewer_words_shown": [
+        "viewer_leftover",
+        "viewer_words_step_shown",
+        "viewer_words_step_unshown"
+      ],
+      "workbench_held_row_in": [
+        "workbench_held_owed"
+      ],
+      "workbench_seen_row_in": [
+        "workbench_seen_owed"
+      ]
+    },
+    "after update of concealed": {
+      "default_cover_hidden_moved": [
+        "default_cover_owed"
+      ],
+      "workbench_held_row_turns": [
+        "workbench_held_owed"
+      ],
+      "workbench_seen_row_turns": [
+        "workbench_seen_owed"
+      ]
+    }
+  },
+  "viewer_entity_counts": {
+    "after delete": {
+      "face_pile_count_removed": [
+        "face_pile_seen"
+      ],
+      "vis_arrivals_delete": [
+        "viewer_arrivals"
+      ],
+      "vis_wall_totals_delete": [
+        "viewer_wall_totals"
+      ]
+    },
+    "after insert": {
+      "face_pile_count_added": [
+        "face_pile_seen"
+      ],
+      "vis_arrivals_insert": [
+        "viewer_arrivals"
+      ],
+      "vis_wall_totals_insert": [
+        "viewer_wall_totals"
+      ]
+    },
+    "after update of permitted": {
+      "vis_arrivals_down": [
+        "viewer_arrivals"
+      ],
+      "vis_arrivals_up": [
+        "viewer_arrivals"
+      ],
+      "vis_viewer_entity_counts_emptied": [
+        "viewer_entity_counts",
+        "visibility_summed_things"
+      ]
+    },
+    "after update of permitted, concealed": {
+      "face_pile_count_moved": [
+        "face_pile_seen"
+      ],
+      "vis_wall_totals_update": [
+        "viewer_wall_totals"
+      ]
+    }
+  },
+  "viewer_pair_counts": {
+    "after delete": {
+      "vis_pair_counts_delete": [
+        "viewer_partner_counts"
+      ]
+    },
+    "after insert": {
+      "vis_pair_counts_insert": [
+        "viewer_partner_counts"
+      ]
+    },
+    "after update of permitted": {
+      "vis_viewer_pair_counts_emptied": [
+        "viewer_pair_counts",
+        "visibility_summed_pairs"
+      ]
+    },
+    "after update of permitted, concealed": {
+      "vis_pair_counts_update": [
+        "viewer_partner_counts"
+      ]
+    }
+  },
+  "viewer_words_step_shown": {
+    "instead of insert": {
+      "viewer_words_step_shown_1": [
+        "viewer_words_1"
+      ],
+      "viewer_words_step_shown_10": [
+        "viewer_words_10"
+      ],
+      "viewer_words_step_shown_11": [
+        "viewer_words_11"
+      ],
+      "viewer_words_step_shown_12": [
+        "viewer_words_12"
+      ],
+      "viewer_words_step_shown_13": [
+        "viewer_words_13"
+      ],
+      "viewer_words_step_shown_14": [
+        "viewer_words_14"
+      ],
+      "viewer_words_step_shown_15": [
+        "viewer_words_15"
+      ],
+      "viewer_words_step_shown_16": [
+        "viewer_words_16"
+      ],
+      "viewer_words_step_shown_2": [
+        "viewer_words_2"
+      ],
+      "viewer_words_step_shown_3": [
+        "viewer_words_3"
+      ],
+      "viewer_words_step_shown_4": [
+        "viewer_words_4"
+      ],
+      "viewer_words_step_shown_5": [
+        "viewer_words_5"
+      ],
+      "viewer_words_step_shown_6": [
+        "viewer_words_6"
+      ],
+      "viewer_words_step_shown_7": [
+        "viewer_words_7"
+      ],
+      "viewer_words_step_shown_8": [
+        "viewer_words_8"
+      ],
+      "viewer_words_step_shown_9": [
+        "viewer_words_9"
+      ]
+    }
+  },
+  "viewer_words_step_unshown": {
+    "instead of insert": {
+      "viewer_words_step_unshown_1": [
+        "viewer_words_1"
+      ],
+      "viewer_words_step_unshown_10": [
+        "viewer_words_10"
+      ],
+      "viewer_words_step_unshown_11": [
+        "viewer_words_11"
+      ],
+      "viewer_words_step_unshown_12": [
+        "viewer_words_12"
+      ],
+      "viewer_words_step_unshown_13": [
+        "viewer_words_13"
+      ],
+      "viewer_words_step_unshown_14": [
+        "viewer_words_14"
+      ],
+      "viewer_words_step_unshown_15": [
+        "viewer_words_15"
+      ],
+      "viewer_words_step_unshown_16": [
+        "viewer_words_16"
+      ],
+      "viewer_words_step_unshown_2": [
+        "viewer_words_2"
+      ],
+      "viewer_words_step_unshown_3": [
+        "viewer_words_3"
+      ],
+      "viewer_words_step_unshown_4": [
+        "viewer_words_4"
+      ],
+      "viewer_words_step_unshown_5": [
+        "viewer_words_5"
+      ],
+      "viewer_words_step_unshown_6": [
+        "viewer_words_6"
+      ],
+      "viewer_words_step_unshown_7": [
+        "viewer_words_7"
+      ],
+      "viewer_words_step_unshown_8": [
+        "viewer_words_8"
+      ],
+      "viewer_words_step_unshown_9": [
+        "viewer_words_9"
+      ]
+    }
+  },
+  "visibility_filing": {
+    "after delete": {
+      "vis_filing_folded": [
+        "visibility_filing"
+      ]
+    }
+  },
+  "visibility_step_answers": {
+    "instead of insert": {
+      "vis_recompute_answers": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed"
+      ]
+    }
+  },
+  "visibility_step_catch_up": {
+    "instead of insert": {
+      "vis_recompute_catch_up": [
+        "viewer_stats",
+        "visibility_owing",
+        "visibility_summed_library"
+      ]
+    }
+  },
+  "visibility_step_decide": {
+    "instead of insert": {
+      "vis_recompute_decide": [
+        "visibility_pending",
+        "visibility_step_answers",
+        "visibility_step_settle",
+        "visibility_step_settled",
+        "visibility_undecided"
+      ]
+    }
+  },
+  "visibility_step_fold": {
+    "instead of insert": {
+      "vis_recompute_fold": [
+        "viewer_entity_counts",
+        "viewer_pair_counts",
+        "viewer_stats",
+        "visibility_members",
+        "visibility_moved",
+        "visibility_owed",
+        "visibility_owing",
+        "visibility_read",
+        "visibility_step_fold_answers",
+        "visibility_step_fold_before_links",
+        "visibility_step_fold_before_things",
+        "visibility_step_fold_read",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_fold_answers": {
+    "instead of insert": {
+      "vis_recompute_fold_answers": [
+        "viewer_pair_counts",
+        "viewer_stats",
+        "visibility_moved",
+        "visibility_step_fold_answers_1",
+        "visibility_step_fold_answers_2",
+        "visibility_step_fold_answers_3",
+        "visibility_step_fold_answers_4",
+        "visibility_step_fold_answers_5",
+        "visibility_step_fold_answers_6",
+        "visibility_step_fold_answers_7",
+        "visibility_step_fold_answers_8"
+      ]
+    }
+  },
+  "visibility_step_fold_answers_1": {
+    "instead of insert": {
+      "vis_recompute_fold_answers_1": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_fold_answers_2": {
+    "instead of insert": {
+      "vis_recompute_fold_answers_2": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_fold_answers_3": {
+    "instead of insert": {
+      "vis_recompute_fold_answers_3": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_fold_answers_4": {
+    "instead of insert": {
+      "vis_recompute_fold_answers_4": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_fold_answers_5": {
+    "instead of insert": {
+      "vis_recompute_fold_answers_5": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_fold_answers_6": {
+    "instead of insert": {
+      "vis_recompute_fold_answers_6": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_fold_answers_7": {
+    "instead of insert": {
+      "vis_recompute_fold_answers_7": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_fold_answers_8": {
+    "instead of insert": {
+      "vis_recompute_fold_answers_8": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_fold_before_links": {
+    "instead of insert": {
+      "vis_recompute_fold_before_links": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_fold_before_things": {
+    "instead of insert": {
+      "vis_recompute_fold_before_things": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_fold_page": {
+    "instead of insert": {
+      "vis_recompute_fold_page": [
+        "viewer_entity_counts",
+        "viewer_pair_counts",
+        "viewer_stats",
+        "visibility_members",
+        "visibility_moved",
+        "visibility_owed",
+        "visibility_owing",
+        "visibility_read",
+        "visibility_step_fold_answers",
+        "visibility_step_fold_before_links",
+        "visibility_step_fold_before_things",
+        "visibility_step_fold_read",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_fold_read": {
+    "instead of insert": {
+      "vis_recompute_fold_read": [
+        "visibility_members",
+        "visibility_step_fold_read_links",
+        "visibility_step_fold_read_things"
+      ]
+    }
+  },
+  "visibility_step_fold_read_links": {
+    "instead of insert": {
+      "vis_recompute_fold_read_links": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_fold_read_things": {
+    "instead of insert": {
+      "vis_recompute_fold_read_things": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_going": {
+    "instead of insert": {
+      "vis_recompute_going": [
+        "viewer_assets",
+        "viewer_entity_counts",
+        "viewer_pair_counts",
+        "viewer_stats",
+        "visibility_members",
+        "visibility_moved",
+        "visibility_owed",
+        "visibility_owing",
+        "visibility_pending",
+        "visibility_step_fold_answers",
+        "visibility_step_fold_read"
+      ]
+    }
+  },
+  "visibility_step_hide_collection": {
+    "instead of insert": {
+      "vis_recompute_hide_collection": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "visibility_step_hide_folder": {
+    "instead of insert": {
+      "vis_recompute_hide_folder": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "visibility_step_hide_person": {
+    "instead of insert": {
+      "vis_recompute_hide_person": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "visibility_step_hide_photo_set": {
+    "instead of insert": {
+      "vis_recompute_hide_photo_set": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "visibility_step_hide_root": {
+    "instead of insert": {
+      "vis_recompute_hide_root": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "visibility_step_hide_site": {
+    "instead of insert": {
+      "vis_recompute_hide_site": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "visibility_step_hide_song": {
+    "instead of insert": {
+      "vis_recompute_hide_song": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "visibility_step_hide_tag": {
+    "instead of insert": {
+      "vis_recompute_hide_tag": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "visibility_step_moved_folder": {
+    "instead of insert": {
+      "vis_recompute_moved_folder": [
+        "viewer_assets",
+        "viewer_leftover",
+        "visibility_filing",
+        "visibility_move",
+        "visibility_move_ancestry",
+        "visibility_move_files",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_moved_person": {
+    "instead of insert": {
+      "vis_recompute_moved_person": [
+        "viewer_assets",
+        "viewer_leftover",
+        "visibility_filing",
+        "visibility_move",
+        "visibility_move_ancestry",
+        "visibility_move_files",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_moved_site": {
+    "instead of insert": {
+      "vis_recompute_moved_site": [
+        "viewer_assets",
+        "viewer_leftover",
+        "visibility_filing",
+        "visibility_move",
+        "visibility_move_ancestry",
+        "visibility_move_files",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_moved_username": {
+    "instead of insert": {
+      "vis_recompute_moved_username": [
+        "viewer_assets",
+        "viewer_leftover",
+        "visibility_filing",
+        "visibility_move",
+        "visibility_move_ancestry",
+        "visibility_move_files",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_owe": {
+    "instead of insert": {
+      "vis_recompute_owe": [
+        "viewer_stats",
+        "visibility_owed"
+      ]
+    }
+  },
+  "visibility_step_owing": {
+    "instead of insert": {
+      "vis_recompute_owing": [
+        "visibility_owing"
+      ]
+    }
+  },
+  "visibility_step_refill": {
+    "instead of insert": {
+      "vis_recompute_refill": [
+        "viewer_entity_counts",
+        "viewer_pair_counts",
+        "viewer_stats",
+        "viewer_wall_totals",
+        "visibility_owed",
+        "visibility_owing",
+        "visibility_refill",
+        "visibility_summed_library",
+        "visibility_summed_pairs",
+        "visibility_summed_things"
+      ]
+    }
+  },
+  "visibility_step_rows": {
+    "instead of insert": {
+      "vis_recompute_rows": [
+        "viewer_assets",
+        "visibility_pending",
+        "visibility_places"
+      ]
+    }
+  },
+  "visibility_step_settle": {
+    "instead of insert": {
+      "vis_recompute_settle": [
+        "visibility_decided",
+        "visibility_pending",
+        "visibility_places"
+      ]
+    }
+  },
+  "visibility_step_settled": {
+    "instead of insert": {
+      "vis_recompute_settled": [
+        "viewer_assets",
+        "visibility_decided",
+        "visibility_pending"
+      ]
+    }
+  },
+  "visibility_step_total": {
+    "instead of insert": {
+      "vis_recompute_total": [
+        "viewer_stats"
+      ]
+    }
+  },
+  "visibility_step_touch": {
+    "instead of insert": {
+      "vis_recompute_touch": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed",
+        "visibility_step_touch_links",
+        "visibility_step_touch_things",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_touch_asset_people": {
+    "instead of insert": {
+      "vis_recompute_touch_asset_people": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_touch_asset_stash_box_matches": {
+    "instead of insert": {
+      "vis_recompute_touch_asset_stash_box_matches": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed"
+      ]
+    }
+  },
+  "visibility_step_touch_asset_tags": {
+    "instead of insert": {
+      "vis_recompute_touch_asset_tags": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_touch_collection_items": {
+    "instead of insert": {
+      "vis_recompute_touch_collection_items": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed",
+        "visibility_step_was",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_touch_face_tracks": {
+    "instead of insert": {
+      "vis_recompute_touch_face_tracks": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed"
+      ]
+    }
+  },
+  "visibility_step_touch_links": {
+    "instead of insert": {
+      "vis_recompute_touch_links": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_touch_loops": {
+    "instead of insert": {
+      "vis_recompute_touch_loops": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed"
+      ]
+    }
+  },
+  "visibility_step_touch_music_waiting": {
+    "instead of insert": {
+      "vis_recompute_touch_music_waiting": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_owed"
+      ]
+    }
+  },
+  "visibility_step_touch_things": {
+    "instead of insert": {
+      "vis_recompute_touch_things": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_user": {
+    "instead of insert": {
+      "vis_recompute_user": [
+        "viewer_assets",
+        "viewer_entity_counts",
+        "viewer_pair_counts",
+        "viewer_stats",
+        "visibility_move",
+        "visibility_move_ancestry",
+        "visibility_owed",
+        "visibility_owing",
+        "visibility_places",
+        "visibility_refill",
+        "visibility_step_fold",
+        "visibility_step_user_links",
+        "visibility_step_user_things",
+        "visibility_step_was",
+        "visibility_summed_library",
+        "visibility_summed_pairs",
+        "visibility_summed_things",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_user_links": {
+    "instead of insert": {
+      "vis_recompute_user_links": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_user_things": {
+    "instead of insert": {
+      "vis_recompute_user_things": [
+        "viewer_entity_counts"
+      ]
+    }
+  },
+  "visibility_step_was": {
+    "instead of insert": {
+      "vis_recompute_was": [
+        "viewer_stats",
+        "visibility_members",
+        "visibility_move",
+        "visibility_move_ancestry",
+        "visibility_move_files",
+        "visibility_owed",
+        "visibility_step_was_links",
+        "visibility_step_was_things",
+        "visibility_was_list"
+      ]
+    }
+  },
+  "visibility_step_was_links": {
+    "instead of insert": {
+      "vis_recompute_was_links": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_was_things": {
+    "instead of insert": {
+      "vis_recompute_was_things": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_withdraw": {
+    "instead of insert": {
+      "vis_recompute_withdraw": [
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_step_catch_up",
+        "visibility_step_owing",
+        "visibility_step_total"
+      ]
+    }
+  },
+  "watermark_reads": {
+    "after delete": {
+      "backlog_watermark_reads_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after insert": {
+      "backlog_watermark_reads_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after update of asset_id, matcher_version": {
+      "backlog_watermark_reads_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    }
+  },
+  "watermark_refusals": {
+    "after delete": {
+      "backlog_watermark_refusals_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after insert": {
+      "backlog_watermark_refusals_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after update": {
+      "backlog_watermark_refusals_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    }
+  },
+  "watermark_scans": {
+    "after delete": {
+      "backlog_watermark_scans_removed": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after insert": {
+      "backlog_watermark_scans_added": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    },
+    "after update": {
+      "backlog_watermark_scans_moved": [
+        "backlog_clock",
+        "backlog_moved"
+      ]
+    }
+  },
+  "work_runs": {
+    "after update of finished_at": {
+      "insights_redo_runs": [
+        "insight_progress"
+      ]
+    }
+  },
+  "workbench_decision_subjects": {
+    "after delete": {
+      "workbench_held_file_unnamed": [
+        "workbench_held_again"
+      ],
+      "workbench_held_thing_unnamed": [
+        "workbench_held_things"
+      ],
+      "workbench_seen_file_unnamed": [
+        "workbench_seen_acts"
+      ],
+      "workbench_totals_subject_goes": [
+        "workbench_press_subjects",
+        "workbench_totals_owed"
+      ]
+    },
+    "after insert": {
+      "workbench_held_file_named": [
+        "workbench_held_asked",
+        "workbench_held_many",
+        "workbench_held_presses",
+        "workbench_held_things"
+      ],
+      "workbench_held_thing_named": [
+        "workbench_held_things"
+      ],
+      "workbench_seen_file_named": [
+        "workbench_seen_acts"
+      ],
+      "workbench_totals_subject_arrives": [
+        "workbench_press_subjects"
+      ]
+    },
+    "after update": {
+      "workbench_held_file_changes": [
+        "workbench_held_again"
+      ],
+      "workbench_seen_file_changes": [
+        "workbench_seen_acts"
+      ],
+      "workbench_totals_subject_changes": [
+        "workbench_press_subjects",
+        "workbench_totals_owed"
+      ]
+    },
+    "after update of kind, subject_id": {
+      "workbench_held_thing_moves": [
+        "workbench_held_things"
+      ]
+    }
+  },
+  "workbench_decisions": {
+    "after delete": {
+      "undo_rows_go_with_their_receipt": [
+        "undo_rows"
+      ],
+      "workbench_held_act_goes": [
+        "workbench_held_again"
+      ],
+      "workbench_press_goes": [
+        "workbench_decisions",
+        "workbench_press_objects",
+        "workbench_press_subjects"
+      ],
+      "workbench_seen_act_goes": [
+        "workbench_seen_presses"
+      ]
+    },
+    "after insert": {
+      "workbench_press_arrives": [
+        "workbench_decisions"
+      ]
+    },
+    "after update of decided_at, touched, object_kind, object_id": {
+      "workbench_seen_act_changes": [
+        "workbench_seen_acts",
+        "workbench_seen_presses"
+      ]
+    },
+    "after update of id, queue, title, payload, decided_at, verb, actor_kind, actor_id, object_kind, object_id, under": {
+      "workbench_press_moves": [
+        "workbench_decisions",
+        "workbench_totals_owed"
+      ]
+    },
+    "after update of object_kind, object_id": {
+      "workbench_held_object_moves": [
+        "workbench_held_things"
+      ]
+    },
+    "after update of object_kind, object_id, object_name": {
+      "workbench_totals_act_renamed": [
+        "workbench_press_objects",
+        "workbench_totals_owed"
+      ]
+    },
+    "after update of press_id": {
+      "workbench_held_labelled": [
+        "workbench_held_again",
+        "workbench_held_many",
+        "workbench_held_presses",
+        "workbench_held_things"
+      ],
+      "workbench_seen_labelled": [
+        "workbench_seen_acts",
+        "workbench_seen_presses"
+      ],
+      "workbench_totals_act_labelled": [
+        "workbench_press_objects"
+      ],
+      "workbench_totals_act_moves": [
+        "workbench_press_objects",
+        "workbench_press_subjects",
+        "workbench_totals_owed"
+      ]
+    },
+    "after update of queue, actor_id, reversed_at": {
+      "workbench_held_act_stands": [
+        "workbench_held_presses"
+      ],
+      "workbench_totals_act_stands": [
+        "workbench_press_objects"
+      ]
+    },
+    "after update of touched, object_kind, object_id": {
+      "workbench_held_act_changes": [
+        "workbench_held_again"
+      ]
+    },
+    "after update of verb, queue, under": {
+      "workbench_seen_act_said": [
+        "workbench_seen_presses"
+      ]
+    }
+  },
+  "workbench_held_many": {
+    "after delete": {
+      "workbench_held_many_out": [
+        "workbench_held_presses",
+        "workbench_held_things"
+      ]
+    },
+    "after insert": {
+      "workbench_held_many_in": [
+        "workbench_held_presses",
+        "workbench_held_things"
+      ]
+    },
+    "after update": {
+      "workbench_held_many_changes": [
+        "workbench_held_presses",
+        "workbench_held_things"
+      ]
+    }
+  },
+  "workbench_held_presses": {
+    "after insert": {
+      "workbench_held_press_in": [
+        "workbench_held_presses"
+      ]
+    },
+    "after update of acts, objects, files": {
+      "workbench_held_press_changes": [
+        "workbench_held_presses"
+      ]
+    }
+  },
+  "workbench_held_things": {
+    "after update of acts": {
+      "workbench_held_thing_spent": [
+        "workbench_held_things"
+      ]
+    }
+  },
+  "workbench_press_objects": {
+    "after delete": {
+      "workbench_held_press_without": [
+        "workbench_held_presses"
+      ],
+      "workbench_press_totals_object_out": [
+        "workbench_press_totals"
+      ]
+    },
+    "after insert": {
+      "workbench_held_press_with": [
+        "workbench_held_presses"
+      ],
+      "workbench_press_totals_object_in": [
+        "workbench_press_totals"
+      ]
+    },
+    "after update": {
+      "workbench_press_totals_object_changes": [
+        "workbench_press_totals"
+      ]
+    }
+  },
+  "workbench_press_subjects": {
+    "after delete": {
+      "workbench_held_press_not_about": [
+        "workbench_held_presses"
+      ],
+      "workbench_press_totals_subject_out": [
+        "workbench_press_totals"
+      ]
+    },
+    "after insert": {
+      "workbench_held_press_about": [
+        "workbench_held_presses"
+      ],
+      "workbench_press_totals_subject_in": [
+        "workbench_press_totals"
+      ]
+    }
+  },
+  "workbench_press_totals": {
+    "after update of acts": {
+      "workbench_held_press_grows": [
+        "workbench_held_presses"
+      ]
+    }
+  }
+}
