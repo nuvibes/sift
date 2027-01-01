@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+from functools import partial
+
 from sift.kernel import lanes
 from sift.kernel.config import Settings
 from sift.kernel.content import (
@@ -22,9 +25,11 @@ from sift.kernel.jobs import (
     JobContext,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.media import (
     MissingAsset,
     NoReadableCopy,
+    Source,
     resolve,
 )
 from sift.kernel.media_sources import InNoFolder
@@ -98,7 +103,9 @@ async def _reclassify_one(context: JobContext, asset_id: str, *, settings: Setti
 async def reidentify(context: JobContext, *, settings: Settings, hardware: HardwareReport) -> None:
     del hardware
     store = context.content
-    ids = await store.legacy_identity_page(tuning.REIDENTIFY_BATCH)
+    ids = await store.legacy_identity_page(
+        tuning.REIDENTIFY_BATCH, after=context.payload.get("after")
+    )
     if not ids:
         return
     log.info("identity.reidentify_start", count=len(ids))
@@ -114,8 +121,18 @@ async def reidentify(context: JobContext, *, settings: Settings, hardware: Hardw
             adopted += outcome
     await context.set_progress(1.0)
     log.info("identity.reidentify_done", read=len(ids), adopted=adopted, given_up=given_up)
-    if len(ids) == tuning.REIDENTIFY_BATCH and (adopted > 0 or given_up > 0):
-        await context.queue.enqueue(REIDENTIFY, {}, dedupe=True)
+    if len(ids) == tuning.REIDENTIFY_BATCH:
+        await context.queue.enqueue(REIDENTIFY, {"after": ids[-1]}, dedupe=True)
+
+
+async def _swapped_since_recorded(store: ContentStore, source: Source) -> bool:
+    place = source.location
+    now = await lanes.ask(source.original, partial(os.stat, system_path(source.original)))
+    if place.size_bytes is not None and now.st_size != place.size_bytes:
+        return True
+    if place.mtime is None or source.original != await store.container_path_of(place):
+        return False
+    return int(now.st_mtime) != place.mtime
 
 
 async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Settings) -> int | None:
@@ -139,6 +156,7 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
             lambda: verify_ingress(source.original, origin=Origin.SCAN, settings=settings),
         )
         digest = await hashing.identity_file(checked)
+        swapped = await _swapped_since_recorded(store, source)
     except IngressRejected as exc:
         log.info("identity.reidentify_skipped", asset_id=asset_id, reason=str(exc))
         await store.record_verdict(
@@ -156,6 +174,16 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
             VerdictProduct.IDENTITY,
             code="unreadable",
             reason="Sift couldn't open this file right now.",
+            transient=True,
+        )
+        return None
+    if swapped:
+        log.info("identity.reidentify_swapped", asset_id=asset_id)
+        await store.record_verdict(
+            asset_id,
+            VerdictProduct.IDENTITY,
+            code="changed",
+            reason="The file has changed since Sift last scanned it.",
             transient=True,
         )
         return None

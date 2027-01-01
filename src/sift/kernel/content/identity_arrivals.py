@@ -59,9 +59,11 @@ _LEGACY_IDENTITY_PAGE = """
 SELECT a.id FROM assets a
  WHERE a.identity_version = 0
    AND NOT EXISTS (SELECT 1 FROM file_verdicts v
-                    WHERE v.asset_id = a.id AND v.product = ? AND v.transient = 0)
+                    WHERE v.asset_id = a.id AND v.product = :product AND v.transient = 0)
+   AND (:after IS NULL
+        OR (a.added_at, a.id) > (SELECT p.added_at, p.id FROM assets p WHERE p.id = :after))
  ORDER BY a.added_at, a.id
- LIMIT ?
+ LIMIT :limit
 """
 
 _COUNT_LEGACY_IDENTITIES = """
@@ -213,9 +215,10 @@ class Arrivals(StoreCore):
         )
         return int(row["total"])
 
-    async def legacy_identity_page(self, limit: int) -> list[str]:
+    async def legacy_identity_page(self, limit: int, *, after: str | None = None) -> list[str]:
         rows = await self._db.fetch_all(
-            _LEGACY_IDENTITY_PAGE, (VerdictProduct.IDENTITY.value, limit)
+            _LEGACY_IDENTITY_PAGE,
+            {"product": VerdictProduct.IDENTITY.value, "after": after, "limit": limit},
         )
         return [row["id"] for row in rows]
 

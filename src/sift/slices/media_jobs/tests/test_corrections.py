@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -91,6 +92,76 @@ async def test_the_re_identifying_pass_brings_old_rows_forward(
     assert asset.identity == ingested_video.asset.identity
     assert asset.whole_digest == "the-old-whole-file-digest"
     assert await content_store.legacy_identity_count() == 0
+
+
+@pytest.mark.parametrize("sized_alike", [True, False])
+async def test_a_file_swapped_under_the_same_name_does_not_become_the_old_one(
+    ingested_video: Ingested,
+    context_for: Context,
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    hardware: HardwareReport,
+    video: Path,
+    sized_alike: bool,
+) -> None:
+    asset_id = ingested_video.asset.id
+    await content_store._db.execute(
+        "UPDATE assets SET identity = 'old', identity_version = 0 WHERE id = ?", (asset_id,)
+    )
+    content_store._legacy_remaining = None
+    if sized_alike:
+        os.utime(video, (1_700_000_000, 1_700_000_000))
+    else:
+        video.write_bytes(video.read_bytes() + b"another tail")
+
+    await jobs.reidentify(
+        await context_for(jobs.REIDENTIFY, {}), settings=settings, hardware=hardware
+    )
+
+    asset = await content_store.get(asset_id)
+    assert asset is not None and (asset.identity, asset.identity_version) == ("old", 0)
+    verdict = await content_store.verdict_of(asset_id, VerdictProduct.IDENTITY)
+    assert verdict is not None and (verdict.code, verdict.transient) == ("changed", True)
+
+    if not sized_alike:
+        checked = verify_ingress(video, origin=Origin.SCAN, settings=settings)
+        scanned = await content_store.ingest(checked, root_id=library_root.id, rel_path=video.name)
+        assert scanned.asset.id != asset_id
+
+
+async def test_a_page_of_files_left_for_later_is_not_read_over_and_over(
+    ingested_video: Ingested,
+    context_for: Context,
+    content_store: ContentStore,
+    job_queue: JobQueue,
+    settings: Settings,
+    hardware: HardwareReport,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tuning, "REIDENTIFY_BATCH", 1)
+    asset_id = ingested_video.asset.id
+    await content_store._db.execute(
+        "UPDATE assets SET identity = 'old', identity_version = 0 WHERE id = ?", (asset_id,)
+    )
+    await content_store.mark_missing(ingested_video.location.id)
+    first = await context_for(jobs.REIDENTIFY, {})
+    await jobs.reidentify(first, settings=settings, hardware=hardware)
+    queued = [
+        job
+        for job in (await job_queue.list(limit=50)).jobs
+        if job.type == jobs.REIDENTIFY and job.id != first.job.id
+    ]
+    (following,) = queued
+
+    with capture_logs() as written:
+        await jobs.reidentify(
+            await context_for(jobs.REIDENTIFY, following.payload),
+            settings=settings,
+            hardware=hardware,
+        )
+
+    assert [one for one in written if one["event"] == "identity.reidentify_no_copy"] == []
 
 
 async def test_a_full_page_asks_for_the_next_one_immediately(
@@ -493,8 +564,8 @@ async def test_a_row_that_left_the_library_mid_page_is_stepped_over(
     gone = new_id()
     real_page = content_store.legacy_identity_page
 
-    async def with_a_ghost(limit: int) -> list[str]:
-        return [gone, *await real_page(limit)]
+    async def with_a_ghost(limit: int, *, after: str | None = None) -> list[str]:
+        return [gone, *await real_page(limit, after=after)]
 
     monkeypatch.setattr(content_store, "legacy_identity_page", with_a_ghost)
 

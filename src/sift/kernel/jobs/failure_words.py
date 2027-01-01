@@ -243,6 +243,7 @@ VERDICT_WORDS: dict[str, str] = {
     "no_frame": ("Sift couldn't open the file. It may be incomplete or damaged."),
     "no_frame_decoded": ("Sift couldn't open the file. It may be incomplete or damaged."),
     "no_copy": "Sift couldn't open any copy of this file.",
+    "changed": "The file has changed since Sift last scanned it.",
     "no_picture": "The file doesn't contain a picture Sift can open.",
 }
 
