@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import { Button, Checkbox, Pressable, Problem, Spinner } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { bridge } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';

@@ -27,15 +27,13 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
 	import { exactly, sayWhen } from '$lib/shell/when';
-	import {
-		AssetLink,
-		Avatar,
-		Badge,
-		Button,
-		Checkbox,
-		ConfirmDialog,
-		DataRow
-	} from '$lib/components/common';
+	import AssetLink from '$lib/components/common/AssetLink.svelte';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
 	import { linkMarks } from '$lib/entity/entity-picture';
 	import { markMissing, markOf } from './marks.svelte';
 	import type { Verb } from '$lib/components/common/verbs';

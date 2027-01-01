@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Heart } from '$lib/components/common';
+	import Heart from '$lib/components/common/Heart.svelte';
 	import { judge, type Judgement, type Subject } from '$lib/library/judgement.svelte';
 	import { onAssetStateChange } from '$lib/library/changes.svelte';
 	import { ratingScale } from '$lib/library/rating.svelte';

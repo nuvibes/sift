@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button, DataRow, DataRows, Pager, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Pager from '$lib/components/common/Pager.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { counted, filesSaid } from '$lib/entity/entity-counts';
 	import { groupsSaid } from '$lib/library/guest-groups';
 	import type { ShareTarget, ShareableType } from '$lib/library/sharing';

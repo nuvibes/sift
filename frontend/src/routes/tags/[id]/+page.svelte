@@ -9,7 +9,7 @@
 	} from '$lib/entity/enrichment.svelte';
 	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
-	import type { Crumb } from '$lib/components/common';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import { stillHere } from '$lib/shell/still-here';
 	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import { untrack } from 'svelte';
@@ -45,7 +45,10 @@
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { emptyWallSays } from '$lib/components/shell/wall-words';
 	import { tags, type Tag } from '$lib/entity/tags.svelte';
-	import { Button, ContextMenuItem, Empty, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: two of the app's own Buttons, one over the other. */
 
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	interface Props {

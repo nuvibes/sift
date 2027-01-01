@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { ActionBar, VerbButtons, VerbMore, type Selection } from '$lib/components/common';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import VerbButtons from '$lib/components/common/VerbButtons.svelte';
+	import VerbMore from '$lib/components/common/VerbMore.svelte';
+	import type { Selection } from '$lib/components/common/selection.svelte';
 	import { barShape } from '$lib/components/common/verbs';
 	import { entityVerbs, type EntityVerbHandlers } from '$lib/components/entity/verbs';
 	import { session } from '$lib/shell/session.svelte';

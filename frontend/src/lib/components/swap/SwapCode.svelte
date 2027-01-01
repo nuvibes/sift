@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Button, Panel } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { deviceWords } from './manifest';
 	import { momentary } from '$lib/tips/greyed';

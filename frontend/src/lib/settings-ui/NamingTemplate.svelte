@@ -4,7 +4,10 @@
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import NameTemplateField from './NameTemplateField.svelte';
-	import { Button, Fold, Problem, Select } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Select from '$lib/components/common/Select.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import FolderSheet from '$lib/library/FolderSheet.svelte';
 	import { api, ApiError } from '$lib/api/client';

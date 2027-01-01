@@ -26,14 +26,12 @@
 </script>
 
 <script lang="ts">
-	import {
-		Button,
-		ContextMenuGroup,
-		ContextMenuItem,
-		Hint,
-		MenuButton,
-		SplitButton
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
 
 	interface Props {
 		yes: Answer | Door;

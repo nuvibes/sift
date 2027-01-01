@@ -3,7 +3,10 @@
 	/* LIVE: nothing moves it (the files behind a count read once as the sheet opens, dropped with it) */
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { Button, FirstFew, Problem, ShowMore } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { FIRST_FEW } from '$lib/components/common/first-few';
 	import { counted } from '$lib/entity/entity-counts';
 	import type { MergeableKind } from '$lib/entity/merge.svelte';

@@ -2,14 +2,12 @@
 	import { faultOr } from '$lib/api/fault';
 	import { runsOn } from './runs-on.svelte';
 	import { onMount, onDestroy } from 'svelte';
-	import {
-		AssetLink,
-		Button,
-		ConfirmDialog,
-		Problem,
-		ProgressBar,
-		SettingLink
-	} from '$lib/components/common';
+	import AssetLink from '$lib/components/common/AssetLink.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import { ApiError } from '$lib/api/client';
 	import {
 		fetchSettings,

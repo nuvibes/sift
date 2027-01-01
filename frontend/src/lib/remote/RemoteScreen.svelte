@@ -2,26 +2,24 @@
 	/* NOT ON THE GALLERY: this drives whatever the desk offers over the live socket, and everything it is made of (the buttons, the segmented tabs, the sheets, the strip) is on the gallery already. */
 	import { onMount, type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import {
-		Button,
-		ChoiceCard,
-		ContextMenuGroup,
-		ContextMenuItem,
-		Drawer,
-		Empty,
-		Fold,
-		Heart,
-		Hint,
-		MenuButton,
-		Panel,
-		Problem,
-		SectionHeading,
-		Select,
-		Loading,
-		RowSkeleton,
-		Slider,
-		Tooltip
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Drawer from '$lib/components/common/Drawer.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import Heart from '$lib/components/common/Heart.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import Slider from '$lib/components/common/Slider.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import LayoutGlyph from '$lib/components/theater/LayoutGlyph.svelte';
 	import Transport from '$lib/components/player/Transport.svelte';
 	import type { IconName } from '$lib/design/icons';

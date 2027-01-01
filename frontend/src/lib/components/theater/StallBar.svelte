@@ -11,7 +11,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: this reads Theater's wall and drives it. */
 
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { ACTS, keyOf } from '$lib/player/acts';
 	import StageBar from './StageBar.svelte';

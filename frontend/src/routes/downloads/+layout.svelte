@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import { session } from '$lib/shell/session.svelte';

@@ -1,7 +1,8 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: bits-ui has no chip, and neither does this: the shape is `Chip`, the control inside it is `Button`, the mark is `Checkbox`. */
 
-	import { Chip, Pressable } from '$lib/components/common';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
 	import Checkbox from '$lib/components/common/Checkbox.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';

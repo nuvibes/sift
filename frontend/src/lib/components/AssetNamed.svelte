@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { components } from '$lib/api/schema';
-	import { SharingMark } from '$lib/components/common';
+	import SharingMark from '$lib/components/common/SharingMark.svelte';
 	import EnrichmentMarks from '$lib/components/entity/EnrichmentMarks.svelte';
 	import Copyable from '$lib/components/record/Copyable.svelte';
 

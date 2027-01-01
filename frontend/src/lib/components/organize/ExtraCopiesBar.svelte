@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { ConfirmDialog, FirstFew, Hint, Problem, Select, ShowMore } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import PathText from '$lib/components/PathText.svelte';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import {

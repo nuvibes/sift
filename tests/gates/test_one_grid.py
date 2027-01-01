@@ -80,7 +80,8 @@ def test_no_screen_builds_a_second_grid_of_files() -> None:
 
 def test_the_gate_can_see_the_shape_it_is_for() -> None:
     invented = (
-        "import { ActionBar, Selection } from '$lib/components/common';\nimport Tile from 'x';"
+        "import ActionBar from '$lib/components/common/ActionBar.svelte';\n"
+        "import { Selection } from '$lib/components/common/selection.svelte';\nimport Tile from 'x';"
     )
 
     brought_in = _imports(invented)
@@ -113,7 +114,10 @@ def test_every_screen_let_off_builds_a_grid_of_its_own() -> None:
 
 
 def test_a_screen_let_off_for_nothing_is_found(tmp_path: Path) -> None:
-    own = "import { ActionBar, Selection } from '$lib/components/common';\n"
+    own = (
+        "import ActionBar from '$lib/components/common/ActionBar.svelte';\n"
+        "import { Selection } from '$lib/components/common/selection.svelte';\n"
+    )
     (tmp_path / "own.svelte").write_text(own, encoding="utf-8")
     (tmp_path / "mended.svelte").write_text(
         own + "import AssetGrid from '$lib/components/AssetGrid.svelte';\n", encoding="utf-8"

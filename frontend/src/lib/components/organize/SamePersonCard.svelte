@@ -2,7 +2,7 @@
 	import FaceCovers from '$lib/components/faces/FaceCovers.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
-	import { Avatar } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
 	import { drawnBy } from '$lib/entity/entity-picture';
 	import { CROPS_ON_A_CARD, type ToCheckItem } from '$lib/people/faces.svelte';
 	import { momentary } from '$lib/tips/greyed';

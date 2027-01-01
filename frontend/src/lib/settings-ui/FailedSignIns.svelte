@@ -1,7 +1,10 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (read as the pane opens; no bell rings for a refused sign-in) */
 	import { onMount } from 'svelte';
-	import { FirstFew, Fold, Problem, ShowMore } from '$lib/components/common';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { api } from '$lib/api/client';
 	import type { FailedSignIns } from '$lib/api/door';
 	import { onRecord, sayAgo, span } from '$lib/shell/when';

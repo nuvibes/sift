@@ -1,19 +1,17 @@
 <script lang="ts">
-	import {
-		Button,
-		DateField,
-		MenuButton,
-		NumberInput,
-		PickMenu,
-		Select,
-		SuggestInput,
-		Switch,
-		TagChip,
-		TextArea,
-		TextInput,
-		Tooltip,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import DateField from '$lib/components/common/DateField.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import NumberInput from '$lib/components/common/NumberInput.svelte';
+	import PickMenu from '$lib/components/common/PickMenu.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import SuggestInput from '$lib/components/common/SuggestInput.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import TagChip from '$lib/components/common/TagChip.svelte';
+	import TextArea from '$lib/components/common/TextArea.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { appearance } from '$lib/theme/appearance.svelte';
 	import { COUNTRIES, COUNTRY_CODES } from '$lib/people/countries';
 	import { heightFromParts, heightParts } from '$lib/shell/measure';

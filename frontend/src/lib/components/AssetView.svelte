@@ -17,17 +17,15 @@
 	import FileBandRows from '$lib/components/FileBandRows.svelte';
 	import { FileBand, PANEL_WAIT_MS } from '$lib/components/file-band.svelte';
 	import { FileHistory } from '$lib/components/file-history.svelte';
-	import {
-		Button,
-		Drawer,
-		FileVerbs,
-		MenuButton,
-		Selection,
-		SettingLink,
-		SplitButton,
-		Tooltip,
-		VerbMenuItems
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Drawer from '$lib/components/common/Drawer.svelte';
+	import FileVerbs from '$lib/components/common/FileVerbs.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
 	import HiddenFileStage from '$lib/components/player/HiddenFileStage.svelte';
 	import StageNotice from '$lib/components/player/StageNotice.svelte';
 	import { noticeLabel, noticeWords } from '$lib/player/facts';

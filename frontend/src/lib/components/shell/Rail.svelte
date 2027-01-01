@@ -1,7 +1,10 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: the sidebar is a singleton the layout already renders, and it reads the current address to say where you are. */
 
-	import { Button, Scroller, Separator, TargetEdge } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import Separator from '$lib/components/common/Separator.svelte';
+	import TargetEdge from '$lib/components/common/TargetEdge.svelte';
 	import { carriesALink, readLink } from '$lib/components/common/drag-assign.svelte';
 	import { fetchOnto } from '$lib/library/aimed-drop.svelte';
 	import { capture } from '$lib/capture/capture.svelte';

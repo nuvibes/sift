@@ -3,7 +3,9 @@
 	import BackButton from '$lib/components/common/BackButton.svelte';
 	import { untrack, type Snippet } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { Empty, MarkedText, Pressable } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import MarkedText from '$lib/components/common/MarkedText.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { labelFor, resolveAddress, SETTINGS_GROUPS, type SettingsSection } from './sections';
 	import SettingsSearch from './SettingsSearch.svelte';

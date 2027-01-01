@@ -8,7 +8,7 @@
 <script lang="ts">
 	/* WHY NOT SHARED: button: a row here is a listbox OPTION, not a button. */
 	import { counted } from '$lib/entity/entity-counts';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import Panel from '$lib/components/common/Panel.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import Icon from '$lib/components/Icon.svelte';

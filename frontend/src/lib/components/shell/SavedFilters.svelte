@@ -2,7 +2,10 @@
 	/* WHY NOT BITS-UI: there is no widget here. */
 	/* NOT ON THE GALLERY: this reads the one list of kept filters and writes to it, so a second live copy would act on the same rows. */
 
-	import { Button, Chip, Empty, SectionHeading } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { ASSET_WALL, savedSearches, type SavedSearch } from '$lib/search/saved-searches.svelte';
 	import RenameDialog from '$lib/components/entity/RenameDialog.svelte';
 	import { saveProblem } from '$lib/entity/records.svelte';

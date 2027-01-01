@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button, Empty, Modal, MoreAbout, Note, Panel, Switch } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge, type FirewallReport, type FirewallScope, type Sharing } from '$lib/bridge';
 	import { copyText } from '$lib/shell/clipboard';

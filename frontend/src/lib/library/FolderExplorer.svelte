@@ -1,6 +1,11 @@
 <script lang="ts">
-	import { Button, Empty, Pressable, TextInput, Hint } from '$lib/components/common';
-	import { Loading, RowSkeleton } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -52,7 +57,9 @@
 	import Problem from '$lib/components/common/Problem.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { FileVerbs, Selection, VerbMenuItems } from '$lib/components/common';
+	import FileVerbs from '$lib/components/common/FileVerbs.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
 	import { filesUnder, namingFolder, overFolder } from '$lib/library/folder-add-to';
 	import type { Folder } from '$lib/library/tree';
 	import type { components } from '$lib/api/schema';

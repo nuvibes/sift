@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, Empty, Panel } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
 	import { copyText } from '$lib/shell/clipboard';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { elapsedWords, goodForWords, joined } from './manifest';

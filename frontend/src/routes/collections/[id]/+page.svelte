@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { filesSaid, sizeOf, withSize } from '$lib/entity/entity-counts';
-	import type { Crumb } from '$lib/components/common';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
 	import type { ShareTarget } from '$lib/library/sharing';
 	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
-	import { ConfirmDialog, Empty, Problem } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';

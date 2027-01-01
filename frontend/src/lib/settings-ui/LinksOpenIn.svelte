@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Select } from '$lib/components/common';
+	import Select from '$lib/components/common/Select.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge, type BrowserChoice } from '$lib/bridge';
 	import SettingGroup from './SettingGroup.svelte';

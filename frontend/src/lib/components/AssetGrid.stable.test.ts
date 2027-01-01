@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
 import { arrivals } from '$lib/library/changes.svelte';
-import { TILE_ID } from '$lib/components/common';
+import { TILE_ID } from '$lib/components/common/tile-gesture.svelte';
 
 const page = vi.hoisted(() => ({ items: [] as Record<string, unknown>[] }));
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/browse') }));

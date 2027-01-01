@@ -3,7 +3,8 @@
 	import { untrack, type Snippet } from 'svelte';
 
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
-	import { Empty, Problem } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import Pager, { type PagerProps } from '$lib/components/common/Pager.svelte';
 	import OrganizeHeader from '$lib/components/organize/OrganizeHeader.svelte';

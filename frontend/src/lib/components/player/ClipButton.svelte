@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, ContextMenuItem, MenuButton } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { sentenceOf } from '$lib/tips/hints';

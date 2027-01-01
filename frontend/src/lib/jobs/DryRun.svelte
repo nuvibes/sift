@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Badge, Button, Popover, Tooltip } from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Popover from '$lib/components/common/Popover.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { COPY } from '$lib/settings-ui/ScheduledTasks.search';
 	import { exactly, sayAgo } from '$lib/shell/when';

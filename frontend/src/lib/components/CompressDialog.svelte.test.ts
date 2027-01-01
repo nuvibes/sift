@@ -34,9 +34,8 @@ const picker = vi.hoisted(() => ({
 	props: null as { value: string; onValueChange?: (value: string) => void } | null
 }));
 
-vi.mock('$lib/components/common', async (importOriginal) => ({
-	...(await importOriginal<Record<string, unknown>>()),
-	Select: (_anchor: unknown, props: { value: string }) => {
+vi.mock('$lib/components/common/Select.svelte', () => ({
+	default: (_anchor: unknown, props: { value: string }) => {
 		picker.props = props as typeof picker.props;
 	}
 }));

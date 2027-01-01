@@ -10,7 +10,9 @@
 	import FolderExplorer, { type FolderView } from '$lib/library/FolderExplorer.svelte';
 	import FolderGround from '$lib/library/FolderGround.svelte';
 	import { directContents } from '$lib/library/direct';
-	import { Button, SettingLink, SplitButton } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
 	import { fetchSettings } from '$lib/settings-ui/settings';
 	import {
 		libraryChanges,

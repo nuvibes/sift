@@ -3,18 +3,16 @@
 
 	import { page } from '$app/state';
 	import { api, isMissing } from '$lib/api/client';
-	import {
-		BackButton,
-		Button,
-		Checkbox,
-		Empty,
-		Modal,
-		Note,
-		Problem,
-		ProgressBar,
-		Skeleton,
-		Hint
-	} from '$lib/components/common';
+	import BackButton from '$lib/components/common/BackButton.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import {
 		keepAsCollections,
@@ -34,7 +32,7 @@
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import type { Crumb } from '$lib/components/common';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import RecapCard, { savable } from '$lib/components/insights/RecapCard.svelte';
 	import { groundOf } from '$lib/components/insights/cards/family';
 	import { cardPicture, pictureName } from '$lib/components/insights/share-card';

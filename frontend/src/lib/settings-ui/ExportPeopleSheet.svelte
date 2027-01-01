@@ -1,11 +1,9 @@
 <script lang="ts">
-	import {
-		ChoiceCard,
-		ChoiceGroup,
-		PickDialog,
-		type Choice,
-		type PickChoice
-	} from '$lib/components/common';
+	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
+	import ChoiceGroup from '$lib/components/common/ChoiceGroup.svelte';
+	import PickDialog from '$lib/components/common/PickDialog.svelte';
+	import type { Choice } from '$lib/components/common/PickDialog.svelte';
+	import type { PickChoice } from '$lib/components/common/verbs';
 	import { knownPeople } from '$lib/people/faces.svelte';
 	import { waitingFingerprints } from '$lib/people/fingerprint-offers';
 	import { personRow } from '$lib/people/person-row';

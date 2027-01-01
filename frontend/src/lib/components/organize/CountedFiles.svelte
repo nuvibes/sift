@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { HistorySentence } from '$lib/components/common';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 
 	interface Named {
 		id: string;

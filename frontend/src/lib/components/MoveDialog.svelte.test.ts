@@ -15,9 +15,8 @@ vi.mock('$lib/organize/copies', async (importOriginal) => ({
 	copiesOf: async () => stored.copies
 }));
 
-vi.mock('$lib/components/common', async (importOriginal) => ({
-	...(await importOriginal<Record<string, unknown>>()),
-	Select: (_anchor: unknown, props: { value: string }) => {
+vi.mock('$lib/components/common/Select.svelte', () => ({
+	default: (_anchor: unknown, props: { value: string }) => {
 		picker.props = props;
 	}
 }));

@@ -1,14 +1,12 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the Sites Sift can download from are its code, and a new version reloads the window) */
 	import { onMount } from 'svelte';
-	import {
-		Badge,
-		FirstFew,
-		Problem,
-		Scroller,
-		SectionHeading,
-		ShowMore
-	} from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import { NEED_BADGE } from '$lib/components/downloads/cookies';

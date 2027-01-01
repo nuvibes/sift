@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is two primitives the gallery already draws, a `NarrowBox` at its page-header size and a `Button`, arranged into one row. */
-	import { Button, NarrowBox } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { boxWords } from './wall-box';
 	import { worthAsking } from '$lib/search/search.svelte';

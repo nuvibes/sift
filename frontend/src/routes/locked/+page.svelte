@@ -3,7 +3,11 @@
 	import { faultOr } from '$lib/api/fault';
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { Button, DoorCard, Field, PinBox, TextInput } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import DoorCard from '$lib/components/common/DoorCard.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import PinBox from '$lib/components/common/PinBox.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { motion } from '$lib/shell/motion.svelte';
 	import { session } from '$lib/shell/session.svelte';

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button, Note, Problem, Spinner } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
 	import FolderSheet from '$lib/library/FolderSheet.svelte';
 	import {
 		actThere,

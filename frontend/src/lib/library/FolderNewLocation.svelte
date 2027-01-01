@@ -20,7 +20,10 @@
 </script>
 
 <script lang="ts">
-	import { Button, Field, Problem, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import { api, ApiError } from '$lib/api/client';

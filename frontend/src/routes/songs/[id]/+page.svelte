@@ -1,18 +1,16 @@
 <script lang="ts">
-	import type { Crumb } from '$lib/components/common';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import { coverBody, type Frame, type CoverMore } from '$lib/entity/cover-frame';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { stillHere } from '$lib/shell/still-here';
 	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import {
-		ConfirmDialog,
-		ContextMenuGroup,
-		ContextMenuItem,
-		Empty,
-		Problem
-	} from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import PickPicture from '$lib/components/entity/PickPicture.svelte';
 	import MergeEntities from '$lib/components/entity/MergeEntities.svelte';

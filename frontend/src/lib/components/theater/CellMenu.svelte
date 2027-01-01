@@ -3,7 +3,9 @@
 
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
-	import { FileVerbs, Selection, VerbMenuItems } from '$lib/components/common';
+	import FileVerbs from '$lib/components/common/FileVerbs.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
 	import { copyText } from '$lib/shell/clipboard';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { ASPECTS } from '$lib/theater/aspects';

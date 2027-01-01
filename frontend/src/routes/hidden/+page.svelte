@@ -4,7 +4,8 @@
 	import { page } from '$app/state';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { WallWords, emptyWallSays, wordsIn } from '$lib/components/shell/wall-words';
-	import { Empty, Problem } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { HIDDEN_REACH } from '$lib/library/sharing-marks';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';

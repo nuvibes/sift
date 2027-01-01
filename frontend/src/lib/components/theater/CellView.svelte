@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
-	import { Pressable } from '$lib/components/common';
+	import Pressable from '$lib/components/common/Pressable.svelte';
 	import type { CellEcho } from '$lib/theater/echoes';
 	import MediaStage from '$lib/components/player/MediaStage.svelte';
 	import StageNotice from '$lib/components/player/StageNotice.svelte';

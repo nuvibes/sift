@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
-	import { Button, MenuButton, PickMenu } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import PickMenu from '$lib/components/common/PickMenu.svelte';
 	import { usernames, type Username } from '$lib/people/usernames.svelte';
 	import { askPeople, makePerson } from '$lib/people/people-picker';
 	import { joinedTo } from '$lib/people/typed-person';

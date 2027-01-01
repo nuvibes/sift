@@ -5,18 +5,16 @@
 	import MusicSource from '$lib/components/record/MusicSource.svelte';
 	import Disagreements from '$lib/components/record/Disagreements.svelte';
 	import PathText from '$lib/components/PathText.svelte';
-	import {
-		Button,
-		Empty,
-		Fold,
-		HistoryList,
-		Note,
-		Panel,
-		Problem,
-		Scroller,
-		Tabs,
-		type TabChoice
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import HistoryList from '$lib/components/common/HistoryList.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import Tabs from '$lib/components/common/Tabs.svelte';
+	import type { TabChoice } from '$lib/components/common/Tabs.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import type { components } from '$lib/api/schema';

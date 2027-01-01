@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: the foot of a joined wall, when what comes after can't be read. */
-	import { Button, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 
 	let { noun = 'files', onagain }: { noun?: string; onagain: () => void } = $props();
 </script>

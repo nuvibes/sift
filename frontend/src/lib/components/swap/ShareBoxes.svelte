@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: one tick with its line, drawn inside the two forms that start a swap, and `Checkbox` has its own entry. */
-	import { Checkbox } from '$lib/components/common';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 	interface Props {

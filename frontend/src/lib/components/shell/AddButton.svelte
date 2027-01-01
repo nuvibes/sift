@@ -2,15 +2,13 @@
 	/* NOT ON THE GALLERY: a singleton the layout renders, and it opens the same add sheet from every screen. */
 
 	import { capture } from '$lib/capture/capture.svelte';
-	import {
-		Button,
-		ChooseFile,
-		Empty,
-		Field,
-		Popover,
-		Select,
-		TextInput
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Popover from '$lib/components/common/Popover.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import SplitButton from '$lib/components/common/SplitButton.svelte';
 	import { canReadClipboard } from '$lib/shell/clipboard';
 	import { Destinations, FOLDERS_UNREAD } from '$lib/library/destinations.svelte';

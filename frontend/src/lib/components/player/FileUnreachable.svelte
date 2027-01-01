@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 
 	interface Props {

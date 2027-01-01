@@ -1,7 +1,10 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it fills the window. */
 	import { page } from '$app/state';
-	import { Loading, RowSkeleton, TileSkeleton, type Crumb } from '$lib/components/common';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import TileSkeleton from '$lib/components/common/TileSkeleton.svelte';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';

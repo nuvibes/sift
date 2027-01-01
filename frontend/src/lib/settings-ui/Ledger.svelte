@@ -8,18 +8,16 @@
 	import { faultOr } from '$lib/api/fault';
 	import { onMount, tick, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
-	import {
-		Button,
-		ConfirmDialog,
-		DataRow,
-		DataRows,
-		Empty,
-		HistorySentence,
-		Note,
-		Select,
-		Skeleton,
-		Tooltip
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { pressFiles, undoAt } from '$lib/api/history';
 	import { api } from '$lib/api/client';
 	import { copyText } from '$lib/shell/clipboard';

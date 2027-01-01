@@ -4,19 +4,17 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
-	import {
-		Button,
-		ConfirmDialog,
-		ContextMenuItem,
-		Empty,
-		FormCard,
-		LabelledRow,
-		MenuButton,
-		MoreAbout,
-		Problem,
-		ShowMore,
-		TextInput
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { deviceWords } from './manifest';
 	import { forgetPartner, namePartner, partnerWords, swapPartners, type SwapPartner } from './swap';

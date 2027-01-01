@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: "Show which" reads a live swap's files from the server. */
-	import { HistorySentence } from '$lib/components/common';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import { allNamed, pieceOf } from '$lib/components/common/toast-pieces';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import ShowWhich from './ShowWhich.svelte';

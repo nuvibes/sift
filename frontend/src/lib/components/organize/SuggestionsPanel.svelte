@@ -11,7 +11,7 @@
 	import MayBeCard from '$lib/components/organize/MayBeCard.svelte';
 	import MergeEntities from '$lib/components/entity/MergeEntities.svelte';
 	import SamePersonCard from '$lib/components/organize/SamePersonCard.svelte';
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import type { OnTools } from '$lib/components/organize/OrganizeHeader.svelte';

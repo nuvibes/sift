@@ -1,15 +1,13 @@
 <script lang="ts">
-	import {
-		Badge,
-		Button,
-		DataRow,
-		DataRows,
-		HistorySentence,
-		MoreAbout,
-		Note,
-		Panel,
-		Problem
-	} from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import type { Column } from '$lib/components/common/DataRows.svelte';
 	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import Icon from '$lib/components/Icon.svelte';

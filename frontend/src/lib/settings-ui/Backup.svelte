@@ -1,19 +1,17 @@
 <script lang="ts">
 	import { withinSentence } from '$lib/shell/within-sentence';
 	import { onMount } from 'svelte';
-	import {
-		Button,
-		ChooseFile,
-		ConfirmDialog,
-		LabelledRow,
-		MoreAbout,
-		Problem,
-		SectionHeading,
-		Loading,
-		RowSkeleton,
-		Skeleton,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import { SAVING, backup } from './backup-state.svelte';
 	import {

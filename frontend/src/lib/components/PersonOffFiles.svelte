@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: a `ConfirmDialog` over a server count, which has its entry. */
-	import { ConfirmDialog } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { shortName } from '$lib/entity/short-name';

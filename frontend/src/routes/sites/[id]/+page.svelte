@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Crumb } from '$lib/components/common';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
 	import {
 		filesSaid,
@@ -17,15 +17,13 @@
 	import { stillHere } from '$lib/shell/still-here';
 	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import { page } from '$app/state';
-	import {
-		Button,
-		ContextMenuItem,
-		DataRow,
-		DataRows,
-		Empty,
-		Field,
-		Problem
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';

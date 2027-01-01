@@ -1,22 +1,20 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
 	import { untrack } from 'svelte';
-	import {
-		Avatar,
-		Badge,
-		Button,
-		ChooseFile,
-		ConfirmDialog,
-		Empty,
-		Field,
-		Modal,
-		Note,
-		Popover,
-		Problem,
-		Select,
-		TextArea,
-		Hint
-	} from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Popover from '$lib/components/common/Popover.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import TextArea from '$lib/components/common/TextArea.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';

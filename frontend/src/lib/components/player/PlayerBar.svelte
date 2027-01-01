@@ -7,7 +7,8 @@
 	import { onDestroy } from 'svelte';
 	import { getStage } from './stage.svelte';
 	import { keystrokeIsUnanswered } from '$lib/shell/layers';
-	import { Button, Slider } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Slider from '$lib/components/common/Slider.svelte';
 	import Panel from '$lib/components/common/Panel.svelte';
 	import { keepFocusOnPress } from '$lib/components/common/menu-touch';
 	import ScrubLine from './ScrubLine.svelte';

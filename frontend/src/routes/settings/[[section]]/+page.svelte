@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 	import { enterSettings } from '$lib/settings-ui/settings-view';
 	import { session } from '$lib/shell/session.svelte';
 	import {

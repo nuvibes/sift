@@ -3,7 +3,12 @@
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
-	import { BackButton, Button, Empty, Note, SettingLink, Tooltip } from '$lib/components/common';
+	import BackButton from '$lib/components/common/BackButton.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { copySectionLink, sectionAddress } from '$lib/docs/link';
 	import type { DocBlock, DocBook, DocInline, DocLink, DocMenuItem } from '$lib/docs/read';
 

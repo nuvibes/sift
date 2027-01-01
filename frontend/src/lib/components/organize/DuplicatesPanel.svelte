@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { counted, filesSaid, withCopies } from '$lib/entity/entity-counts';
-	import {
-		Button,
-		Chip,
-		ConfirmDialog,
-		Empty,
-		Note,
-		Pressable,
-		Problem,
-		Select,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import DialUnread from '$lib/components/organize/DialUnread.svelte';
 	import NumberInput from '$lib/components/common/NumberInput.svelte';

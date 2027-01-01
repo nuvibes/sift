@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Button, ConfirmDialog } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { onRecord } from '$lib/shell/when';
 	import { decided } from '$lib/organize/organize.svelte';

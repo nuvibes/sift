@@ -7,7 +7,10 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { capture } from '$lib/capture/capture.svelte';
-	import { Button, Scroller, SectionHeading, Toaster } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Toaster from '$lib/components/common/Toaster.svelte';
 	import AssetModal from '$lib/components/AssetModal.svelte';
 	import MiniPlayer from '$lib/components/player/MiniPlayer.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';

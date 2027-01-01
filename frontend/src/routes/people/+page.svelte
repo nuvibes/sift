@@ -7,14 +7,12 @@
 	import { anchorIn, forgetAnchor, rememberAnchor } from '$lib/grid/anchor';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { goto } from '$app/navigation';
-	import {
-		Button,
-		Chip,
-		Panel,
-		Selection,
-		TileGesture,
-		VerbMenuItems
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import LetterIndex from '$lib/components/entity/LetterIndex.svelte';
 	import { saveProblem } from '$lib/entity/records.svelte';

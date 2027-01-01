@@ -36,26 +36,23 @@
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import { organizeCrumbs } from '$lib/organize/bands';
 	import { heldBoard } from '$lib/organize/organize.svelte';
-	import {
-		ActionBar,
-		Button,
-		SplitButton,
-		ConfirmDialog,
-		ContextMenu,
-		Empty,
-		MenuButton,
-		PickMenu,
-		Problem,
-		Selection,
-		CardSkeleton,
-		Loading,
-		Skeleton,
-		TILE_ID,
-		TileGesture,
-		VerbButtons,
-		VerbMenuItems,
-		VerbMore
-	} from '$lib/components/common';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import PickMenu from '$lib/components/common/PickMenu.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import CardSkeleton from '$lib/components/common/CardSkeleton.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import VerbButtons from '$lib/components/common/VerbButtons.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import VerbMore from '$lib/components/common/VerbMore.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TILE_ID, TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import { faceVerbs } from '$lib/components/faces/verbs';
 	import { deleteFacesAsks, discardFacesAsks } from '$lib/components/faces/group-questions';
 	import { barShape, type Verb } from '$lib/components/common/verbs';

@@ -1,7 +1,8 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is drawn only while the server has found damage in its library's database, a condition that cannot be produced on demand. */
 
-	import { ShellBanner, Button } from '$lib/components/common';
+	import ShellBanner from '$lib/components/common/ShellBanner.svelte';
+	import Button from '$lib/components/common/Button.svelte';
 	import { ApiError } from '$lib/api/client';
 	import { writingStopped } from '$lib/shell/health';
 	import { session } from '$lib/shell/session.svelte';

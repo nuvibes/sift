@@ -2,7 +2,11 @@
 	/* NOT ON THE GALLERY: it reads this library's own record of what each guest was sent. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
-	import { Fold, Panel, Problem, SectionHeading, ShowMore } from '$lib/components/common';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
 	import { whenText } from '$lib/components/common/history';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';

@@ -1,6 +1,10 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is `Modal` with `ChoiceCard`s in it, both of which the gallery draws. */
-	import { Avatar, ChoiceCard, ChoiceGroup, Hint, Modal } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
+	import ChoiceGroup from '$lib/components/common/ChoiceGroup.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { personRow } from '$lib/people/person-row';
 	import type { NamesakeQuestion } from '$lib/people/namesakes.svelte';

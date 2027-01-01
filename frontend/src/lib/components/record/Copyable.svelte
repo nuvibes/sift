@@ -2,7 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import { onDestroy } from 'svelte';
 
-	import { Pressable, Tooltip } from '$lib/components/common';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { copyText } from '$lib/shell/clipboard';
 	import { toasts } from '$lib/shell/toasts.svelte';

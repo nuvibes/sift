@@ -4,20 +4,18 @@
 	import { exactly, onRecord } from '$lib/shell/when';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import {
-		Avatar,
-		Button,
-		Checkbox,
-		Empty,
-		FirstFewEach,
-		Modal,
-		Pressable,
-		Problem,
-		ShowMore,
-		TextInput,
-		type CheckState,
-		Hint
-	} from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
+	import type { CheckState } from '$lib/components/common/Checkbox.svelte';
 	import RecordValue from '$lib/components/record/RecordValue.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';

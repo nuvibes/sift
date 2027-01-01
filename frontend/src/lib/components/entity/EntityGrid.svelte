@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { CardSkeleton, Empty, Loading, Problem } from '$lib/components/common';
+	import CardSkeleton from '$lib/components/common/CardSkeleton.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { rememberRoom, rememberedRoom } from '$lib/shell/remembered.svelte';
 	import { cardsToFill, rowsToFill } from '$lib/components/common/to-fill';
 	import type { Snippet } from 'svelte';

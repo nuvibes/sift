@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { withinSentence } from '$lib/shell/within-sentence';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import PathText from '$lib/components/PathText.svelte';
 	import FolderSheet from '$lib/library/FolderSheet.svelte';

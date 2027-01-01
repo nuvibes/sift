@@ -13,7 +13,8 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Problem, SettingLink } from '$lib/components/common';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import { fetchSettings, type SettingEntry } from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import {

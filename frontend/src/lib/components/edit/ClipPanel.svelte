@@ -3,7 +3,7 @@
 
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { SLOP } from '$lib/components/common/tile-gesture.svelte';
 	import { clock } from '$lib/edit/edit.svelte';
 	import { letGo } from '$lib/player/let-go';

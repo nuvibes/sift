@@ -2,7 +2,9 @@
 	/* NOT ON THE GALLERY: it is the inside of an `EntityCard` a phone's wall draws as a row; the card owns the gestures, the menu and the drop, so it means nothing outside one. */
 
 	import Icon from '$lib/components/Icon.svelte';
-	import { Avatar, Pressable, SharingMark } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import SharingMark from '$lib/components/common/SharingMark.svelte';
 	import PickMark, { type PickPurpose } from '$lib/components/common/PickMark.svelte';
 	import type { IconName } from '$lib/design/icons';
 

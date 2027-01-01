@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { DataRow, DataRows, Empty, Problem } from '$lib/components/common';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { counted, filesSaid } from '$lib/entity/entity-counts';

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import type { PlaybackPlan } from '$lib/player/playback';
 	import FileUnreachable from './FileUnreachable.svelte';
 

@@ -2,7 +2,10 @@
 	import { runsOn } from './runs-on.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { onMount } from 'svelte';
-	import { AssetLink, ConfirmDialog, Problem, ProgressBar } from '$lib/components/common';
+	import AssetLink from '$lib/components/common/AssetLink.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import {
 		fetchSettings,
 		refusalOf,

@@ -1,15 +1,13 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import {
-		Chip,
-		Heart,
-		MenuButton,
-		PickMenu,
-		RatingChip,
-		Scroller,
-		TagChip
-	} from '$lib/components/common';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Heart from '$lib/components/common/Heart.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import PickMenu from '$lib/components/common/PickMenu.svelte';
+	import RatingChip from '$lib/components/common/RatingChip.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import TagChip from '$lib/components/common/TagChip.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EnrichmentMarks from '$lib/components/entity/EnrichmentMarks.svelte';
 	import { madeByGlyph, madeBySaid, type Maker } from '$lib/entity/enrich.svelte';

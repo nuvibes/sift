@@ -1,7 +1,8 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it draws only inside a song's card (`EntityCard`'s `byline`) and a song's header. */
 	import { rememberFacetNames } from '$lib/components/shell/facet-labels';
-	import { ContextMenu, VerbMenuItems } from '$lib/components/common';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
 	import { menuVerbs } from '$lib/components/common/verbs';
 	import { ARTIST_FIELD as FIELD, artistVerbs } from '$lib/entity/artists.svelte';
 	import { session } from '$lib/shell/session.svelte';

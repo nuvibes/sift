@@ -1,14 +1,12 @@
 <script lang="ts">
-	import {
-		Button,
-		ContextMenuGroup,
-		ContextMenuItem,
-		HistorySentence,
-		MenuButton,
-		PressSize,
-		Skeleton,
-		Tooltip
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import PressSize from '$lib/components/common/PressSize.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import FileName from '$lib/components/organize/FileName.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { openAssetInstead } from '$lib/player/asset-view';

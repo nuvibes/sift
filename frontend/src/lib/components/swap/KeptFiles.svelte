@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads the files from a cut-off swap's own route. */
-	import { HistorySentence } from '$lib/components/common';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import { thingPiece, type ReceiptThing } from './receipt';
 	import ShowWhich from './ShowWhich.svelte';

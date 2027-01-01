@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ContextMenuGroup, ContextMenuItem } from '$lib/components/common';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
 	import { COPY as WORDS } from '$lib/settings-ui/ScheduledTasks.search';
 	import { drilldown } from '$lib/settings-ui/drilldown.svelte';

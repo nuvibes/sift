@@ -23,21 +23,19 @@
 	import Answers, { type Answer } from '$lib/components/organize/Answers.svelte';
 	import FaceCovers from '$lib/components/faces/FaceCovers.svelte';
 	import ReferenceCount from '$lib/components/faces/ReferenceCount.svelte';
-	import {
-		ActionBar,
-		ConfirmDialog,
-		ContextMenu,
-		Empty,
-		PickMenu,
-		Problem,
-		Selection,
-		CardSkeleton,
-		Loading,
-		TileGesture,
-		VerbButtons,
-		VerbMenuItems,
-		VerbMore
-	} from '$lib/components/common';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import PickMenu from '$lib/components/common/PickMenu.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import CardSkeleton from '$lib/components/common/CardSkeleton.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import VerbButtons from '$lib/components/common/VerbButtons.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import VerbMore from '$lib/components/common/VerbMore.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import { pileVerbs } from '$lib/components/faces/verbs';
 	import { deleteGroupsAsks, discardGroupsAsks } from '$lib/components/faces/group-questions';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';

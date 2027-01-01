@@ -2,15 +2,13 @@
 	/* NOT ON THE GALLERY: its Join dials another device through a real tunnel. */
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
-	import {
-		Button,
-		Field,
-		Panel,
-		Problem,
-		SectionHeading,
-		Select,
-		TextArea
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import TextArea from '$lib/components/common/TextArea.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { canReadClipboard, readClipboard } from '$lib/shell/clipboard';
 	import { Destinations } from '$lib/library/destinations.svelte';

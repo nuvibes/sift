@@ -2,7 +2,10 @@
 	/* NOT ON THE GALLERY: it is drawn only while a session's saved keys are locked, a state the gallery cannot produce without a restart. */
 
 	import { onMount, type Snippet } from 'svelte';
-	import { Button, FormCard, PasswordInput, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import PasswordInput from '$lib/components/common/PasswordInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import FieldRow from './FieldRow.svelte';
 	import { REFUSED, unlock } from '$lib/shell/unlock.svelte';
 	import { GREYED } from '$lib/tips/greyed';

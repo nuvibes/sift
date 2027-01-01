@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TILE_ID } from '$lib/components/common';
+	import { TILE_ID } from '$lib/components/common/tile-gesture.svelte';
 	import { cropUrl, type Sighting } from '$lib/people/faces.svelte';
 	import { whenNear } from '$lib/grid/near';
 	import { picture } from '$lib/grid/pictures.svelte';

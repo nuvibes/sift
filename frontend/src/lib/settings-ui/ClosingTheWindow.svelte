@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Switch } from '$lib/components/common';
+	import Switch from '$lib/components/common/Switch.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge } from '$lib/bridge';
 	import SettingGroup from './SettingGroup.svelte';

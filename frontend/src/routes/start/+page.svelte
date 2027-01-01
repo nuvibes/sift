@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { DoorCard, Note, Problem } from '$lib/components/common';
+	import DoorCard from '$lib/components/common/DoorCard.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
 	import { bridge } from '$lib/bridge';
 

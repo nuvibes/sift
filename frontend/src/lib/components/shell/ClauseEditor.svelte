@@ -1,7 +1,10 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: the filters bar's own editor for one typed filter, made of the shared panel, chooser and box. */
 
-	import { Button, Panel, Select, TextInput } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import type { Rule } from '$lib/search/search.svelte';
 
 	interface Props {

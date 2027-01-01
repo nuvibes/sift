@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ConfirmDialog } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import NamedFew from '$lib/components/entity/NamedFew.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 

@@ -1,6 +1,8 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is `ConfirmDialog` with one `Field` in it, both of which the gallery draws. */
-	import { ConfirmDialog, Field, TextInput } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 
 	interface Props {
 		open: boolean;

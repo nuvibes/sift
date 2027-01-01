@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Note } from '$lib/components/common';
+	import Note from '$lib/components/common/Note.svelte';
 
 	interface Props {
 		status: string;

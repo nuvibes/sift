@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import { ConfirmDialog, Field, Select } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Select from '$lib/components/common/Select.svelte';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { copiesOf, type FileCopy } from '$lib/organize/copies';
 	import IntoSight from '$lib/library/IntoSight.svelte';

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { NarrowBox, Tooltip } from '$lib/components/common';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { matches } from '$lib/shell/shortcuts';
 
 	interface Props {

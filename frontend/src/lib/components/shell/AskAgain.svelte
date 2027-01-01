@@ -11,7 +11,11 @@
 	/* NOT ON THE GALLERY: one for the whole app, in the layout, like the PIN box. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
-	import { Button, Field, Modal, PasswordInput, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import PasswordInput from '$lib/components/common/PasswordInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { api, ApiError, onPasswordAsked } from '$lib/api/client';
 	import { askAgain } from '$lib/shell/ask-again.svelte';
 	import { GREYED } from '$lib/tips/greyed';

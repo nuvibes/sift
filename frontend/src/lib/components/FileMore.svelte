@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, MenuButton, VerbMenuItems } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 
 	interface Props {

@@ -2,16 +2,14 @@
 	import type { components } from '$lib/api/schema';
 	import { onMount, untrack } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import {
-		Button,
-		FirstFew,
-		Fold,
-		Problem,
-		ShowMore,
-		Switch,
-		TextInput,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from '$lib/library/FolderPicker.svelte';

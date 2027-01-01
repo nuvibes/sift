@@ -1,4 +1,4 @@
-import { Zoomable } from '$lib/components/common';
+import { Zoomable } from '$lib/components/common/zoom.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { getStage } from './stage.svelte';
 import { TAP_AGAIN_MS, Taps } from './taps';

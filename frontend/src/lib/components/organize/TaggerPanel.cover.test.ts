@@ -21,7 +21,7 @@ vi.mock('$lib/entity/tagger.svelte', async (real) => ({
 }));
 
 import { ApiError } from '$lib/api/client';
-import { Panel } from '$lib/components/common';
+import Panel from '$lib/components/common/Panel.svelte';
 import type { PagerProps } from '$lib/components/common/Pager.svelte';
 import { words } from '$lib/design/testing.svelte';
 import { PAGE, type Match, type MatchState } from '$lib/entity/tagger.svelte';

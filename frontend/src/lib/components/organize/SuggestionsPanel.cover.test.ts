@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type Snippet } from 'svelte';
-import { Panel } from '$lib/components/common';
+import Panel from '$lib/components/common/Panel.svelte';
 import type { PagerProps } from '$lib/components/common/Pager.svelte';
 import SuggestionsPanel from './SuggestionsPanel.svelte';
 

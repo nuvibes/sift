@@ -1,7 +1,7 @@
 <script lang="ts" generics="Row extends { value: number; said: string }">
 	import type { Snippet } from 'svelte';
 
-	import { SectionHeading } from '$lib/components/common';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { BEHIND } from '$lib/components/charts/series';
 
 	interface Props {

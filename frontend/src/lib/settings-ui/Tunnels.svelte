@@ -1,25 +1,23 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import {
-		Badge,
-		Button,
-		ChooseFile,
-		ConfirmDialog,
-		DataRow,
-		DataRows,
-		Fold,
-		FormCard,
-		MoreAbout,
-		Note,
-		Problem,
-		SectionHeading,
-		Select,
-		Switch,
-		TextArea,
-		TextInput,
-		Tooltip,
-		Hint
-	} from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import TextArea from '$lib/components/common/TextArea.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { session } from '$lib/shell/session.svelte';

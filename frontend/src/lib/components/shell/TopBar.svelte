@@ -11,7 +11,8 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: a singleton that owns the window's search state; its parts are drawn there. */
 
-	import { Button, Slider } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Slider from '$lib/components/common/Slider.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Envelope from './Envelope.svelte';
 	import { page } from '$app/state';

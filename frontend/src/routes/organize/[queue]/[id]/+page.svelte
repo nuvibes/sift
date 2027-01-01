@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 
 	import { organizeCrumbs } from '$lib/organize/bands';

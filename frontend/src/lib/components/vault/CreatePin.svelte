@@ -2,7 +2,11 @@
 	/* NOT ON THE GALLERY: one of these exists, drawn by the shell's one PIN prompt, for the reason that prompt gives. */
 
 	import { faultOr } from '$lib/api/fault';
-	import { Button, Field, PinBox, TextInput, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import PinBox from '$lib/components/common/PinBox.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { PIN_DIGITS } from '$lib/components/common/PinBox.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';

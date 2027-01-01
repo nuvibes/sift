@@ -4,7 +4,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
-import { Selection } from '$lib/components/common';
+import { Selection } from '$lib/components/common/selection.svelte';
 import { filesLeaving, libraryChanges } from '$lib/library/changes.svelte';
 import { AssetActions, FOLLOW_EVERY_MS, type Actionable } from './actions.svelte';
 import { Grid } from './grid.svelte';

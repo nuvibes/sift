@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import { Pressable } from '$lib/components/common';
+	import Pressable from '$lib/components/common/Pressable.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { markFor } from '$lib/library/sharing-marks';
 	import type { SettingsPanel } from './panel.svelte';

@@ -9,7 +9,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 

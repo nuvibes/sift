@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Avatar, HistorySentence } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import FigureCard from '$lib/components/charts/FigureCard.svelte';
 	import type { components } from '$lib/api/schema';
 	import { figureWords, saidOf } from '$lib/components/insights/figures';

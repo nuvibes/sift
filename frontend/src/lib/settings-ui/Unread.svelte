@@ -3,7 +3,7 @@
 
 	/* NOT ON THE GALLERY: it is one block in a row's control column, and the gallery shows the block it is made of under Skeleton. */
 
-	import { Skeleton } from '$lib/components/common';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 
 	let { of = 'control' }: { of?: 'control' | 'fact' | 'line' } = $props();
 </script>

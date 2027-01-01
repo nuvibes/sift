@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it draws nothing at all until a verb opens something, and each of the sheets it draws has its own entry. */
-	import { ConfirmDialog } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import NamedFew from './NamedFew.svelte';
 	import RenameDialog from './RenameDialog.svelte';
 	import HiddenDialog from '$lib/components/HiddenDialog.svelte';

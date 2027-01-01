@@ -107,7 +107,7 @@ const RATCHETS = [
 		id: 'box',
 		what: 'a box drawn by hand: one rule with a radius, a ground, and an edge or an inset',
 		instead:
-			"import { Panel } from '$lib/components/common', or the primitive that owns the box (Chip, Badge, Button, FormCard, BarPanel)",
+			"import Panel from '$lib/components/common/Panel.svelte', or the primitive that owns the box (Chip, Badge, Button, FormCard, BarPanel)",
 		find: (code) => {
 			let found = 0;
 			for (const rule of styleOf(code).matchAll(/\{([^{}]*)\}/g)) {

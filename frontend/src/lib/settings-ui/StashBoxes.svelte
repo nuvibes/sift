@@ -2,21 +2,19 @@
 	import { faultOr } from '$lib/api/fault';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { onMount } from 'svelte';
-	import {
-		Badge,
-		Button,
-		ConfirmDialog,
-		DataRow,
-		Fold,
-		FormCard,
-		MoreAbout,
-		Problem,
-		SectionHeading,
-		Select,
-		Switch,
-		TextInput,
-		Hint
-	} from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import FieldRow from './FieldRow.svelte';
 	import { KNOWN_BOXES, StashBoxes, type BoxAnswer, type StashBox } from './stash-boxes.svelte';

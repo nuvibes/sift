@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { onRecord } from '$lib/shell/when';
-	import { Button, ConfirmDialog, DataRow, DataRows, Empty, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';

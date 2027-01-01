@@ -4,7 +4,8 @@
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { HeldRoom, MoreAbout } from '$lib/components/common';
+	import HeldRoom from '$lib/components/common/HeldRoom.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import Unread from './Unread.svelte';

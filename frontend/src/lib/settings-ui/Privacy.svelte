@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ConfirmDialog, Problem } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { api } from '$lib/api/client';
 	import ActionRow from './ActionRow.svelte';
 	import { saveSettings } from '$lib/settings-ui/settings';

@@ -3,24 +3,22 @@
 
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import {
-		ActionBar,
-		ConfirmDialog,
-		DataRow,
-		DataRows,
-		Empty,
-		Problem,
-		Select,
-		Selection,
-		SharingMark,
-		Loading,
-		RowSkeleton,
-		TileGesture,
-		Tree,
-		VerbButtons,
-		VerbMenuItems,
-		VerbMore
-	} from '$lib/components/common';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import SharingMark from '$lib/components/common/SharingMark.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import Tree from '$lib/components/common/Tree.svelte';
+	import VerbButtons from '$lib/components/common/VerbButtons.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import VerbMore from '$lib/components/common/VerbMore.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import FolderSheets from '$lib/library/FolderSheets.svelte';
 	import {

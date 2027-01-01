@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: a singleton inside the Add button's panel, as the panel itself is. */
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { SWAP_MODE } from '$lib/tips/hints';

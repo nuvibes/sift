@@ -92,7 +92,7 @@ const total = offenders.reduce((sum, one) => sum + one.count, 0);
 const complaint = await ratchet('settings-headings', 'handwritten', total, {
 	what: 'heading element(s) or heading style rule(s) written by hand on a settings screen',
 	instead:
-		"A group's heading is `SectionHeading` from '$lib/components/common' (or a `SettingGroup`\n" +
+		"A group's heading is `SectionHeading` from '$lib/components/common/SectionHeading.svelte' (or a `SettingGroup`\n" +
 		"    with a `heading`, which draws one). A section's title is the frame's: it is drawn from the\n" +
 		"    section's entry in `settings-ui/sections.ts`, so a pane writes no title at all.",
 	offenders: offenders

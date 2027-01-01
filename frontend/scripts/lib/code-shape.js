@@ -12,11 +12,14 @@ export const MAPS = ['module_code_lines', 'function_branches', 'test_file_lines'
 
 const COUNTS = ['module_code_lines', 'function_branches', 'test_file_lines'];
 
+const AN_IMPORT = /^[ \t]*import\s[^;]*;[ \t]*$/gm;
+
 /** @param {string} text
  * @returns {{ lines: number, code: number }}
  */
 export function measure(text) {
 	const code = withoutComments(text)
+		.replace(AN_IMPORT, '')
 		.split('\n')
 		.filter((line) => line.trim()).length;
 	return { lines: text.split('\n').length - (text.endsWith('\n') ? 1 : 0), code };

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button, Fold, ShowMore, Tooltip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { hrefOfPiece } from '$lib/components/common/history';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { exactly, sayAgo } from '$lib/shell/when';

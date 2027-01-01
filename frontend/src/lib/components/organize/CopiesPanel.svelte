@@ -1,14 +1,12 @@
 <script lang="ts">
-	import {
-		Button,
-		Chip,
-		ConfirmDialog,
-		Empty,
-		Panel,
-		Pressable,
-		Problem,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import PanelBar from '$lib/components/organize/PanelBar.svelte';
 	import ExtraCopiesBar from '$lib/components/organize/ExtraCopiesBar.svelte';

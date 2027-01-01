@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { Empty, Problem } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';

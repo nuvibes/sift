@@ -2,7 +2,12 @@
 	/* LIVE: nothing moves it (only its own download changes it, and it is read again when that ends) */
 	import { onMount, untrack } from 'svelte';
 	import { api, ApiError } from '$lib/api/client';
-	import { Button, Drawer, Hint, Panel, Problem, ProgressBar } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Drawer from '$lib/components/common/Drawer.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { askAgainWhile } from '$lib/settings-ui/ask-again.svelte';
 	import { STILL_CHECKING } from '$lib/settings-ui/still-checking';

@@ -2,7 +2,10 @@
 	import { goto } from '$app/navigation';
 	import { refusedMark } from '$lib/swap/refused';
 	import { HeldNewcomers, reloadOnLibraryChange } from '$lib/library/changes.svelte';
-	import { SectionHeading, Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import LetterIndex from '$lib/components/entity/LetterIndex.svelte';
 	import { firstOfLetter, isNameOrder } from '$lib/entity/first-of-letter';

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Button, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { givePressSize } from '$lib/components/common/press-size';
 
 	interface Props {

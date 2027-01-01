@@ -2,7 +2,9 @@
 	/* NOT ON THE GALLERY: it reads the tunnels and weighs each answer on the server. */
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { Button, Panel, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import {

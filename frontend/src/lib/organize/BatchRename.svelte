@@ -12,7 +12,13 @@
 
 <script lang="ts">
 	/* WHY NOT BITS-UI: not a control. */
-	import { Button, Chip, Field, Modal, Select, TextInput, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';

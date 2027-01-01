@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import { Avatar, Pressable } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { momentary } from '$lib/tips/greyed';
 

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { withinSentence } from '$lib/shell/within-sentence';
 	import { tick, untrack, type Snippet } from 'svelte';
-	import { Button, EditMarks, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import EditMarks from '$lib/components/common/EditMarks.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import FieldEditor from '$lib/components/record/FieldEditor.svelte';
 	import RecordValue from '$lib/components/record/RecordValue.svelte';

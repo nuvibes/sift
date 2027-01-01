@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ChooseFile, FirstFewEach, Problem, ProgressBar, ShowMore } from '$lib/components/common';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
 	import FolderSheet, { type ChosenFolder } from '$lib/library/FolderSheet.svelte';
 	import { Grants } from '$lib/library/grants-state.svelte';
 	import { api } from '$lib/api/client';

@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, HistorySentence, Tooltip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import type { components } from '$lib/api/schema';
 	import { INSIGHTS_WORDS } from '$lib/components/insights/words';
 

@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
 import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 import { gridSort } from '$lib/grid/sort-state.svelte';
-import { TILE_ID } from '$lib/components/common';
+import { TILE_ID } from '$lib/components/common/tile-gesture.svelte';
 
 const library = vi.hoisted(() => ({ items: [] as Record<string, unknown>[] }));
 

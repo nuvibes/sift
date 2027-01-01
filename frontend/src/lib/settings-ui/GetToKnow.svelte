@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { Button, LabelledRow } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import Path from '$lib/components/insights/Path.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { guide } from '$lib/tips/guide.svelte';

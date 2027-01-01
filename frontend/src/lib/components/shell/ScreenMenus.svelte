@@ -4,7 +4,8 @@
 
 	/* WHY NOT BITS-UI: the library's NavigationMenu is the right shape for this and the wrong mechanics: its content is positioned, and a menu here pushes the screen down. */
 
-	import { Button, Select } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Select from '$lib/components/common/Select.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { sortIcon } from '$lib/grid/sort-state.svelte';
 	import { rail } from './rail-state.svelte';

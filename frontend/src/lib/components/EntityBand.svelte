@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, Chip, SectionHeading } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api/client';

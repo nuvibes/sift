@@ -7,17 +7,15 @@
 	import { FIRST_FEW } from '$lib/components/common/first-few';
 	import { goto } from '$app/navigation';
 	import { writeStored } from '$lib/shell/remembered.svelte';
-	import {
-		Button,
-		DateRange,
-		FirstFewEach,
-		NarrowBox,
-		Note,
-		Pressable,
-		Select,
-		ShowMore,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import DateRange from '$lib/components/common/DateRange.svelte';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
 	import Checkbox, { type CheckState } from '$lib/components/common/Checkbox.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';

@@ -1,6 +1,11 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is a whole screen rather than a component (a page frame with the record form inside it), and its fields are fetched from the running install. */
-	import { Avatar, Button, ChooseFile, Field, Problem, TextInput } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';

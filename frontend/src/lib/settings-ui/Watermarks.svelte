@@ -2,7 +2,9 @@
 	import { faultOr } from '$lib/api/fault';
 	import { runsOn } from './runs-on.svelte';
 	import { onMount } from 'svelte';
-	import { ConfirmDialog, Problem, ProgressBar } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import {
 		fetchSettings,
 		refusalOf,

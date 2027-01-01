@@ -32,7 +32,8 @@
 	import { stepArrival, type SwipeWay } from '$lib/components/player/swipe';
 	import Veil from '$lib/components/common/Veil.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button, Tooltip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import AssetView, { type AssetDetail } from '$lib/components/AssetView.svelte';
 	import {

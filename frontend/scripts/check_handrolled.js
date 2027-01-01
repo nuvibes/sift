@@ -68,7 +68,7 @@ const RULES = [
 	{
 		id: 'slider',
 		what: 'a bare <input type="range">',
-		instead: "import { Slider } from '$lib/components/common'",
+		instead: "import Slider from '$lib/components/common/Slider.svelte'",
 		find: (source) => source.match(/type=["']range["']/g)?.length ?? 0
 	},
 	{
@@ -96,20 +96,20 @@ const RULES = [
 		id: 'input',
 		what: 'a bare <input>',
 		instead:
-			"import { TextInput, Checkbox, ChoiceGroup, ChooseFile, Slider } from '$lib/components/common', one of them is the box",
+			"TextInput, Checkbox, ChoiceGroup, ChooseFile or Slider from '$lib/components/common/', one of them is the box",
 		find: (source) => source.match(/<input[\s>]/g)?.length ?? 0
 	},
 	{
 		id: 'textarea',
 		what: 'a bare <textarea>',
-		instead: "import { TextArea } from '$lib/components/common'",
+		instead: "import TextArea from '$lib/components/common/TextArea.svelte'",
 		find: (source) => source.match(/<textarea[\s>]/g)?.length ?? 0
 	},
 	{
 		id: 'heading',
 		what: 'a hand-written heading element (<h1> to <h6>)',
 		instead:
-			"import { SectionHeading } from '$lib/components/common' (over a group; `band` for a heading inside a page); PageHeader is a screen's title",
+			"import SectionHeading from '$lib/components/common/SectionHeading.svelte' (over a group; `band` for a heading inside a page); PageHeader is a screen's title",
 		drawnBy: TITLES,
 		find: (source) => source.match(/<h[1-6][\s>]/g)?.length ?? 0
 	},

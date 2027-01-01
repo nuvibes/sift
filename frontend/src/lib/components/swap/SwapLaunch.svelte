@@ -1,7 +1,10 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: its Start restarts a real tunnel with a listener and hands out a real token. */
 	import { ApiError } from '$lib/api/client';
-	import { Button, Problem, Select, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import SendingWeight from './SendingWeight.svelte';

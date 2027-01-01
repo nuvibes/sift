@@ -14,17 +14,15 @@
 	import { onMount } from 'svelte';
 	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import {
-		Button,
-		DoorCard,
-		Field,
-		Note,
-		PasswordInput,
-		PasswordStrength,
-		Problem,
-		Spinner,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import DoorCard from '$lib/components/common/DoorCard.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import PasswordInput from '$lib/components/common/PasswordInput.svelte';
+	import PasswordStrength from '$lib/components/common/PasswordStrength.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import type { InviteLook } from '$lib/api/door';
 	import { session, type Viewer } from '$lib/shell/session.svelte';

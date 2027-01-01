@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ConfirmDialog, SectionHeading } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { place, type ToastPiece } from '$lib/components/common/toast-pieces';
 	import { foldersOutOfReach, retryBuild } from '$lib/library/importing';
 	import { jobChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';

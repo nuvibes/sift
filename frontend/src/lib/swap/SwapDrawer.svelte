@@ -2,18 +2,16 @@
 	/* NOT ON THE GALLERY: it starts a real swap. */
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import {
-		Button,
-		Chip,
-		ChipRow,
-		ConfirmDialog,
-		Drawer,
-		FirstFewEach,
-		SectionHeading,
-		ShowMore,
-		Tabs,
-		Tooltip
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import ChipRow from '$lib/components/common/ChipRow.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Drawer from '$lib/components/common/Drawer.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Tabs from '$lib/components/common/Tabs.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import EntityPreview, { entityPicture } from '$lib/components/EntityPreview.svelte';
 	import JoinSwap from '$lib/components/swap/JoinSwap.svelte';

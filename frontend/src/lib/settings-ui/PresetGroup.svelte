@@ -1,7 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
-	import { Button, Select, Switch } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { drilldown } from './drilldown.svelte';
 	import { momentary } from '$lib/tips/greyed';

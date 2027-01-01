@@ -1,12 +1,10 @@
 <script lang="ts">
-	import {
-		Button,
-		Empty,
-		Problem,
-		SectionHeading,
-		ShowMore,
-		type Stepping
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import type { Stepping } from '$lib/components/common/show-more.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import type { InboxLike } from './inbox.svelte';
 	import MessageRow from '$lib/messages/MessageRow.svelte';

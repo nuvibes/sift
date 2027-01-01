@@ -11,20 +11,18 @@
 <script lang="ts">
 	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
 	import ChoiceGroup from '$lib/components/common/ChoiceGroup.svelte';
-	import {
-		Button,
-		ColorPicker,
-		ContextMenu,
-		ContextMenuGroup,
-		ContextMenuItem,
-		MenuButton,
-		Popover,
-		Pressable,
-		SectionHeading,
-		Select,
-		Tooltip
-	} from '$lib/components/common';
-	import type { DerivedSwatch } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ColorPicker from '$lib/components/common/ColorPicker.svelte';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import Popover from '$lib/components/common/Popover.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import type { DerivedSwatch } from '$lib/components/common/ColorPicker.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';

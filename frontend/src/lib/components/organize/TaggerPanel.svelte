@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import { Button, Empty, Problem, SettingLink, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import CreatesList from '$lib/components/organize/CreatesList.svelte';
 	import MatchRow from '$lib/components/organize/MatchRow.svelte';

@@ -49,23 +49,6 @@ const WRITES: { endpoint: string; pattern: RegExp; callers: Record<string, strin
 	}
 ];
 
-function barrelNames(source: string): Set<string> {
-	const names = new Set<string>();
-	for (const clause of source.matchAll(
-		/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'\$lib\/components\/common'/g
-	)) {
-		for (const one of clause[1].split(',')) {
-			const name = one
-				.trim()
-				.replace(/^type\s+/, '')
-				.split(/\s+as\s+/)[0]
-				.trim();
-			if (name) names.add(name);
-		}
-	}
-	return names;
-}
-
 function everySourceFile(dir: string): string[] {
 	const found: string[] = [];
 	for (const entry of readdirSync(dir)) {
@@ -205,13 +188,9 @@ describe('a shared component has more than one user', () => {
 			const users = files
 				.filter((file) => file.where !== component.where)
 				.filter((file) => {
-					if (file.where === 'lib/components/common/index.ts') return false;
 					if (file.where.startsWith('routes/design/')) return false;
 					if (file.where.endsWith('.test.svelte')) return false;
-					return (
-						new RegExp(`\\b${stem}\\.svelte`).test(file.source) ||
-						barrelNames(file.source).has(stem)
-					);
+					return new RegExp(`\\b${stem}\\.svelte`).test(file.source);
 				})
 				.map((file) => file.where);
 

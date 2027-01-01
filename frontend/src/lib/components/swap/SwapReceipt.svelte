@@ -3,7 +3,10 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError, isMissing } from '$lib/api/client';
-	import { ConfirmDialog, Empty, Problem, Skeleton } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import SwapReceiptCard from './SwapReceiptCard.svelte';

@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, Modal, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { sayStillHidden } from '$lib/library/hiding';
 	import { libraryChanges } from '$lib/library/changes.svelte';

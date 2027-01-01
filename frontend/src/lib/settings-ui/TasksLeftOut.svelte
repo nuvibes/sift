@@ -2,8 +2,12 @@
 	import type { Snippet } from 'svelte';
 	import type { components } from '$lib/api/schema';
 	import { api } from '$lib/api/client';
-	import { Button, DataRow, DataRows, Problem, Skeleton } from '$lib/components/common';
-	import type { ButtonTone } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import type { ButtonTone } from '$lib/components/common/Button.svelte';
 	import { leftOutWall } from '$lib/library/left-out';
 	import { openAssetInstead } from '$lib/player/asset-view';
 	import { drilldown } from './drilldown.svelte';

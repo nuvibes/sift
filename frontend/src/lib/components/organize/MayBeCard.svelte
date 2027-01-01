@@ -4,7 +4,9 @@
 	import FaceCovers from '$lib/components/faces/FaceCovers.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
-	import { Checkbox, Pressable, Tooltip } from '$lib/components/common';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { CROPS_ON_A_CARD, type MayBeGroup, type ToCheckItem } from '$lib/people/faces.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
-	import { Button, LabelledRow, Problem, Skeleton } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 	import { quietRange, SET_ON, taskList } from '$lib/jobs/tasks.svelte';
 	import { clockHour } from '$lib/shell/when';
 	import Importing from './Importing.svelte';

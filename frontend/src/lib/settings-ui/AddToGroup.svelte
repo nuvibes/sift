@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { PickDialog, type Choice } from '$lib/components/common';
+	import PickDialog from '$lib/components/common/PickDialog.svelte';
+	import type { Choice } from '$lib/components/common/PickDialog.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { saveProblem } from '$lib/entity/records.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';

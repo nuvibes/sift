@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
-	import { Note, Problem, Switch } from '$lib/components/common';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge } from '$lib/bridge';
 	import {

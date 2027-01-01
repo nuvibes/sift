@@ -1,7 +1,8 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is one sentence and a button, drawn only when a live server has changed underneath a running window: a condition the gallery cannot produce and should not fake. */
 
-	import { Button, ShellBanner } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ShellBanner from '$lib/components/common/ShellBanner.svelte';
 	import { build } from '$lib/shell/build.svelte';
 </script>
 

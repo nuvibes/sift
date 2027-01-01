@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Button, Hint, MoreAbout, SplitButton } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
 	import { actGlyph } from '$lib/design/button-glyphs';
 	import type { IconName } from '$lib/design/icons';
 	import PathCopy from './PathCopy.svelte';

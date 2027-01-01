@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { untrack } from 'svelte';
 
-	import { Panel } from '$lib/components/common';
+	import Panel from '$lib/components/common/Panel.svelte';
 	import { countUp } from '$lib/shell/motion.svelte';
 
 	interface Props {

@@ -1,15 +1,13 @@
 <script lang="ts">
-	import {
-		Button,
-		Checkbox,
-		Field,
-		HistorySentence,
-		Note,
-		Problem,
-		ProgressBar,
-		Select,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import PathText from '$lib/components/PathText.svelte';

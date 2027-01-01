@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { coverUrl } from '$lib/entity/art';
-	import {
-		Avatar,
-		DataRow,
-		DataRows,
-		Empty,
-		FirstFewEach,
-		Problem,
-		SectionHeading,
-		ShowMore,
-		Tooltip
-	} from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';

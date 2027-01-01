@@ -1,16 +1,14 @@
 <script lang="ts">
-	import {
-		Button,
-		ConfirmDialog,
-		FirstFew,
-		Hint,
-		HistorySentence,
-		Note,
-		Panel,
-		SettingLink,
-		ShowMore,
-		Skeleton
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';

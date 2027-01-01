@@ -2,7 +2,11 @@
 	import { faultOr } from '$lib/api/fault';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { DataRow, DataRows, Empty, Pressable, Problem } from '$lib/components/common';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import LinkToStashBox from '$lib/components/record/LinkToStashBox.svelte';
 	import type { LinkSubject } from '$lib/entity/enrich.svelte';

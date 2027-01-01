@@ -479,6 +479,20 @@ def test_a_basis_naming_a_library_part_the_file_does_not_import_is_caught(
     assert "does not import Select" in answer.stderr
 
 
+def test_a_module_that_hands_components_on_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "lib" / "components" / "common" / "gate-fixture-index.ts"
+    body = (
+        "export { default as Chip } from './Chip.svelte';\n"
+        "export type { DrawerSide } from './Drawer.svelte';\n"
+    )
+
+    with client.planted(plant, body):
+        answer = client.run("check_no_component_index.js")
+
+    assert answer.returncode == 1, "the gate passed a module that hands components on"
+    assert "gate-fixture-index.ts: hands on 2 component(s)" in answer.stderr
+
+
 def test_a_second_mechanism_beside_a_primitive_is_caught(client: ClientCopy) -> None:
     plant = SOURCE / "routes" / "GateFixtureDialog.svelte"
     body = "<dialog open><p>a dialog that is not Modal</p></dialog>\n"

@@ -27,7 +27,11 @@
 
 	import { openAssetInstead } from '$lib/player/asset-view';
 	import { reveal } from '$lib/shell/motion.svelte';
-	import { Button, DataRow, DataRows, Empty, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';

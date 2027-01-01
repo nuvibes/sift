@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import {
-		FirstFew,
-		HistorySentence,
-		Loading,
-		Note,
-		RowSkeleton,
-		Select,
-		SettingLink,
-		ShowMore
-	} from '$lib/components/common';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { pieceOf, place } from '$lib/components/common/toast-pieces';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import ActionRow from './ActionRow.svelte';

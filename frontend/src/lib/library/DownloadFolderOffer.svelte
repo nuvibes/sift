@@ -1,7 +1,9 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the stored default, read at the moment an offer is weighed and written back immediately) */
 	import { api, ApiError } from '$lib/api/client';
-	import { Button, Panel, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PathText from '$lib/components/PathText.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import { toasts } from '$lib/shell/toasts.svelte';

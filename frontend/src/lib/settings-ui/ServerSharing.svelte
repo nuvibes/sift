@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { ConfirmDialog, Note, Problem, Switch } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import type { components } from '$lib/api/schema';
 	import { ApiError } from '$lib/api/client';

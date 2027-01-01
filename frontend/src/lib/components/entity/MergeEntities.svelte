@@ -3,19 +3,16 @@
 	import { counted } from '$lib/entity/entity-counts';
 	import { untrack } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import {
-		Avatar,
-		Button,
-		ChoiceCard,
-		ChoiceGroup,
-		FirstFew,
-		FirstFewEach,
-		Modal,
-		NarrowBox,
-		Problem,
-		ShowMore,
-		Hint
-	} from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
+	import ChoiceGroup from '$lib/components/common/ChoiceGroup.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { FirstFew, FirstFewEach } from '$lib/components/common/show-more.svelte';
 	import { allNamed, thing } from '$lib/components/common/toast-pieces';
 	import { imports } from '$lib/library/imports.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';

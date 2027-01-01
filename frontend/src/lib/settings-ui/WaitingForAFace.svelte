@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import {
-		Button,
-		ConfirmDialog,
-		Empty,
-		FirstFew,
-		NarrowBox,
-		ShowMore,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { onRecord } from '$lib/shell/when';

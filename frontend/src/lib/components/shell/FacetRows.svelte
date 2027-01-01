@@ -2,7 +2,9 @@
 	/* NOT ON THE GALLERY: the phone's drawing of the one filter panel, which owns what it shows; the rows, boxes and presses in it are the gallery's own. */
 
 	import { tick, type Snippet } from 'svelte';
-	import { Button, Pressable, SectionHeading } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';

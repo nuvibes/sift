@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button, MoreAbout, Problem, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from '$lib/library/FolderPicker.svelte';

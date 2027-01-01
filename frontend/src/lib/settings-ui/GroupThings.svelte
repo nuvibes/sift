@@ -2,7 +2,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { readTo } from '$lib/api/read-to';
-	import { DataRow, DataRows, Problem, ShowMore } from '$lib/components/common';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import type { GroupThing, GroupThings } from '$lib/library/guest-groups';
 	import { GROUPS } from './Users.search';

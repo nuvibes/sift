@@ -14,7 +14,8 @@
 	import { untrack } from 'svelte';
 	import type { components } from '$lib/api/schema';
 	import { primedOr, readingAbout } from '$lib/entity/subject.svelte';
-	import { Hint, Meter } from '$lib/components/common';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Meter from '$lib/components/common/Meter.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import Icon from '$lib/components/Icon.svelte';
 

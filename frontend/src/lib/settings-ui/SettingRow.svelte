@@ -3,15 +3,13 @@
 
 	import Hint from '$lib/components/common/Hint.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
-	import {
-		NumberInput,
-		Select,
-		Slider,
-		Switch,
-		TextInput,
-		TimeField
-	} from '$lib/components/common';
-	import type { SelectOption } from '$lib/components/common';
+	import NumberInput from '$lib/components/common/NumberInput.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Slider from '$lib/components/common/Slider.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import TimeField from '$lib/components/common/TimeField.svelte';
+	import type { SelectOption } from '$lib/components/common/Select.svelte';
 	import type { Snippet } from 'svelte';
 	import { choiceFor, controlFor, optionsFor, PERCENT } from './control';
 	import { ladderFor } from '$lib/shell/units';

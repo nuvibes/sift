@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-	import { Avatar } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
 
 	type NamedRow = components['schemas']['NamedRow'];
 

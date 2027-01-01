@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';

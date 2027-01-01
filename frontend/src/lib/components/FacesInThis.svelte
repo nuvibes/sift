@@ -1,22 +1,20 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import {
-		Button,
-		Checkbox,
-		ConfirmDialog,
-		FaceMark,
-		Fold,
-		PickDialog,
-		Pressable,
-		type Choice,
-		FirstFew,
-		MenuButton,
-		ShowMore,
-		VerbMenuItems,
-		Scroller,
-		Tooltip,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import FaceMark from '$lib/components/common/FaceMark.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import PickDialog from '$lib/components/common/PickDialog.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import type { Choice } from '$lib/components/common/PickDialog.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -32,7 +30,8 @@
 		type Sighting
 	} from '$lib/people/faces.svelte';
 	import { goto } from '$app/navigation';
-	import { Note, PressSize } from '$lib/components/common';
+	import Note from '$lib/components/common/Note.svelte';
+	import PressSize from '$lib/components/common/PressSize.svelte';
 	import { loadRunNowGroups, runNow, runNowGroups } from '$lib/jobs/run-now.svelte';
 	import { typedPerson, whoIs } from '$lib/people/typed-person';
 	import { peopleNamed, people as peopleStore } from '$lib/people/people.svelte';

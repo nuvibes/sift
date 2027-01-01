@@ -115,7 +115,8 @@
 	import type { components } from '$lib/api/schema';
 	import { identifiedForPerson } from '$lib/people/faces.svelte';
 	import { primedOr, readingAbout } from '$lib/entity/subject.svelte';
-	import { Spinner, Tooltip } from '$lib/components/common';
+	import Spinner from '$lib/components/common/Spinner.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	interface Props {
 		personId: string;

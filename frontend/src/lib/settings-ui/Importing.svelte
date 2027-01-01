@@ -21,7 +21,8 @@
 		fetchBuildSheet,
 		type BuildSheet as Sheet
 	} from '$lib/library/importing';
-	import { Note, SettingLink } from '$lib/components/common';
+	import Note from '$lib/components/common/Note.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { COPY, SEARCHABLE } from './Importing.search';
 

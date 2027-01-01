@@ -1,17 +1,15 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto, preloadCode } from '$app/navigation';
-	import {
-		BackButton,
-		Button,
-		DoorCard,
-		Field,
-		Note,
-		PasswordInput,
-		PasswordStrength,
-		Problem,
-		TextInput
-	} from '$lib/components/common';
+	import BackButton from '$lib/components/common/BackButton.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import DoorCard from '$lib/components/common/DoorCard.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import PasswordInput from '$lib/components/common/PasswordInput.svelte';
+	import PasswordStrength from '$lib/components/common/PasswordStrength.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { bridge } from '$lib/bridge';
 	import { api, ApiError } from '$lib/api/client';

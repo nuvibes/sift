@@ -1,12 +1,10 @@
 <script lang="ts">
-	import {
-		Button,
-		MoreAbout,
-		Problem,
-		Scroller,
-		SectionHeading,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from '$lib/library/FolderPicker.svelte';
 	import type { Library } from '$lib/library/library.svelte';

@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
-	import {
-		Badge,
-		Button,
-		FormCard,
-		Problem,
-		Select,
-		Loading,
-		RowSkeleton,
-		TextInput,
-		Hint
-	} from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import FieldRow from './FieldRow.svelte';
 	import {

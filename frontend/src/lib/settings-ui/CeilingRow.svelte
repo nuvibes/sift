@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-	import { Select } from '$lib/components/common';
+	import Select from '$lib/components/common/Select.svelte';
 	import type { SettingEntry } from '$lib/settings-ui/settings';
 	import { AUTOMATIC, CEILING } from './ceiling';
 	import SettingRow from './SettingRow.svelte';

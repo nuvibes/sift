@@ -14,7 +14,9 @@
 	import { goto } from '$app/navigation';
 	import { SvelteSet } from 'svelte/reactivity';
 
-	import { Button, SectionHeading, Skeleton } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';

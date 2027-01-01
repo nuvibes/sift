@@ -2,7 +2,7 @@
 	/* NOT ON THE GALLERY: it asks the server to weigh real picks. */
 	import { kindsWords, LEARNS_SENTENCE, learnsCounts, joined, throughWords } from './manifest';
 	import SwapManifest from './SwapManifest.svelte';
-	import { HistorySentence } from '$lib/components/common';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import { leftOutPieces, namedFile } from './left-out';
 	import ShowWhich from './ShowWhich.svelte';

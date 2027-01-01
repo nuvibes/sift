@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
-	import { Problem } from '$lib/components/common';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';

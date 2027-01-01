@@ -3,16 +3,14 @@
 
 	import { bridge } from '$lib/bridge';
 	import { bridge as shell, type SavedServer } from '$lib/bridge';
-	import {
-		BackButton,
-		Button,
-		DoorCard,
-		Field,
-		Note,
-		Problem,
-		TextInput,
-		Tooltip
-	} from '$lib/components/common';
+	import BackButton from '$lib/components/common/BackButton.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import DoorCard from '$lib/components/common/DoorCard.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
 	let address = $state('');

@@ -6,7 +6,9 @@
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { facetParams } from '$lib/components/shell/facet-labels';
 	import { goto } from '$app/navigation';
-	import { Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
 	import EntitySelectionBar from '$lib/components/entity/EntitySelectionBar.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';

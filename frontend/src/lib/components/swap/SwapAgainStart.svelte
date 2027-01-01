@@ -2,7 +2,8 @@
 	/* NOT ON THE GALLERY: it reads and starts real swaps. */
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
-	import { Empty, Problem } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import StartSwap from './StartSwap.svelte';
 	import { againReady, startSwap, swapAgainOf, type SwapAgain, type SwapStarted } from './swap';
 

@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { Button, Chip, ChipRow, Field, Note, ShowMore, TextArea } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import ChipRow from '$lib/components/common/ChipRow.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import TextArea from '$lib/components/common/TextArea.svelte';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { Destinations, FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 	import { counted, filesSaid } from '$lib/entity/entity-counts';

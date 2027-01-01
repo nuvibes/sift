@@ -1,15 +1,13 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
-	import {
-		Button,
-		Checkbox,
-		FirstFew,
-		NarrowBox,
-		Panel,
-		ShowMore,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import {
 		filesAndSize,
 		roomWords,

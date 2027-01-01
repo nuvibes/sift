@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { Avatar, Button, Panel, Scroller, SectionHeading, Tooltip } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Fold from '$lib/components/common/Fold.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';

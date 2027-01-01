@@ -5,7 +5,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 	import { WIDER_WINDOW_TITLE } from '$lib/shell/wider-window';
 	import CellChoice from '$lib/components/theater/CellChoice.svelte';
 	import TheaterWall from '$lib/components/theater/TheaterWall.svelte';

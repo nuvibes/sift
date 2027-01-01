@@ -1,7 +1,11 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it fetches on mount, so an entry would draw whatever the running library held; HistoryList, HistoryRow, Empty and Problem are there. */
 	import { untrack, type Snippet } from 'svelte';
-	import { HistoryList, Loading, Problem, RowSkeleton, type Crumb } from '$lib/components/common';
+	import HistoryList from '$lib/components/common/HistoryList.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';

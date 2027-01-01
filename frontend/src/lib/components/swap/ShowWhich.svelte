@@ -1,7 +1,9 @@
 <script lang="ts" generics="Row">
 	/* NOT ON THE GALLERY: it reads its rows from a swap's own routes; its press and its list are `Button` and `ShowMore`, which have their entries. */
 	import type { Snippet } from 'svelte';
-	import { Button, FirstFew, ShowMore } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { LIST_UNREAD } from './swap';
 

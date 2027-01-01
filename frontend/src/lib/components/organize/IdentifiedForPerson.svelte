@@ -16,23 +16,20 @@
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import { organizeCrumbs, tabOpenedFrom } from '$lib/organize/bands';
 	import { decided, heldBoard } from '$lib/organize/organize.svelte';
-	import {
-		ActionBar,
-		ConfirmDialog,
-		ContextMenu,
-		Empty,
-		FaceMark,
-		Hint,
-		Pressable,
-		Problem,
-		Selection,
-		SplitButton,
-		TileGesture,
-		TILE_ID,
-		VerbButtons,
-		VerbMenuItems,
-		VerbMore
-	} from '$lib/components/common';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import FaceMark from '$lib/components/common/FaceMark.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
+	import VerbButtons from '$lib/components/common/VerbButtons.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import VerbMore from '$lib/components/common/VerbMore.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TileGesture, TILE_ID } from '$lib/components/common/tile-gesture.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import type { TabLink } from '$lib/components/common/Tabs.svelte';
 	import { faceVerbs } from '$lib/components/faces/verbs';

@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Button, Empty, Separator, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Separator from '$lib/components/common/Separator.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import PlayerBar from './PlayerBar.svelte';
 	import { run } from '$lib/player/run.svelte';
 	import { dwell } from '$lib/player/dwell.svelte';

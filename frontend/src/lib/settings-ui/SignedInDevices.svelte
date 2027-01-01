@@ -1,7 +1,9 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (read as the pane opens and after each Sign out; no bell rings for a sign-in) */
 	import { onMount } from 'svelte';
-	import { FirstFew, Problem, ShowMore } from '$lib/components/common';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { api } from '$lib/api/client';
 	import type { SignedIn as Said } from '$lib/api/door';
 	import { sayAgo } from '$lib/shell/when';

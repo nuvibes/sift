@@ -30,16 +30,14 @@
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import {
-		Button,
-		Empty,
-		LabelledRow,
-		Loading,
-		Problem,
-		RowSkeleton,
-		SectionHeading,
-		ShowMore
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { readTo } from '$lib/api/read-to';
 	import { WalkingPace, jobChanges, whenChanged } from '$lib/library/changes.svelte';

@@ -17,7 +17,7 @@ vi.mock('$lib/shell/clipboard', async (importActual) => ({
 }));
 
 import { api, ApiError } from '$lib/api/client';
-import { Selection } from '$lib/components/common';
+import { Selection } from '$lib/components/common/selection.svelte';
 import { thing, wordsOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { tags } from '$lib/entity/tags.svelte';
 import { songs } from '$lib/entity/songs.svelte';

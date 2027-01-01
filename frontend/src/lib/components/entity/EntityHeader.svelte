@@ -17,7 +17,10 @@
 	import EntityCover from '$lib/components/entity/EntityCover.svelte';
 	import { faceCoverUrl } from '$lib/people/faces.svelte';
 	import { creatorArt } from '$lib/entity/creator-art.svelte';
-	import { Button, ConfirmDialog, PictureViewer, Scroller } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import PictureViewer from '$lib/components/common/PictureViewer.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import RowMenu from '$lib/components/common/RowMenu.svelte';
 	import NetworkMark from '$lib/components/entity/NetworkMark.svelte';

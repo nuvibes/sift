@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
 import { api } from '$lib/api/client';
-import { Panel } from '$lib/components/common';
+import Panel from '$lib/components/common/Panel.svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import type { ParsedClause } from '$lib/search/search.svelte';

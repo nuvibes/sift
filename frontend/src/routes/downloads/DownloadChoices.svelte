@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Badge, Button } from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import ExitAddress from '$lib/settings-ui/ExitAddress.svelte';

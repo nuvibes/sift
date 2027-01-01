@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { Empty, KeyEcho } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import KeyEcho from '$lib/components/common/KeyEcho.svelte';
 	import { api, isMissing } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import { bridge } from '$lib/bridge';

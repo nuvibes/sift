@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack, type Component, type Snippet } from 'svelte';
-	import { Button, Scroller, Select } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import Select from '$lib/components/common/Select.svelte';
 	import Drawer from '$lib/components/common/Drawer.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ProgressBar } from '$lib/components/common';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import { accelWatch } from '$lib/jobs/accelerator.svelte';
 	import { size } from '$lib/library/facts';
 	import { askAgainWhile } from './ask-again.svelte';

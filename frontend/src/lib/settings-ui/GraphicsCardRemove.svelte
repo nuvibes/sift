@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ConfirmDialog } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import { size } from '$lib/library/facts';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';

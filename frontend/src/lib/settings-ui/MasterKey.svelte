@@ -1,6 +1,9 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (only this form changes the key) */
-	import { Button, FormCard, PasswordInput, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import PasswordInput from '$lib/components/common/PasswordInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import FieldRow from './FieldRow.svelte';

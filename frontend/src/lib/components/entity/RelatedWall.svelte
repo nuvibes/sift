@@ -27,7 +27,9 @@
 	} from '$lib/entity/related.svelte';
 	import EntityWallFlows from '$lib/components/entity/EntityWallFlows.svelte';
 	import { WallVerbs } from '$lib/components/entity/wall-verbs.svelte';
-	import { Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import { menuVerbs } from '$lib/components/common/verbs';
 	import { entityVerbs } from '$lib/components/entity/verbs';
 	import EntitySelectionBar from '$lib/components/entity/EntitySelectionBar.svelte';

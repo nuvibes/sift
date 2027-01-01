@@ -8,7 +8,9 @@
 	} from '$lib/settings-ui/settings';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { Problem, Loading, RowSkeleton } from '$lib/components/common';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import PresetGroup from './PresetGroup.svelte';

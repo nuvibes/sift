@@ -5,7 +5,7 @@
 
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import { MoreAbout } from '$lib/components/common';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import { HIDDEN_WORDS, markFor, type Mark } from '$lib/library/sharing-marks';
 
 	const ON_A_FILE = { file: true };

@@ -1,19 +1,17 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
 	import { filesSaid as counted } from '$lib/entity/entity-counts';
-	import {
-		Button,
-		Checkbox,
-		ConfirmDialog,
-		Field,
-		Empty,
-		NumberInput,
-		Panel,
-		Pressable,
-		Problem,
-		Scroller,
-		Select
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import NumberInput from '$lib/components/common/NumberInput.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import Select from '$lib/components/common/Select.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { letGo } from '$lib/player/let-go';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';

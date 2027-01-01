@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Field, MoreAbout, Select, Switch } from '$lib/components/common';
+	import Field from '$lib/components/common/Field.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
 	import IntoSight from './IntoSight.svelte';
 	import { MOVE_COPY, type Timing } from './move-rules.svelte';
 

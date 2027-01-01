@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { components } from '$lib/api/schema';
-	import { Fold, LabelledRow, MoreAbout, SectionHeading } from '$lib/components/common';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { size } from '$lib/library/facts';
 	import Readings, { type Reading } from './Readings.svelte';

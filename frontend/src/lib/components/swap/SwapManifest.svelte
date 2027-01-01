@@ -1,19 +1,17 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import type { SvelteSet } from 'svelte/reactivity';
-	import {
-		Avatar,
-		Badge,
-		Button,
-		Checkbox,
-		DataRow,
-		DataRows,
-		FirstFew,
-		Modal,
-		ShowMore,
-		type BadgeState,
-		Hint
-	} from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
+	import type { BadgeState } from '$lib/components/common/Badge.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { counted } from '$lib/entity/entity-counts';

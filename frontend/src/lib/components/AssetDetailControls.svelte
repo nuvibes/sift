@@ -1,13 +1,11 @@
 <script lang="ts">
-	import {
-		Button,
-		ContextMenu,
-		ContextMenuGroup,
-		ContextMenuItem,
-		Heart,
-		MenuButton,
-		RatingChip
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Heart from '$lib/components/common/Heart.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import RatingChip from '$lib/components/common/RatingChip.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { judge, tally, type Subject } from '$lib/library/judgement.svelte';
 	import { GREYED } from '$lib/tips/greyed';

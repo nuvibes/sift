@@ -1,18 +1,16 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (log lines are written many times a second and announced by nothing; the pane reads them again whenever the narrowing changes) */
 	import { onMount, tick } from 'svelte';
-	import {
-		Button,
-		Empty,
-		NarrowBox,
-		Note,
-		Problem,
-		Scroller,
-		SectionHeading,
-		Select,
-		Spinner,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { bridge } from '$lib/bridge';

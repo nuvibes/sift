@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 
-	import { Button, SectionHeading } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge, type DownloadFolder } from '$lib/bridge';
 	import SettingGroup from './SettingGroup.svelte';

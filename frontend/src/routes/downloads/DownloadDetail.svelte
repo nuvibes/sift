@@ -26,9 +26,13 @@
 </script>
 
 <script lang="ts">
-	import { AssetLink, Button, FirstFew, Problem, ShowMore } from '$lib/components/common';
+	import AssetLink from '$lib/components/common/AssetLink.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { counted } from '$lib/entity/entity-counts';
-	import { whenText } from '$lib/components/common';
+	import { whenText } from '$lib/components/common/history';
 	import { copyText } from '$lib/shell/clipboard';
 	import ExitAddress from '$lib/settings-ui/ExitAddress.svelte';
 	import { addressPhrase } from '$lib/settings-ui/tunnels-state.svelte';

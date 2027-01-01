@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import { ConfirmDialog, Empty, Pressable, Scroller, Skeleton } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 	import { PILES_PER_PAGE, cropUrl, faceGroups, type FaceGroup } from '$lib/people/faces.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { whenNear } from '$lib/grid/near';

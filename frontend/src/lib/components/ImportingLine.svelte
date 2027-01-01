@@ -2,7 +2,10 @@
 	/* NOT ON THE GALLERY: the one line a wall's header says while files arrive. */
 	import { onDestroy } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { AssetLink, SettingLink, Spinner, Tooltip } from '$lib/components/common';
+	import AssetLink from '$lib/components/common/AssetLink.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { importTime } from '$lib/jobs/import-time';
 	import { imports } from '$lib/library/imports.svelte';

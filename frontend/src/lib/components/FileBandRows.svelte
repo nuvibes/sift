@@ -3,7 +3,10 @@
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import EntityPreview, { entityPicture } from '$lib/components/EntityPreview.svelte';
-	import { Chip, Empty, EntityRow, Fold } from '$lib/components/common';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import EntityRow from '$lib/components/common/EntityRow.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
 	import { pageOf } from '$lib/entity/related.svelte';
 	import { filingLabel, filingName, filingRemovalLabel, type Filing } from '$lib/library/filings';
 	import { session } from '$lib/shell/session.svelte';

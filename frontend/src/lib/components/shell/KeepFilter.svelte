@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Button, Modal, TextInput, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Field from '$lib/components/common/Field.svelte';
 	import { saveProblem } from '$lib/entity/records.svelte';
 	import { savedSearches } from '$lib/search/saved-searches.svelte';

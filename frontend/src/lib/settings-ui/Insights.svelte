@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { LabelledRow, SettingLink } from '$lib/components/common';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import { SettingsPanel } from './panel.svelte';

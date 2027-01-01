@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ConfirmDialog, SettingLink } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 
 	interface Props {
 		changes: number;

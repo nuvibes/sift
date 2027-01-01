@@ -1,21 +1,19 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the libraries on this machine change only by a press here or by opening another library, which restarts the server) */
 	import { onMount } from 'svelte';
-	import {
-		Button,
-		ChooseFile,
-		ConfirmDialog,
-		ContextMenuGroup,
-		ContextMenuItem,
-		Empty,
-		onEnter,
-		Problem,
-		SectionHeading,
-		Switch,
-		TextInput,
-		Hint,
-		MoreAbout
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import { onEnter } from '$lib/components/common/enter-presses';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import Unread from './Unread.svelte';
 	import PathText from '$lib/components/PathText.svelte';

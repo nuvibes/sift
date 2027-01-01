@@ -15,14 +15,12 @@
 	import { cardSweep, SWAP_ID, SWAP_KIND, SWAP_NAME, SWAP_REFUSED } from '$lib/swap/sweep.svelte';
 	import { sayRefused, type RefusedMark } from '$lib/swap/refused';
 	import { THING_WORDS } from '$lib/swap/requests';
-	import {
-		Avatar,
-		ContextMenu,
-		Heart,
-		RatingChip,
-		SharingMark,
-		TILE_ID
-	} from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import Heart from '$lib/components/common/Heart.svelte';
+	import RatingChip from '$lib/components/common/RatingChip.svelte';
+	import SharingMark from '$lib/components/common/SharingMark.svelte';
+	import { TILE_ID } from '$lib/components/common/tile-gesture.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Withheld from '$lib/components/common/Withheld.svelte';
 	import TargetEdge from '$lib/components/common/TargetEdge.svelte';

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ChoiceCard, ChoiceGroup } from '$lib/components/common';
+	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
+	import ChoiceGroup from '$lib/components/common/ChoiceGroup.svelte';
 	import { partsOf, type FileCopy } from '$lib/organize/copies';
 
 	interface Props {

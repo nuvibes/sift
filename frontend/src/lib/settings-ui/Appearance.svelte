@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import {
-		Button,
-		MoreAbout,
-		SectionHeading,
-		Select,
-		Switch,
-		Tooltip
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import SettingRow from './SettingRow.svelte';

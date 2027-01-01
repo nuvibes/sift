@@ -14,18 +14,16 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import {
-		AssetLink,
-		Button,
-		DataRow,
-		DataRows,
-		Empty,
-		Problem,
-		ShowMore,
-		Loading,
-		RowSkeleton
-	} from '$lib/components/common';
-	import type { ButtonTone } from '$lib/components/common';
+	import AssetLink from '$lib/components/common/AssetLink.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import type { ButtonTone } from '$lib/components/common/Button.svelte';
 	import { hrefOfPiece } from '$lib/components/common/history';
 	import { pieceOf, thing } from '$lib/components/common/toast-pieces';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';

@@ -1,6 +1,9 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: a sentence, a press and a list of links, each Sift's own already. */
-	import { AssetLink, Button, Problem, ShowMore } from '$lib/components/common';
+	import AssetLink from '$lib/components/common/AssetLink.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import PathText from '$lib/components/PathText.svelte';
 	import { counted } from '$lib/entity/entity-counts';

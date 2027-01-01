@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import {
-		Button,
-		Checkbox,
-		Empty,
-		Field,
-		Pressable,
-		Problem,
-		ShowMore,
-		SuggestInput,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import SuggestInput from '$lib/components/common/SuggestInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';

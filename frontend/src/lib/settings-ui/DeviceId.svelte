@@ -3,15 +3,13 @@
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
-	import {
-		Button,
-		ConfirmDialog,
-		ContextMenuItem,
-		LabelledRow,
-		MenuButton,
-		Problem,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { copyText } from '$lib/shell/clipboard';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import SettingGroup from './SettingGroup.svelte';

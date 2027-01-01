@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 
-	import { Button, Panel, Tooltip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { recapShelf } from '$lib/library/recaps.svelte';
 
 	onMount(() => void recapShelf.load());

@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import type { Snippet } from 'svelte';
-	import type { SelectOption } from '$lib/components/common';
+	import type { SelectOption } from '$lib/components/common/Select.svelte';
 
 	export interface SettingBlock {
 		heading?: string;

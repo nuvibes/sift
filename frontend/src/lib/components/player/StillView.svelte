@@ -7,7 +7,10 @@
 	import ScreenshotButton from './ScreenshotButton.svelte';
 	import PlayerBar from './PlayerBar.svelte';
 	import Separator from '$lib/components/common/Separator.svelte';
-	import { Button, Empty, KeyEcho, Zoomable } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import KeyEcho from '$lib/components/common/KeyEcho.svelte';
+	import { Zoomable } from '$lib/components/common/zoom.svelte';
 	import FileUnreachable from './FileUnreachable.svelte';
 	import { whileOutOfReach } from '$lib/player/out-of-reach.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';

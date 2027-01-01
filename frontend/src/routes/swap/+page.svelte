@@ -3,15 +3,13 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { ApiError, isMissing } from '$lib/api/client';
-	import {
-		Button,
-		Empty,
-		Panel,
-		Pressable,
-		Problem,
-		SectionHeading,
-		SettingLink
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';

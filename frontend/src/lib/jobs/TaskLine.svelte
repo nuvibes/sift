@@ -11,7 +11,10 @@
 </script>
 
 <script lang="ts">
-	import { Button, HistorySentence, MenuButton, SettingLink } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { pieceOf, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 	import type { IconName } from '$lib/design/icons';

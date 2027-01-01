@@ -6,7 +6,7 @@
 <script lang="ts">
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { sentenceOf } from '$lib/tips/hints';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { ACTS, keyOf, type Keyboard } from '$lib/player/acts';
 	import { loopModeIcon, loopModeLabel, loopRepeats, type LoopMode } from '$lib/player/loop-modes';
 

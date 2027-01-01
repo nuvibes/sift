@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads one person's held faces from the server and draws nothing without them; the row it draws is the person page's own "needs your input" row shape. */
-	import { Button, HistorySentence } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import { addHeldFaces, heldFaces, type HeldFaces } from '$lib/components/swap/swap';
 	import { fromWords } from './held-from';
 	import { primedOr, readingAbout } from '$lib/entity/subject.svelte';

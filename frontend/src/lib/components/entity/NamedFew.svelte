@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: it is a list of names and the site's own Show more. */
 	/* NOT ON THE GALLERY: it is drawn only inside a ConfirmDialog. */
-	import { ShowMore } from '$lib/components/common';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 
 	interface Props {

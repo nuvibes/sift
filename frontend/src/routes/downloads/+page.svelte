@@ -6,21 +6,19 @@
 	import { rowsToFill } from '$lib/components/common/to-fill';
 	import { goto } from '$app/navigation';
 	import { barShape, type Verb } from '$lib/components/common/verbs';
-	import {
-		HeldRoom,
-		ActionBar,
-		VerbButtons,
-		VerbMore,
-		Button,
-		ConfirmDialog,
-		DataRows,
-		Empty,
-		Loading,
-		NarrowBox,
-		Problem,
-		RowSkeleton,
-		Skeleton
-	} from '$lib/components/common';
+	import HeldRoom from '$lib/components/common/HeldRoom.svelte';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import VerbButtons from '$lib/components/common/VerbButtons.svelte';
+	import VerbMore from '$lib/components/common/VerbMore.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import Tabs from '$lib/components/common/Tabs.svelte';
 	import { Selection } from '$lib/components/common/selection.svelte';

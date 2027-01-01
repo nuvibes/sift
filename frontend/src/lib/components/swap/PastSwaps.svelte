@@ -2,18 +2,16 @@
 	/* NOT ON THE GALLERY: it reads this install's real past swaps, and each opens its real receipt and its Undo. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
-	import {
-		Button,
-		DataRow,
-		DataRows,
-		Empty,
-		FirstFew,
-		Loading,
-		Problem,
-		RowSkeleton,
-		ShowMore,
-		Tooltip
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import type { Column } from '$lib/components/common/DataRows.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { headlineWords, deviceWords } from './receipt';

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import { KeyEcho, TargetEdge, Tooltip } from '$lib/components/common';
+	import KeyEcho from '$lib/components/common/KeyEcho.svelte';
+	import TargetEdge from '$lib/components/common/TargetEdge.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { arrive } from '$lib/shell/motion.svelte';
 	import type { CellEcho } from '$lib/theater/echoes';
 

@@ -3,7 +3,7 @@
 
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { onMount } from 'svelte';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { keystrokeIsUnanswered } from '$lib/shell/layers';
 	import { arrive, fromEdge } from '$lib/shell/motion.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';

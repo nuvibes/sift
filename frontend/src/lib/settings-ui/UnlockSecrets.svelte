@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Panel, SectionHeading } from '$lib/components/common';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import UnlockField from './UnlockField.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';

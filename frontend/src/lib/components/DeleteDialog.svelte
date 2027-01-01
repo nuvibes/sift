@@ -6,13 +6,11 @@
 	import type { FilesAsked } from '$lib/library/bulk';
 	import type { Everything } from '$lib/library/kept-selection.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
-	import {
-		Checkbox,
-		ChoiceCard,
-		ChoiceGroup,
-		ConfirmDialog,
-		Pressable
-	} from '$lib/components/common';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
+	import ChoiceGroup from '$lib/components/common/ChoiceGroup.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
 	import {
 		deleteConfirmationSkipped,
 		rememberDeleteConfirmation

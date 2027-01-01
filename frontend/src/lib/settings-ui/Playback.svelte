@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import {
-		LabelledRow,
-		Problem,
-		Select,
-		Loading,
-		RowSkeleton,
-		Switch,
-		Hint
-	} from '$lib/components/common';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import {

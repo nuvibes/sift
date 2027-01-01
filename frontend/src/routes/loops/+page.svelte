@@ -2,15 +2,13 @@
 	import { untrack } from 'svelte';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
-	import {
-		Button,
-		ContextMenuGroup,
-		ContextMenuItem,
-		Field,
-		TextInput,
-		PickDialog,
-		tagConfirmLabel
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import PickDialog from '$lib/components/common/PickDialog.svelte';
+	import { tagConfirmLabel } from '$lib/components/common/pick-labels';
 	import { clipTheStretch } from '$lib/edit/edit.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';
 	import { LOOP_SOURCE, type GridItem } from '$lib/grid/grid.svelte';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { KeyEcho } from '$lib/components/common';
+	import KeyEcho from '$lib/components/common/KeyEcho.svelte';
 	import { ACTS } from '$lib/player/acts';
 	import { loopModeIcon, loopModeLabel, loopRepeats, type LoopMode } from '$lib/player/loop-modes';
 	import { run } from '$lib/player/run.svelte';

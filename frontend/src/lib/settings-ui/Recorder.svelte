@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
-	import {
-		Button,
-		FirstFew,
-		LabelledRow,
-		Note,
-		Panel,
-		SectionHeading,
-		SettingLink,
-		ShowMore
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import BarChart from '$lib/components/charts/BarChart.svelte';
 	import ShareBar from '$lib/components/charts/ShareBar.svelte';
 	import { NEUTRAL, SHADES, type ChartBar, type Series } from '$lib/components/charts/series';

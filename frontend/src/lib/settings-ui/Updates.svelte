@@ -1,14 +1,12 @@
 <script lang="ts">
-	import {
-		Button,
-		ConfirmDialog,
-		Panel,
-		Problem,
-		SectionHeading,
-		Loading,
-		RowSkeleton,
-		Switch
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
 	import { bridge, type UpdateOutcome } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { onMount } from 'svelte';

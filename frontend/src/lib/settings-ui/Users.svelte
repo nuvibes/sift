@@ -8,19 +8,17 @@
 	import { assess } from '$lib/shell/password-strength';
 	import { copyText } from '$lib/shell/clipboard';
 	import { sayWhen } from '$lib/shell/when';
-	import {
-		Button,
-		ConfirmDialog,
-		FormCard,
-		Note,
-		Panel,
-		PasswordInput,
-		PasswordStrength,
-		MoreAbout,
-		Problem,
-		TextInput,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import PasswordInput from '$lib/components/common/PasswordInput.svelte';
+	import PasswordStrength from '$lib/components/common/PasswordStrength.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import AddToGroup from './AddToGroup.svelte';
 	import FieldRow from './FieldRow.svelte';
@@ -32,7 +30,8 @@
 	import { drilldown } from './drilldown.svelte';
 	import { GRANTS_PAGE, GROUPS, GUESTS, RANDOM_GUEST } from './Users.search';
 	import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
-	import { DataRow, DataRows } from '$lib/components/common';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';

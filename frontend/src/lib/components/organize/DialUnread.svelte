@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Skeleton } from '$lib/components/common';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 </script>
 
 <span class="dial-unread"><Skeleton shape="block" fill /></span>

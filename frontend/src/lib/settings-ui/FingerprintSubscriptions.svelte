@@ -1,15 +1,13 @@
 <script lang="ts">
-	import {
-		Button,
-		ConfirmDialog,
-		FirstFew,
-		Hint,
-		Problem,
-		SettingLink,
-		ShowMore,
-		Switch,
-		TextInput
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';

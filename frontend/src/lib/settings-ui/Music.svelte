@@ -3,7 +3,7 @@
 	import { COPY as POINTER } from './FeatureSwitch.svelte';
 	import { LOOKUP_KEY } from './music-lookup.svelte';
 	import { explainAbsentRows, hiddenWhile } from '$lib/settings-ui/settings-anchor.svelte';
-	import { SettingLink } from '$lib/components/common';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import { MusicLookup } from './music-lookup.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import TaskWhen from './TaskWhen.svelte';

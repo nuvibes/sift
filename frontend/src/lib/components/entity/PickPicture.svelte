@@ -1,16 +1,14 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the pictures to choose from, read each time the sheet opens and dropped when it closes) */
 	import { faultOr } from '$lib/api/fault';
-	import {
-		Button,
-		ChooseFile,
-		Empty,
-		Modal,
-		Pressable,
-		Problem,
-		Slider,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Slider from '$lib/components/common/Slider.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { spriteUrl, thumbUrl } from '$lib/entity/art';
 	import { COVER_RATIO, isCentred, type Frame } from '$lib/entity/cover-frame';

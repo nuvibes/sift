@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { keepFocusOnPress } from '$lib/components/common/menu-touch';
 	import { noticeLabel, noticeWords } from '$lib/player/facts';
 	import type { PlaybackPlan } from '$lib/player/playback';

@@ -1,6 +1,10 @@
 <script lang="ts">
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
-	import { Button, Checkbox, Panel, ShowMore, Tooltip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Fold from '$lib/components/common/Fold.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { hrefOf, markOfLinkKind, whenText } from '$lib/components/common/history';

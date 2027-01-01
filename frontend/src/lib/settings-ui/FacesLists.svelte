@@ -1,18 +1,16 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the library's name is read at each export and never kept) */
 	import { onMount } from 'svelte';
-	import {
-		ChooseFile,
-		Empty,
-		FirstFew,
-		LabelledRow,
-		NarrowBox,
-		Problem,
-		SettingLink,
-		ShowMore,
-		Loading,
-		RowSkeleton
-	} from '$lib/components/common';
+	import ChooseFile from '$lib/components/common/ChooseFile.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import type { SettingEntry } from '$lib/settings-ui/settings';
 	import SettingRow from './SettingRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';

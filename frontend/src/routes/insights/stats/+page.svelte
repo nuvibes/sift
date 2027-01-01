@@ -2,13 +2,11 @@
 	import { tick } from 'svelte';
 
 	import { page } from '$app/state';
-	import {
-		BackButton,
-		Problem,
-		SectionHeading,
-		Skeleton,
-		type Crumb
-	} from '$lib/components/common';
+	import BackButton from '$lib/components/common/BackButton.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import SectionIndex from '$lib/components/charts/SectionIndex.svelte';
 	import { PeriodAnswer } from '$lib/components/insights/answer.svelte';

@@ -4,7 +4,11 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import CreatesList from '$lib/components/organize/CreatesList.svelte';
 	import MatchRow from '$lib/components/organize/MatchRow.svelte';
-	import { Button, Empty, Problem, SettingLink, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import {
 		answeredFor,
 		apply,

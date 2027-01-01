@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
 	import { coverUrl } from '$lib/entity/art';
-	import {
-		Avatar,
-		Button,
-		DataRow,
-		DataRows,
-		Empty,
-		FirstFewEach,
-		Problem,
-		ShowMore
-	} from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';

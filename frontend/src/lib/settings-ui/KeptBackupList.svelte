@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { FirstFew, LabelledRow, ShowMore } from '$lib/components/common';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { size } from '$lib/library/facts';
 	import { onRecord } from '$lib/shell/when';
 	import { COPY } from './Backup.search';

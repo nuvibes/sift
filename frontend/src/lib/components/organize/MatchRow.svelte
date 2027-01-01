@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Checkbox, Chip, Empty, Pressable } from '$lib/components/common';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
 	import { openAssetInstead } from '$lib/player/asset-view';
 	import Icon from '$lib/components/Icon.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';

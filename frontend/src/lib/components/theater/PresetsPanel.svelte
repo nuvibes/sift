@@ -1,6 +1,9 @@
 <script lang="ts">
 	import BarPanel from '$lib/components/common/BarPanel.svelte';
-	import { Button, Empty, Field, TextInput } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import PresetPill from './PresetPill.svelte';
 	import { presets, NameTaken, type Preset } from '$lib/theater/presets.svelte';

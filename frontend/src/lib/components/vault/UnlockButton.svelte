@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 
 	function press() {

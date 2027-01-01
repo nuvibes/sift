@@ -2,7 +2,8 @@
 	/* NOT ON THE GALLERY: a singleton the layout already renders, drawn only from Windows' live state in the Sift app; its shape is `ShellBanner`, drawn there. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
-	import { Button, ShellBanner } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ShellBanner from '$lib/components/common/ShellBanner.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import {
 		COPY,

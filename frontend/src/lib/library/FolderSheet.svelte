@@ -7,7 +7,9 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Button, Problem, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from './FolderPicker.svelte';
 	import { Picker, type Scope } from './picker.svelte';

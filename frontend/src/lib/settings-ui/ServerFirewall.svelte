@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
-	import { Button, Note } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Note from '$lib/components/common/Note.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import {
 		openServerFirewall,

@@ -3,7 +3,8 @@
 	import { onDestroy, untrack } from 'svelte';
 
 	import FaceGroups from '$lib/components/faces/FaceGroups.svelte';
-	import { Empty, Problem } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import Chip from '$lib/components/common/Chip.svelte';

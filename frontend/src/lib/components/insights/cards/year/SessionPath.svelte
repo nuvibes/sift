@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Avatar, HistorySentence } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import { figureWords } from '$lib/components/insights/figures';
 	import type { SessionPath } from '$lib/components/insights/cards/kinds';
 	import { pictureOf } from '$lib/components/insights/cards/year/pictures';

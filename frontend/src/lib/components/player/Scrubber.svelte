@@ -3,7 +3,8 @@
 
 	import ScrubPreview from './ScrubPreview.svelte';
 	import ReplayCurve from './ReplayCurve.svelte';
-	import { Hint, Slider } from '$lib/components/common';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Slider from '$lib/components/common/Slider.svelte';
 	import { alongTrack, fractionAt, thumbWidth } from '$lib/components/common/slider';
 	import { SKIP_SECONDS } from '$lib/player/skip';
 	import { clock } from '$lib/shell/duration';

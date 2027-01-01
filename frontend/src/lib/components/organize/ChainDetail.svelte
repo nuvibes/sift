@@ -9,15 +9,13 @@
 	import { picture } from '$lib/grid/pictures.svelte';
 
 	const near = new SvelteSet<string>();
-	import {
-		Button,
-		Empty,
-		Pressable,
-		Problem,
-		Selection,
-		SettingLink,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import DeleteDialog, { type DeleteMode } from '$lib/components/DeleteDialog.svelte';
 	import { AssetActions, type Actionable } from '$lib/grid/actions.svelte';

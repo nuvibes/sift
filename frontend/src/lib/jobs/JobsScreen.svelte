@@ -2,7 +2,9 @@
 	import { onMount, tick } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Note, Problem, Tabs } from '$lib/components/common';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Tabs from '$lib/components/common/Tabs.svelte';
 	import { jobChanges, jobEnds, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { imports } from '$lib/library/imports.svelte';
 	import { currentTurboMode } from '$lib/components/shell/turbo-mode';

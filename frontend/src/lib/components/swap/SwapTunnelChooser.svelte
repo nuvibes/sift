@@ -1,7 +1,8 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this install's real tunnels and the default chosen in its settings. */
 	import { onMount } from 'svelte';
-	import { Button, Select } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Select from '$lib/components/common/Select.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { fetchSettingValues } from '$lib/settings-ui/settings';
 	import { openSettings } from '$lib/settings-ui/settings-view';

@@ -11,19 +11,16 @@
 	import { openAsset, type Continues } from '$lib/player/asset-view';
 	import { asNeighbour, wallRun } from './wall-run';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import {
-		ActionBar,
-		Empty,
-		ContextMenu,
-		FileVerbs,
-		Problem,
-		TILE_ID,
-		TileGesture,
-		Tooltip,
-		VerbButtons,
-		VerbMenuItems,
-		VerbMore
-	} from '$lib/components/common';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import FileVerbs from '$lib/components/common/FileVerbs.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import VerbButtons from '$lib/components/common/VerbButtons.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
+	import VerbMore from '$lib/components/common/VerbMore.svelte';
+	import { TILE_ID, TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
@@ -54,7 +51,8 @@
 	import { dragOut } from '$lib/capture/copy-out';
 	import ImportingLine from '$lib/components/ImportingLine.svelte';
 	import ImportSkeleton from '$lib/components/ImportSkeleton.svelte';
-	import { Loading, TileSkeleton } from '$lib/components/common';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import TileSkeleton from '$lib/components/common/TileSkeleton.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import {
 		ASSET_SOURCE,

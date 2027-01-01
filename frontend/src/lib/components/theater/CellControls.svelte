@@ -1,7 +1,8 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import BarPanel from '$lib/components/common/BarPanel.svelte';
-	import { Button, NumberInput } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import NumberInput from '$lib/components/common/NumberInput.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { LOOP_SAVES, QUALITY_CHOOSES, sentenceOf } from '$lib/tips/hints';

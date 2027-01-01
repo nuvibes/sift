@@ -1,13 +1,11 @@
 <script lang="ts">
-	import {
-		Button,
-		Empty,
-		FirstFew,
-		Panel,
-		ProgressBar,
-		SectionHeading,
-		ShowMore
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { toasts } from '$lib/shell/toasts.svelte';

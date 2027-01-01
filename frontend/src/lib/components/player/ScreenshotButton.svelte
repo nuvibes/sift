@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Button, ContextMenuItem, MenuButton, Tooltip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { ACTS } from '$lib/player/acts';
 	import { SHOT_LABELS, shotsOffered, takeShot, type Shot } from '$lib/player/snapshot';
 

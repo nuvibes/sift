@@ -13,7 +13,7 @@
 	/* NOT ON THE GALLERY: this reads Theater's wall and starts it. */
 
 	import { onMount } from 'svelte';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { arrive } from '$lib/shell/motion.svelte';

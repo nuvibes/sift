@@ -4,7 +4,11 @@
 	import type { components } from '$lib/api/schema';
 	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { Button, Field, Modal, TextInput, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { askOrganize, partsOf, type OrganizeAsk } from '$lib/organize/copies';
 	import { GREYED, momentary } from '$lib/tips/greyed';

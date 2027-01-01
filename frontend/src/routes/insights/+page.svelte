@@ -3,7 +3,10 @@
 	import { stillHere } from '$lib/shell/still-here';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
-	import { Button, Hint, Problem, SectionHeading } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { PeriodAnswer } from '$lib/components/insights/answer.svelte';
 	import Board from '$lib/components/insights/board/Board.svelte';

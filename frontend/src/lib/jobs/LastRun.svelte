@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Tooltip } from '$lib/components/common';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { taskList } from '$lib/jobs/tasks.svelte';
 	import {
 		hoverSaid,

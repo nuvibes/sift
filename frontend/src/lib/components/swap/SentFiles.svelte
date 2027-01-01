@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this library's own record of what was sent. */
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
-	import { ShowMore } from '$lib/components/common';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
 	import { whenText } from '$lib/components/common/history';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';

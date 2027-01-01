@@ -1,6 +1,9 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: the box is `Checkbox`, which is theirs, and the press is `Pressable`. */
-	import { Button, Checkbox, Pressable, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { rowKey, type Missing } from '$lib/entity/tagger.svelte';

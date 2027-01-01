@@ -12,7 +12,8 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import FigureCard from '$lib/components/charts/FigureCard.svelte';
 	import RankedList from '$lib/components/charts/RankedList.svelte';
-	import { Avatar, HistorySentence } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import type { components } from '$lib/api/schema';
 	import { figureWords, saidOf, timeWords, wordsOf } from '$lib/components/insights/figures';
 	import { KIND_WORDS } from '$lib/components/insights/words';

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { Button, Field, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import FieldEditor from '$lib/components/record/FieldEditor.svelte';
 	import RecordValue from '$lib/components/record/RecordValue.svelte';
 	import {

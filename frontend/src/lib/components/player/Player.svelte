@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Button, Separator } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Separator from '$lib/components/common/Separator.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { saveSettings } from '$lib/settings-ui/settings';

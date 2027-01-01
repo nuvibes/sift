@@ -3,16 +3,14 @@
 	import { onMount } from 'svelte';
 	import { jobChanges, libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { describeLastChecked } from '$lib/shell/updates.svelte';
-	import {
-		HeldRoom,
-		ConfirmDialog,
-		Empty,
-		HistorySentence,
-		Problem,
-		ProgressBar,
-		Loading,
-		RowSkeleton
-	} from '$lib/components/common';
+	import HeldRoom from '$lib/components/common/HeldRoom.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
 	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import { splitHelp } from './help-split';
 	import { formatBytes } from './maintenance-state.svelte';

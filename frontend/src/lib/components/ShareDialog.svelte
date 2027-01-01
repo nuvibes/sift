@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Button, Problem, SectionHeading } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import UserManagementLink from '$lib/components/UserManagementLink.svelte';

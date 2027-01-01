@@ -6,7 +6,6 @@ import { BASIS_PART, CATEGORIES } from '../src/lib/design/entry.ts';
 import { everySvelteFile, fromSource, SOURCE, withoutComments } from './lib/tree.js';
 
 const PRIMITIVES = join(SOURCE, 'lib', 'components', 'common');
-const BARREL = join(PRIMITIVES, 'index.ts');
 const GALLERY = join(SOURCE, 'routes', 'design', '+page.svelte');
 
 const DRAWS_NOTHING = 'NOT ON THE GALLERY:';
@@ -121,20 +120,6 @@ for (const { where, entry } of entries) {
 				`    say in the role what the second does that the first cannot.`
 		);
 	} else byRole.set(key, where);
-}
-
-const barrel = withoutComments(await readFile(BARREL, 'utf8'), { markup: false });
-const exported = new Set(
-	[...barrel.matchAll(/export \{ default as (\w+) \} from '\.\/(\w+)\.svelte'/g)].map(
-		(one) => one[1]
-	)
-);
-for (const { where, entry } of entries) {
-	if (!exported.has(entry.name)) {
-		complaints.push(
-			`${where}: not exported from lib/components/common/index.ts. Add\n      export { default as ${entry.name} } from './${entry.name}.svelte';`
-		);
-	}
 }
 
 const galleryHere = existsSync(GALLERY);

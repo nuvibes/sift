@@ -2,14 +2,12 @@
 	import { withinSentence } from '$lib/shell/within-sentence';
 	import { webHref } from '$lib/shell/web-href';
 	import { FACT_COLUMNS } from '$lib/components/entity/RecordFacts.svelte';
-	import {
-		Button,
-		ConfirmDialog,
-		DataRow,
-		DataRows,
-		SectionHeading,
-		Tooltip
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import {
 		forgetLink,
 		problemFrom,

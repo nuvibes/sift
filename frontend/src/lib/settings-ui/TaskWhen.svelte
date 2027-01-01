@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
 	import { onMount, type Snippet } from 'svelte';
-	import {
-		Badge,
-		LabelledRow,
-		Select,
-		SettingLink,
-		Tooltip,
-		type SelectOption
-	} from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import type { SelectOption } from '$lib/components/common/Select.svelte';
 	import Unread from './Unread.svelte';
 	import { refusalOf } from '$lib/settings-ui/settings';
 	import { taskList, type TaskView } from '$lib/jobs/tasks.svelte';

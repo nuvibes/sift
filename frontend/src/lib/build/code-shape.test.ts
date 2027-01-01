@@ -29,6 +29,19 @@ describe('the code-shape gate', () => {
 		expect(measure(text)).toEqual({ lines: 6, code: 4 });
 	});
 
+	it('counts no import, on one line or over several, and every line after it', () => {
+		const brought = [
+			"import Chip from './Chip.svelte';",
+			'import {',
+			'\tone,',
+			'\ttwo',
+			"} from './parts';",
+			"import './side';"
+		].join('\n');
+		expect(measure(`${brought}\nconst a = await import('./late');\nlet b = 1;\n`).code).toBe(2);
+		expect(measure(`<script>\n\t${brought}\n\tlet b = 1;\n</script>\n`).code).toBe(3);
+	});
+
 	it('refuses a module over its line that grows', () => {
 		const before = { 'frontend/src/lib/a.ts': code(1200) };
 		expect(shapeOf(before).module_code_lines).toEqual({ 'frontend/src/lib/a.ts': 1200 });

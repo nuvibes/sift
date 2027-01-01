@@ -2,7 +2,9 @@
 	import { untrack } from 'svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Separator from '$lib/components/common/Separator.svelte';
-	import { Button, Slider, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Slider from '$lib/components/common/Slider.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { loudness } from '$lib/player/loudness.svelte';
 	import { run } from '$lib/player/run.svelte';
 	import { toggleShuffle } from '$lib/player/asset-view';

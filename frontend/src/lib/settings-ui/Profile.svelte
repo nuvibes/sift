@@ -2,16 +2,14 @@
 	import { faultOr } from '$lib/api/fault';
 	import { saveProblem } from '$lib/entity/records.svelte';
 	import { onMount } from 'svelte';
-	import {
-		Button,
-		FormCard,
-		Note,
-		PasswordInput,
-		PasswordStrength,
-		PinBox,
-		TextInput,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import PasswordInput from '$lib/components/common/PasswordInput.svelte';
+	import PasswordStrength from '$lib/components/common/PasswordStrength.svelte';
+	import PinBox from '$lib/components/common/PinBox.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { PIN_DIGITS } from '$lib/components/common/PinBox.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { session } from '$lib/shell/session.svelte';

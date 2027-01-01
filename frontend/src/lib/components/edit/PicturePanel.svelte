@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import CropStage from '$lib/components/edit/CropStage.svelte';
 	import { SHAPES, fitted, type Box, type Facing, type Frame } from '$lib/edit/geometry';

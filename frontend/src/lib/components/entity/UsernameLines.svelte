@@ -3,16 +3,14 @@
 	import { saveProblem } from '$lib/entity/records.svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
-	import {
-		Button,
-		ConfirmDialog,
-		Field,
-		MenuButton,
-		Modal,
-		PickMenu,
-		TextInput,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import PickMenu from '$lib/components/common/PickMenu.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { askPeople, makePerson } from '$lib/people/people-picker';
 	import { joinedTo } from '$lib/people/typed-person';
 	import type { PickChoice } from '$lib/components/common/verbs';

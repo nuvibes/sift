@@ -1,7 +1,8 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is drawn only while a session Sift restarted under has its saved keys locked, a condition that cannot be produced on demand. */
 
-	import { Button, ShellBanner } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ShellBanner from '$lib/components/common/ShellBanner.svelte';
 	import UnlockField from '$lib/settings-ui/UnlockField.svelte';
 	import { imports } from '$lib/library/imports.svelte';
 	import { unlock } from '$lib/shell/unlock.svelte';

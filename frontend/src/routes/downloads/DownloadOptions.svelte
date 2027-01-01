@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { ContextMenuGroup, ContextMenuItem, MenuButton } from '$lib/components/common';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import { noteFolderUse, recallInterfaceState } from '$lib/shell/interface-state.svelte';

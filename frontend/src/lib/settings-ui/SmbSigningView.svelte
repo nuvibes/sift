@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, LabelledRow, Note } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import Note from '$lib/components/common/Note.svelte';
 	import { COPY, type SigningReport } from './smb-signing';
 
 	interface Props {

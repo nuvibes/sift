@@ -7,7 +7,12 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Button, Empty, Hint, KeyEcho, PressSize, Withheld } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import KeyEcho from '$lib/components/common/KeyEcho.svelte';
+	import PressSize from '$lib/components/common/PressSize.svelte';
+	import Withheld from '$lib/components/common/Withheld.svelte';
 	import { answerTheWindow, keepOnTop, offersWindow } from '$lib/player/popout-window';
 	import { muteEcho, type Echo } from '$lib/theater/echoes';
 	import Player from './Player.svelte';

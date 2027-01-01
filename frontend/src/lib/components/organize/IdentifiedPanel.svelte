@@ -13,18 +13,16 @@
 		rematching,
 		markingAsNot
 	} from '$lib/components/faces/WaitingForYou.svelte';
-	import {
-		ActionBar,
-		Button,
-		ContextMenuGroup,
-		ContextMenuItem,
-		Empty,
-		Selection,
-		Spinner,
-		SplitButton,
-		TileGesture,
-		Tooltip
-	} from '$lib/components/common';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { Selection } from '$lib/components/common/selection.svelte';
+	import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';

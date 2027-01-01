@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { CardSkeleton, Loading, Panel, RowSkeleton, Skeleton } from '$lib/components/common';
+	import CardSkeleton from '$lib/components/common/CardSkeleton.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 	import CardWall from './CardWall.svelte';
 
 	interface Props {

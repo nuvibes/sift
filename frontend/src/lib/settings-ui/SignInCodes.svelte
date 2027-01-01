@@ -1,15 +1,13 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (only this form turns codes on or off; read again after each) */
 	import { onMount } from 'svelte';
-	import {
-		Button,
-		FormCard,
-		Note,
-		PasswordInput,
-		Problem,
-		TextInput,
-		Hint
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import PasswordInput from '$lib/components/common/PasswordInput.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import type { BackupCodes, CodeOffer, CodesState } from '$lib/api/door';
 	import { triggerDownload } from '$lib/capture/copy-out';

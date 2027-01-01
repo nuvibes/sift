@@ -1,5 +1,5 @@
 import { historyOfAsset, undoAt, type UndoDoor, type UndoneLine } from '$lib/api/history';
-import type { HistoryEvent } from '$lib/components/common';
+import type { HistoryEvent } from '$lib/components/common/history';
 import { OneRead } from '$lib/jobs/one-read';
 import { HISTORY_SETTLE_MS } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';

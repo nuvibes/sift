@@ -3,7 +3,7 @@ import { api, ApiError } from '$lib/api/client';
 import { copyText } from '$lib/shell/clipboard';
 import { saveAsset, saveEach } from '$lib/capture/copy-out';
 import { collections } from '$lib/library/collections.svelte';
-import type { Selection } from '$lib/components/common';
+import type { Selection } from '$lib/components/common/selection.svelte';
 import { announceLanded, type Landed, type LandedKind } from './landed';
 import {
 	thing,

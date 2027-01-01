@@ -6,7 +6,8 @@
 
 <script lang="ts">
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
-	import { HeaderSkeleton, Skeleton } from '$lib/components/common';
+	import HeaderSkeleton from '$lib/components/common/HeaderSkeleton.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 	import { rememberRoom, rememberedRoom } from '$lib/shell/remembered.svelte';
 	import Tabs, { type TabLink } from '$lib/components/common/Tabs.svelte';
 	import { titleOf } from '$lib/organize/bands';

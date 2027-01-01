@@ -1,14 +1,12 @@
 <script lang="ts">
-	import {
-		ActionBar,
-		Button,
-		Checkbox,
-		DataRow,
-		DataRows,
-		Empty,
-		Problem,
-		SectionHeading
-	} from '$lib/components/common';
+	import ActionBar from '$lib/components/common/ActionBar.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import Checkbox from '$lib/components/common/Checkbox.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import { onRecord } from '$lib/shell/when';
 	import { libraryChanges } from '$lib/library/changes.svelte';

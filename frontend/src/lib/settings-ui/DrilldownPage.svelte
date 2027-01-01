@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BackButton } from '$lib/components/common';
+	import BackButton from '$lib/components/common/BackButton.svelte';
 	import { drilldown } from './drilldown.svelte';
 	import SettingsTitle from './SettingsTitle.svelte';
 	import { pagePlace } from './settings-path';

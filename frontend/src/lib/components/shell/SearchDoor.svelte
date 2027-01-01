@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: the phone's top bar draws the one there is, from what the window is searching. */
 	import { page } from '$app/state';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { addressQuery, searchBox } from '$lib/search/search.svelte';
 	import { cardsSaid } from './filter-types';
 	import { screenBar } from './screen-bar.svelte';

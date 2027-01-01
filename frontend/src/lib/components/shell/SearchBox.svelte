@@ -1,11 +1,9 @@
 <script lang="ts">
-	import {
-		Chip as ChipView,
-		TextInput,
-		Pressable,
-		Tabs,
-		type TabChoice
-	} from '$lib/components/common';
+	import ChipView from '$lib/components/common/Chip.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Tabs from '$lib/components/common/Tabs.svelte';
+	import type { TabChoice } from '$lib/components/common/Tabs.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';

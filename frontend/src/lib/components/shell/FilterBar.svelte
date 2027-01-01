@@ -3,7 +3,8 @@
 	import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 	import { page } from '$app/state';
 	import type { CheckState } from '$lib/components/common/Checkbox.svelte';
-	import { Button, Chip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
 	import FacetPanel from '$lib/components/shell/FacetPanel.svelte';
 	import SavedFilters from './SavedFilters.svelte';
 	import { OpeningFilter, wallOf } from './opening-filter.svelte';

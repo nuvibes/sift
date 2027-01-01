@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 
-	import { BackButton, Button, DoorCard, Note, Problem } from '$lib/components/common';
+	import BackButton from '$lib/components/common/BackButton.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import DoorCard from '$lib/components/common/DoorCard.svelte';
+	import Note from '$lib/components/common/Note.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { bridge, type SetupStep } from '$lib/bridge';
 	import { momentary } from '$lib/tips/greyed';
 

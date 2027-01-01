@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { dragOut } from '$lib/capture/copy-out';
 	import { setStage } from './stage.svelte';
 	import { enterFullscreen } from './fullscreen';

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
-	import { Button, PinBox, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import PinBox from '$lib/components/common/PinBox.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	/* NOT ON THE GALLERY: one of these exists, in the layout, for the whole application, for the same reason as the app's one toast host and its settings panel. */
 
 	import Modal from '$lib/components/common/Modal.svelte';

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Badge, Button, ProgressBar, Tooltip } from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Button from '$lib/components/common/Button.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { givePressSize } from '$lib/components/common/press-size';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import HintPress from '$lib/tips/HintPress.svelte';

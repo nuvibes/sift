@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Problem } from '$lib/components/common';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import CookiesSheet from '$lib/components/downloads/CookiesSheet.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import ActionRow from './ActionRow.svelte';

@@ -30,7 +30,7 @@ vi.mock('$lib/components/entity/NewEntity.svelte', () => ({
 		mocks.oncreate = props.oncreate;
 	}
 }));
-vi.mock('$lib/components/common', () => ({ Empty: () => {} }));
+vi.mock('$lib/components/common/Empty.svelte', () => ({ default: () => {} }));
 vi.mock('$lib/components/shell/PageFrame.svelte', () => ({ default: () => {} }));
 vi.mock('$lib/api/client', () => ({ api: { put: vi.fn(), post: mocks.cover, get: vi.fn() } }));
 vi.mock('$lib/entity/entity-tags.svelte', () => ({ entityTags: { set: vi.fn() } }));

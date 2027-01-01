@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { MoreAbout, Select, SettingLink } from '$lib/components/common';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import { canHostWords, DEFAULT_TUNNEL_KEY } from '$lib/components/swap/swap';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { fetchSettings, saveSettings } from '$lib/settings-ui/settings';

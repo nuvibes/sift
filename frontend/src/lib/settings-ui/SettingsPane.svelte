@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import JobsScreen from '$lib/jobs/JobsScreen.svelte';
 	import LibraryScreen from '$lib/library/LibraryScreen.svelte';

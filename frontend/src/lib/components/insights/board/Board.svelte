@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { HistorySentence, Skeleton } from '$lib/components/common';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
 	import { pressOnCard } from '$lib/components/common/card-press';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import RecapCard from '$lib/components/insights/RecapCard.svelte';

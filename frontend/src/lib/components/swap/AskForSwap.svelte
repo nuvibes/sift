@@ -1,6 +1,9 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it draws nothing until a guest presses Ask for a swap, and the dialog it draws has its own entry. */
-	import { ConfirmDialog, FirstFew, Fold, ShowMore } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { swapAsk } from '$lib/swap/ask.svelte';
 	import { REQUEST_WORDS } from '$lib/swap/requests';
 

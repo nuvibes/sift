@@ -1,14 +1,12 @@
 <script lang="ts">
-	import {
-		applyFrozenOrder,
-		ConfirmDialog,
-		ContextMenuItem,
-		Empty,
-		MenuButton,
-		SectionHeading,
-		Select,
-		Skeleton
-	} from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import { applyFrozenOrder } from '$lib/components/common/frozen-order';
 	import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';

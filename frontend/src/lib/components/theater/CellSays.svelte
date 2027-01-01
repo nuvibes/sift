@@ -7,7 +7,7 @@
 
 	/* DRESSED BY: .say-press (CellView styles the press over the whole cell) */
 
-	import { Pressable } from '$lib/components/common';
+	import Pressable from '$lib/components/common/Pressable.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { GONE_SAYS } from '$lib/grid/tile-marks.svelte';
 	import { nothingYet } from '$lib/shell/nothing-yet';

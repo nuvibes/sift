@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, Chip, Problem } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { decided } from '$lib/organize/organize.svelte';
 	import { fields } from '$lib/entity/records.svelte';
 	import {

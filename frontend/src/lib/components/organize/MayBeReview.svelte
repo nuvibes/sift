@@ -6,7 +6,11 @@
 
 	import { isMissing } from '$lib/api/client';
 	import { openAsset } from '$lib/player/asset-view';
-	import { Button, Empty, Pressable, Problem, Tooltip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';

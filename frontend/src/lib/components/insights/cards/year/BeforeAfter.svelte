@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Avatar, HistorySentence, Tooltip } from '$lib/components/common';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import type { components } from '$lib/api/schema';
 	import { shares } from '$lib/components/charts/series';
 	import { wordsOf } from '$lib/components/insights/figures';

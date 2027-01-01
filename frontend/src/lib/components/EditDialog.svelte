@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
-	import { ConfirmDialog, Empty, Field, Panel, Problem, TextInput } from '$lib/components/common';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Field from '$lib/components/common/Field.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { copiesOf, type FileCopy } from '$lib/organize/copies';
 	import ClipPanel from '$lib/components/edit/ClipPanel.svelte';

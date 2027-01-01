@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	let props: Record<string, unknown> = $props();
 	$effect.pre(() => {
 		handed.props = props;

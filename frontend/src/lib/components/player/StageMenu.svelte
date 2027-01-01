@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { ComponentProps, Snippet } from 'svelte';
-	import { ContextMenu, FileVerbs, VerbMenuItems } from '$lib/components/common';
+	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
+	import FileVerbs from '$lib/components/common/FileVerbs.svelte';
+	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
 	import type { VerbId } from '$lib/grid/verbs';
 
 	interface Props {

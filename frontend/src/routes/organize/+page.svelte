@@ -1,13 +1,11 @@
 <script lang="ts">
 	import { ApiError } from '$lib/api/client';
-	import {
-		Button,
-		CardSkeleton,
-		Empty,
-		Loading,
-		Problem,
-		SettingLink
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import CardSkeleton from '$lib/components/common/CardSkeleton.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';

@@ -4,7 +4,7 @@ import { thing, wordsOf, type ToastPiece } from '$lib/components/common/toast-pi
 import { api, ApiError } from '$lib/api/client';
 import { filesGone, libraryChanges } from '$lib/library/changes.svelte';
 import { collections } from '$lib/library/collections.svelte';
-import { Selection } from '$lib/components/common';
+import { Selection } from '$lib/components/common/selection.svelte';
 import { typedChoice } from '$lib/components/common/verbs';
 import { people } from '$lib/people/people.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';

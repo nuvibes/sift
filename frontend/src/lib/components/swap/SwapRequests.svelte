@@ -4,16 +4,14 @@
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
-	import {
-		Button,
-		Empty,
-		Loading,
-		Panel,
-		Problem,
-		RowSkeleton,
-		SectionHeading,
-		ShowMore
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Empty from '$lib/components/common/Empty.svelte';
+	import Loading from '$lib/components/common/Loading.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import RowSkeleton from '$lib/components/common/RowSkeleton.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
 	import { FIRST_FEW } from '$lib/components/common/first-few';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { jobChanges, messageChanges, whenChanged } from '$lib/library/changes.svelte';

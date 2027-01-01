@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Badge, FirstFew, Select, ShowMore } from '$lib/components/common';
+	import Badge from '$lib/components/common/Badge.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';

@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Button, Popover, Pressable, Tooltip } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Popover from '$lib/components/common/Popover.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { inbox as live, type InboxLike } from '$lib/messages/inbox.svelte';
 	import MessagesPanel from '$lib/messages/MessagesPanel.svelte';
 	import UnreadBadge from '$lib/messages/UnreadBadge.svelte';

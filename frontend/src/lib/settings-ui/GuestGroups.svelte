@@ -1,17 +1,15 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { ApiError } from '$lib/api/client';
-	import {
-		Button,
-		ConfirmDialog,
-		DataRow,
-		DataRows,
-		FormCard,
-		Problem,
-		SectionHeading,
-		ShowMore,
-		TextInput
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import DataRow from '$lib/components/common/DataRow.svelte';
+	import DataRows from '$lib/components/common/DataRows.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import ShowMore from '$lib/components/common/ShowMore.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
 	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
 	import { saveProblem } from '$lib/entity/records.svelte';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';

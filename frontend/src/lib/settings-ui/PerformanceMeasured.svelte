@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Fold, SectionHeading } from '$lib/components/common';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import type { Recommendation, SelfTest } from '$lib/shell/selftest';
 	import Readings, { type Reading } from './Readings.svelte';
 	import { COPY } from './Performance.search';

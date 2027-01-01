@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: a singleton the top bar draws only while a recording runs. */
 	import { page } from '$app/state';
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { COPY, SEARCHABLE, VERDICT_KEY } from '$lib/settings-ui/Recorder.search';
 	import { openSettings, showSettingsSection } from '$lib/settings-ui/settings-view';
 	import { toasts } from '$lib/shell/toasts.svelte';

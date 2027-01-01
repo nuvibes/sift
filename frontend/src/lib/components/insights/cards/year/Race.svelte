@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { HistorySentence } from '$lib/components/common';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import type { components } from '$lib/api/schema';
 	import { wordsOf } from '$lib/components/insights/figures';
 	import { podiums } from '$lib/components/insights/cards/year/pictures';

@@ -2,7 +2,9 @@
 	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 
-	import { Button, Tooltip, Hint } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Tabs from '$lib/components/common/Tabs.svelte';
 	import {
 		addressOf,

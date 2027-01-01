@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Empty } from '$lib/components/common';
+	import Empty from '$lib/components/common/Empty.svelte';
 
 	interface Props {
 		narrowed: boolean;

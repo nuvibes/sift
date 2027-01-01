@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { Chip, Fold, onEnter, Select, TextInput } from '$lib/components/common';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import TextInput from '$lib/components/common/TextInput.svelte';
+	import { onEnter } from '$lib/components/common/enter-presses';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';

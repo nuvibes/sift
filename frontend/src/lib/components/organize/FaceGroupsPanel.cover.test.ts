@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type Snippet } from 'svelte';
-import { Panel } from '$lib/components/common';
+import Panel from '$lib/components/common/Panel.svelte';
 import { words } from '$lib/design/testing.svelte';
 import FaceGroupsPanel from './FaceGroupsPanel.svelte';
 

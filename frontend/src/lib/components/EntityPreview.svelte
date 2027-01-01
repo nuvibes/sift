@@ -7,7 +7,10 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: the behaviour is the library's, one level down. */
 	import { untrack } from 'svelte';
-	import { LinkPreview, Avatar, Skeleton, Tooltip } from '$lib/components/common';
+	import LinkPreview from '$lib/components/common/LinkPreview.svelte';
+	import Avatar from '$lib/components/common/Avatar.svelte';
+	import Skeleton from '$lib/components/common/Skeleton.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import EntityCounts from '$lib/components/entity/EntityCounts.svelte';
 	import EnrichmentMarks from '$lib/components/entity/EnrichmentMarks.svelte';

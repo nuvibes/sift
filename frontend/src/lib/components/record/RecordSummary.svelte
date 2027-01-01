@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { webHref } from '$lib/shell/web-href';
-	import { Chip, ChipRow } from '$lib/components/common';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import ChipRow from '$lib/components/common/ChipRow.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import RecordValue from '$lib/components/record/RecordValue.svelte';

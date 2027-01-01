@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: this is a row of the app's own buttons reading Theater's wall, drawn at the head of the shared filter panel. */
 
-	import { Button } from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
 	import { aims } from '$lib/theater/aim';
 	import { showing } from '$lib/theater/wall.svelte';
 

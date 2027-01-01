@@ -15,19 +15,17 @@
 	/* NOT ON THE GALLERY: its Start restarts a real tunnel with a listener and hands out a real token. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount, untrack } from 'svelte';
-	import {
-		Button,
-		Chip,
-		ChipRow,
-		Panel,
-		PickDialog,
-		Pressable,
-		Problem,
-		SectionHeading,
-		Select,
-		type Choice,
-		type PickChoice
-	} from '$lib/components/common';
+	import Button from '$lib/components/common/Button.svelte';
+	import Chip from '$lib/components/common/Chip.svelte';
+	import ChipRow from '$lib/components/common/ChipRow.svelte';
+	import Panel from '$lib/components/common/Panel.svelte';
+	import PickDialog from '$lib/components/common/PickDialog.svelte';
+	import Pressable from '$lib/components/common/Pressable.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
+	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import Select from '$lib/components/common/Select.svelte';
+	import type { Choice } from '$lib/components/common/PickDialog.svelte';
+	import type { PickChoice } from '$lib/components/common/verbs';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { people, sites } from '$lib/people/people.svelte';
@@ -42,7 +40,8 @@
 	import SendingWeight from './SendingWeight.svelte';
 	import ShareBoxes from './ShareBoxes.svelte';
 	import SwapLaunch from './SwapLaunch.svelte';
-	import { ChoiceCard, ChoiceGroup } from '$lib/components/common';
+	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
+	import ChoiceGroup from '$lib/components/common/ChoiceGroup.svelte';
 	import { forWords, TOKEN_STILL_NEEDED } from './swap';
 	import type { Chosen, SwapAgain, SwapStarted, SwapWay } from './swap';
 
