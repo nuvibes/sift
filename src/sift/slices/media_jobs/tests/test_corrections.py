@@ -130,6 +130,30 @@ async def test_a_file_swapped_under_the_same_name_does_not_become_the_old_one(
         assert scanned.asset.id != asset_id
 
 
+async def test_a_file_whose_time_was_never_recorded_is_brought_forward_by_its_size(
+    ingested_video: Ingested,
+    context_for: Context,
+    content_store: ContentStore,
+    settings: Settings,
+    hardware: HardwareReport,
+) -> None:
+    asset_id = ingested_video.asset.id
+    await content_store._db.execute(
+        "UPDATE assets SET identity = 'old', identity_version = 0 WHERE id = ?", (asset_id,)
+    )
+    await content_store._db.execute(
+        "UPDATE asset_locations SET mtime = NULL WHERE asset_id = ?", (asset_id,)
+    )
+
+    await jobs.reidentify(
+        await context_for(jobs.REIDENTIFY, {}), settings=settings, hardware=hardware
+    )
+
+    asset = await content_store.get(asset_id)
+    assert asset is not None
+    assert (asset.identity, asset.identity_version) == (ingested_video.asset.identity, 1)
+
+
 async def test_a_page_of_files_left_for_later_is_not_read_over_and_over(
     ingested_video: Ingested,
     context_for: Context,

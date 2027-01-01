@@ -269,7 +269,7 @@ test("a recap's cards are one size and Later never moves", async ({ page: browse
 	await browser.goto('/insights/recaps/r-one');
 	const later = browser.getByRole('button', { name: 'Later' });
 	await expect(later).toBeVisible();
-	const slide = browser.locator('.cards > li:not([hidden])');
+	const slide = browser.locator('.cards > [role="group"]:not([hidden])');
 	const boxes: { w: number; h: number }[] = [];
 	const presses: { x: number; y: number }[] = [];
 	for (let at = 0; at < 4; at += 1) {

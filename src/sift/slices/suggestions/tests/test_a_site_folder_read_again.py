@@ -192,6 +192,30 @@ async def test_a_folder_read_again_with_nothing_new_says_nothing(
     assert await said_by_sift(decisions) == []
 
 
+@pytest.mark.parametrize("refused_on", ["QMTV", "Shows"])
+async def test_a_person_taken_back_from_a_folder_is_not_read_into_it_again(
+    land: Land, answer: Answer, store: Store, temp_db: Database, refused_on: str
+) -> None:
+    await land(f"Shows/{JANE}")
+    mary = await land(f"Shows/{MARY}")
+    await answer()
+    assert await names_on(temp_db, mary) == {"Mary Roe"}
+    person_id = await person_id_of(temp_db, "Mary Roe")
+    assert person_id is not None
+    folder = await temp_db.fetch_one("SELECT id FROM folders WHERE name = ?", (refused_on,))
+    assert folder is not None
+    async with temp_db.write() as connection:
+        await store.refuse_folder_person_on(
+            connection, folder_id=str(folder["id"]), person_id=person_id
+        )
+        await detach_person_on(connection, asset_ids=[mary], person_id=person_id)
+
+    bryn = await land("Shows/QMTV/QMTV - Bryn Calloway - Show 36.mp4")
+
+    assert await names_on(temp_db, bryn) == {"Bryn Calloway"}
+    assert await names_on(temp_db, mary) == set()
+
+
 async def test_a_deleted_person_is_not_made_again_from_an_old_file(
     land: Land, answer: Answer, temp_db: Database
 ) -> None:

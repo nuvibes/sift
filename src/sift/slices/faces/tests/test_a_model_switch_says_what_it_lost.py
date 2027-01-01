@@ -259,6 +259,68 @@ async def test_a_persons_own_reference_picture_stays_and_is_cut_again(
     assert await store.picture_bytes(picture) is not None
 
 
+async def test_a_picture_the_person_already_has_is_not_given_to_a_second_reference(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,
+    switch: Callable[[], None],
+    shown: Frame,
+) -> None:
+    faces, (ada, _beatrix, _cleo) = await _three_names(service, store, temp_db, clip)
+    given, picture, _ = await _the_reference_of(temp_db, ada)
+    (face,) = await store.faces_of(faces[0])
+    crop = await store.picture_bytes(face.crop_path)
+    store.resolve(str(picture)).unlink()
+    await temp_db.execute(
+        "UPDATE face_references SET crop_digest = 'another cut' WHERE id = ?", (given,)
+    )
+    second = await store.add_reference(
+        ada,
+        vector=person_vector(0),
+        quality=1.0,
+        crop=crop,
+        origin=FaceOrigin.CONFIRMED,
+        recognizer="test-recognizer",
+    )
+    assert second is not None
+    switch()
+    await service.remeasure()
+
+    await install_reader(service, Scripted([shown]))
+    await service.scan(clip.asset.id, again=True)
+
+    rows = await temp_db.fetch_all(
+        "SELECT id, crop_path FROM face_references WHERE person_id = ?", (ada,)
+    )
+    assert {str(row["id"]): row["crop_path"] is not None for row in rows} == {
+        given: False,
+        second: True,
+    }
+
+
+async def test_a_persons_own_reference_with_no_file_behind_it_stays_and_asks_for_no_scan(
+    service: FaceService, store: Store, temp_db: Database, switch: Callable[[], None]
+) -> None:
+    person = await make_person(temp_db, "Orla Tennant")
+    given = await store.add_reference(
+        person,
+        vector=person_vector(0),
+        quality=1.0,
+        crop=b"given",
+        origin=FaceOrigin.CONFIRMED,
+        recognizer="test-recognizer",
+    )
+    _, picture, _ = await _the_reference_of(temp_db, person)
+    store.resolve(str(picture)).unlink()
+    switch()
+
+    page = await service.remeasure()
+
+    assert list(page.to_scan) == []
+    assert (await _the_reference_of(temp_db, person))[:2] == (given, None)
+
+
 async def test_a_reference_sift_found_for_itself_goes_with_its_picture(
     service: FaceService, store: Store, temp_db: Database, switch: Callable[[], None]
 ) -> None:
