@@ -24,7 +24,7 @@ from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobHeld
+from sift.kernel.jobs import JobHeld, WorkerPool
 from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices import stash_migration
@@ -443,7 +443,13 @@ def test_a_new_library_is_seeded_with_the_folders_the_copy_and_the_waiting_run(
     assert (made / FOLDER / "stash.sqlite").is_file()
 
 
-def test_the_run_in_a_new_library_waits_for_its_first_scan(app: FastAPI, tmp_path: Path) -> None:
+def test_the_run_in_a_new_library_waits_for_its_first_scan(
+    app: FastAPI, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def nobody(_pool: WorkerPool) -> None:
+        """A worker that took a scan would leave work of its own behind."""
+
+    monkeypatch.setattr(WorkerPool, "start", nobody)
     given = tmp_path / "given"
     stash = make_stash(given / "stash-go.sqlite")
     clips = tmp_path / "media" / "Clips"
@@ -473,8 +479,8 @@ def test_the_run_in_a_new_library_waits_for_its_first_scan(app: FastAPI, tmp_pat
         assert portal.call(wait).startswith("Waiting")
         asked = _read(database, "SELECT id FROM jobs WHERE type = 'library_scan'")
         assert len(asked) == 1
-        # A scan still waiting in the line holds the run (one held for an hour, so no worker in
-        # this test takes it); once nothing of the scan is outstanding the run goes ahead, once.
+        # A scan still waiting in the line holds the run; once nothing of the scan is outstanding
+        # the run goes ahead, once.
         _run_sql(database, [("UPDATE jobs SET state = 'canceled' WHERE id = ?", (asked[0][0],))])
         waiting = portal.call(
             lambda: queue.enqueue("library_scan", {}, run_after=int(time.time()) + 3600)
