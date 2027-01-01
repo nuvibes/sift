@@ -87,7 +87,9 @@ def test_the_workflows_shards_end_together() -> None:
     middle = sorted(recorded.values())[len(recorded) // 2]
     loads = [sum(recorded.get(label, middle) for label in _shard(k, n)) for k in range(1, n + 1)]
     even = sum(loads) / n
-    assert max(loads) <= max(max(recorded.values()), even * 7 / 6), loads
+    longest = max(recorded, key=lambda label: recorded[label])
+    assert recorded[longest] <= even, f"cut it into parts, it is longer than a shard: {longest}"
+    assert max(loads) <= even * 7 / 6, loads
 
 
 def test_every_recorded_time_names_a_gate_there_is() -> None:

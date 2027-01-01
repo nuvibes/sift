@@ -530,14 +530,15 @@ def test_quick_runs_on_every_pull_request_and_is_never_gated() -> None:
         assert "if" not in job, f"quick.yml:{name} can be skipped, and a skipped check reads green"
 
 
-def test_a_push_runs_quick_inside_the_suite_and_nothing_heavy_before_it() -> None:
+def test_a_push_runs_quick_inside_the_suite_and_nothing_waits_for_it() -> None:
     jobs = workflow(WORKFLOWS / "suite.yml")["jobs"]
     called = {name for name, job in jobs.items() if str(job.get("uses", "")).endswith("quick.yml")}
     assert called == {"quick"}, called
     assert jobs["quick"]["if"] == jobs["ungated"]["if"]
     for name in ("ungated", "authz", "coverage", "e2e", "shipped"):
         needs = jobs[name]["needs"]
-        assert needs == ["quick", "chosen"], f"suite.yml:{name} starts before quick has passed"
+        assert needs == ["chosen"], f"suite.yml:{name} waits for more than what to run"
+    assert "quick" in jobs["whole"]["needs"], "a red in quick is not in the run's record"
 
 
 def test_the_client_tests_are_sharded_and_their_reach_is_read_once_over_all_of_them() -> None:

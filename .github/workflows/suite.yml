@@ -59,7 +59,7 @@ jobs:
 
   ungated:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick, chosen]
+    needs: [chosen]
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
@@ -96,7 +96,7 @@ jobs:
 
   authz:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick, chosen]
+    needs: [chosen]
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
@@ -140,7 +140,7 @@ jobs:
 
   coverage:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick, chosen]
+    needs: [chosen]
     strategy:
       fail-fast: false
       matrix:
@@ -228,7 +228,7 @@ jobs:
 
   e2e:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick, chosen]
+    needs: [chosen]
     uses: ./.github/workflows/browser.yml
     with:
       not_run: ${{ fromJSON(needs.chosen.outputs.not_run).e2e }}
@@ -237,7 +237,7 @@ jobs:
 
   shipped:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick, chosen]
+    needs: [chosen]
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:

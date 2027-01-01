@@ -46,7 +46,7 @@ sift_ci_load_warning() {
 
 COV_INNER="${COV_INNER:-4}"
 
-COV_PART_GATES=("access 4")
+COV_PART_GATES=("access 5" "people 2" "faces 2")
 
 cov_parts_of() {  # cov_parts_of <name>: how many parts the gate runs in
   local one
@@ -290,6 +290,7 @@ _cov_access_1() { access_part 1; }
 _cov_access_2() { access_part 2; }
 _cov_access_3() { access_part 3; }
 _cov_access_4() { access_part 4; }
+_cov_access_5() { access_part 5; }
 _cov_mp4() { _cov src/sift/kernel/tests/test_mp4.py --cov=sift.kernel.mp4; }
 
 _cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess_confine_long.py src/sift/kernel/tests/test_subprocess_peak.py src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py src/sift/kernel/tests/test_a_background_child_is_behind.py src/sift/kernel/tests/test_denied_formats.py src/sift/kernel/tests/test_subprocess_confine.py src/sift/kernel/tests/test_a_tool_lets_go_of_its_input.py src/sift/kernel/tests/test_file_holders.py src/sift/kernel/tests/test_background_group.py --cov=sift.kernel.file_holders --cov=sift.kernel.background_group --cov=sift.kernel.thread_marks --cov=sift.kernel.subprocess --cov=sift.kernel.subprocess_priority --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs --cov=sift.kernel.subprocess_policy --cov=sift.kernel.subprocess_confine --cov=sift.kernel.subprocess_capture; }
@@ -343,7 +344,9 @@ _cov_tags_ratings() { _cov src/sift/slices/tags_ratings/tests --cov=sift.slices.
 _cov_auth() { _cov src/sift/slices/auth/tests --cov=sift.slices.auth; }
 _cov_front_door() { _cov src/sift/kernel/tests/test_front_door.py src/sift/slices/auth/tests/test_from_outside.py src/sift/kernel/tests/test_body_cap.py --cov=sift.kernel.front_door --cov=sift.kernel.body_cap; }
 _cov_sharing() { _cov src/sift/slices/sharing/tests --cov=sift.slices.sharing; }
-_cov_people() { _cov src/sift/slices/people/tests --cov=sift.slices.people; }
+people_part() { cov_part people "$1" "$(cov_parts_of people)" src/sift/slices/people/tests --cov=sift.slices.people; }
+_cov_people_1() { people_part 1; }
+_cov_people_2() { people_part 2; }
 _cov_collections() { _cov src/sift/slices/collections/tests --cov=sift.slices.collections; }
 _cov_dedup() { _cov src/sift/slices/dedup/tests --cov=sift.slices.dedup --cov=sift.kernel.content.extra_copies; }
 _cov_photo_sets() { _cov src/sift/slices/photo_sets/tests --cov=sift.slices.photo_sets; }
@@ -377,7 +380,9 @@ _cov_stash_migration() { _cov src/sift/slices/stash_migration/tests --cov=sift.s
 _cov_update_notify() { _cov src/sift/slices/update_notify/tests --cov=sift.slices.update_notify; }
 _cov_messages() { _cov src/sift/slices/messages/tests --cov=sift.slices.messages --cov=sift.kernel.messages; }
 _cov_performance() { _cov src/sift/slices/performance/tests --cov=sift.slices.performance; }
-_cov_faces() { _cov src/sift/slices/faces/tests --cov=sift.slices.faces; }
+faces_part() { cov_part faces "$1" "$(cov_parts_of faces)" src/sift/slices/faces/tests --cov=sift.slices.faces; }
+_cov_faces_1() { faces_part 1; }
+_cov_faces_2() { faces_part 2; }
 _cov_tidy() { _cov src/sift/slices/tidy/tests --cov=sift.slices.tidy; }
 _cov_theming() { _cov src/sift/slices/theming/tests --cov=sift.slices.theming; }
 _cov_settings_hub() { _cov src/sift/slices/settings_hub/tests src/sift/slices/auth/tests/test_from_outside.py --cov=sift.slices.settings_hub; }
@@ -515,10 +520,11 @@ COV_LABELS=(
   "coverage: content identity gate"
   "coverage: library store gate"
   "coverage: perceptual hash gate"
-  "coverage: access rules gate, part 1 of 4"
-  "coverage: access rules gate, part 2 of 4"
-  "coverage: access rules gate, part 3 of 4"
-  "coverage: access rules gate, part 4 of 4"
+  "coverage: access rules gate, part 1 of 5"
+  "coverage: access rules gate, part 2 of 5"
+  "coverage: access rules gate, part 3 of 5"
+  "coverage: access rules gate, part 4 of 5"
+  "coverage: access rules gate, part 5 of 5"
   "coverage: wiring and secrets gate"
   "coverage: subprocess gate"
   "coverage: public net gate"
@@ -542,7 +548,8 @@ COV_LABELS=(
   "coverage: front door gate"
   "coverage: sharing slice gate"
   "coverage: tags/ratings gate"
-  "coverage: people slice gate"
+  "coverage: people slice gate, part 1 of 2"
+  "coverage: people slice gate, part 2 of 2"
   "coverage: collections slice gate"
   "coverage: photo sets slice gate"
   "coverage: music slice gate"
@@ -565,7 +572,8 @@ COV_LABELS=(
   "coverage: update notify gate"
   "coverage: messages gate"
   "coverage: performance slice gate"
-  "coverage: faces slice gate"
+  "coverage: faces slice gate, part 1 of 2"
+  "coverage: faces slice gate, part 2 of 2"
   "coverage: theming slice gate"
   "coverage: settings hub gate"
   "coverage: media jobs gate"
@@ -673,6 +681,7 @@ COV_FNS=(
   _cov_access_2
   _cov_access_3
   _cov_access_4
+  _cov_access_5
   _cov_wiring
   _cov_subprocess
   _cov_public_net
@@ -696,7 +705,8 @@ COV_FNS=(
   _cov_front_door
   _cov_sharing
   _cov_tags_ratings
-  _cov_people
+  _cov_people_1
+  _cov_people_2
   _cov_collections
   _cov_photo_sets
   _cov_music
@@ -719,7 +729,8 @@ COV_FNS=(
   _cov_update_notify
   _cov_messages
   _cov_performance
-  _cov_faces
+  _cov_faces_1
+  _cov_faces_2
   _cov_theming
   _cov_settings_hub
   _cov_media_jobs
