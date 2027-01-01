@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 import threading
-from datetime import UTC, datetime, timedelta
+import time
 from pathlib import Path
 from typing import Any
 
@@ -232,7 +232,7 @@ def test_this_process_is_its_own_holder() -> None:
 
 @on_windows
 def test_a_process_says_when_it_started() -> None:
-    before = datetime.now(UTC)
+    before = time.time()
     child = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
     try:
         started = started_at(child.pid)
@@ -240,7 +240,7 @@ def test_a_process_says_when_it_started() -> None:
         child.communicate()
     # Windows' process clock ticks every sixteenth of a second or so.
     assert started is not None
-    assert before - timedelta(seconds=1) <= started <= datetime.now(UTC) + timedelta(seconds=1)
+    assert before - 1 <= started <= time.time() + 1
 
 
 def test_a_process_windows_will_not_open_has_no_start(monkeypatch: pytest.MonkeyPatch) -> None:

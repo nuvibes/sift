@@ -31,6 +31,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from sift.kernel import when
 from sift.kernel.file_holders import started_at, who_holds
 from sift.slices.download.sources.tuning import JS_RUNTIME
 
@@ -259,7 +260,7 @@ def _held_by(path: Path) -> str:
     found = []
     for one in asyncio.run(who_holds(path)) or ():
         started = started_at(one.pid)
-        since = f", started {started.astimezone():%Y-%m-%d %H:%M}" if started else ""
+        since = f", started {when.stamp(started, '%Y-%m-%d %H:%M')}" if started else ""
         found.append(f"{one.program} (process {one.pid}{since})")
     return "; ".join(found) or "Windows does not say by what"
 

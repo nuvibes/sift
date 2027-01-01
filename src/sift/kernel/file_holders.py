@@ -16,7 +16,6 @@ import sys
 import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -212,12 +211,13 @@ def _ask(path: Path) -> list[Holder]:
     return [_holder(int(one.Process.dwProcessId), str(one.strAppName)) for one in listed]
 
 
-def started_at(pid: int) -> datetime | None:
-    """When a process started, or None when Windows does not say. Windows only."""
+def started_at(pid: int) -> float | None:
+    """When a process started, in seconds since 1970, or None when Windows does not say. Windows
+    only."""
     facts = _facts(pid)
     if facts is None or not facts[1]:
         return None
-    return datetime.fromtimestamp(facts[1] / _TICKS_A_SECOND - _BEFORE_1970, UTC)
+    return facts[1] / _TICKS_A_SECOND - _BEFORE_1970
 
 
 def _holder(pid: int, app_name: str) -> Holder:
