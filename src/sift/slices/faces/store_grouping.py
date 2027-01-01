@@ -30,7 +30,9 @@ _SIZES_PER_WRITE = 2000
 _EMPTIED_PILES = (
     "SELECT id FROM face_piles WHERE id NOT IN "
     "(SELECT DISTINCT pile_id FROM face_tracks WHERE pile_id IS NOT NULL "
-    "AND person_id IS NULL)"
+    "AND person_id IS NULL) "
+    "AND NOT (by_hand = 1 AND EXISTS ("
+    "SELECT 1 FROM face_tracks AS held WHERE held.pile_id = face_piles.id))"
 )
 _UNCLAIMED_ON = "SELECT 1 FROM face_tracks WHERE pile_id = ? AND person_id IS NULL LIMIT 1"
 _TAKE_OFF = (

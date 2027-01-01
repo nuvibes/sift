@@ -166,7 +166,8 @@ class PackEntriesStore(PicturesStore):
 
     async def open_groups(self, recognizer: str) -> list[tuple[str, bytes]]:
         rows = await self._db.fetch_all(
-            "SELECT id, centroid FROM face_piles WHERE status = 'open' AND recognizer = ?"
+            "SELECT id, centroid FROM face_piles"
+            " WHERE status = 'open' AND recognizer = ? AND size > 0"
             " ORDER BY id",
             (recognizer,),
         )

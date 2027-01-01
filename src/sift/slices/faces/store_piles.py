@@ -100,17 +100,20 @@ class PilesStore(PicturesStore):
         if status is None:
             if limit is None:
                 return await self._db.fetch_all(
-                    "SELECT * FROM face_piles ORDER BY size DESC, id", ()
+                    "SELECT * FROM face_piles WHERE size > 0 ORDER BY size DESC, id", ()
                 )
             return await self._db.fetch_all(
-                "SELECT * FROM face_piles ORDER BY size DESC, id LIMIT ? OFFSET ?", (limit, offset)
+                "SELECT * FROM face_piles WHERE size > 0 ORDER BY size DESC, id LIMIT ? OFFSET ?",
+                (limit, offset),
             )
         if limit is None:
             return await self._db.fetch_all(
-                "SELECT * FROM face_piles WHERE status = ? ORDER BY size DESC, id", (status.value,)
+                "SELECT * FROM face_piles WHERE status = ? AND size > 0 ORDER BY size DESC, id",
+                (status.value,),
             )
         return await self._db.fetch_all(
-            "SELECT * FROM face_piles WHERE status = ? ORDER BY size DESC, id LIMIT ? OFFSET ?",
+            "SELECT * FROM face_piles WHERE status = ? AND size > 0"
+            " ORDER BY size DESC, id LIMIT ? OFFSET ?",
             (status.value, limit, offset),
         )
 

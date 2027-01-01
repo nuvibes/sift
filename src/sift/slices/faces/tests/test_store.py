@@ -40,6 +40,7 @@ from sift.slices.faces.models import (
     Box,
     Described,
     Detection,
+    NamedBy,
     PileStatus,
     Quality,
     ScanStatus,
@@ -1045,6 +1046,33 @@ async def test_a_pile_with_nothing_unclaimed_left_in_it_is_dropped(
 
     assert await store.drop_empty_piles() == 1
     assert await store.pile_of(made[0]) is None
+
+
+async def test_a_group_made_by_hand_is_kept_out_of_sight_while_its_faces_are_named(
+    store: Store, temp_db: Database, clip: Ingested
+) -> None:
+    faces = await record(store, clip.asset.id, count=3, distinct=True)
+    by_hand = await store.move_tracks(faces[:2], None)
+    assert by_hand is not None
+    person_id = await make_person(temp_db, "Ada")
+    for face in faces[:2]:
+        await store.attribute(
+            face, person_id, confidence=1.0, attribution=Attribution.MATCHED, named_by=NamedBy.SIFT
+        )
+
+    assert await store.drop_empty_piles() == 0
+    assert await store.pile_of(by_hand) is not None
+    assert await store.piles(PileStatus.OPEN) == []
+
+    for face in faces[:2]:
+        await store.attribute(face, None, confidence=None, attribution=None)
+    await store.drop_empty_piles()
+
+    (again,) = await store.piles(PileStatus.OPEN)
+    assert (again["id"], again["size"], again["by_hand"]) == (by_hand, 2, 1)
+
+    await temp_db.execute("DELETE FROM face_tracks WHERE pile_id = ?", (by_hand,))
+    assert await store.drop_empty_piles() == 1
 
 
 async def test_a_pile_that_gains_an_unclaimed_face_after_it_was_found_empty_is_kept(
