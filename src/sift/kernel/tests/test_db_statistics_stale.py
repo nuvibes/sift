@@ -11,6 +11,7 @@ import pytest
 
 from sift.kernel import db_boot
 from sift.kernel.db import Database, stale_tables
+from sift.kernel.ids import new_id
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
 
@@ -57,8 +58,15 @@ async def _stale(database: Database) -> list[str]:
 
 
 async def _plan(database: Database) -> str:
-    plan_of = "EXPLAIN QUERY PLAN " + _BY_FILE  # nosemgrep: sift-no-string-built-sql
-    rows = await database.fetch_all(plan_of, ("a1",))  # nosemgrep: sift-no-string-built-sql
+    """How a reader runs the statement now. Run first, and asked in words not used before: a plan
+    asked for twice is the first answer again, since it reads no table and never sees the counts
+    move."""
+    async with database.read() as connection:
+        await connection.execute_fetchall(_BY_FILE, ("a1",))
+        # nosemgrep: sift-no-string-built-sql (this file's own statement, and a new id)
+        afresh = f"EXPLAIN QUERY PLAN {_BY_FILE} /* {new_id()} */"
+        # nosemgrep: sift-no-string-built-sql (the same)
+        rows = await connection.execute_fetchall(afresh, ("a1",))
     return " ".join(str(row[3]) for row in rows)
 
 

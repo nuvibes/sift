@@ -92,6 +92,8 @@ class _State:
     ordinary: bool = False
     library: PreparedLibrary | None = None
     installed: bool = False
+    #: The file last put in a data folder, not opened yet: nothing in it is due.
+    given_at: Path | None = None
 
 
 _STATE = _State()
@@ -100,6 +102,12 @@ _STATE = _State()
 def prepared_library() -> PreparedLibrary | None:
     """The library this process gives its ordinary tests, or None before it has made one."""
     return _STATE.library
+
+
+def just_given(path: Path) -> bool:
+    """Whether this file is the prepared library, never opened since it was put there."""
+    given, _STATE.given_at = _STATE.given_at == path, None
+    return given
 
 
 def _give(data_dir: Path) -> None:
@@ -112,6 +120,7 @@ def _give(data_dir: Path) -> None:
     if library.made_of != registered_now():
         return
     path.write_bytes(library.file)
+    _STATE.given_at = path
 
 
 def _install() -> None:

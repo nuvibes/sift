@@ -15,7 +15,7 @@ from sift.kernel.jobs import time_left
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.tests import replay
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("calls_made_directly")]
 
 #: Each recording, the one played before it, the pool's workers, and its read bound by the pool.
 #: Per row: words holding the end in all and by third, minutes with a time, minutes stopped, word

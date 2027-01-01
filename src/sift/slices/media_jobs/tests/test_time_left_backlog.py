@@ -18,6 +18,8 @@ from sift.slices.media_jobs.activity_records import ESTIMATING_THE_COUNT
 from sift.slices.media_jobs.tests.backlog import Backlog, play
 from sift.slices.media_jobs.tests.replay import TICK
 
+pytestmark = pytest.mark.usefixtures("calls_made_directly")
+
 #: The share of minutes the Scan's time left held its finish on imports of 500 to 30,000 files.
 BAR = 89
 
